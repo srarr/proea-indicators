@@ -1,12 +1,13 @@
 // Compile every indicator on TradingView's own Pine compiler (the public translate_light endpoint the Pine Editor
 // uses) and fail on any error or warning. Run by .github/workflows/compile.yml; locally: `node scripts/compile.mjs`.
 // Node 20+, no dependencies.
-import { readdirSync, readFileSync, appendFileSync, existsSync } from "node:fs";
+import { readdirSync, readFileSync, appendFileSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const ENDPOINT =
   "https://pine-facade.tradingview.com/pine-facade/translate_light?user_name=Guest&pine_id=00000000-0000-0000-0000-000000000000";
-const ROOT = new URL("..", import.meta.url).pathname;
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const DIR = join(ROOT, "indicators");
 
 async function compile(source) {
@@ -30,16 +31,25 @@ async function compile(source) {
   }
 }
 
+const targets = [];
+for (const name of readdirSync(DIR).sort()) {
+  const full = join(DIR, name);
+  if (name.endsWith(".pine") && statSync(full).isFile()) {
+    targets.push({ label: name.replace(/\.pine$/, ""), file: full });
+  } else if (statSync(full).isDirectory()) {
+    const file = join(full, `${name}.pine`);
+    if (existsSync(file)) targets.push({ label: name, file });
+  }
+}
+
 const rows = [];
 let failed = 0;
-for (const name of readdirSync(DIR).sort()) {
-  const file = join(DIR, name, `${name}.pine`);
-  if (!existsSync(file)) continue;
+for (const { label, file } of targets) {
   const r = await compile(readFileSync(file, "utf8"));
   const ok = r.success && r.errors.length === 0 && r.warnings.length === 0;
   if (!ok) failed++;
-  rows.push(`| ${name} | ${ok ? "✅ compiled" : "❌ " + (r.reason || "failed")} | ${r.errors.length} | ${r.warnings.length} |`);
-  console.log(`${ok ? "ok  " : "FAIL"} ${name}: ${r.errors.length} errors, ${r.warnings.length} warnings`);
+  rows.push(`| ${label} | ${ok ? "✅ compiled" : "❌ " + (r.reason || "failed")} | ${r.errors.length} | ${r.warnings.length} |`);
+  console.log(`${ok ? "ok  " : "FAIL"} ${label}: ${r.errors.length} errors, ${r.warnings.length} warnings`);
   for (const d of [...r.errors, ...r.warnings]) console.log(`     line ${d.start?.line ?? "?"}: ${d.message}`);
 }
 

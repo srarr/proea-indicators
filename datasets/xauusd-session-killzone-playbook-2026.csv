@@ -1,0 +1,21 @@
+dataset,market,window_or_session,sample_days,sample_period,metric_group,p25_usd,median_usd,p75_usd,median_pct,time_share_pct,random_walk_pct,day_high_pct,day_high_days,day_low_pct,day_low_days,high_vs_rw_x,low_vs_rw_x
+gold-session-ranges,XAUUSD (Dukascopy 5m),Sydney,252,2025-10-01..2026-09-29,session-range,39.15,51.78,70.13,1.2,,,,,,,,
+gold-session-ranges,XAUUSD (Dukascopy 5m),Tokyo,257,2025-10-01..2026-09-29,session-range,42.38,56.14,76.27,1.28,,,,,,,,
+gold-session-ranges,XAUUSD (Dukascopy 5m),London,257,2025-10-01..2026-09-29,session-range,47.69,61.75,88.42,1.43,,,,,,,,
+gold-session-ranges,XAUUSD (Dukascopy 5m),New York,249,2025-10-01..2026-09-29,session-range,47.53,64.99,89.96,1.47,,,,,,,,
+gold-session-ranges,XAUUSD (Dukascopy 5m),London–New York overlap,257,2025-10-01..2026-09-29,session-range,41.02,54.47,73.54,1.22,,,,,,,,
+killzone-stats-1800,XAUUSD (Gold),asia,163,2025-10-01..2026-05-29,killzone-extreme,,,,,17.4,15.1,13.5,22,14.7,24,0.89,0.97
+killzone-stats-1800,XAUUSD (Gold),london,163,2025-10-01..2026-05-29,killzone-extreme,,,,,13,8.5,6.1,10,6.7,11,0.72,0.79
+killzone-stats-1800,XAUUSD (Gold),nyam,163,2025-10-01..2026-05-29,killzone-extreme,,,,,10.9,7.5,15.3,25,17.2,28,2.04,2.29
+killzone-stats-1800,XAUUSD (Gold),nypm,163,2025-10-01..2026-05-29,killzone-extreme,,,,,10.9,12.1,8,13,8,13,0.66,0.66
+killzone-stats-1800,XAUUSD (Gold),outside,163,2025-10-01..2026-05-29,killzone-extreme,,,,,47.8,56.9,57.1,93,53.4,87,1.00,0.94
+killzone-stats-1800,BTCUSDT (Bitcoin),asia,1476,2021-01-04..2026-08-31,killzone-extreme,,,,,17.4,15.1,14.2,209,16.4,242,0.94,1.09
+killzone-stats-1800,BTCUSDT (Bitcoin),london,1476,2021-01-04..2026-08-31,killzone-extreme,,,,,13,8.5,7.3,108,5.4,80,0.86,0.64
+killzone-stats-1800,BTCUSDT (Bitcoin),nyam,1476,2021-01-04..2026-08-31,killzone-extreme,,,,,10.9,7.5,14.6,216,15,222,1.95,2.00
+killzone-stats-1800,BTCUSDT (Bitcoin),nypm,1476,2021-01-04..2026-08-31,killzone-extreme,,,,,10.9,12.1,14.6,216,14.4,212,1.21,1.19
+killzone-stats-1800,BTCUSDT (Bitcoin),outside,1476,2021-01-04..2026-08-31,killzone-extreme,,,,,47.8,56.9,49.3,727,48.8,720,0.87,0.86
+killzone-stats-1800,ETHUSDT (Ether),asia,1476,2021-01-04..2026-08-31,killzone-extreme,,,,,17.4,15.1,14.7,217,18,266,0.97,1.19
+killzone-stats-1800,ETHUSDT (Ether),london,1476,2021-01-04..2026-08-31,killzone-extreme,,,,,13,8.5,7.3,108,6.2,92,0.86,0.73
+killzone-stats-1800,ETHUSDT (Ether),nyam,1476,2021-01-04..2026-08-31,killzone-extreme,,,,,10.9,7.5,14.2,209,13.3,197,1.89,1.77
+killzone-stats-1800,ETHUSDT (Ether),nypm,1476,2021-01-04..2026-08-31,killzone-extreme,,,,,10.9,12.1,12.3,182,12.2,180,1.02,1.01
+killzone-stats-1800,ETHUSDT (Ether),outside,1476,2021-01-04..2026-08-31,killzone-extreme,,,,,47.8,56.9,51.5,760,50.2,741,0.91,0.88

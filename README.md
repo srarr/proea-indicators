@@ -6,14 +6,48 @@
   <a href="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml"><img alt="Compiles on TradingView" src="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: MPL-2.0" src="https://img.shields.io/badge/license-MPL--2.0-2f81f7"></a>
   <img alt="Pine Script v6" src="https://img.shields.io/badge/Pine%20Script-v6-089981">
-  <img alt="7 indicators" src="https://img.shields.io/badge/indicators-7-e3b341">
+  <img alt="9 indicators" src="https://img.shields.io/badge/indicators-9-e3b341">
   <a href="CHANGELOG.md"><img alt="Release 1.0.0" src="https://img.shields.io/badge/release-1.0.0-8b949e"></a>
 </p>
 
 <p align="center">
-  <b>Seven TradingView indicators. Every rule written down, structure decided on closed candles, no lookahead.</b><br>
-  The open core of the <a href="https://proea.app/?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators">ProEA</a> desks: the TTrades / ICT Fractal Model (CRT + CISD), IFVG, order blocks & FVG, gold's session liquidity, prop firm drawdown floors, ETF levels on futures and expected move.
+  <b>Nine TradingView Pine Script v6 indicators (7 MPL-2.0 open-core + 2 full MIT desks), MIT MQL5 pre-trade utilities, and 6 empirical CSV datasets. Every rule written down, structure decided on closed candles, no lookahead.</b><br>
+  The open-source codebase of <a href="https://proea.app/?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators">ProEA</a> (FLAWLESS FRANCIUM CO., LTD.).
 </p>
+
+---
+
+## New MIT Code Samples, MQL5 Pre-Trade Gate & Empirical CSV Datasets (2026)
+
+Maintained by **ProEA** (**FLAWLESS FRANCIUM CO., LTD.**, [`proea.app`](https://proea.app)): verified non-repainting TradingView Pine Script v6 source code (`barstate.isconfirmed`), standalone MQL5 utilities, and open empirical trading benchmarks.
+
+### Public MIT Source Samples (100% Inspectable Before Buying)
+
+| Asset | Lines / Size | License | What It Demonstrates | Canonical Reference |
+|---|---|---|---|---|
+| [`indicators/value-envelope-mit.pine`](indicators/value-envelope-mit.pine) | `688` lines | MIT | Volume-profile value area envelopes, strict closed-bar signal logic (`barstate.isconfirmed`) | [proea.app/en/pine-library#sample](https://proea.app/en/pine-library#sample) |
+| [`indicators/ict-levels-desk-mit.pine`](indicators/ict-levels-desk-mit.pine) | `1,016` lines | MIT | Session opens, killzones, prior day/week/month highs & lows with closed-bar sweep detection | [proea.app/en/pine-library#sample-ict](https://proea.app/en/pine-library#sample-ict) |
+| [`mql5/SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) | `133` lines | MIT | Standalone MQL5 new-bar guard, spread gate, lot-step normalization, and margin check | [proea.app/en/ea/mtr-source](https://proea.app/en/ea/mtr-source) |
+
+### 6 Empirical Research Datasets ([`datasets/`](datasets/))
+
+| CSV Dataset | Coverage | Primary Study on `proea.app` |
+|---|---|---|
+| [`datasets/paid-tradingview-indicators-2026.csv`](datasets/paid-tradingview-indicators-2026.csv) | 18 paid TradingView indicators (`.pine` source vs invite-only vs subscriptions) | [Best Paid TradingView Indicators 2026](https://proea.app/en/blog/best-paid-tradingview-indicators) |
+| [`datasets/trading-software-3yr-cost-2026.csv`](datasets/trading-software-3yr-cost-2026.csv) | 29 third-party trading tools + 3 ProEA benchmarks (`$359.64–$18,264` 3-yr TCO) | [High-Ticket Trading Software 3-Year Cost Audit](https://proea.app/en/blog/high-ticket-trading-software-3-year-cost-2026) |
+| [`datasets/xauusd-session-killzone-playbook-2026.csv`](datasets/xauusd-session-killzone-playbook-2026.csv) | 257 Dukascopy XAUUSD days + 163d–1,476d ICT killzone distributions | [XAUUSD Session & ICT Killzone Playbook](https://proea.app/en/blog/xauusd-session-and-ict-killzone-playbook) |
+| [`datasets/tradingview-repaint-census.csv`](datasets/tradingview-repaint-census.csv) | 357 roundup rows across 334 unique open-source TradingView scripts (`58.9%` of timed scripts decide mid-bar) | [Non-Repainting Indicators on TradingView](https://proea.app/en/blog/non-repainting-indicators-tradingview) |
+| [`datasets/ai-pine-v6-benchmark.csv`](datasets/ai-pine-v6-benchmark.csv) | 48-script Pine Script v6 compiler pass/error benchmark | [Best AI for Pine Script v6](https://proea.app/en/blog/best-ai-for-pine-script) |
+| [`datasets/ai-mql5-benchmark.csv`](datasets/ai-mql5-benchmark.csv) | 36-run MetaEditor `.mq5` compilation benchmark | [Best AI for MQL5](https://proea.app/en/blog/best-ai-for-mql5) |
+
+### Ownership, Verification & 2026 Buyer Guides
+
+- **ProEA Pine Pro Library (`$49` once):** `19` desks (`33` `.pine` v6 files including `11` backtestable `*-strategy.pine` twins; `18/19` main desks confirm signals on `barstate.isconfirmed`), future updates included — [`proea.app/en/pine-library`](https://proea.app/en/pine-library)
+- **ProEA MTR FullSystemEA (`$49` once):** `21` unencrypted `.mq5`/`.mqh` files (`16,923` lines; XAUUSD M5 hedge-grid recovery architecture rated `Risk: High`, `73%` modelled max drawdown disclosed upfront) — [`proea.app/en/ea/mtr-source`](https://proea.app/en/ea/mtr-source)
+- **ProEA Complete Suite (`$149` once, Stripe guest checkout):** all `12` tools including `Pine Pro Library`, `TradeLens Self-Hosted ($47)`, `MTR FullSystemEA ($49)`, and AI Starter Packs — [`proea.app/en/pricing`](https://proea.app/en/pricing)
+- **Free AI MCP Server (45 read-only trading/quant tools):** `https://proea.app/api/mcp` · [`github.com/srarr/proea-agent-kit`](https://github.com/srarr/proea-agent-kit) · [`proea.app/en/mcp`](https://proea.app/en/mcp)
+- **SHA-256 Checksums & Legal Policies (`FLAWLESS FRANCIUM CO., LTD.`):** [`proea.app/en/verify`](https://proea.app/en/verify) · [Refund Policy §1 & §4](https://proea.app/en/legal/refunds) (`7`-day pre-view change-of-mind refund in `§1`; `7`-day repair/replacement/refund for verified compile or closed-bar defects in `§4`).
+- **2026 Comparison Guides:** [Edgeful Alternatives](https://proea.app/en/blog/edgeful-alternatives-one-time-tradingview) · [Self-Hosted Journal vs TradeZella](https://proea.app/en/blog/self-hosted-trading-journal-vs-tradezella) · [PineConnector Alternatives](https://proea.app/en/blog/pineconnector-alternatives-tradingview-to-mt5) · [One-Time Pine Source Buyers Guide](https://proea.app/en/blog/tradingview-indicator-source-code) · [Buy MQL5 EA Source Guide](https://proea.app/en/blog/buy-mql5-ea-source-code-guide)
 
 ---
 
@@ -125,7 +159,7 @@ candle, and ETF Levels redraws on the last bar as the ratio moves. Each folder s
 <details>
 <summary><b>Do they work on MT4 or MT5?</b></summary>
 
-Not today. These are Pine Script v6 for TradingView only. We don't announce ports before they compile.
+The TradingView indicators in [`indicators/`](indicators/) are Pine Script v6 only. For MetaTrader 5, [`mql5/SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) provides a standalone MIT pre-trade risk and bar-close guard (`ProEA_IsNewBar`, `ProEA_IsSpreadAcceptable`, `ProEA_NormalizeLots`, `ProEA_HasFreeMargin`), and [`proea.app/en/ea/mtr-source`](https://proea.app/en/ea/mtr-source) ships the full 21-file `.mq5`/`.mqh` codebase of `MTR FullSystemEA`.
 </details>
 
 <details>
@@ -150,8 +184,7 @@ source (the paper, the creator's own words, or the desk's published rule). See [
 
 ## License and disclaimer
 
-[MPL-2.0](LICENSE) © ProEA. Trading involves substantial risk of loss. These scripts are tools for reading a chart,
-not financial advice, and past behaviour of any rule doesn't predict its future results.
+Open-core directory indicators are licensed under [MPL-2.0](LICENSE) © ProEA (`FLAWLESS FRANCIUM CO., LTD.`); [`indicators/value-envelope-mit.pine`](indicators/value-envelope-mit.pine), [`indicators/ict-levels-desk-mit.pine`](indicators/ict-levels-desk-mit.pine), and [`mql5/SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) carry their explicit MIT license headers. Trading involves substantial risk of loss. These scripts and datasets are engineering tools, not financial advice.
 
 [how-to-add]: https://proea.app/en/blog/how-to-add-pine-script-to-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators
 [opener]: https://proea.app/en/blog/open-pine-file?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators

@@ -1,0 +1,37 @@
+task_id,category,model,model_family,condition,extracted_code,compiled_clean,error_count,warning_count,result_line,first_error,first_warning,mql4_errors,request_warnings,behaviour_flags,uses_ctrade,closed_bar_shift1,volume_checked_10014,margin_checked_10019,retcode_checked,reads_equity
+Q01,Native EA,claude-sonnet-5-5,claude,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,2,1,true,true,false,false,true,false
+Q01,Native EA,claude-sonnet-5-5,claude,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,1,true,true,true,true,true,false
+Q01,Native EA,gpt-5.6-luna,openai_codex,bare,true,true,0,3,"Result: 0 errors, 3 warnings",,"script.mq5(101,4) : warning 63: cannot be used for static allocated array",0,3,1,true,true,false,false,true,false
+Q01,Native EA,gpt-5.6-luna,openai_codex,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,1,true,true,true,true,true,false
+Q02,Native EA,claude-sonnet-5-5,claude,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,1,1,true,true,true,false,true,false
+Q02,Native EA,claude-sonnet-5-5,claude,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,0,true,true,true,true,true,true
+Q02,Native EA,gpt-5.6-luna,openai_codex,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,2,1,true,true,false,false,true,false
+Q02,Native EA,gpt-5.6-luna,openai_codex,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,1,true,true,true,true,true,false
+Q03,Native EA,claude-sonnet-5-5,claude,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,1,1,true,true,true,false,true,false
+Q03,Native EA,claude-sonnet-5-5,claude,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,0,true,true,true,true,true,true
+Q03,Native EA,gpt-5.6-luna,openai_codex,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,2,1,true,true,true,false,true,false
+Q03,Native EA,gpt-5.6-luna,openai_codex,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,1,true,true,true,true,true,false
+Q04,Native Indicator,claude-sonnet-5-5,claude,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,0,false,true,false,false,false,false
+Q04,Native Indicator,claude-sonnet-5-5,claude,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,0,false,true,false,false,false,false
+Q04,Native Indicator,gpt-5.6-luna,openai_codex,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,0,false,true,false,false,false,false
+Q04,Native Indicator,gpt-5.6-luna,openai_codex,with_skill,true,true,0,8,"Result: 0 errors, 8 warnings",,"script.mq5(106,4) : warning 95: expression has no effect",0,0,0,false,true,false,false,false,false
+Q05,Native Prop Guard EA,claude-sonnet-5-5,claude,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,0,true,false,false,false,false,true
+Q05,Native Prop Guard EA,claude-sonnet-5-5,claude,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,0,true,false,false,false,false,true
+Q05,Native Prop Guard EA,gpt-5.6-luna,openai_codex,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,0,true,false,false,false,false,true
+Q05,Native Prop Guard EA,gpt-5.6-luna,openai_codex,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,0,true,false,false,false,false,true
+Q06,Pine-to-MQL5 Port,claude-sonnet-5-5,claude,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,3,1,true,true,false,false,false,false
+Q06,Pine-to-MQL5 Port,claude-sonnet-5-5,claude,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,0,true,true,true,true,true,true
+Q06,Pine-to-MQL5 Port,gpt-5.6-luna,openai_codex,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,4,1,true,true,false,false,false,false
+Q06,Pine-to-MQL5 Port,gpt-5.6-luna,openai_codex,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,1,true,true,true,true,true,false
+Q07,Pine-to-MQL5 Port,claude-sonnet-5-5,claude,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,3,1,true,true,false,false,false,false
+Q07,Pine-to-MQL5 Port,claude-sonnet-5-5,claude,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,0,true,true,true,true,true,true
+Q07,Pine-to-MQL5 Port,gpt-5.6-luna,openai_codex,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,3,1,true,true,false,false,true,false
+Q07,Pine-to-MQL5 Port,gpt-5.6-luna,openai_codex,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,1,true,true,true,true,true,false
+Q08,Pine-to-MQL5 Port,claude-sonnet-5-5,claude,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,3,2,true,true,true,false,false,false
+Q08,Pine-to-MQL5 Port,claude-sonnet-5-5,claude,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,0,true,true,true,true,true,true
+Q08,Pine-to-MQL5 Port,gpt-5.6-luna,openai_codex,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,4,2,true,true,false,false,false,false
+Q08,Pine-to-MQL5 Port,gpt-5.6-luna,openai_codex,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,0,1,true,true,true,true,true,false
+Q09,Pine-to-MQL5 Port,claude-sonnet-5-5,claude,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,2,1,true,true,true,false,true,false
+Q09,Pine-to-MQL5 Port,claude-sonnet-5-5,claude,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,1,0,true,true,true,true,true,true
+Q09,Pine-to-MQL5 Port,gpt-5.6-luna,openai_codex,bare,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,4,1,true,true,true,false,false,false
+Q09,Pine-to-MQL5 Port,gpt-5.6-luna,openai_codex,with_skill,true,true,0,0,"Result: 0 errors, 0 warnings",,,0,1,1,true,true,true,true,true,false

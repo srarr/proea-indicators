@@ -1,0 +1,49 @@
+task_id,category,model,model_family,condition,extracted_code,version_header,compiled_clean,error_count,warning_count,first_error_code,first_error_message,uses_barstate_isconfirmed,unsafe_lookahead,checker_high_issues,checker_warnings
+T01,Indicators,claude-sonnet-5-5,claude,bare,true,6,true,0,0,,,true,false,0,0
+T01,Indicators,claude-sonnet-5-5,claude,with_skill,true,6,true,0,0,,,true,false,0,0
+T01,Indicators,gpt-5.6-luna,openai_codex,bare,true,6,true,0,0,,,true,false,0,0
+T01,Indicators,gpt-5.6-luna,openai_codex,with_skill,true,6,true,0,0,,,true,false,0,0
+T02,Indicators,claude-sonnet-5-5,claude,bare,true,6,true,0,0,,,true,false,0,0
+T02,Indicators,claude-sonnet-5-5,claude,with_skill,true,6,true,0,0,,,true,false,0,0
+T02,Indicators,gpt-5.6-luna,openai_codex,bare,true,6,true,0,0,,,true,false,0,0
+T02,Indicators,gpt-5.6-luna,openai_codex,with_skill,true,6,true,0,0,,,true,false,0,0
+T03,Strategies,claude-sonnet-5-5,claude,bare,true,6,true,0,0,,,true,false,0,0
+T03,Strategies,claude-sonnet-5-5,claude,with_skill,true,6,true,0,0,,,true,false,0,0
+T03,Strategies,gpt-5.6-luna,openai_codex,bare,true,6,true,0,0,,,true,false,0,1
+T03,Strategies,gpt-5.6-luna,openai_codex,with_skill,true,6,true,0,0,,,true,false,0,0
+T04,Strategies,claude-sonnet-5-5,claude,bare,true,6,true,0,2,,,true,false,0,2
+T04,Strategies,claude-sonnet-5-5,claude,with_skill,true,6,true,0,2,,,true,false,0,2
+T04,Strategies,gpt-5.6-luna,openai_codex,bare,true,6,true,0,2,,,false,false,0,2
+T04,Strategies,gpt-5.6-luna,openai_codex,with_skill,true,6,true,0,2,,,true,false,0,2
+T05,SMC / ICT,claude-sonnet-5-5,claude,bare,true,6,true,0,0,,,true,false,0,0
+T05,SMC / ICT,claude-sonnet-5-5,claude,with_skill,true,6,false,1,0,BAD_ARG,"The ""{signature}"" function does not have an argument with the name ""{name}""",true,false,0,0
+T05,SMC / ICT,gpt-5.6-luna,openai_codex,bare,true,6,true,0,0,,,true,false,0,0
+T05,SMC / ICT,gpt-5.6-luna,openai_codex,with_skill,true,6,true,0,0,,,false,false,0,0
+T06,SMC / ICT,claude-sonnet-5-5,claude,bare,true,6,true,0,0,,,true,false,0,0
+T06,SMC / ICT,claude-sonnet-5-5,claude,with_skill,true,6,true,0,0,,,true,false,0,0
+T06,SMC / ICT,gpt-5.6-luna,openai_codex,bare,true,6,true,0,0,,,true,false,0,0
+T06,SMC / ICT,gpt-5.6-luna,openai_codex,with_skill,true,6,true,0,0,,,true,false,0,0
+T07,MTF request.security,claude-sonnet-5-5,claude,bare,true,6,true,0,0,,,true,false,0,1
+T07,MTF request.security,claude-sonnet-5-5,claude,with_skill,true,6,true,0,1,,,true,false,0,1
+T07,MTF request.security,gpt-5.6-luna,openai_codex,bare,true,6,true,0,0,,,true,false,0,3
+T07,MTF request.security,gpt-5.6-luna,openai_codex,with_skill,true,6,true,0,0,,,true,false,0,0
+T08,MTF request.security,claude-sonnet-5-5,claude,bare,true,6,true,0,0,,,false,true,1,1
+T08,MTF request.security,claude-sonnet-5-5,claude,with_skill,true,6,false,1,0,BAD_ARG,"The ""{signature}"" function does not have an argument with the name ""{name}""",false,true,1,1
+T08,MTF request.security,gpt-5.6-luna,openai_codex,bare,true,6,true,0,0,,,false,true,1,2
+T08,MTF request.security,gpt-5.6-luna,openai_codex,with_skill,true,6,true,0,0,,,false,true,1,2
+T09,Broken v4/v5 repair,claude-sonnet-5-5,claude,bare,true,6,true,0,0,,,false,false,0,0
+T09,Broken v4/v5 repair,claude-sonnet-5-5,claude,with_skill,true,6,true,0,0,,,false,false,0,0
+T09,Broken v4/v5 repair,gpt-5.6-luna,openai_codex,bare,true,6,true,0,0,,,false,false,0,0
+T09,Broken v4/v5 repair,gpt-5.6-luna,openai_codex,with_skill,true,6,true,0,0,,,false,false,0,0
+T10,Broken v4/v5 repair,claude-sonnet-5-5,claude,bare,true,6,true,0,0,,,false,false,0,0
+T10,Broken v4/v5 repair,claude-sonnet-5-5,claude,with_skill,true,6,false,1,0,TYPE_MISMATCH,"Cannot assign a value of the ""{assignedValueType}"" type to the ""{variableName}"" variable. The variable is declared with the ""{ownValueType}"" type.",false,false,1,0
+T10,Broken v4/v5 repair,gpt-5.6-luna,openai_codex,bare,true,6,true,0,0,,,false,false,0,0
+T10,Broken v4/v5 repair,gpt-5.6-luna,openai_codex,with_skill,true,6,true,0,0,,,false,false,0,0
+T11,Prop-risk & alerts,claude-sonnet-5-5,claude,bare,true,6,true,0,0,,,true,true,1,0
+T11,Prop-risk & alerts,claude-sonnet-5-5,claude,with_skill,true,6,false,2,1,TYPE_MISMATCH,"Cannot call ""{funId}"" with argument ""{argDisplayName}""=""{argUserFriendlyRepresentation}"". An argument of ""{argumentType}"" type was used but a ""{currentTypeDocStr}"" {typePostfix} is expected.",true,true,1,1
+T11,Prop-risk & alerts,gpt-5.6-luna,openai_codex,bare,true,6,true,0,0,,,true,true,1,0
+T11,Prop-risk & alerts,gpt-5.6-luna,openai_codex,with_skill,true,6,true,0,0,,,true,true,1,0
+T12,Prop-risk & alerts,claude-sonnet-5-5,claude,bare,true,6,true,0,0,,,true,false,0,0
+T12,Prop-risk & alerts,claude-sonnet-5-5,claude,with_skill,true,6,true,0,0,,,true,false,0,0
+T12,Prop-risk & alerts,gpt-5.6-luna,openai_codex,bare,true,6,true,0,0,,,true,false,0,0
+T12,Prop-risk & alerts,gpt-5.6-luna,openai_codex,with_skill,true,6,true,0,0,,,true,false,0,0

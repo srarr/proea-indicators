@@ -1,0 +1,33 @@
+slug,vendor,category,currency,entry_monthly_or_list,top_or_pro_monthly,annual_plan_usd_or_eur,lifetime_usd_or_eur,three_yr_tco_range,refund_policy_summary,source_code_included,proea_route,checked_on
+quantvue,QuantVue,algo-bots,USD,174,224,"5000-12000 upfront + ongoing",Not offered standalone,13064-18264,"ATS setup & recurring renewals strictly non-refundable",no,/en/alternatives/quantvue,2026-12-13
+algobox,AlgoBox,algo-bots,USD,0,199.8,"1497/yr Gold Pack","3596.40 (18 x $199.80 lease-to-own)",3596.40-4491,"Strict terms post-activation",no,/en/alternatives/algobox,2026-12-15
+nurp,NURP,algo-bots,USD,0,0,"Custom consultation/licensing (no public rate card)","Not publicly listed",Custom consultation ($40k+ rec. capital),"Recurring non-refundable unless conditional 60d promo agreement",no,/en/alternatives/nurp,2026-12-15
+tradealgo,TradeAlgo,algo-bots,USD,0,0,"Dashboard pricing behind auth (editorial refs ~$99-$416+/mo eq.)","Not publicly listed",Custom consultation ($2500-$5000+/yr context),"Final sale once access provisioned",no,/en/alternatives/tradealgo,2026-12-15
+multicharts,MultiCharts,algo-bots,USD,99,99,948,1497-1999,1497-3564,"30d trial; completed sales non-refundable",Partial (PowerLanguage),/en/alternatives/multicharts,2026-12-15
+signalstack,SignalStack,algo-bots,USD,27,340,"0-4080","None",972-12240,"Strict no-refund policy; unused signals expire",no,/en/alternatives/signalstack,2026-12-15
+traderspost,TradersPost,algo-bots,USD,49,299,"588-3588","None",1764-10764,"7-day trial; strict no-refunds on billing",no (webhook relay),/en/alternatives/traderspost,2026-12-15
+pickmytrade,PickMyTrade,algo-bots,USD,50,50,500,"None",1500-1800,"7-day trial; strict no-refunds per broker login",no (webhook relay),/en/alternatives/pickmytrade,2026-12-15
+quantconnect,QuantConnect,algo-bots,USD,60,84,"720-1008+","None",2160-3024,"Cloud compute & node rent ongoing",no (you code C#/Py),/en/alternatives/quantconnect,2026-12-15
+3commas,3Commas,algo-bots,USD,20,110,"180-1320","None",540-3960,"Subscription policy restricts post-activation refunds",no,/en/alternatives/3commas,2026-12-15
+luxalgo,LuxAlgo,tv-indicators,USD,39.99,229.99,"299.88-1439.88 (yearly renewal)","None",899.64-8279.64,"30d initial window; renewals billed automatically",no (invite-only),/en/alternatives/luxalgo,2026-11-26
+zeiierman,Zeiierman,tv-indicators,USD,95.2,95.2,"455.88 ($37.99/mo billed yearly)","Unpriced on checked page",1367.64-3427.20,"All sales final; 72h yearly auto-renewal exception",no (invite-only),/en/alternatives/zeiierman,2026-10-03
+lune-trading,Lune Trading,tv-indicators,USD,79,167,"948-2004 (monthly list base)","Not listed on checked grid",2844-9576,"Strict terms once TradingView invite granted",no (invite-only),/en/alternatives/lune-trading,2026-12-15
+market-cipher,Market Cipher,tv-indicators,USD,37.5,50,"450-600","1500 (promo) / 3000 (list)",1350-1800,"Strict no-refund policy on invite-only access",no (invite-only),/en/alternatives/market-cipher,2026-12-15
+menthorq,MenthorQ,orderflow-desktop,USD,129,349,"1164 (+CME $299)","None",3492-13968,"7-day money-back window on paid plans (excl. CME data); Pro+CME monthly = $13,968",no,/en/alternatives/menthorq,2026-12-15
+deepcharts,DeepCharts,orderflow-desktop,USD,100,100,1200,"2197 (2-yr promo kit)",2197-3600,"14d refund voided immediately by download/data use",no,/en/alternatives/deepcharts,2026-12-15
+quantower,Quantower,orderflow-desktop,USD,70,70,840,"1590-1690",1590-2520,"Lifetime & active licenses strictly non-refundable",no (custom C# API),/en/alternatives/quantower,2026-12-15
+atas,ATAS,orderflow-desktop,EUR,24.95,89.95,"239.40-599.40 (EUR annual)","999-1999 (EUR)",718.20-3238.20 (EUR),"14d initial purchase refund; market data non-refundable",no (custom C# API),/en/alternatives/atas,2026-12-15
+sierra-chart,Sierra Chart,orderflow-desktop,USD,26,56,"312-672","None",936-2016,"Whole unused 31-day months only minus $5 fee",no (C++ ACSIL),/en/alternatives/sierra-chart,2026-12-15
+exocharts,ExoCharts,orderflow-desktop,EUR,28,49,"264-456 (EUR)","None",792-1764 (EUR),"14d initial prorated; 3d renewal exceptions minus 10%",no,/en/alternatives/exocharts,2026-12-15
+gocharting,GoCharting,orderflow-desktop,USD,35,35,360,"None",1080-1260,"Strict no-refund policy on active data bundles",no,/en/alternatives/gocharting,2026-12-15
+motivewave,MotiveWave,orderflow-desktop,USD,49,159,"0 (monthly leases)","595-2295 (+1 yr updates)",595-5724,"14d trial; software purchase final post-key activation",no (Java SDK),/en/alternatives/motivewave,2026-12-15
+jigsaw-trading,Jigsaw Trading,orderflow-desktop,USD,0,50,"500/yr Active Trader live","579-1879 (yr 1 incl. in Inst.) + $500/yr",2079-2879,"No refunds once software license issued",no,/en/alternatives/jigsaw-trading,2026-12-15
+bookmap,Bookmap,orderflow-desktop,USD,49,199,"468-1896","990-3990 (+data $34-$110+/mo)",990-7164,"Subscriptions/lifetime generally final after Digital test",no (Java SDK add-ons),/en/alternatives/bookmap,2026-12-13
+vectorvest,VectorVest,scanners-journals,USD,49.99,149,"499-1495","None",1497-5364,"Post-trial subscriptions and add-ons non-refundable",no,/en/alternatives/vectorvest,2026-12-15
+danelfin,Danelfin,scanners-journals,USD,29,179,"0 (monthly list rows)",None,1044-6444,"14-day trial + 30-day initial refund on direct web billing",no,/en/alternatives/danelfin,2026-12-15
+tc2000,TC2000,scanners-journals,USD,9.99,89.98,"119.88-1079.76","None",359.64-3239.28,"Initial 30d refund; monthly renewals non-refundable",no (PCF formulas),/en/alternatives/tc2000,2026-12-15
+trade-ideas,Trade Ideas,scanners-journals,USD,127,254,"1068-2136","None",3204-9144,"No refunds mid-cycle after subscription activation",no,/en/alternatives/trade-ideas,2026-12-15
+fx-replay,FX Replay,scanners-journals,USD,17.99,35,"180-350","None",540-1260,"Strict no-refund policy except billing error/outage",no (web bar replay),/en/alternatives/fx-replay,2026-12-15
+proea-pine-library,ProEA Pine Pro Library,proea-one-time,USD,0,0,0,49,49,"7d pre-view refund (§1) + 7d compile/closed-bar warranty (§4)",yes (2 free MIT upfront),/en/pine-library,2026-12-15
+proea-mtr-source,ProEA MTR FullSystemEA,proea-one-time,USD,0,0,0,49,49,"7d before download (§1) + 7d compile defect warranty (§4)",yes (full .mq5/.mqh + Rust sim),/en/ea/mtr-source,2026-12-15
+proea-complete-suite,ProEA Complete Suite,proea-one-time,USD,0,0,0,149,149,"7d before download (§1) + 7d compile/closed-bar warranty (§4)",yes (Pine + .mq5/.mqh + TradeLens + MCP),/en/pricing,2026-12-15
