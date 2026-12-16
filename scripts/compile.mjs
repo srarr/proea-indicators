@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 const ENDPOINT =
   "https://pine-facade.tradingview.com/pine-facade/translate_light?user_name=Guest&pine_id=00000000-0000-0000-0000-000000000000";
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const DIR = join(ROOT, "indicators");
+const INDICATOR_DIR = join(ROOT, "indicators");
+const STRATEGY_DIR = join(ROOT, "strategies");
 
 async function compile(source) {
   for (let attempt = 1; ; attempt++) {
@@ -32,13 +33,16 @@ async function compile(source) {
 }
 
 const targets = [];
-for (const name of readdirSync(DIR).sort()) {
-  const full = join(DIR, name);
-  if (name.endsWith(".pine") && statSync(full).isFile()) {
-    targets.push({ label: name.replace(/\.pine$/, ""), file: full });
-  } else if (statSync(full).isDirectory()) {
-    const file = join(full, `${name}.pine`);
-    if (existsSync(file)) targets.push({ label: name, file });
+for (const dir of [INDICATOR_DIR, STRATEGY_DIR]) {
+  if (!existsSync(dir)) continue;
+  for (const name of readdirSync(dir).sort()) {
+    const full = join(dir, name);
+    if (name.endsWith(".pine") && statSync(full).isFile()) {
+      targets.push({ label: name.replace(/\.pine$/, ""), file: full });
+    } else if (statSync(full).isDirectory()) {
+      const file = join(full, `${name}.pine`);
+      if (existsSync(file)) targets.push({ label: name, file });
+    }
   }
 }
 

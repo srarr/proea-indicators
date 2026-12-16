@@ -1,0 +1,99 @@
+// ═══════════════════════════════════════════════════════════════════════════════
+//  CLOSED-BAR WEBHOOK STRATEGY TEMPLATE — Non-Repainting Pine Script v6
+//  Reference MIT strategy template for TradingView webhooks (TradersPost,
+//  PickMyTrade, PineConnector, or custom HTTP JSON endpoints).
+//
+//  NON-REPAINTING CONTRACT:
+//    1. calc_on_every_tick = false and process_orders_on_close = false
+//    2. Signal decisions run strictly inside `if barstate.isconfirmed`
+//    3. Reference levels come strictly from prior completed bars (`high[1]`, `low[1]`)
+//    4. JSON alert payloads are formatted directly in Pine via `alert_message`
+//       so TradingView sends valid application/json when alert message is
+//       set solely to: {{strategy.order.alert_message}}
+//
+//  License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.) · https://proea.app
+// ═══════════════════════════════════════════════════════════════════════════════
+//@version=6
+strategy(
+     "ProEA Closed-Bar Webhook Template (MIT)",
+     shorttitle = "ProEA Webhook MIT",
+     overlay = true,
+     initial_capital = 100000,
+     default_qty_type = strategy.percent_of_equity,
+     default_qty_value = 1,
+     calc_on_every_tick = false,
+     process_orders_on_close = false,
+     pyramiding = 0,
+     max_labels_count = 100)
+
+// ── Inputs ──────────────────────────────────────────────────────────────────────
+gSig = "Signal & Risk Rules (Closed-Bar)"
+inLookback  = input.int(20, "Swing pool lookback (bars)", minval = 5, maxval = 200, group = gSig)
+inAtrLen    = input.int(14, "ATR length", minval = 2, maxval = 100, group = gSig)
+inStopMult  = input.float(1.5, "Stop multiplier (× ATR)", minval = 0.25, maxval = 10.0, step = 0.25, group = gSig)
+inRrTarget  = input.float(2.0, "Reward-to-Risk target (R)", minval = 0.5, maxval = 10.0, step = 0.25, group = gSig)
+inLongOnly  = input.bool(false, "Long signals only", group = gSig)
+
+gHook = "Webhook Payload Format"
+inReceiver  = input.string("TradersPost", "Webhook receiver", options = ["TradersPost", "Custom JSON", "PickMyTrade", "PineConnector"], group = gHook)
+inTickerOvr = input.string("", "Ticker override (blank = syminfo.ticker)", group = gHook)
+inQty       = input.float(1.0, "Alert quantity / lots", minval = 0.01, step = 0.01, group = gHook)
+inPinLic    = input.string("LICENSE_ID", "PineConnector license ID (if selected)", group = gHook)
+inSecToken  = input.string("REPLACE_WITH_TOKEN", "PickMyTrade / custom token", group = gHook)
+
+// ── Closed-Bar Levels & Indicators ──────────────────────────────────────────────
+priorHigh = ta.highest(high[1], inLookback)
+priorLow  = ta.lowest(low[1], inLookback)
+atrVal    = ta.atr(inAtrLen)
+
+// Sweep-and-reclaim strictly on the closed bar (never mid-candle)
+bullSweepClose = barstate.isconfirmed and not na(priorLow) and low < priorLow and close > priorLow
+bearSweepClose = barstate.isconfirmed and not na(priorHigh) and high > priorHigh and close < priorHigh
+
+plot(priorHigh, "Prior Pool High", color = color.new(#2962ff, 35), linewidth = 1)
+plot(priorLow, "Prior Pool Low", color = color.new(#ff6d00, 35), linewidth = 1)
+
+// ── Webhook JSON Payload Builders (Pine-Native, Valid application/json) ─────────
+resolvedTicker = str.length(inTickerOvr) > 0 ? inTickerOvr : syminfo.ticker
+
+f_webhookMsg(string actionWord, string sentimentWord, float entryPx, float stopPx, float targetPx) =>
+    qtyStr    = str.tostring(inQty, "#.##")
+    priceStr  = str.tostring(entryPx, format.mintick)
+    stopStr   = str.tostring(stopPx, format.mintick)
+    targetStr = str.tostring(targetPx, format.mintick)
+    switch inReceiver
+        "TradersPost" =>
+            '{"ticker":"' + resolvedTicker + '","action":"' + actionWord + '","sentiment":"' + sentimentWord + '","quantity":' + qtyStr + ',"price":' + priceStr + ',"stopLoss":{"type":"stop","stopPrice":' + stopStr + '},"takeProfit":{"limitPrice":' + targetStr + '}}'
+        "PickMyTrade" =>
+            '{"symbol":"' + resolvedTicker + '","data":"' + actionWord + '","quantity":' + qtyStr + ',"sl":' + stopStr + ',"tp":' + targetStr + ',"token":"' + inPinLic + '_' + inSecToken + '"}'
+        "PineConnector" =>
+            pcCmd = actionWord == "buy" ? "buy" : actionWord == "sell" ? "sell" : "closelong"
+            inPinLic + "," + pcCmd + "," + resolvedTicker + ",risk=" + qtyStr + ",sl=" + stopStr + ",tp=" + targetStr
+        =>
+            '{"token":"' + inSecToken + '","ticker":"' + resolvedTicker + '","tf":"' + timeframe.period + '","action":"' + actionWord + '","sentiment":"' + sentimentWord + '","qty":' + qtyStr + ',"close":' + priceStr + ',"stop":' + stopStr + ',"target":' + targetStr + '}'
+
+// ── State & Order Execution (Only When Candle Closes) ───────────────────────────
+var float longStop   = na
+var float longTarget = na
+var float shortStop  = na
+var float shortTarget = na
+
+if barstate.isconfirmed
+    stopDist = math.max(atrVal * inStopMult, syminfo.mintick * 5)
+
+    if strategy.position_size == 0
+        if bullSweepClose
+            longStop := math.min(low, close - stopDist)
+            riskLong = math.max(close - longStop, syminfo.mintick * 5)
+            longTarget := close + riskLong * inRrTarget
+            msgBuy = f_webhookMsg("buy", "bullish", close, longStop, longTarget)
+            strategy.entry("Long", strategy.long, alert_message = msgBuy)
+            strategy.exit("Long Exit", "Long", stop = longStop, limit = longTarget, alert_message = f_webhookMsg("sell", "flat", close, longStop, longTarget))
+
+        else if not inLongOnly and bearSweepClose
+            shortStop := math.max(high, close + stopDist)
+            riskShort = math.max(shortStop - close, syminfo.mintick * 5)
+            shortTarget := close - riskShort * inRrTarget
+            msgSell = f_webhookMsg("sell", "bearish", close, shortStop, shortTarget)
+            strategy.entry("Short", strategy.short, alert_message = msgSell)
+            strategy.exit("Short Exit", "Short", stop = shortStop, limit = shortTarget, alert_message = f_webhookMsg("buy", "flat", close, shortStop, shortTarget))

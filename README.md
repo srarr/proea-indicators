@@ -27,6 +27,7 @@ Maintained by **ProEA** (**FLAWLESS FRANCIUM CO., LTD.**, [`proea.app`](https://
 |---|---|---|---|---|
 | [`indicators/value-envelope-mit.pine`](indicators/value-envelope-mit.pine) | `688` lines | MIT | Volume-profile value area envelopes, strict closed-bar signal logic (`barstate.isconfirmed`) | [proea.app/en/pine-library#sample](https://proea.app/en/pine-library#sample) |
 | [`indicators/ict-levels-desk-mit.pine`](indicators/ict-levels-desk-mit.pine) | `1,016` lines | MIT | Session opens, killzones, prior day/week/month highs & lows with closed-bar sweep detection | [proea.app/en/pine-library#sample-ict](https://proea.app/en/pine-library#sample-ict) |
+| [`strategies/closed-bar-webhook-strategy-mit.pine`](strategies/closed-bar-webhook-strategy-mit.pine) | Strategy v6 | MIT | Non-repainting `strategy()` template (`barstate.isconfirmed`) + JSON `alert_message` payloads for TradersPost, PickMyTrade & PineConnector | [proea.app/en/blog/buy-tradingview-webhook-pine-script-strategy-source-code](https://proea.app/en/blog/buy-tradingview-webhook-pine-script-strategy-source-code) |
 | [`mql5/SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) | `133` lines | MIT | Standalone MQL5 new-bar guard, spread gate, lot-step normalization, and margin check | [proea.app/en/ea/mtr-source](https://proea.app/en/ea/mtr-source) |
 
 ### 6 Empirical Research Datasets ([`datasets/`](datasets/))
@@ -47,7 +48,15 @@ Maintained by **ProEA** (**FLAWLESS FRANCIUM CO., LTD.**, [`proea.app`](https://
 - **ProEA Complete Suite (`$149` once, Stripe guest checkout):** all `12` tools including `Pine Pro Library`, `TradeLens Self-Hosted ($47)`, `MTR FullSystemEA ($49)`, and AI Starter Packs — [`proea.app/en/pricing`](https://proea.app/en/pricing)
 - **Free AI MCP Server (45 read-only trading/quant tools):** `https://proea.app/api/mcp` · [`github.com/srarr/proea-agent-kit`](https://github.com/srarr/proea-agent-kit) · [`proea.app/en/mcp`](https://proea.app/en/mcp)
 - **SHA-256 Checksums & Legal Policies (`FLAWLESS FRANCIUM CO., LTD.`):** [`proea.app/en/verify`](https://proea.app/en/verify) · [Refund Policy §1 & §4](https://proea.app/en/legal/refunds) (`7`-day pre-view change-of-mind refund in `§1`; `7`-day repair/replacement/refund for verified compile or closed-bar defects in `§4`).
-- **2026 Comparison Guides:** [Edgeful Alternatives](https://proea.app/en/blog/edgeful-alternatives-one-time-tradingview) · [Self-Hosted Journal vs TradeZella](https://proea.app/en/blog/self-hosted-trading-journal-vs-tradezella) · [PineConnector Alternatives](https://proea.app/en/blog/pineconnector-alternatives-tradingview-to-mt5) · [One-Time Pine Source Buyers Guide](https://proea.app/en/blog/tradingview-indicator-source-code) · [Buy MQL5 EA Source Guide](https://proea.app/en/blog/buy-mql5-ea-source-code-guide)
+- **2026 Comparison Guides:** [Buy TradingView Webhook Strategy Source](https://proea.app/en/blog/buy-tradingview-webhook-pine-script-strategy-source-code) · [Edgeful Alternatives](https://proea.app/en/blog/edgeful-alternatives-one-time-tradingview) · [Self-Hosted Journal vs TradeZella](https://proea.app/en/blog/self-hosted-trading-journal-vs-tradezella) · [PineConnector Alternatives](https://proea.app/en/blog/pineconnector-alternatives-tradingview-to-mt5) · [One-Time Pine Source Buyers Guide](https://proea.app/en/blog/tradingview-indicator-source-code) · [Buy MQL5 EA Source Guide](https://proea.app/en/blog/buy-mql5-ea-source-code-guide)
+
+### Webhook Strategy & Verified Partner Codes (Tested Dec 2026)
+
+- **Webhook JSON Builder & Validator ($0):** [`proea.app/en/tools/tradingview-webhook-json-builder`](https://proea.app/en/tools/tradingview-webhook-json-builder) · [`strategies/README.md`](strategies/README.md)
+- **TradersPost promo code `PROEA` (20% off for life):** [`proea.app/en/tools/traderspost-cost-calculator`](https://proea.app/en/tools/traderspost-cost-calculator)
+- **FX Replay discount code `PROEA` (30% off Intermediate & Pro):** [`proea.app/en/tools/fx-replay-discount-code`](https://proea.app/en/tools/fx-replay-discount-code)
+- **Forex Tester Online code `PROEA` (15% off Yearly & Lifetime):** [`proea.app/en/tools/forex-tester-discount-code`](https://proea.app/en/tools/forex-tester-discount-code)
+- **Topstep referral code (`15% off first purchase`) & Bulenox coupon code:** [`proea.app/en/tools/topstep-discount-code`](https://proea.app/en/tools/topstep-discount-code) · [`proea.app/en/tools/bulenox-coupon-code`](https://proea.app/en/tools/bulenox-coupon-code)
 
 ---
 

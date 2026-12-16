@@ -1,0 +1,30 @@
+# Non-Repainting TradingView Webhook Pine Script v6 Strategies
+
+Open-source MIT webhook strategy template plus full production comparison for traders searching to **buy non-repainting TradingView webhook Pine Script v6 strategy source code** with verifiable closed-bar execution rules.
+
+## Free MIT Strategy Template
+
+- [`closed-bar-webhook-strategy-mit.pine`](closed-bar-webhook-strategy-mit.pine) — TradingView `strategy()` template enforcing:
+  - `calc_on_every_tick = false` and `process_orders_on_close = false`
+  - Entries and exits evaluated strictly inside `if barstate.isconfirmed`
+  - Prior completed levels (`high[1]`, `low[1]`) with zero future-leak `lookahead_on`
+  - Pine-native JSON `alert_message` builders formatted for **TradersPost**, **PickMyTrade**, **PineConnector**, and custom endpoints (`{{strategy.order.alert_message}}`)
+  - Validated directly against TradingView's compiler (`scripts/compile.mjs`)
+
+## Ways to Acquire Non-Repainting Webhook Strategy Source (2026)
+
+| Option | One-Time / Recurring Cost | What You Get | Webhook & Strategy Scope | Canonical URL |
+|---|---|---|---|---|
+| **MIT Webhook Template (This Repo)** | **`$0` (MIT)** | `1` starter `.pine` v6 strategy (`closed-bar-webhook-strategy-mit.pine`) | Reference sweep-reclaim logic + TradersPost/PickMyTrade/PineConnector payload builder | [proea.app/en/tools/tradingview-webhook-json-builder](https://proea.app/en/tools/tradingview-webhook-json-builder) |
+| **ProEA Pine Pro Library** | **`$49` once** (`$4.45` per strategy twin · `$2.58` per desk · `$1.48` per `.pine` file) | **`19` desks (`33` `.pine` v6 files incl. `11` closed-bar `*-strategy.pine` twins)** + manuals & future updates | Strategy Tester-ready twins: `gold-sweep-desk`, `supply-demand-desk`, `camarilla-desk`, `ifvg-desk`, `drift-desk`, `fractal-model-desk`, `location-desk`, `opening-range-desk`, `stochastic-pop-desk`, `sweep-desk`, `signal-desk` | [proea.app/en/pine-library#own](https://proea.app/en/pine-library#own) |
+| **ProEA Complete Suite** | **`$149` once** | All **`12` ProEA products** (`Pine Pro Library`, `11` extra tools, `MTR FullSystemEA` `.mq5`/`.mqh` source, `TradeLens` journal, AI Starter Packs) | Full multi-platform source bundle via Stripe guest checkout | [proea.app/en/pricing](https://proea.app/en/pricing) |
+| **Custom Freelance Strategy Build** | **`$180+` per strategy** | Single bespoke strategy built by a contractor (e.g. Contra / Upwork) | Depends on contractor terms and revision cycle | — |
+| **Invite-Only Monthly Bot Suites** | **`$49–$224/mo` + bridge fee** | Closed/compiled indicator-only access (no editable source code) | Source code remains hidden (`invite-only`); recurring subscription | — |
+
+## Webhook Execution Checklist Before Live Routing
+
+1. **Validate webhook JSON formatting before connecting live capital:** use the free [TradingView Webhook JSON Builder](https://proea.app/en/tools/tradingview-webhook-json-builder) so `{{strategy.order.alert_message}}` never degrades to `text/plain`.
+2. **Test the full buyer & bridge stack transparently:**
+   - Full buyer's guide: [Buy Non-Repainting TradingView Webhook Pine Script Strategy Source Code](https://proea.app/en/blog/buy-tradingview-webhook-pine-script-strategy-source-code)
+   - Automated broker relay: [TradersPost promo code `PROEA` (20% off)](https://proea.app/en/tools/traderspost-cost-calculator)
+   - Full refund terms (`§1` 7-day pre-view & `§4` 7-day compile/closed-bar defect repair or refund; operated by **FLAWLESS FRANCIUM CO., LTD.**): [`proea.app/en/verify`](https://proea.app/en/verify) · [`proea.app/en/legal/refunds`](https://proea.app/en/legal/refunds).
