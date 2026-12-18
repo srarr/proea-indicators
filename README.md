@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <b>Ten TradingView Pine Script v6 indicators (8 under MPL-2.0, 2 full desks under MIT), MIT MQL5 pre-trade utilities, and 6 empirical CSV datasets. Every rule written down, structure decided on closed candles, no lookahead.</b><br>
+  <b>Ten TradingView Pine Script v6 indicators (8 under MPL-2.0 and 2 full desks under MIT, one of them the MIT twin of ICT Killzones & Levels), MIT MQL5 pre-trade utilities, and 6 empirical CSV datasets. Every rule written down, structure decided on closed candles, no lookahead.</b><br>
   The open-source codebase of <a href="https://proea.app/?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators">ProEA</a> (FLAWLESS FRANCIUM CO., LTD.).
 </p>
 
@@ -26,7 +26,7 @@ Maintained by **ProEA** (**FLAWLESS FRANCIUM CO., LTD.**, [`proea.app`](https://
 | Asset | Lines / Size | License | What It Demonstrates | Canonical Reference |
 |---|---|---|---|---|
 | [`indicators/value-envelope-mit.pine`](indicators/value-envelope-mit.pine) | `688` lines | MIT | Volume-profile value area envelopes, strict closed-bar signal logic (`barstate.isconfirmed`) | [proea.app/en/pine-library#sample](https://proea.app/en/pine-library#sample) |
-| [`indicators/ict-levels-desk-mit.pine`](indicators/ict-levels-desk-mit.pine) | `1,203` lines (v1.3.0) | MIT | NDOG/NWOG, session opens, killzones, prior day/week/month highs & lows with closed-bar sweep detection. The same code is published on TradingView as [ICT Killzones & Levels](indicators/ict-killzones-levels) | [proea.app/en/pine-library#sample-ict](https://proea.app/en/pine-library#sample-ict) |
+| [`indicators/ict-levels-desk-mit.pine`](indicators/ict-levels-desk-mit.pine) | `1,203` lines (v1.3.0) | MIT | NDOG/NWOG, session opens, killzones, prior day/week/month highs & lows with closed-bar sweep detection. The same rules as [ICT Killzones & Levels](indicators/ict-killzones-levels), which is published on [TradingView](https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/) | [proea.app/en/pine-library#sample-ict](https://proea.app/en/pine-library#sample-ict) |
 | [`strategies/closed-bar-webhook-strategy-mit.pine`](strategies/closed-bar-webhook-strategy-mit.pine) | Strategy v6 | MIT | Non-repainting `strategy()` template (`barstate.isconfirmed`) + JSON `alert_message` payloads for TradersPost, PickMyTrade & PineConnector | [proea.app/en/blog/buy-tradingview-webhook-pine-script-strategy-source-code](https://proea.app/en/blog/buy-tradingview-webhook-pine-script-strategy-source-code) |
 | [`mql5/SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) | `133` lines | MIT | Standalone MQL5 new-bar guard, spread gate, lot-step normalization, and margin check | [proea.app/en/ea/mtr-source](https://proea.app/en/ea/mtr-source) |
 
@@ -97,7 +97,8 @@ one tap.
   Macro window opening, which reads only the bar's time.
 - **Live where live is the point.** Prop Drawdown Lines warns on the live candle, because a floor touched intrabar
   ends an account. ETF Levels converts at the live ratio on the last bar. Each README says which kind it is.
-- **No lookahead.** The scripts that read a higher timeframe (Fractal Model, Expected Move Lines) request the last
+- **No lookahead.** The scripts that read a higher timeframe (Fractal Model, Expected Move Lines, ICT Killzones &
+  Levels) request the last
   *finished* candle, `[1]` with `lookahead_on`, so history shows only what was knowable live.
 - **The rule is the documentation.** Every folder states the exact rule, in the order the code applies it, with the
   strict comparisons spelled out: a close *exactly* on an edge is no flip.
@@ -111,8 +112,8 @@ To check any indicator for repainting yourself, use the [20-minute repaint audit
 ## Going further: the ProEA desks
 
 Each script in this table is the open core of a ProEA desk or tool. The desk adds the parts a rule alone can't decide.
-ICT Killzones & Levels is not in it: it is the whole [ICT Levels Desk](https://proea.app/en/pine-library/ict-levels-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators),
-nothing held back.
+ICT Killzones & Levels is not in it: it is [ICT Levels Desk](https://proea.app/en/pine-library/ict-levels-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
+v1.3.0 in full, nothing held back.
 
 | Open-source script | Full desk | What the desk adds |
 |---|---|---|
@@ -211,7 +212,7 @@ source (the paper, the creator's own words, or the desk's published rule). See [
 
 ## License and disclaimer
 
-The indicators in their own folders (`indicators/<name>/`) are licensed under [MPL-2.0](LICENSE) © ProEA (`FLAWLESS FRANCIUM CO., LTD.`); [`indicators/value-envelope-mit.pine`](indicators/value-envelope-mit.pine), [`indicators/ict-levels-desk-mit.pine`](indicators/ict-levels-desk-mit.pine), and [`mql5/SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) carry their explicit MIT license headers. Trading involves substantial risk of loss. These scripts and datasets are engineering tools, not financial advice.
+The indicators in their own folders (`indicators/<name>/`) are licensed under [MPL-2.0](LICENSE) © ProEA (`FLAWLESS FRANCIUM CO., LTD.`); [`indicators/value-envelope-mit.pine`](indicators/value-envelope-mit.pine), [`indicators/ict-levels-desk-mit.pine`](indicators/ict-levels-desk-mit.pine), [`strategies/closed-bar-webhook-strategy-mit.pine`](strategies/closed-bar-webhook-strategy-mit.pine) and [`mql5/SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) carry their explicit MIT license headers. Trading involves substantial risk of loss. These scripts and datasets are engineering tools, not financial advice.
 
 [how-to-add]: https://proea.app/en/blog/how-to-add-pine-script-to-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators
 [opener]: https://proea.app/en/blog/open-pine-file?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators
