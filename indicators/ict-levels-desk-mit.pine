@@ -1,28 +1,31 @@
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════
-//  ICT LEVELS DESK — NDOG · NWOG · midnight / 08:30 / 09:30 opens · PDH-PDL · PWH-PWL · PMH-PML · first-presented FVG · macro windows  ·  Pine Script v6  ·  v1.2.0
+//  ICT LEVELS DESK — NDOG · NWOG · midnight / 08:30 / 09:30 opens · PDH-PDL · PWH-PWL · PMH-PML · first-presented FVG · macro windows · killzones  ·  Pine Script v6  ·  v1.3.0
 //  Built for a r/pinescript thread reply ("Real Trader Tim's toolkit … but clean, lightweight, only what matters").
 //  The wishlist: NDOG / NWOG, first-presentation FVGs, the midnight open, weekly / daily highs and lows, macro
 //  windows, and "days back" so the chart does not drown. This desk adds what the wishlist did not ask for:
-//     · every level knows its own state — a gap is untouched / entered / FILLED, a high or low is resting / SWEPT /
-//       BROKEN, an FVG is fresh / TOUCHED / INVERTED — and fades once it is used, or leaves the chart (switch)
+//     · every level knows its own state — a gap is open / entered / CE touched / filled, a high or low is resting /
+//       tested / swept (wick through, close back) / broken (close beyond), an FVG is fresh / touched / inverted — and
+//       fades once it is used; filled gaps and broken levels can be removed
 //     · a proximity filter: only levels within N × the daily ATR of price are drawn; the panel says how many are hidden
 //     · the panel lists the three nearest levels above and below price with the distance in points and ATR
 //     · a countdown to the next macro window, and what today's first-presented FVG did
 //     · base rates on the loaded chart: how often the NDOG filled the same day, PDH / PDL got taken, the FPFVG revisited
-//  Every level commits when it is born (a closed bar, a closed period); states change on closed bars only.
-//  No signals, no background tint. Context, not instruction.  License: MIT — share freely, keep this header.  © 2026 ProEA Lab
+//     · killzone candles in each session's colour, and a 24-hour session clock
+//  Every level commits when it is born (a closed bar, a closed period); states change on closed bars only. On the live
+//  bar the proximity filter, labels, nearest lists, panels, macro shading and countdown are recalculated.
+//  No signals. Context, not instruction.  License: MIT — share freely, keep this header.  © 2026 ProEA Lab
 // ═══════════════════════════════════════════════════════════════════════════════════════════════════════
 //@version=6
-indicator("ICT Levels Desk — NDOG · NWOG · opens · PDH/PDL · PWH/PWL · FPFVG · macros", "ICT Levels", overlay = true, max_lines_count = 400, max_boxes_count = 200, max_labels_count = 500)
+indicator("ICT Levels Desk — NDOG · NWOG · opens · PDH/PDL · PWH/PWL · FPFVG · macros", "ICT Levels", overlay = true, max_lines_count = 400, max_boxes_count = 200, max_labels_count = 500, behind_chart = false)
 
 // ─────────────────────────────────────────────────────────────────── INPUTS
 gT = "Clock"
 inTz        = input.string("America/New_York", "Timezone (IANA)", group = gT, tooltip = "Every time below is read in this timezone. ICT times are New York.", display = display.none)
 
 gG = "Opening gaps (NDOG · NWOG)"
-inNdogOn    = input.bool(true, "NDOG — new-day opening gap", group = gG, tooltip = "The gap between the close at the day-close time and the open at the day-open time (16:00 → 18:00 New York for futures and most CFDs; set 16:00 → 09:30 for regular-hours stocks). Drawn as a box with its consequent encroachment (the midline).", display = display.none)
+inNdogOn    = input.bool(true, "NDOG — new-day opening gap", group = gG, tooltip = "The gap between the close at the day-close time and the open at the day-open time (17:00 → 18:00 New York by default, the CME daily break; set 16:00 → 09:30 for regular-hours stocks; where the market trades through these hours it is a price change, not a true gap). Drawn as a box with its consequent encroachment (the midline).", display = display.none)
 inNwogOn    = input.bool(true, "NWOG — new-week opening gap", group = gG, tooltip = "The same gap across the weekend: the last close before the weekend to the first open after it. ICT keeps the last few weeks of these as reference.", display = display.none)
-inCloseTime = input.string("16:00", "  Day-close time (HH:MM)", group = gG, display = display.none)
+inCloseTime = input.string("17:00", "  Day-close time (HH:MM)", group = gG, display = display.none)
 inOpenTime  = input.string("18:00", "  Day-open time (HH:MM)", group = gG, display = display.none)
 inGapMin    = input.float(0.02, "  Skip gaps smaller than N × daily ATR", minval = 0, maxval = 1, step = 0.01, group = gG, display = display.none)
 inNdogBack  = input.int(3, "  NDOG — days back", minval = 1, maxval = 20, group = gG, display = display.none)
@@ -44,7 +47,7 @@ inLvlBack   = input.int(3, "  Daily levels — days back", minval = 1, maxval = 
 inLvlRemove = input.bool(false, "  Remove a level once it is broken (otherwise it fades)", group = gL, display = display.none)
 
 gF = "First-presented FVG (FPFVG)"
-inFpOn      = input.bool(true, "First FVG after the 09:30 open", group = gF, tooltip = "The first three-bar imbalance printed after the anchor time, on the chart timeframe, drawn with its consequent encroachment. States: fresh → touched (price traded into it) → inverted (a bar closed through its far side).", display = display.none)
+inFpOn      = input.bool(true, "First FVG after the 09:30 open", group = gF, tooltip = "The first three-bar imbalance whose third bar is at or after the anchor time, on the chart timeframe, drawn with its consequent encroachment. States: fresh → touched (price traded into it) → inverted (a bar closed through its far side).", display = display.none)
 inFp830     = input.bool(false, "  Also the first FVG after 08:30", group = gF, display = display.none)
 inFpMid     = input.bool(false, "  Also the first FVG after midnight", group = gF, display = display.none)
 inFpMin     = input.float(0.0, "  Skip FVGs smaller than N × ATR (chart)", minval = 0, maxval = 3, step = 0.05, group = gF, display = display.none)
@@ -55,27 +58,28 @@ inMacLon    = input.bool(true, "London macros (02:33–03:00 · 04:03–04:30)",
 inMacAm     = input.bool(true, "New York AM macros (08:50–09:10 · 09:50–10:10 · 10:50–11:10)", group = gM, display = display.none)
 inMacLunch  = input.bool(true, "Lunch macro (11:50–12:10)", group = gM, display = display.none)
 inMacPm     = input.bool(true, "New York PM macros (13:10–13:40 · 15:15–15:45)", group = gM, display = display.none)
-inMacStyle  = input.string("Shade + markers", "Draw as", options = ["Shade + markers", "Markers", "Off"], group = gM, tooltip = "Shade = a soft tint across the window's minutes (the classic ICT-macro look); markers = a dotted line at the window's start and end with a tiny tag. The panel always shows the countdown.", display = display.none)
-inMacBack   = input.int(1, "  Macro markers — days back", minval = 1, maxval = 10, group = gM, display = display.none)
+inMacStyle  = input.string("Shade + markers", "Draw as", options = ["Shade + markers", "Markers", "Off"], group = gM, tooltip = "Shade = a soft tint across the window's minutes (the classic ICT-macro look); markers = a dotted line at the window's start and end with a small tag. Both cover the days set below, counted back from the last bar's day: the shade in calendar days, the markers in days with bars. The panel always shows the countdown.", display = display.none)
+inMacBack   = input.int(1, "  Macro shade and markers — days back", minval = 1, maxval = 10, group = gM, display = display.none)
 
 gK = "Killzones (session boxes)"
-inKzOn      = input.bool(true, "Session boxes: Asia · London · New York AM · New York PM", group = gK, tooltip = "Each session's high-low range as a soft box with its name; when the session ends, its high and low become liquidity lines that stay until swept or broken.", display = display.none)
+inKzOn      = input.bool(true, "Session boxes: Asia · London · New York AM · New York PM", group = gK, tooltip = "Each session's high-low range as a soft box with its name; when the session ends, its high and low become liquidity lines. A swept line stays until a close beyond it breaks it, a broken one fades, and all leave after the days-back setting.", display = display.none)
 inKzAsia    = input.session("2000-0000", "  Asia", group = gK, display = display.none)
 inKzLon     = input.session("0200-0500", "  London", group = gK, display = display.none)
 inKzAm      = input.session("0830-1100", "  New York AM", group = gK, display = display.none)
 inKzPm      = input.session("1330-1600", "  New York PM", group = gK, display = display.none)
-inKzLines   = input.bool(true, "  Session high / low lines until swept", group = gK, display = display.none)
+inKzLines   = input.bool(true, "  Session high / low lines", group = gK, display = display.none)
 inKzBack    = input.int(2, "  Sessions — days back", minval = 1, maxval = 10, group = gK, display = display.none)
 
 gP = "Dealing range (premium / discount)"
-inDrOn      = input.bool(true, "Premium / discount between the previous day high and low", group = gP, tooltip = "The previous day's range split at equilibrium: above it price is in premium (rose), below it in discount (teal). Replaced when a new day's levels are born.", display = display.none)
+inDrOn      = input.bool(true, "Premium / discount between the previous day high and low", group = gP, tooltip = "The previous day's range split at equilibrium: above it price is in premium, below it in discount. Replaced when a new day's levels are born.", display = display.none)
 
 gV = "Style"
 inTheme     = input.string("Aurora Neon", "Theme", options = ["Aurora Neon", "Royal Gold", "Colorblind-safe"], group = gV, display = display.none)
 inProxOn    = input.bool(true, "Proximity filter: draw only levels within N × daily ATR of price", group = gV, tooltip = "The anti-clutter rule. Everything is still tracked; only what is near is drawn, and the panel says how many levels are hidden.", display = display.none)
 inProxAtr   = input.float(2.0, "  N × daily ATR", minval = 0.25, maxval = 10, step = 0.25, group = gV, display = display.none)
-inLabels    = input.string("Short", "Labels", options = ["Full", "Short", "Off"], group = gV, tooltip = "Full = name and price · Short = name only · Off = lines only.", display = display.none)
-inLabelGap  = input.int(0, "  Label anchor (bars right of the last bar; the text runs left)", minval = 0, maxval = 20, group = gV, display = display.none)
+inLabels    = input.string("Short", "Labels", options = ["Full", "Short", "Off"], group = gV, tooltip = "Full = name, price and any state after the first · Short = name, plus the state once swept, CE touched or used · Off = lines only.", display = display.none)
+inLblSize   = input.string("Normal", "  Label size", options = ["Small", "Normal", "Large"], group = gV, display = display.none)
+inLabelGap  = input.int(3, "  Label offset (bars right of the last bar)", minval = 0, maxval = 30, group = gV, tooltip = "Labels of live levels start here and run to the right. If the price scale cuts them off, widen the chart's right margin in the chart settings.", display = display.none)
 inFadeAlpha = input.int(80, "  Used levels fade to this transparency", minval = 50, maxval = 95, group = gV, display = display.none)
 inMarkers   = input.bool(true, "Event marks on the chart (⚡ sweep · ↻ inversion)", group = gV, display = display.none)
 inBoxTags   = input.bool(true, "Name tags on gap / FVG / session boxes", group = gV, display = display.none)
@@ -86,15 +90,20 @@ inDashPos   = input.string("Middle Left", "Position", options = ["Top Right", "T
 inSize      = input.string("Medium", "Size", options = ["Small", "Medium", "Large"], group = gD, display = display.none)
 inShowRec   = input.bool(true, "Show the base rates (record)", group = gD, display = display.none)
 
+gC = "Candles and session clock"
+inCandles   = input.bool(true, "Killzone candles", group = gC, tooltip = "Candles in Asia, London, New York AM or New York PM take that session's colour; the rest are grey. Candles that close at or above their open are an outline over a faint fill, the others are solid. They are drawn over the chart's own candles; switch off to see those. Not drawn on daily and higher timeframes.", display = display.none)
+inClock     = input.bool(true, "Session clock", group = gC, tooltip = "24 cells, one per hour of the day in the timezone above, coloured by the session that covers at least half of the hour. The hour of the last bar is solid and marked. The top line, timed from the last bar's open, names the session that bar is in and the time to its end, or the next session and the time to its start; weekends and holidays are not skipped. Not shown on daily and higher timeframes.", display = display.none)
+inClockPos  = input.string("Top Right", "  Position", options = ["Top Right", "Top Left", "Bottom Right", "Bottom Left", "Middle Right", "Middle Left"], group = gC, display = display.none)
+
 gN = "Co-Pilot (narrative)"
-inNarr      = input.string("Brief", "Narrative depth", options = ["Off", "Brief", "Standard", "Detailed"], group = gN, tooltip = "Brief = one sentence (NOW). Standard adds WHY and WATCH. Detailed adds the base rates and a glossary.", display = display.none)
+inNarr      = input.string("Off", "Narrative depth", options = ["Off", "Brief", "Standard", "Detailed"], group = gN, tooltip = "Off by default: the dashboard shows the same state. Brief = a few short lines (NOW). Standard adds WHY and WATCH. Detailed adds the base rates and a glossary.", display = display.none)
 inNarrPos   = input.string("Bottom Left", "Position", options = ["Bottom Left", "Bottom Right", "Top Left", "Top Right", "Middle Left", "Middle Right"], group = gN, display = display.none)
 inNarrSize  = input.string("Auto", "Size", options = ["Auto", "Small", "Medium", "Large"], group = gN, display = display.none)
-inNarrWrap  = input.int(64, "Line width (characters)", minval = 30, maxval = 140, group = gN, display = display.none)
+inNarrWrap  = input.int(56, "Line width (characters)", minval = 30, maxval = 140, group = gN, display = display.none)
 
 gA = "Alerts"
 inAlertJson = input.bool(true, "alert() payload as JSON (webhooks)", group = gA, tooltip = "Choose 'Any alert() function call' when creating the alert.", display = display.none)
-inNearAtr   = input.float(0.15, "Alert when price comes within N × daily ATR of a live level (0 = off)", minval = 0, maxval = 2, step = 0.05, group = gA, tooltip = "Fires once when price arrives near a level that is still live (not filled / broken / inverted) and re-arms after price leaves. The payload names the level.", display = display.none)
+inNearAtr   = input.float(0.15, "Alert when price comes within N × daily ATR of a live level (0 = off)", minval = 0, maxval = 2, step = 0.05, group = gA, tooltip = "Fires once when price arrives near a level that is still live (not filled / broken / inverted) and re-arms after price leaves. The payload names one level (the last found on that bar).", display = display.none)
 
 // ─────────────────────────────────────────────────────────────────── THEME
 type Theme
@@ -107,6 +116,10 @@ type Theme
     color flat     = #6B7280
     color txt      = #D7DCE6
     color txtHi    = #ECEFF5
+    color panel    = #10131A      // panel background (opaque)
+    color panel2   = #161A23      // alternate row
+    color head     = #2A2414      // section header
+    color dim      = #A7ADBA      // secondary text, still readable
 themeOf(string name) =>
     Theme t = Theme.new()
     if name == "Aurora Neon"
@@ -119,32 +132,44 @@ themeOf(string name) =>
         t.flat     := #5B6472
         t.txt      := #E6E9EF
         t.txtHi    := #F2F4F9
+        t.panel    := #121724
+        t.panel2   := #182031
+        t.head     := #1E2A47
+        t.dim      := #A3ADC2
     else if name == "Colorblind-safe"
         t.bg       := #0E1014
         t.frame    := #3A4150
         t.accent   := #56B4E9
         t.accentHi := #8ED0F5
         t.up       := #E69F00
-        t.down     := #0072B2
+        t.down     := #3A8FD6
         t.flat     := #8C92A0
         t.txt      := #E8EAED
         t.txtHi    := #FFFFFF
+        t.panel    := #12151B
+        t.panel2   := #191D25
+        t.head     := #1A2A38
+        t.dim      := #B3B9C6
     t
 Theme th = themeOf(inTheme)
 fmt(float x) => str.tostring(x, format.mintick)
+lblSz()     => inLblSize == "Small" ? size.small : inLblSize == "Large" ? size.large : size.normal     // live level labels
+lblSzDone() => inLblSize == "Large" ? size.small : size.tiny                                         // used level labels
+tagSz()     => inLblSize == "Small" ? size.tiny : inLblSize == "Large" ? size.normal : size.small     // box and session tags
 color cGapW  = th.accentHi        // NWOG
 color cGapD  = th.accent          // NDOG
 color cOpen  = th.txtHi           // midnight open
-color cOpen2 = th.flat            // 08:30 / 09:30 opens
+color cOpen2 = th.dim             // 08:30 / 09:30 opens
 color cHigh  = th.down            // previous highs (resting sell-side above)
 color cLow   = th.up              // previous lows
 color cFvgU  = th.up
 color cFvgD  = th.down
 color cMac   = th.flat
+bool  cbSafe = inTheme == "Colorblind-safe"
 color cAsia  = #F5B84A
-color cLon   = #4FA3FF
-color cAm    = th.up
-color cPm    = #B57BFF
+color cLon   = cbSafe ? #56B4E9 : #4FA3FF
+color cAm    = cbSafe ? #0072B2 : th.up
+color cPm    = cbSafe ? #D55E00 : #B57BFF
 color cPrem  = th.down
 color cDisc  = th.up
 sessColor(string n) => n == "Asia" ? cAsia : n == "London" ? cLon : n == "NY AM" ? cAm : cPm
@@ -279,6 +304,23 @@ delLvl(Lvl L) =>
     if not na(L.lb2)
         label.delete(L.lb2)
 
+// A used level stops at the bar that used it. Its right end is set once, on that bar, and never moved again: moving an
+// x point far back in history from the last bar overflows the time series' history buffer (a runtime error).
+freezeLvl(Lvl L) =>
+    if not na(L.ln)
+        line.set_extend(L.ln, extend.none)
+        line.set_x2(L.ln, L.doneBar)
+    if not na(L.ce)
+        line.set_extend(L.ce, extend.none)
+        line.set_x2(L.ce, L.doneBar)
+    if not na(L.bx)
+        box.set_extend(L.bx, extend.none)
+        box.set_right(L.bx, L.doneBar)
+    if not na(L.lb)
+        label.set_x(L.lb, L.doneBar)
+        label.set_style(L.lb, label.style_label_right)
+        label.set_color(L.lb, color.new(th.panel, 100))
+
 addLine(string kind, float px) =>
     Lvl L = Lvl.new()
     L.kind := kind
@@ -287,7 +329,7 @@ addLine(string kind, float px) =>
     L.bornDay := (kind == "PDH" or kind == "PDL") ? pdSerial : dayNo
     color c = kindColor(kind)
     L.ln := line.new(bar_index, px, bar_index + 1, px, extend = extend.right, color = color.new(c, 20), width = kind == "MID" ? 2 : 1, style = kind == "MID" ? line.style_solid : (kind == "O830" or kind == "O930") ? line.style_dashed : line.style_solid)
-    L.lb := label.new(bar_index, px, "", style = label.style_label_right, color = color.new(th.bg, 100), textcolor = color.new(c, 10), size = size.tiny)
+    L.lb := label.new(bar_index, px, "", style = label.style_label_left, color = color.new(th.panel, 100), textcolor = color.new(c, 0), size = lblSz(), text_formatting = text.format_bold)
     array.push(lv, L)
     L
 
@@ -304,9 +346,9 @@ addBox(string kind, float top, float bot, int dir, string anchor) =>
     int x1 = kind == "FPFVG" ? bar_index - 2 : bar_index
     L.bx := box.new(x1, top, bar_index + 1, bot, extend = extend.right, border_color = color.new(c, kind == "NWOG" ? 30 : 50), border_width = 1, bgcolor = color.new(c, kind == "NWOG" ? 80 : kind == "NDOG" ? 86 : 82))
     L.ce := line.new(x1, (top + bot) / 2, bar_index + 1, (top + bot) / 2, extend = extend.right, color = color.new(c, 40), width = 1, style = line.style_dotted)
-    L.lb := label.new(bar_index, top, "", style = label.style_label_right, color = color.new(th.bg, 100), textcolor = color.new(c, 10), size = size.tiny)
+    L.lb := label.new(bar_index, top, "", style = label.style_label_left, color = color.new(th.panel, 100), textcolor = color.new(c, 0), size = lblSz(), text_formatting = text.format_bold)
     if inBoxTags
-        L.lb2 := label.new(x1, top, (kind == "FPFVG" ? "FPFVG " + anchor : kind) + " · " + fmt(top - bot), style = label.style_label_lower_right, color = color.new(th.bg, 100), textcolor = color.new(c, 20), size = size.tiny)
+        L.lb2 := label.new(x1, top, (kind == "FPFVG" ? "FPFVG " + anchor : kind) + " · " + fmt(top - bot), style = label.style_label_lower_right, color = color.new(th.bg, 100), textcolor = color.new(c, 10), size = tagSz())
     array.push(lv, L)
     L
 
@@ -325,7 +367,7 @@ var bool  fpArmed930 = false
 var bool  fpArmed830 = false
 var bool  fpArmedMid = false
 var float midOpenPx = na
-var bool  ndogOpenToday = false     // an NDOG born today, still to be judged at the next open
+var bool  ndogOpenToday = false     // an NDOG born today, judged at the next midnight
 var bool  ndogFilledToday = false
 var bool  nwogOpen = false
 var bool  nwogFilledWk = false
@@ -506,7 +548,7 @@ if barstate.isconfirmed
                     st.nFpInverted += 1
                     ev.fpInverted := true
                     if inMarkers
-                        array.push(marks, label.new(bar_index, L.dir == 1 ? L.bot : L.top, "↻", style = L.dir == 1 ? label.style_label_down : label.style_label_up, color = color.new(th.bg, 100), textcolor = color.new(th.flat, 20), size = size.small, tooltip = "FPFVG inverted"))
+                        array.push(marks, label.new(bar_index, L.dir == 1 ? L.bot : L.top, "↻", style = L.dir == 1 ? label.style_label_down : label.style_label_up, color = color.new(th.bg, 100), textcolor = color.new(chart.fg_color, 35), size = size.small, tooltip = "FPFVG inverted"))
             else if isHigh(L.kind)
                 if high > L.px and not L.touched
                     L.touched := true
@@ -547,10 +589,14 @@ if barstate.isconfirmed
                         pdlTakenToday := true
             else
                 // opens: crossed = touched (kept drawn; the midnight open is the day's premium / discount line)
-                if not L.touched and ((close > L.px and close[1] <= L.px) or (close < L.px and close[1] >= L.px))
+                if not L.touched and bar_index > L.bornBar and ((close > L.px and close[1] <= L.px) or (close < L.px and close[1] >= L.px))
                     L.touched := true
                     if L.kind == "MID"
                         ev.midCross := true
+        // freeze the levels used on this bar
+        for L in lv
+            if L.done and L.doneBar == bar_index
+                freezeLvl(L)
         // removal switches
         if inGapRemove or inLvlRemove
             for i = array.size(lv) - 1 to 0
@@ -599,7 +645,7 @@ if barstate.isconfirmed and inKzOn
             K.lo := low
             K.startBar := bar_index
             K.bx := box.new(bar_index, high, bar_index, low, border_color = color.new(kc, 65), border_width = 1, bgcolor = color.new(kc, 88))
-            K.lb := label.new(bar_index, high, inBoxTags ? K.name : "", style = label.style_label_lower_right, color = color.new(th.bg, 100), textcolor = color.new(kc, 15), size = size.tiny)
+            K.lb := label.new(bar_index, high, inBoxTags ? K.name : "", style = label.style_label_lower_right, color = color.new(th.bg, 100), textcolor = color.new(kc, 0), size = tagSz(), text_formatting = text.format_bold)
             array.push(kzBoxes, K.bx)
             array.push(kzTags, K.lb)
             array.push(kzDay, dayNo)
@@ -618,6 +664,14 @@ if barstate.isconfirmed and inKzOn
                 Lvl Lo = addLine("KZL", K.lo)
                 Lo.anchor := K.name
 
+// ─────────────────────────────────────────────────────────────────── KILLZONE CANDLES
+// Same OHLC as the chart's candles and fully opaque colours, so they cover them exactly (behind_chart = false).
+// Up candles: the session colour mixed 18 % into the background, with a full-colour outline; down candles: solid.
+color kzCandle  = inA ? cAsia : inL ? cLon : inN1 ? cAm : inN2 ? cPm : color.from_gradient(0.42, 0, 1, chart.bg_color, chart.fg_color)
+color kzCandleB = close >= open ? color.from_gradient(0.18, 0, 1, chart.bg_color, kzCandle) : kzCandle
+bool kzcOn = inCandles and not timeframe.isdwm
+plotcandle(kzcOn ? open : na, kzcOn ? high : na, kzcOn ? low : na, kzcOn ? close : na, "Killzone candles", color = kzCandleB, wickcolor = kzCandle, bordercolor = kzCandle, display = display.pane)
+
 // ─────────────────────────────────────────────────────────────────── DEALING RANGE (premium / discount between PDH and PDL)
 var box   drPrem = na
 var box   drDisc = na
@@ -633,11 +687,11 @@ if barstate.isconfirmed and inDrOn and pdNew and not na(pdh) and pdh > pdl
         label.delete(drL1)
         label.delete(drL2)
     drEqPx := (pdh + pdl) / 2
-    drPrem := box.new(bar_index, pdh, bar_index + 1, drEqPx, extend = extend.right, border_color = color.new(cPrem, 100), bgcolor = color.new(cPrem, 93))
-    drDisc := box.new(bar_index, drEqPx, bar_index + 1, pdl, extend = extend.right, border_color = color.new(cDisc, 100), bgcolor = color.new(cDisc, 93))
+    drPrem := box.new(bar_index, pdh, bar_index + 1, drEqPx, extend = extend.right, border_color = color.new(cPrem, 100), bgcolor = color.new(cPrem, 95))
+    drDisc := box.new(bar_index, drEqPx, bar_index + 1, pdl, extend = extend.right, border_color = color.new(cDisc, 100), bgcolor = color.new(cDisc, 95))
     drEq   := line.new(bar_index, drEqPx, bar_index + 1, drEqPx, extend = extend.right, color = color.new(th.flat, 45), width = 1, style = line.style_dotted)
-    drL1   := label.new(bar_index, pdh, inBoxTags ? "premium" : "", style = label.style_label_lower_right, color = color.new(th.bg, 100), textcolor = color.new(cPrem, 40), size = size.tiny)
-    drL2   := label.new(bar_index, pdl, inBoxTags ? "discount" : "", style = label.style_label_upper_right, color = color.new(th.bg, 100), textcolor = color.new(cDisc, 40), size = size.tiny)
+    drL1   := label.new(bar_index, pdh, inBoxTags ? "premium" : "", style = label.style_label_lower_right, color = color.new(th.bg, 100), textcolor = color.new(cPrem, 20), size = tagSz())
+    drL2   := label.new(bar_index, pdl, inBoxTags ? "discount" : "", style = label.style_label_upper_right, color = color.new(th.bg, 100), textcolor = color.new(cDisc, 20), size = tagSz())
 string drTxt = na(drEqPx) ? "—" : (close > drEqPx ? "premium" : close < drEqPx ? "discount" : "at equilibrium") + " · EQ " + fmt(drEqPx) + " · " + str.tostring(math.abs(close - drEqPx) / math.max(pdh - pdl, syminfo.mintick) * 200, "0") + " % of the half-range away"
 
 var array<int>    macS = array.from(153, 243, 530, 590, 650, 710, 790, 915)
@@ -668,7 +722,9 @@ var array<line>  macLines = array.new<line>()
 var array<int>   macLineDay = array.new<int>()
 var array<label> macTags  = array.new<label>()
 var array<int>   macTagDay = array.new<int>()
-bgcolor(inMacStyle == "Shade + markers" and macIdx >= 0 ? color.new(cMac, 92) : na, title = "Macro window")
+int  lastDayStart = timestamp(inTz, year(last_bar_time, inTz), month(last_bar_time, inTz), dayofmonth(last_bar_time, inTz), 0, 0)
+bool macRecent = time >= lastDayStart - (inMacBack - 1) * 86400000
+bgcolor(inMacStyle == "Shade + markers" and macIdx >= 0 and macRecent ? color.new(cMac, 92) : na, title = "Macro window")
 if barstate.isconfirmed and inMacStyle != "Off"
     if newDay and array.size(macLines) > 0
         for i = array.size(macLines) - 1 to 0
@@ -686,7 +742,7 @@ if barstate.isconfirmed and inMacStyle != "Off"
         array.push(macLines, line.new(bar_index, low, bar_index, high, extend = extend.both, color = color.new(cMac, 65), width = 1, style = line.style_dotted))
         array.push(macLineDay, dayNo)
         array.push(macTagDay, dayNo)
-        array.push(macTags, label.new(bar_index, high, "macro " + str.substring(array.get(macN, macIdx >= 0 ? macIdx : 0), str.length(array.get(macN, macIdx >= 0 ? macIdx : 0)) - 11, str.length(array.get(macN, macIdx >= 0 ? macIdx : 0))), style = label.style_label_down, color = color.new(th.bg, 100), textcolor = color.new(cMac, 20), size = size.tiny, yloc = yloc.abovebar))
+        array.push(macTags, label.new(bar_index, high, "macro " + str.substring(array.get(macN, macIdx >= 0 ? macIdx : 0), str.length(array.get(macN, macIdx >= 0 ? macIdx : 0)) - 11, str.length(array.get(macN, macIdx >= 0 ? macIdx : 0))), style = label.style_label_down, color = color.new(th.bg, 100), textcolor = color.new(chart.fg_color, 35), size = tagSz(), yloc = yloc.abovebar))
     if macEndNow
         array.push(macLines, line.new(bar_index, low, bar_index, high, extend = extend.both, color = color.new(cMac, 82), width = 1, style = line.style_dotted))
         array.push(macLineDay, dayNo)
@@ -701,6 +757,8 @@ var array<string> nearUpTxt = array.new<string>()
 var array<string> nearDnTxt = array.new<string>()
 var array<float>  nearUpD = array.new<float>()
 var array<float>  nearDnD = array.new<float>()
+var array<int>    nearUpI = array.new<int>()
+var array<int>    nearDnI = array.new<int>()
 stateWord(Lvl L) =>
     isGap(L.kind) ? (L.done ? "filled" : L.swept ? "CE touched" : L.touched ? "entered" : "open") : isFvg(L.kind) ? (L.done ? "inverted" : L.touched ? "touched" : "fresh") : (isHigh(L.kind) or isLow(L.kind)) ? (L.done ? "broken" : L.swept ? "swept" : L.touched ? "tested" : "resting") : (L.touched ? "crossed" : "untested")
 if barstate.islast
@@ -708,11 +766,10 @@ if barstate.islast
     array.clear(nearDnTxt)
     array.clear(nearUpD)
     array.clear(nearDnD)
+    array.clear(nearUpI)
+    array.clear(nearDnI)
     if array.size(lv) > 0
-        // sort indices by distance for label staggering
-        int stagger = 0
-        float lastLabelPx = na
-        for L in lv
+        for [iL, L] in lv
             activeN += 1
             float ref = lvlRef(L)
             float dist = isGap(L.kind) or isFvg(L.kind) ? (close > L.top ? close - L.top : close < L.bot ? L.bot - close : 0.0) : math.abs(close - L.px)
@@ -730,55 +787,61 @@ if barstate.islast
             float yLine = vis ? L.px : close
             float yTop  = vis ? L.top : close
             float yBot  = vis ? L.bot : close
-            int endX = L.done and not na(L.doneBar) ? L.doneBar : bar_index + 1
+            int endX = bar_index + 1          // live levels only: used ones were frozen on the bar that used them
             if not na(L.ln)
                 line.set_color(L.ln, color.new(c, a))
                 line.set_style(L.ln, L.done ? line.style_dashed : (L.kind == "O830" or L.kind == "O930") ? line.style_dashed : line.style_solid)
                 line.set_y1(L.ln, yLine)
                 line.set_y2(L.ln, yLine)
-                line.set_extend(L.ln, L.done ? extend.none : extend.right)
-                line.set_x2(L.ln, endX)
+                if not L.done
+                    line.set_x2(L.ln, endX)
             if not na(L.bx)
                 box.set_bgcolor(L.bx, color.new(c, aFill))
                 box.set_border_color(L.bx, color.new(c, vis ? (L.done ? inFadeAlpha : 55) : 100))
                 box.set_top(L.bx, yTop)
                 box.set_bottom(L.bx, yBot)
-                box.set_extend(L.bx, L.done ? extend.none : extend.right)
-                box.set_right(L.bx, endX)
+                if not L.done
+                    box.set_right(L.bx, endX)
             if not na(L.ce)
                 line.set_color(L.ce, color.new(c, vis ? (L.done ? math.min(97, inFadeAlpha + 8) : 45) : 100))
                 line.set_y1(L.ce, (yTop + yBot) / 2)
                 line.set_y2(L.ce, (yTop + yBot) / 2)
-                line.set_extend(L.ce, L.done ? extend.none : extend.right)
-                line.set_x2(L.ce, endX)
+                if not L.done
+                    line.set_x2(L.ce, endX)
             if not na(L.lb)
                 string nm = lvlName(L) + ageTag(L)
                 string sw = stateWord(L)
                 string txt = inLabels == "Off" or not vis ? "" : inLabels == "Full" ? nm + " · " + fmt(ref) + (sw == "resting" or sw == "open" or sw == "fresh" or sw == "untested" ? "" : " · " + sw) : nm + (L.done or L.swept ? " · " + sw : "")
                 label.set_text(L.lb, txt)
-                label.set_size(L.lb, L.done ? size.tiny : size.small)
-                label.set_textcolor(L.lb, color.new(c, vis ? (L.done ? math.min(90, inFadeAlpha) : 10) : 100))
+                label.set_size(L.lb, L.done ? lblSzDone() : lblSz())
+                label.set_textcolor(L.lb, color.new(c, vis ? (L.done ? math.min(90, inFadeAlpha) : 0) : 100))
                 label.set_y(L.lb, vis ? (isGap(L.kind) or isFvg(L.kind) ? L.top : L.px) : close)
-                label.set_x(L.lb, L.done and not na(L.doneBar) ? L.doneBar : bar_index + inLabelGap)
+                if not L.done
+                    // a live level's label is a dark chip just right of the last bar, the text running right
+                    label.set_color(L.lb, color.new(th.panel, txt != "" ? 8 : 100))
+                    label.set_x(L.lb, bar_index + inLabelGap)
             // nearest lists (active, not done)
             if not L.done
                 string row = lvlName(L) + ageTag(L) + " " + fmt(ref) + " · " + (dist == 0 ? "inside" : str.tostring(dist, format.mintick) + " (" + str.tostring(dist / dAtrU, "0.00") + " ATR)") + (L.touched ? " · " + stateWord(L) : "")
                 if ref > close
                     array.push(nearUpTxt, row)
                     array.push(nearUpD, dist)
+                    array.push(nearUpI, iL)
                 else if ref < close
                     array.push(nearDnTxt, row)
                     array.push(nearDnD, dist)
+                    array.push(nearDnI, iL)
                 else
                     array.push(nearUpTxt, row)
                     array.push(nearUpD, 0.0)
-    // stagger the labels of live levels that share (almost) the same price
+                    array.push(nearUpI, iL)
+    // live labels at (almost) the same price share one chip that carries all their names
     if array.size(lv) > 1
         array<float> ly = array.new<float>()
         array<int>   li = array.new<int>()
         for i = 0 to array.size(lv) - 1
             Lvl L = array.get(lv, i)
-            if L.visible and not L.done and not na(L.lb)
+            if L.visible and not L.done and not na(L.lb) and label.get_text(L.lb) != ""
                 array.push(ly, isGap(L.kind) or isFvg(L.kind) ? L.top : L.px)
                 array.push(li, i)
         if array.size(ly) > 1
@@ -791,12 +854,16 @@ if barstate.islast
                         int ti = array.get(li, i)
                         array.set(li, i, array.get(li, j))
                         array.set(li, j, ti)
-            int k = 0
+            int g = 0
             for i = 1 to array.size(ly) - 1
-                k := array.get(ly, i) - array.get(ly, i - 1) < 0.05 * dAtrU ? k + 1 : 0
-                if k > 0
+                if array.get(ly, i) - array.get(ly, g) < 0.03 * dAtrU
+                    Lvl G = array.get(lv, array.get(li, g))
                     Lvl L = array.get(lv, array.get(li, i))
-                    label.set_x(L.lb, bar_index + inLabelGap - k * 12)
+                    label.set_text(G.lb, label.get_text(G.lb) + "  |  " + label.get_text(L.lb))
+                    label.set_text(L.lb, "")
+                    label.set_color(L.lb, color.new(th.panel, 100))
+                else
+                    g := i
     // sort the nearest lists by distance (selection sort, tiny arrays)
     if array.size(nearUpD) > 1
         for i = 0 to array.size(nearUpD) - 2
@@ -808,6 +875,9 @@ if barstate.islast
                     string tt = array.get(nearUpTxt, i)
                     array.set(nearUpTxt, i, array.get(nearUpTxt, j))
                     array.set(nearUpTxt, j, tt)
+                    int ti = array.get(nearUpI, i)
+                    array.set(nearUpI, i, array.get(nearUpI, j))
+                    array.set(nearUpI, j, ti)
     if array.size(nearDnD) > 1
         for i = 0 to array.size(nearDnD) - 2
             for j = i + 1 to array.size(nearDnD) - 1
@@ -818,6 +888,9 @@ if barstate.islast
                     string tt = array.get(nearDnTxt, i)
                     array.set(nearDnTxt, i, array.get(nearDnTxt, j))
                     array.set(nearDnTxt, j, tt)
+                    int ti = array.get(nearDnI, i)
+                    array.set(nearDnI, i, array.get(nearDnI, j))
+                    array.set(nearDnI, j, ti)
 
 // today's objects for the panel
 Lvl todayNdog = na
@@ -837,85 +910,185 @@ if array.size(lv) > 0
 gapTxt(Lvl L) => na(L) ? "none" : fmt(L.bot) + " – " + fmt(L.top) + " · " + str.tostring((L.top - L.bot) / dAtrU, "0.00") + " ATR · " + (L.dir == 1 ? "gapped up" : "gapped down") + " · " + stateWord(L)
 string fpTxt = na(todayFp) ? (inFpOn ? (fpArmed930 or fpArmed830 or fpArmedMid ? "waiting for the first FVG" : "none yet today") : "off") : (todayFp.dir == 1 ? "bullish " : "bearish ") + fmt(todayFp.bot) + " – " + fmt(todayFp.top) + " · after " + todayFp.anchor + " · " + stateWord(todayFp)
 string midTxt = na(todayMid) ? "—" : fmt(todayMid.px) + (close > todayMid.px ? " · price above (premium side)" : close < todayMid.px ? " · price below (discount side)" : " · at the open")
-string sitTxt = "nearest above: " + (array.size(nearUpTxt) > 0 ? array.get(nearUpTxt, 0) : "nothing tracked") + " · nearest below: " + (array.size(nearDnTxt) > 0 ? array.get(nearDnTxt, 0) : "nothing tracked")
 
 // ─────────────────────────────────────────────────────────────────── DASHBOARD
 posOf(string p) =>
     p == "Top Left" ? position.top_left : p == "Bottom Right" ? position.bottom_right : p == "Bottom Left" ? position.bottom_left : p == "Middle Right" ? position.middle_right : p == "Middle Left" ? position.middle_left : position.top_right
-szLead() => inSize == "Small" ? size.small : inSize == "Large" ? size.large  : size.normal
-szBody() => inSize == "Small" ? size.tiny  : inSize == "Large" ? size.normal : size.small
-szSub()  => inSize == "Small" ? size.tiny  : inSize == "Large" ? size.small  : size.tiny
-row2(table tb, int r, string k, string v, color vc) =>
-    color stripe = r % 2 == 1 ? color.new(th.accent, 94) : th.bg
-    table.cell(tb, 0, r, k, text_color = th.flat, text_size = szBody(), text_halign = text.align_left, bgcolor = stripe)
-    table.cell(tb, 1, r, v, text_color = vc, text_size = szBody(), text_halign = text.align_left, text_font_family = font.family_monospace, bgcolor = stripe)
-section(table tb, int r, string title) =>
-    table.cell(tb, 0, r, title, text_color = th.accent, text_size = szSub(), text_halign = text.align_left, bgcolor = color.new(th.accent, 90))
-    table.cell(tb, 1, r, "", bgcolor = color.new(th.accent, 90))
-    table.merge_cells(tb, 0, r, 1, r)
+szLead() => inSize == "Small" ? size.normal : inSize == "Large" ? size.large  : size.normal
+szBody() => inSize == "Small" ? size.small  : inSize == "Large" ? size.large  : size.normal
+szSub()  => inSize == "Small" ? size.tiny   : inSize == "Large" ? size.normal : size.small
 pct(int a, int b) => b == 0 ? "—" : str.tostring(math.round(a / b * 100)) + " % (" + str.tostring(a) + " of " + str.tostring(b) + ")"
+// a 10-block bar in front of the rate: one block per 10 %, rounded
+gauge(int a, int b) =>
+    int f = b == 0 ? 0 : int(math.round(math.round(a / b * 100) / 10))
+    string s = ""
+    for i = 1 to 10
+        s += i <= f ? "█" : "░"
+    s + "  " + pct(a, b)
+stateCol(string sw) => sw == "resting" or sw == "open" or sw == "fresh" or sw == "untested" ? th.dim : th.accentHi
+rowBg(int r) => r % 2 == 1 ? th.panel2 : th.panel
+// a text cell; bold is a separate helper because the formatting argument must be a constant
+cellN(table tb, int c, int r, string s, color tc, string sz, string ha, string font) =>
+    table.cell(tb, c, r, s, text_color = tc, text_size = sz, text_halign = ha, text_font_family = font, bgcolor = rowBg(r))
+cellB(table tb, int c, int r, string s, color tc, string sz, string ha, string font) =>
+    table.cell(tb, c, r, s, text_color = tc, text_size = sz, text_halign = ha, text_font_family = font, bgcolor = rowBg(r), text_formatting = text.format_bold)
+// empty cells from column c0 to the last, so a merge always spans existing cells
+blanks(table tb, int r, int c0, color bg) =>
+    for c = c0 to 3
+        table.cell(tb, c, r, "", bgcolor = bg)
+section(table tb, int r, string title) =>
+    table.cell(tb, 0, r, title, text_color = th.accentHi, text_size = szSub(), text_halign = text.align_left, bgcolor = th.head, text_formatting = text.format_bold)
+    blanks(tb, r, 1, th.head)
+    table.merge_cells(tb, 0, r, 3, r)
+// key in the first column, value across the other three
+kv(table tb, int r, string k, string v, color vc) =>
+    cellN(tb, 0, r, k, th.dim, szBody(), text.align_left, font.family_default)
+    cellN(tb, 1, r, v, vc, szBody(), text.align_left, font.family_monospace)
+    blanks(tb, r, 2, rowBg(r))
+    table.merge_cells(tb, 1, r, 3, r)
+// one rung of the level ladder: name · price · distance · state
+rung(table tb, int r, string arrow, int idx, float d) =>
+    Lvl L = array.get(lv, idx)
+    string sw = stateWord(L)
+    cellB(tb, 0, r, arrow + " " + lvlName(L) + ageTag(L), lvlColor(L), szBody(), text.align_left, font.family_default)
+    cellN(tb, 1, r, fmt(lvlRef(L)), th.txtHi, szBody(), text.align_right, font.family_monospace)
+    cellN(tb, 2, r, d == 0 ? "inside" : (arrow == "▲" ? "+" : "−") + str.tostring(d, format.mintick) + " · " + str.tostring(d / dAtrU, "0.00") + " ATR", th.dim, szBody(), text.align_right, font.family_monospace)
+    cellN(tb, 3, r, sw, stateCol(sw), szBody(), text.align_left, font.family_default)
 
-var table dash = table.new(posOf(inDashPos), 2, 24, bgcolor = th.bg, frame_color = th.frame, frame_width = 1, border_width = 0)
-if barstate.islast and inDash
-    table.clear(dash, 0, 0, 1, 23)
-    int r = 0
-    table.cell(dash, 0, r, "ICT LEVELS DESK", text_color = th.accentHi, text_size = szLead(), text_halign = text.align_left, bgcolor = th.bg, tooltip = "Opening gaps, opens, previous highs / lows, the first-presented FVG and the macro windows — every level with its state, only the near ones drawn. Context, not signals.")
-    table.cell(dash, 1, r, syminfo.ticker + " · " + timeframe.period + " · " + hhmm + " " + (inTz == "America/New_York" ? "NY" : inTz), text_color = th.accent, text_size = szSub(), text_halign = text.align_right, bgcolor = th.bg)
-    r += 1
-    table.cell(dash, 0, r, "● " + fmt(close), text_color = th.txtHi, text_size = szLead(), text_halign = text.align_left, bgcolor = th.bg)
-    table.cell(dash, 1, r, str.tostring(activeN) + " levels tracked · " + str.tostring(hiddenN) + " hidden beyond " + str.tostring(inProxAtr, "0.0") + " × daily ATR", text_color = th.flat, text_size = szSub(), text_halign = text.align_right, bgcolor = th.bg)
-    r += 1
-    section(dash, r, "NEAREST ABOVE")
-    r += 1
-    if array.size(nearUpTxt) == 0
-        row2(dash, r, "—", "nothing tracked above price", th.flat)
+var table dash = na
+if barstate.islast
+    if not na(dash)
+        table.delete(dash)
+        dash := na
+    if inDash
+        dash := table.new(posOf(inDashPos), 4, 28, bgcolor = th.panel, frame_color = th.frame, frame_width = 1, border_color = th.panel, border_width = 0)
+        int r = 0
+        table.cell(dash, 0, r, "ICT LEVELS DESK", text_color = th.accentHi, text_size = szLead(), text_halign = text.align_left, bgcolor = th.head, text_formatting = text.format_bold, tooltip = "Opening gaps, opens, previous highs / lows, the first-presented FVG and the macro windows — every level with its state, only the near ones drawn. Context, not signals.")
+        table.cell(dash, 1, r, syminfo.ticker + " · " + timeframe.period + " · " + hhmm + " " + (inTz == "America/New_York" ? "NY" : inTz), text_color = th.txt, text_size = szSub(), text_halign = text.align_right, bgcolor = th.head)
+        blanks(dash, r, 2, th.head)
+        table.merge_cells(dash, 1, r, 3, r)
         r += 1
-    else
-        for i = 0 to math.min(2, array.size(nearUpTxt) - 1)
-            row2(dash, r, "▲ " + str.tostring(i + 1), array.get(nearUpTxt, i), th.txt)
+        // the ladder: the three nearest levels above (farthest first), price, the three nearest below
+        int nUp = math.min(3, array.size(nearUpI))
+        int nDn = math.min(3, array.size(nearDnI))
+        if nUp == 0
+            cellN(dash, 0, r, "▲ nothing tracked above price", th.dim, szBody(), text.align_left, font.family_default)
+            blanks(dash, r, 1, rowBg(r))
+            table.merge_cells(dash, 0, r, 3, r)
             r += 1
-    section(dash, r, "NEAREST BELOW")
-    r += 1
-    if array.size(nearDnTxt) == 0
-        row2(dash, r, "—", "nothing tracked below price", th.flat)
+        else
+            for i = nUp - 1 to 0
+                rung(dash, r, "▲", array.get(nearUpI, i), array.get(nearUpD, i))
+                r += 1
+        cellB(dash, 0, r, "● price", th.txtHi, szLead(), text.align_left, font.family_default)
+        cellB(dash, 1, r, fmt(close), th.txtHi, szLead(), text.align_right, font.family_monospace)
+        cellN(dash, 2, r, str.tostring(activeN) + " tracked · " + str.tostring(hiddenN) + " hidden", th.dim, szSub(), text.align_right, font.family_default)
+        blanks(dash, r, 3, rowBg(r))
+        table.merge_cells(dash, 2, r, 3, r)
         r += 1
-    else
-        for i = 0 to math.min(2, array.size(nearDnTxt) - 1)
-            row2(dash, r, "▼ " + str.tostring(i + 1), array.get(nearDnTxt, i), th.txt)
+        if nDn == 0
+            cellN(dash, 0, r, "▼ nothing tracked below price", th.dim, szBody(), text.align_left, font.family_default)
+            blanks(dash, r, 1, rowBg(r))
+            table.merge_cells(dash, 0, r, 3, r)
             r += 1
-    section(dash, r, "TODAY")
-    r += 1
-    if inMidOn
-        row2(dash, r, "00:00 open", midTxt, th.txt)
+        else
+            for i = 0 to nDn - 1
+                rung(dash, r, "▼", array.get(nearDnI, i), array.get(nearDnD, i))
+                r += 1
+        section(dash, r, "TODAY")
         r += 1
-    if inDrOn
-        row2(dash, r, "Dealing range", drTxt, na(drEqPx) ? th.flat : close > drEqPx ? cPrem : cDisc)
+        if inMidOn
+            kv(dash, r, "00:00 open", midTxt, th.txt)
+            r += 1
+        if inDrOn
+            kv(dash, r, "Dealing range", drTxt, na(drEqPx) ? th.dim : close > drEqPx ? cPrem : cDisc)
+            r += 1
+        if inNdogOn
+            kv(dash, r, "NDOG", gapTxt(todayNdog), na(todayNdog) ? th.dim : todayNdog.done ? th.dim : th.txt)
+            r += 1
+        if inNwogOn
+            kv(dash, r, "NWOG", gapTxt(todayNwog), na(todayNwog) ? th.dim : todayNwog.done ? th.dim : th.txt)
+            r += 1
+        if inFpOn
+            kv(dash, r, "FPFVG", fpTxt, na(todayFp) ? th.dim : todayFp.done ? th.dim : (todayFp.dir == 1 ? th.up : th.down))
+            r += 1
+        kv(dash, r, "Macro", macTxt, macIdx >= 0 ? th.accentHi : th.txt)
         r += 1
-    if inNdogOn
-        row2(dash, r, "NDOG", gapTxt(todayNdog), na(todayNdog) ? th.flat : todayNdog.done ? th.flat : th.txt)
-        r += 1
-    if inNwogOn
-        row2(dash, r, "NWOG", gapTxt(todayNwog), na(todayNwog) ? th.flat : todayNwog.done ? th.flat : th.txt)
-        r += 1
-    if inFpOn
-        row2(dash, r, "FPFVG", fpTxt, na(todayFp) ? th.flat : todayFp.done ? th.flat : (todayFp.dir == 1 ? th.up : th.down))
-        r += 1
-    row2(dash, r, "Macro", macTxt, macIdx >= 0 ? th.accentHi : th.txt)
-    r += 1
-    if inShowRec
-        section(dash, r, "BASE RATES ON THIS CHART · DESCRIPTIVE, NOT PREDICTIVE")
-        r += 1
-        row2(dash, r, "NDOG filled same day", pct(st.nNdogFilled, st.nNdog), th.txt)
-        r += 1
-        row2(dash, r, "NWOG filled same week", pct(st.nNwogFilled, st.nNwog), th.txt)
-        r += 1
-        row2(dash, r, "PDH · PDL taken", pct(st.nPdhTaken, st.nPdh) + " · " + pct(st.nPdlTaken, st.nPdl), th.txt)
-        r += 1
-        row2(dash, r, "FPFVG revisited · inverted", pct(st.nFpTouched, st.nFp) + " · " + str.tostring(st.nFpInverted), th.txt)
-        r += 1
-    string mods = (inNdogOn ? "NDOG " + str.tostring(inNdogBack) + "d · " : "") + (inNwogOn ? "NWOG ×" + str.tostring(inNwogKeep) + " · " : "") + (inMidOn or in830On or in930On ? "opens " + str.tostring(inOpenBack) + "d · " : "") + (inPdOn ? "PD " : "") + (inPwOn ? "PW " : "") + (inPmOn ? "PM " : "") + (inPdOn or inPwOn or inPmOn ? str.tostring(inLvlBack) + "d · " : "") + (inFpOn ? "FPFVG " + str.tostring(inFpBack) + "d" : "")
-    table.cell(dash, 0, r, mods, text_color = th.flat, text_size = szSub(), text_halign = text.align_left, bgcolor = th.bg)
-    table.cell(dash, 1, r, "gaps " + inCloseTime + " → " + inOpenTime + " · " + (inProxOn ? "proximity on" : "proximity off"), text_color = th.flat, text_size = szSub(), text_halign = text.align_right, bgcolor = th.bg)
+        if inShowRec
+            section(dash, r, "BASE RATES ON THIS CHART · DESCRIPTIVE, NOT PREDICTIVE")
+            r += 1
+            kv(dash, r, "NDOG filled same day", gauge(st.nNdogFilled, st.nNdog), th.accentHi)
+            r += 1
+            kv(dash, r, "NWOG filled same week", gauge(st.nNwogFilled, st.nNwog), th.accentHi)
+            r += 1
+            kv(dash, r, "PDH taken", gauge(st.nPdhTaken, st.nPdh), cHigh)
+            r += 1
+            kv(dash, r, "PDL taken", gauge(st.nPdlTaken, st.nPdl), cLow)
+            r += 1
+            kv(dash, r, "FPFVG revisited · inverted", gauge(st.nFpTouched, st.nFp) + " · " + str.tostring(st.nFpInverted), th.accentHi)
+            r += 1
+        string mods = (inNdogOn ? "NDOG " + str.tostring(inNdogBack) + "d · " : "") + (inNwogOn ? "NWOG ×" + str.tostring(inNwogKeep) + " · " : "") + (inMidOn or in830On or in930On ? "opens " + str.tostring(inOpenBack) + "d · " : "") + (inPdOn ? "PD " : "") + (inPwOn ? "PW " : "") + (inPmOn ? "PM " : "") + (inPdOn or inPwOn or inPmOn ? str.tostring(inLvlBack) + "d · " : "") + (inFpOn ? "FPFVG " + str.tostring(inFpBack) + "d" : "")
+        table.cell(dash, 0, r, mods + " · gaps " + inCloseTime + " → " + inOpenTime + " · " + (inProxOn ? "proximity on" : "proximity off"), text_color = th.dim, text_size = szSub(), text_halign = text.align_left, bgcolor = th.panel)
+        blanks(dash, r, 1, th.panel)
+        table.merge_cells(dash, 0, r, 3, r)
+
+// ─────────────────────────────────────────────────────────────────── SESSION CLOCK
+// minutes of the day at which a session string "HHMM-HHMM" starts and ends; -1 when it cannot be read
+sessStart(string s) => str.length(s) >= 9 ? int(nz(str.tonumber(str.substring(s, 0, 2)), -1)) * 60 + int(nz(str.tonumber(str.substring(s, 2, 4)), 0)) : -1
+sessEnd(string s)   => str.length(s) >= 9 ? int(nz(str.tonumber(str.substring(s, 5, 7)), -1)) * 60 + int(nz(str.tonumber(str.substring(s, 7, 9)), 0)) : -1
+// minutes of [x0, x1) inside [a, b)
+overlapMin(int a, int b, int x0, int x1) => math.max(0, math.min(b, x1) - math.max(a, x0))
+// minutes of hour h covered by a session; an end at or before the start wraps past midnight
+hourCover(int a, int b, int h) =>
+    int x0 = h * 60
+    b > a ? overlapMin(a, b, x0, x0 + 60) : overlapMin(a, 1440, x0, x0 + 60) + overlapMin(0, b, x0, x0 + 60)
+durTxt(int m) => m >= 60 ? str.tostring(int(m / 60)) + " h " + str.tostring(m % 60, "00") + " m" : str.tostring(m) + " m"
+
+var table clk = na
+if barstate.islast
+    if not na(clk)
+        table.delete(clk)
+        clk := na
+    if inClock and not timeframe.isdwm
+        array<string> cs = array.from(inKzAsia, inKzLon, inKzAm, inKzPm)
+        array<string> cn = array.from("Asia", "London", "NY AM", "NY PM")
+        clk := table.new(posOf(inClockPos), 24, 3, bgcolor = th.panel, frame_color = th.frame, frame_width = 1, border_color = th.panel, border_width = 1)
+        // the top line: the session the last bar is in and its end, otherwise the next session and its start
+        string nowS = ""
+        int    nextK = -1
+        int    nextIn = 1441
+        for k = 0 to 3
+            int a = sessStart(array.get(cs, k))
+            int b = sessEnd(array.get(cs, k))
+            if a >= 0 and b >= 0
+                if array.get(kzIn, k) and nowS == ""
+                    int left = (b - nowMin + 1440) % 1440
+                    nowS := array.get(cn, k) + " · ends in " + durTxt(left == 0 ? 1440 : left)
+                int st0 = (a - nowMin + 1440) % 1440
+                if st0 > 0 and st0 < nextIn
+                    nextIn := st0
+                    nextK := k
+        string head = hhmm + " " + (inTz == "America/New_York" ? "NY" : inTz) + " · " + (nowS != "" ? nowS : nextK >= 0 ? "next " + array.get(cn, nextK) + " in " + durTxt(nextIn) : "no session set")
+        table.cell(clk, 0, 0, head, text_color = th.txtHi, text_size = size.small, text_halign = text.align_left, bgcolor = th.head, text_formatting = text.format_bold)
+        for c = 1 to 23
+            table.cell(clk, c, 0, "", bgcolor = th.head)
+        table.merge_cells(clk, 0, 0, 23, 0)
+        for h = 0 to 23
+            int best = -1
+            int bestCov = 0
+            for k = 0 to 3
+                int a = sessStart(array.get(cs, k))
+                int b = sessEnd(array.get(cs, k))
+                if a >= 0 and b >= 0
+                    int cv = hourCover(a, b, h)
+                    if cv > bestCov
+                        bestCov := cv
+                        best := k
+            bool isNow = h == hh
+            color kc = best >= 0 and bestCov >= 30 ? sessColor(array.get(cn, best)) : na
+            color cellC = na(kc) ? (isNow ? th.dim : th.panel2) : color.new(kc, isNow ? 0 : 55)
+            table.cell(clk, h, 1, isNow ? "●" : "", text_color = th.panel, text_size = size.tiny, bgcolor = cellC, width = 1.1, height = 2.2, tooltip = str.tostring(h, "00") + ":00" + (best >= 0 and bestCov >= 30 ? " · " + array.get(cn, best) : ""))
+            table.cell(clk, h, 2, h % 3 == 0 ? str.tostring(h, "00") : "", text_color = isNow ? th.txtHi : th.dim, text_size = size.tiny, text_halign = text.align_left, bgcolor = th.panel)
 
 // ─────────────────────────────────────────────────────────────────── CO-PILOT
 wrap(string s, int width) =>
@@ -929,12 +1102,26 @@ wrap(string s, int width) =>
         else
             line := line == "" ? w : line + " " + w
     out + line
+wrapLines(array<string> ls, int width) =>
+    string out = ""
+    for s in ls
+        out := out + (out == "" ? "" : "\n") + wrap(s, width)
+    out
 narrNow() =>
-    "price " + fmt(close) + " · " + sitTxt + (na(todayNdog) ? "" : "; today's NDOG " + fmt(todayNdog.bot) + "–" + fmt(todayNdog.top) + " is " + stateWord(todayNdog)) + (na(todayFp) ? "" : "; the " + todayFp.anchor + " first-presented FVG is " + (todayFp.dir == 1 ? "bullish" : "bearish") + " and " + stateWord(todayFp)) + "; " + macTxt
+    array<string> ls = array.new<string>()
+    array.push(ls, "Price " + fmt(close) + (na(todayMid) ? "" : close > todayMid.px ? ", above the 00:00 open" : close < todayMid.px ? ", below the 00:00 open" : ", at the 00:00 open"))
+    array.push(ls, "Above: " + (array.size(nearUpTxt) > 0 ? array.get(nearUpTxt, 0) : "nothing tracked"))
+    array.push(ls, "Below: " + (array.size(nearDnTxt) > 0 ? array.get(nearDnTxt, 0) : "nothing tracked"))
+    if not na(todayNdog)
+        array.push(ls, "NDOG" + ageTag(todayNdog) + " " + fmt(todayNdog.bot) + "–" + fmt(todayNdog.top) + ": " + stateWord(todayNdog))
+    if not na(todayFp)
+        array.push(ls, "FPFVG after " + todayFp.anchor + " (" + (todayFp.dir == 1 ? "bullish" : "bearish") + "): " + stateWord(todayFp))
+    array.push(ls, "Macro: " + macTxt)
+    wrapLines(ls, inNarrWrap)
 narrWhy() =>
-    "The ICT reading of these levels: opening gaps (NDOG / NWOG) are inefficiencies the market tends to revisit — their midline is the consequent encroachment; the midnight open frames the day (above it is premium, below it discount), the 08:30 and 09:30 opens do the same for the sessions; previous highs and lows are resting liquidity that gets swept before reversals; the first FVG after the open is the day's first imbalance; macro windows are the minutes the algorithm is said to seek liquidity. This desk shows where they are and what state each one is in — it does not say what price will do."
+    "The ICT reading of these levels: opening gaps (NDOG / NWOG) are inefficiencies ICT expects the market to revisit — their midline is the consequent encroachment; the midnight open frames the day (above it is premium, below it discount), the 08:30 and 09:30 opens do the same for the sessions; previous highs and lows are resting liquidity that ICT expects to be swept before reversals; the first FVG after the open is the day's first imbalance; macro windows are the minutes the algorithm is said to seek liquidity. This desk shows where they are and what state each one is in — it does not say what price will do."
 narrWatch() =>
-    (array.size(nearUpTxt) > 0 ? "Above: " + array.get(nearUpTxt, 0) + ". " : "") + (array.size(nearDnTxt) > 0 ? "Below: " + array.get(nearDnTxt, 0) + ". " : "") + (macIdx >= 0 ? "A macro is in progress — sweeps of the nearest level here are the classic read. " : macNext >= 0 ? "The next macro is " + array.get(macN, macNext) + ". " : "") + "Levels hidden by the proximity filter come back when price gets within " + str.tostring(inProxAtr, "0.0") + " × the daily ATR."
+    (array.size(nearUpTxt) > 0 ? "Above: " + array.get(nearUpTxt, 0) + ". " : "") + (array.size(nearDnTxt) > 0 ? "Below: " + array.get(nearDnTxt, 0) + ". " : "") + (macIdx >= 0 ? "A macro is in progress — ICT watches the nearest levels for sweeps in these windows. " : macNext >= 0 ? "The next macro is " + array.get(macN, macNext) + ". " : "") + "Levels hidden by the proximity filter come back when price gets within " + str.tostring(inProxAtr, "0.0") + " × the daily ATR."
 narrRates() =>
     st.nNdog + st.nPdh < 10 ? "Too few days on this chart to say anything yet." : "On this chart the NDOG filled the same day " + pct(st.nNdogFilled, st.nNdog) + ", the NWOG the same week " + pct(st.nNwogFilled, st.nNwog) + ", PDH was taken " + pct(st.nPdhTaken, st.nPdh) + " of days and PDL " + pct(st.nPdlTaken, st.nPdl) + ", the first-presented FVG was revisited " + pct(st.nFpTouched, st.nFp) + ". Descriptive base rates of the past on THIS chart — not a forecast."
 narrPosOf(string p) =>
@@ -951,7 +1138,7 @@ if barstate.islast
         array<string> labs = array.new<string>()
         array<string> vals = array.new<string>()
         array.push(labs, "NOW")
-        array.push(vals, wrap(narrNow() + " (context, not a trade instruction)", inNarrWrap))
+        array.push(vals, narrNow())
         bool deep = inNarr == "Standard" or inNarr == "Detailed"
         if deep
             array.push(labs, "WHY")
@@ -966,17 +1153,17 @@ if barstate.islast
         int nr = array.size(labs)
         bool atBottom = inNarrPos == "Bottom Left" or inNarrPos == "Bottom Right"
         int rows = nr + 2 + (atBottom ? 1 : 0)
-        narrT := table.new(narrPosOf(inNarrPos), 2, rows, bgcolor = th.bg, frame_color = th.frame, frame_width = 1, border_color = color.new(th.frame, 70), border_width = 1)
-        table.cell(narrT, 0, 0, "◆ CO-PILOT", text_color = th.accentHi, bgcolor = color.new(th.accent, 88), text_size = narrHeadSz(), text_halign = text.align_left)
-        table.cell(narrT, 1, 0, (macIdx >= 0 ? "MACRO IN PROGRESS" : "LEVELS") + " · " + str.upper(inNarr), text_color = th.accent, bgcolor = color.new(th.accent, 88), text_size = narrBodySz(), text_halign = text.align_right)
+        narrT := table.new(narrPosOf(inNarrPos), 2, rows, bgcolor = th.panel, frame_color = th.frame, frame_width = 1, border_color = th.panel2, border_width = 1)
+        table.cell(narrT, 0, 0, "◆ CO-PILOT", text_color = th.accentHi, bgcolor = th.head, text_size = narrHeadSz(), text_halign = text.align_left, text_formatting = text.format_bold)
+        table.cell(narrT, 1, 0, (macIdx >= 0 ? "MACRO IN PROGRESS" : "LEVELS") + " · " + str.upper(inNarr), text_color = th.txt, bgcolor = th.head, text_size = narrBodySz(), text_halign = text.align_right)
         for i = 0 to nr - 1
-            table.cell(narrT, 0, i + 1, array.get(labs, i), text_color = th.accent, bgcolor = th.bg, text_size = narrBodySz(), text_halign = text.align_left, text_valign = text.align_top)
-            table.cell(narrT, 1, i + 1, array.get(vals, i), text_color = th.txt, bgcolor = th.bg, text_size = narrBodySz(), text_halign = text.align_left, text_valign = text.align_top)
-        table.cell(narrT, 0, nr + 1, "", bgcolor = th.bg)
-        table.cell(narrT, 1, nr + 1, "Honest: levels are where price has been, not where it must go. The base rates describe this chart's past.", text_color = th.flat, bgcolor = th.bg, text_size = narrBodySz(), text_halign = text.align_left)
+            table.cell(narrT, 0, i + 1, array.get(labs, i), text_color = th.accentHi, bgcolor = th.panel, text_size = narrBodySz(), text_halign = text.align_left, text_valign = text.align_top, text_formatting = text.format_bold)
+            table.cell(narrT, 1, i + 1, array.get(vals, i), text_color = th.txt, bgcolor = th.panel, text_size = narrBodySz(), text_halign = text.align_left, text_valign = text.align_top)
+        table.cell(narrT, 0, nr + 1, "", bgcolor = th.panel)
+        table.cell(narrT, 1, nr + 1, wrap("Context, not a trade instruction. Levels are where price has been, not where it must go; the base rates describe this chart's past.", inNarrWrap), text_color = th.dim, bgcolor = th.panel, text_size = narrBodySz(), text_halign = text.align_left)
         if atBottom
-            table.cell(narrT, 0, nr + 2, " ", bgcolor = th.bg)
-            table.cell(narrT, 1, nr + 2, " ", bgcolor = th.bg)
+            table.cell(narrT, 0, nr + 2, " ", bgcolor = th.panel)
+            table.cell(narrT, 1, nr + 2, " ", bgcolor = th.panel)
 
 // ─────────────────────────────────────────────────────────────────── ALERTS (closed bars by construction)
 payload(string evName, string what) =>
