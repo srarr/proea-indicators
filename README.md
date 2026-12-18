@@ -92,8 +92,9 @@ one tap.
 - **Structure on closed candles.** Fractal Model, IFVG, Order Blocks & FVG and Gold Session Pools decide every label,
   zone and alert when a candle closes. Nothing is printed mid-candle and then taken back.
 - **Levels commit when they are born.** ICT Killzones & Levels draws each level on a closed bar or a closed period and
-  changes its state (swept, broken, filled, inverted) on closed bars only. On the live bar it redraws only the display:
-  the proximity filter, labels, nearest lists, panels, macro shading and countdown.
+  changes its state (swept, broken, filled, inverted) on closed bars only. On the live bar it redraws the display
+  (filter, labels, nearest lists, panels, macro shading, countdown, killzone candles) and sets one alert condition,
+  Macro window opening, which reads only the bar's time.
 - **Live where live is the point.** Prop Drawdown Lines warns on the live candle, because a floor touched intrabar
   ends an account. ETF Levels converts at the live ratio on the last bar. Each README says which kind it is.
 - **No lookahead.** The scripts that read a higher timeframe (Fractal Model, Expected Move Lines) request the last

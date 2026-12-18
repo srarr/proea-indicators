@@ -53,8 +53,9 @@ They are not a forecast.
 
 - Every level commits when it is born, on a closed bar or a closed period. States change on closed bars only, so a
   level never turns swept mid-candle and back.
-- On the live bar the proximity filter, labels, nearest lists, panels, macro shading and countdown are recalculated.
-  That is display, not a decision.
+- On the live bar the proximity filter, labels, nearest lists, panels, macro shading, countdown and killzone candles
+  are recalculated. That is display, not a decision. One alert condition is set on the live bar: **Macro window
+  opening**, which reads only the bar's time.
 - The `alert()` messages fire once per bar close. For the `alertcondition` alerts, choose **Once per bar close** in
   TradingView's alert dialog.
 
