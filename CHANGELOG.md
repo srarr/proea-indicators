@@ -8,7 +8,12 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 - **ICT Killzones & PDH/PDL Sweeps, NDOG/NWOG, FPFVG** (`indicators/ict-killzones-levels`). The Asia, London, New York AM and PM killzones as session boxes and coloured candles, NDOG (17:00 → 18:00 New York) and NWOG with their CE, the midnight, 08:30 and 09:30 opens, PDH/PDL and PWH/PWL, the first-presented FVG and the macro windows, each level with its state. Fifteen alerts plus one JSON `alert()`. The source of the script published on TradingView on 18 Dec 2026.
 
 ### Changed
-- `indicators/ict-levels-desk-mit.pine` to ICT Levels Desk v1.3.0, the same code under MIT: the NDOG's day close moves from 16:00 to 17:00 (the CME daily break); session high and low lines stay through a sweep and fade once a close beyond breaks them; the first-presented FVG is the first imbalance whose third bar is at or after the anchor; killzone candles and the session clock are on by default.
+- `indicators/ict-levels-desk-mit.pine` to ICT Levels Desk v1.3.0, the same code under MIT. What it does differently:
+  - The day-close time the NDOG starts from moves from 16:00 to 17:00 New York (the CME daily break), so the gap runs 17:00 → 18:00. This is the one change that moves past marks.
+  - New killzone candles (each session's candles in its colour, the rest grey) and a 24-hour session clock, both on by default and each with its own switch.
+  - Macro-window shading follows the days-back setting that the markers already used (1 day by default) instead of covering the whole chart.
+  - Labels sit to the right of their lines, 3 bars past the last bar by default, with a new size setting; the dashboard is restyled; the premium and discount boxes are lighter.
+- Setting texts that now say what the code already did: session high and low lines stay through a sweep and fade once a close beyond breaks them (the setting used to read "until swept"); the first-presented FVG is the first imbalance whose third bar is at or after the anchor. The rules behind both are unchanged.
 
 ## [1.0.0] - 2026-10-27
 
