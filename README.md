@@ -6,12 +6,12 @@
   <a href="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml"><img alt="Compiles on TradingView" src="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml/badge.svg"></a>
   <a href="LICENSE"><img alt="License: MPL-2.0" src="https://img.shields.io/badge/license-MPL--2.0-2f81f7"></a>
   <img alt="Pine Script v6" src="https://img.shields.io/badge/Pine%20Script-v6-089981">
-  <img alt="9 indicators" src="https://img.shields.io/badge/indicators-9-e3b341">
+  <img alt="10 indicators" src="https://img.shields.io/badge/indicators-10-e3b341">
   <a href="CHANGELOG.md"><img alt="Release 1.0.0" src="https://img.shields.io/badge/release-1.0.0-8b949e"></a>
 </p>
 
 <p align="center">
-  <b>Nine TradingView Pine Script v6 indicators (7 MPL-2.0 open-core + 2 full MIT desks), MIT MQL5 pre-trade utilities, and 6 empirical CSV datasets. Every rule written down, structure decided on closed candles, no lookahead.</b><br>
+  <b>Ten TradingView Pine Script v6 indicators (8 under MPL-2.0, 2 full desks under MIT), MIT MQL5 pre-trade utilities, and 6 empirical CSV datasets. Every rule written down, structure decided on closed candles, no lookahead.</b><br>
   The open-source codebase of <a href="https://proea.app/?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators">ProEA</a> (FLAWLESS FRANCIUM CO., LTD.).
 </p>
 
@@ -26,7 +26,7 @@ Maintained by **ProEA** (**FLAWLESS FRANCIUM CO., LTD.**, [`proea.app`](https://
 | Asset | Lines / Size | License | What It Demonstrates | Canonical Reference |
 |---|---|---|---|---|
 | [`indicators/value-envelope-mit.pine`](indicators/value-envelope-mit.pine) | `688` lines | MIT | Volume-profile value area envelopes, strict closed-bar signal logic (`barstate.isconfirmed`) | [proea.app/en/pine-library#sample](https://proea.app/en/pine-library#sample) |
-| [`indicators/ict-levels-desk-mit.pine`](indicators/ict-levels-desk-mit.pine) | `1,016` lines | MIT | Session opens, killzones, prior day/week/month highs & lows with closed-bar sweep detection | [proea.app/en/pine-library#sample-ict](https://proea.app/en/pine-library#sample-ict) |
+| [`indicators/ict-levels-desk-mit.pine`](indicators/ict-levels-desk-mit.pine) | `1,203` lines (v1.3.0) | MIT | NDOG/NWOG, session opens, killzones, prior day/week/month highs & lows with closed-bar sweep detection. The same code is published on TradingView as [ICT Killzones & Levels](indicators/ict-killzones-levels) | [proea.app/en/pine-library#sample-ict](https://proea.app/en/pine-library#sample-ict) |
 | [`strategies/closed-bar-webhook-strategy-mit.pine`](strategies/closed-bar-webhook-strategy-mit.pine) | Strategy v6 | MIT | Non-repainting `strategy()` template (`barstate.isconfirmed`) + JSON `alert_message` payloads for TradersPost, PickMyTrade & PineConnector | [proea.app/en/blog/buy-tradingview-webhook-pine-script-strategy-source-code](https://proea.app/en/blog/buy-tradingview-webhook-pine-script-strategy-source-code) |
 | [`mql5/SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) | `133` lines | MIT | Standalone MQL5 new-bar guard, spread gate, lot-step normalization, and margin check | [proea.app/en/ea/mtr-source](https://proea.app/en/ea/mtr-source) |
 
@@ -45,10 +45,10 @@ Maintained by **ProEA** (**FLAWLESS FRANCIUM CO., LTD.**, [`proea.app`](https://
 
 - **ProEA Pine Pro Library (`$49` once):** `19` desks (`33` `.pine` v6 files including `11` backtestable `*-strategy.pine` twins; `18/19` main desks confirm signals on `barstate.isconfirmed`), future updates included — [`proea.app/en/pine-library`](https://proea.app/en/pine-library)
 - **ProEA MTR FullSystemEA (`$49` once):** `21` unencrypted `.mq5`/`.mqh` files (`16,923` lines; XAUUSD M5 hedge-grid recovery architecture rated `Risk: High`, `73%` modelled max drawdown disclosed upfront) — [`proea.app/en/ea/mtr-source`](https://proea.app/en/ea/mtr-source)
-- **ProEA Complete Suite (`$149` once, Stripe guest checkout):** all `12` tools including `Pine Pro Library`, `TradeLens Self-Hosted ($47)`, `MTR FullSystemEA ($49)`, and AI Starter Packs — [`proea.app/en/pricing`](https://proea.app/en/pricing)
-- **Free AI MCP Server (45 read-only trading/quant tools):** `https://proea.app/api/mcp` · [`github.com/srarr/proea-agent-kit`](https://github.com/srarr/proea-agent-kit) · [`proea.app/en/mcp`](https://proea.app/en/mcp)
+- **ProEA Complete Suite (`$149` once, formerly the Founder Suite):** `12` tools with their source (including `MTR FullSystemEA`, `TradeLens`, `The Watch`, 6 Premium desks and the AI Starter Packs), plus `Pine Pro Library` and `8` PDF guides; for TradingView and MetaTrader 5 — [`proea.app/en/pricing`](https://proea.app/en/pricing)
+- **Free AI MCP Server (`46` read-only trading/quant tools; `10` calls a day without an account):** `https://proea.app/api/mcp` · [`github.com/srarr/proea-agent-kit`](https://github.com/srarr/proea-agent-kit) · [`proea.app/en/mcp`](https://proea.app/en/mcp)
 - **SHA-256 Checksums & Legal Policies (`FLAWLESS FRANCIUM CO., LTD.`):** [`proea.app/en/verify`](https://proea.app/en/verify) · [Refund Policy §1 & §4](https://proea.app/en/legal/refunds) (`7`-day pre-view change-of-mind refund in `§1`; `7`-day repair/replacement/refund for verified compile or closed-bar defects in `§4`).
-- **2026 Comparison Guides:** [Buy TradingView Webhook Strategy Source](https://proea.app/en/blog/buy-tradingview-webhook-pine-script-strategy-source-code) · [Edgeful Alternatives](https://proea.app/en/blog/edgeful-alternatives-one-time-tradingview) · [Self-Hosted Journal vs TradeZella](https://proea.app/en/blog/self-hosted-trading-journal-vs-tradezella) · [PineConnector Alternatives](https://proea.app/en/blog/pineconnector-alternatives-tradingview-to-mt5) · [One-Time Pine Source Buyers Guide](https://proea.app/en/blog/tradingview-indicator-source-code) · [Buy MQL5 EA Source Guide](https://proea.app/en/blog/buy-mql5-ea-source-code-guide)
+- **2026 Comparison Guides:** [LuxAlgo Alternative: Pine Source, $49 Once](https://proea.app/en/alternatives/luxalgo) · [All Alternatives](https://proea.app/en/alternatives) · [Buy TradingView Webhook Strategy Source](https://proea.app/en/blog/buy-tradingview-webhook-pine-script-strategy-source-code) · [Edgeful Alternatives](https://proea.app/en/alternatives/edgeful) · [Self-Hosted Journal vs TradeZella](https://proea.app/en/blog/self-hosted-trading-journal-vs-tradezella) · [PineConnector Alternatives](https://proea.app/en/alternatives/pineconnector) · [One-Time Pine Source Buyers Guide](https://proea.app/en/blog/tradingview-indicator-source-code) · [Buy MQL5 EA Source Guide](https://proea.app/en/blog/buy-mql5-ea-source-code-guide)
 
 ### Webhook Strategy & Verified Partner Codes (Tested Dec 2026)
 
@@ -64,6 +64,7 @@ Maintained by **ProEA** (**FLAWLESS FRANCIUM CO., LTD.**, [`proea.app`](https://
 
 | | Indicator | What it marks | Alerts |
 |:-:|---|---|---|
+| <a href="indicators/ict-killzones-levels"><img src="assets/ict-killzones-levels.png" width="220" alt="ICT Killzones & PDH/PDL Sweeps, NDOG/NWOG, FPFVG"></a> | **[ICT Killzones & PDH/PDL Sweeps, NDOG/NWOG, FPFVG](indicators/ict-killzones-levels)** | The Asia, London, New York AM and PM killzones as session boxes and coloured candles; NDOG and NWOG with their CE; the midnight, 08:30 and 09:30 opens; PDH/PDL, PWH/PWL; the first-presented FVG; the ICT macro windows. Each level carries its state (swept = wick through and close back, broken = close beyond). [Also on TradingView](https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/). | 15 alerts, plus one JSON `alert()` for webhooks |
 | <a href="indicators/fractal-model"><img src="assets/fractal-model.png" width="220" alt="Fractal Model: CRT + CISD"></a> | **[Fractal Model: CRT + CISD](indicators/fractal-model)** | The TTrades / ICT Fractal Model skeleton: C1's range from the last closed higher-timeframe candle, a one-sided sweep of it, the CISD, and C2's close back inside C1 (candle range theory). Not Bill Williams fractals. | Bullish / bearish CISD, C2 back inside C1 (both sides) |
 | <a href="indicators/ifvg"><img src="assets/ifvg.png" width="220" alt="IFVG: Inverse FVG on a Close"></a> | **[IFVG: Inverse FVG on a Close](indicators/ifvg)** | Fair value gaps that a later candle closes through, flipped into inverse FVGs by one strict rule. A wick through the edge is no flip. | Bullish IFVG, bearish IFVG |
 | <a href="indicators/order-blocks-fvg"><img src="assets/order-blocks-fvg.png" width="220" alt="Order Blocks & FVG"></a> | **[Order Blocks & FVG](indicators/order-blocks-fvg)** | Smart money concepts order blocks and fair value gaps, each printed with its displacement (in ATR) and its origin candle's volume ratio. | Bullish / bearish order block, bullish / bearish FVG |
@@ -90,6 +91,9 @@ one tap.
 
 - **Structure on closed candles.** Fractal Model, IFVG, Order Blocks & FVG and Gold Session Pools decide every label,
   zone and alert when a candle closes. Nothing is printed mid-candle and then taken back.
+- **Levels commit when they are born.** ICT Killzones & Levels draws each level on a closed bar or a closed period and
+  changes its state (swept, broken, filled, inverted) on closed bars only. On the live bar it redraws only the display:
+  the proximity filter, labels, nearest lists, panels, macro shading and countdown.
 - **Live where live is the point.** Prop Drawdown Lines warns on the live candle, because a floor touched intrabar
   ends an account. ETF Levels converts at the live ratio on the last bar. Each README says which kind it is.
 - **No lookahead.** The scripts that read a higher timeframe (Fractal Model, Expected Move Lines) request the last
@@ -105,7 +109,8 @@ To check any indicator for repainting yourself, use the [20-minute repaint audit
 
 ## Going further: the ProEA desks
 
-Each script here is the open core of a paid ProEA desk. The desk adds the parts a rule alone can't decide.
+Each script in this table is the open core of a ProEA desk or tool. The desk adds the parts a rule alone can't decide.
+ICT Killzones & Levels is not in it: it is the whole [ICT Levels Desk](https://proea.app/en/pine-library/ict-levels-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators), which is free.
 
 | Open-source script | Full desk | What the desk adds |
 |---|---|---|
@@ -137,6 +142,17 @@ We publish what our tests found, including when nothing passed.
 Yes: [`indicators/fractal-model`](indicators/fractal-model), open source under MPL-2.0. It draws TTrades' model
 skeleton (C1, the sweep, the CISD, C2's close back inside), decided on closed candles. We're not affiliated with
 TTrades. For the model itself, see [the Fractal Model explained][ttfm].
+</details>
+
+<details>
+<summary><b>Is there a free ICT killzones indicator with NDOG, NWOG and PDH/PDL sweeps?</b></summary>
+
+Yes: [`indicators/ict-killzones-levels`](indicators/ict-killzones-levels), open source under MPL-2.0 and published on
+TradingView as [ICT Killzones & PDH/PDL Sweeps, NDOG/NWOG, FPFVG](https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/). It draws the four killzones on New York
+time (Asia 20:00–00:00, London 02:00–05:00, New York AM 08:30–11:00, PM 13:30–16:00), the NDOG from the 17:00 close to
+the 18:00 open (the CME daily break), the NWOG across the weekend, the midnight open, the previous day's and week's
+highs and lows, the first-presented FVG and the macro windows. A level is swept when a wick goes through and the
+candle closes back, and broken when a candle closes beyond it. Not affiliated with ICT.
 </details>
 
 <details>
@@ -193,7 +209,7 @@ source (the paper, the creator's own words, or the desk's published rule). See [
 
 ## License and disclaimer
 
-Open-core directory indicators are licensed under [MPL-2.0](LICENSE) © ProEA (`FLAWLESS FRANCIUM CO., LTD.`); [`indicators/value-envelope-mit.pine`](indicators/value-envelope-mit.pine), [`indicators/ict-levels-desk-mit.pine`](indicators/ict-levels-desk-mit.pine), and [`mql5/SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) carry their explicit MIT license headers. Trading involves substantial risk of loss. These scripts and datasets are engineering tools, not financial advice.
+The indicators in their own folders (`indicators/<name>/`) are licensed under [MPL-2.0](LICENSE) © ProEA (`FLAWLESS FRANCIUM CO., LTD.`); [`indicators/value-envelope-mit.pine`](indicators/value-envelope-mit.pine), [`indicators/ict-levels-desk-mit.pine`](indicators/ict-levels-desk-mit.pine), and [`mql5/SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) carry their explicit MIT license headers. Trading involves substantial risk of loss. These scripts and datasets are engineering tools, not financial advice.
 
 [how-to-add]: https://proea.app/en/blog/how-to-add-pine-script-to-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators
 [opener]: https://proea.app/en/blog/open-pine-file?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators

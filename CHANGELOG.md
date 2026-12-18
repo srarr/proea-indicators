@@ -2,6 +2,14 @@
 
 All notable changes to these indicators. Dates are UTC. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/): a change to a rule is a minor version, a change that alters past marks is a major one.
 
+## [Unreleased]
+
+### Added
+- **ICT Killzones & PDH/PDL Sweeps, NDOG/NWOG, FPFVG** (`indicators/ict-killzones-levels`). The Asia, London, New York AM and PM killzones as session boxes and coloured candles, NDOG (17:00 → 18:00 New York) and NWOG with their CE, the midnight, 08:30 and 09:30 opens, PDH/PDL and PWH/PWL, the first-presented FVG and the macro windows, each level with its state. Fifteen alerts plus one JSON `alert()`. The source of the script published on TradingView on 18 Dec 2026.
+
+### Changed
+- `indicators/ict-levels-desk-mit.pine` to ICT Levels Desk v1.3.0, the same code under MIT: the NDOG's day close moves from 16:00 to 17:00 (the CME daily break); session high and low lines stay through a sweep and fade once a close beyond breaks them; the first-presented FVG is the first imbalance whose third bar is at or after the anchor; killzone candles and the session clock are on by default.
+
 ## [1.0.0] - 2026-10-27
 
 First public release. Every script compiles on TradingView's Pine v6 compiler with no errors and no warnings.
