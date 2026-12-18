@@ -99,9 +99,9 @@ The script has 60 settings in all, each with a tooltip on TradingView.
 No signals, no bias, no entries, stops or targets, and no win rate. It marks where price has been and what happened
 there. Reading that is yours.
 
-The same code ships under MIT as [ICT Levels Desk](../ict-levels-desk-mit.pine), a free download on
-[proea.app](https://proea.app/en/pine-library/ict-levels-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators).
-The code is the same; only the name and the license header differ.
+The same code is in this repository under MIT as [ICT Levels Desk](../ict-levels-desk-mit.pine), the sample that
+[Pine Pro Library](https://proea.app/en/pine-library?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators) shows in full before you pay. The code is the same; only the
+name and the license header differ.
 
 ## Related reading
 

@@ -111,7 +111,8 @@ To check any indicator for repainting yourself, use the [20-minute repaint audit
 ## Going further: the ProEA desks
 
 Each script in this table is the open core of a ProEA desk or tool. The desk adds the parts a rule alone can't decide.
-ICT Killzones & Levels is not in it: it is the whole [ICT Levels Desk](https://proea.app/en/pine-library/ict-levels-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators), which is free.
+ICT Killzones & Levels is not in it: it is the whole [ICT Levels Desk](https://proea.app/en/pine-library/ict-levels-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators),
+nothing held back.
 
 | Open-source script | Full desk | What the desk adds |
 |---|---|---|
