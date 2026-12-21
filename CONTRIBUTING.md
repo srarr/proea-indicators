@@ -29,6 +29,20 @@ script follows. Open an issue first, quoting the source, before you write code.
 - The **compile check** must pass. It sends each script to TradingView's compiler, and any error or warning fails it.
   Run it locally with `node scripts/compile.mjs` (Node 20+).
 
+## Publishing a script on TradingView
+
+1. TradingView's House Rules keep links out of published code and descriptions. The MPL scripts in this repository
+   carry two header lines with links (`// Docs:` and `// Full desk:` or `// Full toolkit:`), so remove them first:
+
+   ```sh
+   grep -vE '^// (Docs|Full desk|Full toolkit): ' <file>.pine > <file>-tv.pine
+   ```
+
+   Publish `<file>-tv.pine`, not the file in this repository.
+2. Publish it as **Open-source** under MPL-2.0. The description names no paid product and carries no link.
+3. [`indicators/ict-killzones-levels/ict-killzones-levels.pine`](indicators/ict-killzones-levels/ict-killzones-levels.pine)
+   is the published copy and stays link-free: don't add the header lines to it.
+
 ## Code of conduct
 
-This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md).
+This project follows the [Contributor Covenant](https://github.com/srarr/proea-indicators/blob/main/CODE_OF_CONDUCT.md).

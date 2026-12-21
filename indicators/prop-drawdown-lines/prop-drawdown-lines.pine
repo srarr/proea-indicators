@@ -1,6 +1,8 @@
 //@version=6
 // This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © ProEA
+// Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/prop-drawdown-lines/README.md
+// Full toolkit: https://proea.app/en/indicators/prop?utm_source=github&utm_medium=pine_header&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines
 //
 // Prop Drawdown Lines [ProEA]: where your prop firm's daily loss floor and drawdown floor sit, in dollars, and, for one
 // open position, as prices on the chart. Every number comes from what you type: a Pine script can't read your account.

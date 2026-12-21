@@ -1,0 +1,97 @@
+//@version=6
+// This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © ProEA
+// Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/crt-candle-range-theory/README.md
+// Full desk: https://proea.app/en/pine-library/fractal-model-desk?utm_source=github&utm_medium=pine_header&utm_campaign=proea_indicators&utm_content=crt-candle-range-theory
+//
+// CRT: Candle Range Theory [ProEA]: candle range theory's C2 rule on your chart, decided on closed candles.
+// C1 and C2 are two closed higher-timeframe candles in a row. When C2 swept one side of C1's range only and closed back
+// inside it, a box marks C1's range while the next candle (C3) forms. When C3 closes, a label says whether it reached
+// C1's other side, and a table counts the setups and the reaches on this chart's loaded bars: a count, not a backtest.
+indicator("CRT: Candle Range Theory [ProEA]", "CRT", overlay = true, max_boxes_count = 200, max_lines_count = 400, max_labels_count = 200)
+
+autoTf   = input.bool(true, "Automatic higher timeframe", tooltip = "1m → 15m, 5m → 1H, 15m → 4H, 1H → 1D, 4H → 1W, above → 1M")
+manualTf = input.timeframe("60", "Higher timeframe when automatic is off")
+showTbl  = input.bool(true, "Show the count table")
+upCol    = input.color(#089981, "Bullish")
+dnCol    = input.color(#f23645, "Bearish")
+
+int chartSec = timeframe.in_seconds()
+string autoPick = chartSec <= 60 ? "15" : chartSec <= 300 ? "60" : chartSec <= 900 ? "240" : chartSec <= 3600 ? "1D" : chartSec <= 14400 ? "1W" : "1M"
+string htf = autoTf ? autoPick : manualTf
+if barstate.isfirst and timeframe.in_seconds(htf) <= chartSec
+    runtime.error("CRT: the higher timeframe must be above the chart's.")
+
+// Closed higher-timeframe candles only: an offset of [1] with lookahead on never reads a candle that is still forming.
+[pH1, pL1, pC1, pH2, pL2] = request.security(syminfo.tickerid, htf, [high[1], low[1], close[1], high[2], low[2]], lookahead = barmerge.lookahead_on)
+bool newHtf = ta.change(time(htf)) != 0
+
+// The open setup: C1's range while C3 forms.
+var int   setDir  = 0     // +1 bullish (C2 swept C1's low), -1 bearish (C2 swept C1's high), 0 none
+var float setTop  = na
+var float setBot  = na
+var float setMid  = na
+var bool  setHit  = false
+var int   setLast = na    // the last chart bar of C3 seen so far
+var box   setBox  = na
+var line  setLine = na
+
+// The per-chart tally of closed setups.
+var int tallySetups  = 0
+var int tallyReached = 0
+
+bool evBull    = false
+bool evBear    = false
+bool evReached = false
+
+if barstate.isconfirmed
+    if newHtf
+        // C3 has closed: close the open setup first, then read the new C2.
+        if setDir != 0
+            tallySetups += 1
+            if setHit
+                tallyReached += 1
+            string endTxt = setHit ? (setDir > 0 ? "C3 reached C1 high" : "C3 reached C1 low") : "C3 did not reach"
+            float endY = setHit ? (setDir > 0 ? setTop : setBot) : setMid
+            color endCol = setHit ? (setDir > 0 ? upCol : dnCol) : color.gray
+            label.new(setLast, endY, endTxt, style = label.style_label_right, color = color.new(endCol, 20), textcolor = color.white, size = size.small)
+            setDir := 0
+            setHit := false
+
+        // the candle that just closed is C2 ([1]), the one before it C1 ([2])
+        bool bullC2 = not na(pL2) and pL1 < pL2 and pH1 <= pH2 and pC1 > pL2 and pC1 < pH2
+        bool bearC2 = not na(pH2) and pH1 > pH2 and pL1 >= pL2 and pC1 < pH2 and pC1 > pL2
+        if bullC2 or bearC2
+            evBull := bullC2
+            evBear := bearC2
+            setDir := bullC2 ? 1 : -1
+            setTop := pH2
+            setBot := pL2
+            setMid := (pH2 + pL2) / 2
+            setHit := false
+            color c = bullC2 ? upCol : dnCol
+            setBox := box.new(bar_index, setTop, bar_index, setBot, border_color = color.new(c, 50), bgcolor = color.new(c, 88))
+            setLine := line.new(bar_index, setMid, bar_index, setMid, color = color.new(c, 30), style = line.style_dotted)
+            if bullC2
+                label.new(bar_index, pL1, "C2 · low swept · inside C1", style = label.style_label_up, color = upCol, textcolor = color.white, size = size.small, tooltip = "C2 swept C1's low only and closed back inside C1's range")
+            else
+                label.new(bar_index, pH1, "C2 · high swept · inside C1", style = label.style_label_down, color = dnCol, textcolor = color.white, size = size.small, tooltip = "C2 swept C1's high only and closed back inside C1's range")
+
+    // C3 forms: extend the box and test C1's other side on this closed chart candle
+    if setDir != 0
+        setLast := bar_index
+        box.set_right(setBox, bar_index)
+        line.set_x2(setLine, bar_index)
+        if not setHit and (setDir > 0 ? high >= setTop : low <= setBot)
+            setHit := true
+            evReached := true
+
+if showTbl and barstate.islast
+    var table tb = table.new(position.bottom_right, 1, 1, bgcolor = color.new(color.black, 30), border_width = 0)
+    string pct = tallySetups > 0 ? str.tostring(100.0 * tallyReached / tallySetups, "#") : "0"
+    string txt = "CRT on this chart: " + str.tostring(tallySetups) + " setups · C3 reached C1's other side: " + str.tostring(tallyReached) + " (" + pct + "%) · a count on the loaded bars, not a backtest"
+    table.cell(tb, 0, 0, txt, text_color = color.white, text_size = size.small)
+
+alertcondition(evBull, "Bullish CRT: C2 swept C1's low and closed inside", "{{ticker}}: bullish CRT, C2 swept C1's low and closed back inside C1")
+alertcondition(evBear, "Bearish CRT: C2 swept C1's high and closed inside", "{{ticker}}: bearish CRT, C2 swept C1's high and closed back inside C1")
+alertcondition(evReached, "CRT: C3 reached C1's other side", "{{ticker}}: C3 reached C1's other side")

@@ -4,10 +4,16 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-21
+
+Major release: ICT Levels Desk v1.3.0 moves past marks (NDOG day-close 16:00 → 17:00 New York; an open can no longer be crossed on its birth bar), and this changelog's rule is that a change that alters past marks is a major one.
+
 ### Added
 - **ICT Killzones & PDH/PDL Sweeps, NDOG/NWOG, FPFVG** (`indicators/ict-killzones-levels`). The Asia, London, New York AM and PM killzones as session boxes and coloured candles, NDOG (17:00 → 18:00 New York) and NWOG with their CE, the midnight, 08:30 and 09:30 opens, PDH/PDL and PWH/PWL, the first-presented FVG and the macro windows, each level with its state. Fifteen alert conditions, and eight events through one `alert()` (JSON or plain text). The source of the script published on TradingView on 18 Dec 2026.
+- **CRT: Candle Range Theory** (`indicators/crt-candle-range-theory`). C1's range from a closed higher-timeframe candle, C2's one-sided sweep of it and close back inside, and whether C3 reached C1's other side, with a count of both on the chart's loaded bars (a count, not a backtest). Three alerts.
 
 ### Changed
+- README: the free scripts, their full desks and prices on one screen; folder READMEs name each script's full desk or toolkit where it has one; Fractal Model, IFVG, Gold Session Pools, Order Blocks & FVG and Prop Drawdown Lines carry Docs and Full desk / Full toolkit comment lines, and ICT Killzones & Levels, the copy published on TradingView, stays link-free.
 - `indicators/ict-levels-desk-mit.pine` to ICT Levels Desk v1.3.0, the rules of ICT Killzones & Levels under MIT. What it does differently from v1.2.0:
   - Two changes move past marks. The day-close time the NDOG starts from moves from 16:00 to 17:00 New York (the CME daily break), so the gap runs 17:00 → 18:00. And an open can no longer be crossed on the bar it is born: v1.2.0 often marked the midnight open crossed, and fired "Midnight open crossed", on its first bar.
   - New killzone candles (each session's candles in its colour, the rest grey) and a 24-hour session clock, both on by default and each with its own switch.
@@ -34,5 +40,6 @@ First public release. Every script compiles on TradingView's Pine v6 compiler wi
 - **Expected Move Lines.** ±1 and ±2 standard deviations around yesterday's close from the VIX or a typed IV.
 - CI: every script compiled on TradingView on each push, pull request and Monday.
 
-[Unreleased]: https://github.com/srarr/proea-indicators/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/srarr/proea-indicators/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/srarr/proea-indicators/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/srarr/proea-indicators/releases/tag/v1.0.0

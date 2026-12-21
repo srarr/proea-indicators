@@ -1,4 +1,4 @@
-# Prop Drawdown Lines
+# Prop firm drawdown indicator: daily loss and trailing drawdown lines (free Pine Script v6)
 
 <img src="../../assets/prop-drawdown-lines.png" alt="Prop Drawdown Lines: illustration of the rule" width="100%">
 
@@ -50,14 +50,20 @@ Floor touched (the bar's worst price touched the binding floor) · Floor near (t
 
 ## What it leaves out on purpose
 
-Firm presets, the verdict (ON TRACK, AT RISK, FAILED) and the health score, the profit target and dashboard, and several positions are the [Prop Firm Challenge Toolkit](https://proea.app/en/indicators/prop?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)'s job.
+Firm presets, the verdict (ON TRACK, AT RISK, FAILED) and the health score, the profit target and dashboard, and several positions are left to the full toolkit.
+
+### Its full toolkit
+
+**Prop Firm Challenge Toolkit, $29 once** ([see it](https://proea.app/en/indicators/prop?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_full)), is that full toolkit. It is also inside Pine Complete Bundle, and so in the Complete Suite, $149 once, which holds Pine Pro Library plus 12 tools with their source and all 8 PDF guides ([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_suite#suite)). 7-day refund before download; in the Suite, before you view, copy or download any file's full code.
 
 ## Related reading
 
-- [EOD vs intraday trailing drawdown](https://proea.app/en/blog/eod-vs-intraday-trailing-drawdown?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
-- [Prop firm drawdown calculator](https://proea.app/en/tools/prop-firm-drawdown-calculator?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
-- [The most-boosted prop firm indicators, code-read](https://proea.app/en/blog/best-prop-firm-indicator-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
+- [EOD vs intraday trailing drawdown](https://proea.app/en/blog/eod-vs-intraday-trailing-drawdown?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_eod-intraday)
+- [Prop firm drawdown calculator](https://proea.app/en/tools/prop-firm-drawdown-calculator?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_calculator)
+- [The most-boosted prop firm indicators, code-read](https://proea.app/en/blog/best-prop-firm-indicator-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_roundup)
 
 ---
 
 [MPL-2.0](../../LICENSE) © ProEA · [All indicators](../../README.md)
+
+Prop firm codes: [Topstep referral (15% off the first purchase)](https://proea.app/en/tools/topstep-discount-code?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_codes) · [Bulenox coupon](https://proea.app/en/tools/bulenox-coupon-code?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_codes)

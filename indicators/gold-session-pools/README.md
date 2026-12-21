@@ -1,4 +1,4 @@
-# Gold Session Pools
+# Gold liquidity sweep indicator: XAUUSD session highs and lows (free Pine Script v6)
 
 <img src="../../assets/gold-session-pools.png" alt="Gold Session Pools: illustration of the rule" width="100%">
 
@@ -47,13 +47,17 @@ Swept high · Swept low
 
 ## What it leaves out on purpose
 
-No entries, stops or targets, no signals to trade: a sweep is where liquidity was taken. [Gold Sweep Desk](https://proea.app/en/pine-library/gold-sweep-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators) adds the flip through the nearest opposing fair value gap, the plan (entry, stop, target, the 16:45 exit) and the record. It carries one setup at a time, so it skips raids while a setup is open, where this script marks them all. [Gold Sweep Desk Pro](https://proea.app/en/premium-vault/gold-sweep-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators) adds the game plan, context checks, SMT with silver and the 8-market Radar.
+No entries, stops or targets, no signals to trade: a sweep is where liquidity was taken.
+
+### Its full desk
+
+**Gold Sweep Desk** is the full desk built on this script's rule: it adds the flip through the nearest opposing fair value gap, the plan (entry, stop, target, the 16:45 exit) and the record, and it carries one setup at a time, so it skips raids while a setup is open, where this script marks them all. It is one of 19 desks in **Pine Pro Library, $49 once**, each with its full Pine v6 source ([see Gold Sweep Desk](https://proea.app/en/pine-library/gold-sweep-desk?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=gold-session-pools_desk)). **Gold Sweep Desk Pro** ($49 on its own, [see it](https://proea.app/en/premium-vault/gold-sweep-desk?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=gold-session-pools_pro)) goes further, with the game plan, context checks, SMT with silver and the 8-market Radar; bought separately the two are $98, and both are in the Complete Suite, $149 once. The **Complete Suite, $149 once**, holds Pine Pro Library plus 12 tools with their source and all 8 PDF guides ([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=gold-session-pools_suite#suite)). 7-day refund before you view, copy or download the full code.
 
 ## Related reading
 
-- [Gold liquidity sweep strategy: Asia, London, prior day](https://proea.app/en/blog/gold-liquidity-sweep-strategy?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
-- [Gold liquidity sweep backtest: two pre-registered studies](https://proea.app/en/blog/gold-sweep-desk-what-we-measured?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
-- [The most-boosted gold indicators](https://proea.app/en/blog/best-gold-indicator-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators) and [liquidity sweep indicators](https://proea.app/en/blog/best-liquidity-sweep-indicator-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators), code-read
+- [Gold liquidity sweep strategy: Asia, London, prior day](https://proea.app/en/blog/gold-liquidity-sweep-strategy?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=gold-session-pools_strategy)
+- [Gold liquidity sweep backtest: two pre-registered studies](https://proea.app/en/blog/gold-sweep-desk-what-we-measured?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=gold-session-pools_study)
+- [The most-boosted gold indicators](https://proea.app/en/blog/best-gold-indicator-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=gold-session-pools_gold-roundup) and [liquidity sweep indicators](https://proea.app/en/blog/best-liquidity-sweep-indicator-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=gold-session-pools_sweep-roundup), code-read
 
 ---
 

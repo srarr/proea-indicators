@@ -1,6 +1,8 @@
 //@version=6
 // This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © ProEA
+// Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/fractal-model/README.md
+// Full desk: https://proea.app/en/pine-library/fractal-model-desk?utm_source=github&utm_medium=pine_header&utm_campaign=proea_indicators&utm_content=fractal-model
 //
 // Fractal Model [ProEA]: the Fractal Model's skeleton on your chart, decided on closed candles.
 // C1 is the last closed higher-timeframe candle. While the next one (C2) forms, a sweep of C1's high or low is marked,

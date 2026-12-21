@@ -1,4 +1,4 @@
-# Fractal Model: CRT + CISD
+# Fractal Model indicator for TradingView: TTrades CRT + CISD (free Pine Script v6)
 
 <img src="../../assets/fractal-model.png" alt="Fractal Model: CRT + CISD: illustration of the rule" width="100%">
 
@@ -43,14 +43,18 @@ Bullish CISD after C1's low was swept · Bearish CISD after C1's high was swept 
 
 ## What it leaves out on purpose
 
-No bias, no point of interest, no entries or targets: the model's skeleton isn't an edge on its own. [Fractal Model Desk](https://proea.app/en/pine-library/fractal-model-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators) adds the delivery review (V reversal, displacement, decisive close), C3/C4 tracking, projections, history and audit, and the Strategy Lab. This script isn't a cut-down copy of the desk's code; it's the rule, written fresh.
+No bias, no point of interest, no entries or targets: the model's skeleton isn't an edge on its own. This script isn't a cut-down copy of the desk's code; it's the rule, written fresh.
+
+### Its full desk
+
+**Fractal Model Desk** is the full desk built on this script's rule: it adds the delivery review (V reversal, displacement, decisive close), C3/C4 tracking, projections, history and audit, and the Strategy Lab. It is one of 19 desks in **Pine Pro Library, $49 once**, each with its full Pine v6 source ([see Fractal Model Desk](https://proea.app/en/pine-library/fractal-model-desk?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=fractal-model_desk)). The **Complete Suite, $149 once**, holds Pine Pro Library plus 12 tools with their source and all 8 PDF guides ([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=fractal-model_suite#suite)). 7-day refund before you view, copy or download the full code.
 
 ## Related reading
 
-- [The TTrades Fractal Model explained](https://proea.app/en/blog/ttrades-fractal-model?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
-- [Candle range theory (CRT)](https://proea.app/en/blog/candle-range-theory?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators) · [Change in state of delivery (CISD)](https://proea.app/en/blog/change-in-state-of-delivery?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
-- [Fractal Model backtest: 108 versions on 7 markets](https://proea.app/en/blog/fractal-model-what-we-measured?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
-- [The most-boosted Fractal Model indicators, code-read](https://proea.app/en/blog/best-fractal-model-indicator-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
+- [The TTrades Fractal Model explained](https://proea.app/en/blog/ttrades-fractal-model?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=fractal-model_ttfm)
+- [Candle range theory (CRT)](https://proea.app/en/blog/candle-range-theory?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=fractal-model_crt) · [Change in state of delivery (CISD)](https://proea.app/en/blog/change-in-state-of-delivery?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=fractal-model_cisd)
+- [Fractal Model backtest: 108 versions on 7 markets](https://proea.app/en/blog/fractal-model-what-we-measured?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=fractal-model_study)
+- [The most-boosted Fractal Model indicators, code-read](https://proea.app/en/blog/best-fractal-model-indicator-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=fractal-model_roundup)
 
 Not affiliated with TTrades.
 
