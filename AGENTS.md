@@ -5,9 +5,9 @@ Read this before you change a script here or build one from it. Codex, Cursor an
 
 ## What this repository is
 
-Free Pine Script v6 for TradingView by ProEA (FLAWLESS FRANCIUM CO., LTD.): 11 indicators (9 under MPL-2.0, 2
-complete desks under MIT), two MIT strategies and an MIT MQL5 utility. Every Pine script is compiled on TradingView's own
-Pine compiler in CI, and any error or warning fails the build.
+Free Pine Script v6 for TradingView by ProEA (FLAWLESS FRANCIUM CO., LTD.): 17 indicators (15 under MPL-2.0, 2
+complete desks under MIT), six MIT strategies and an MIT MQL5 utility. Every Pine script (23 files) is compiled on
+TradingView's own Pine compiler in CI, and any error or warning fails the build.
 
 | Path | What it holds | License |
 |---|---|---|
@@ -15,6 +15,8 @@ Pine compiler in CI, and any error or warning fails the build.
 | `indicators/*-mit.pine` | Two complete desks (Value Envelope, ICT Levels Desk) | MIT |
 | `strategies/closed-bar-webhook-strategy-mit.pine` | A closed-bar `strategy()` template with webhook `alert_message` builders | MIT |
 | `strategies/bot-stack/bot-stack.pine` and its `README.md` | Bot Stack: roles with one switch each, a unique-veto table, ATR stop, risk sizing, webhook alerts | MIT |
+| `strategies/<id>/<id>.pine` and its `README.md` for `donchian-breakout`, `rsi2-pullback`, `bollinger-reversion`, `ema-trend` | Four classic strategies built like Bot Stack (2 × ATR(14) stop, 1% risk, a switch per role, the veto table, webhook alerts): textbook baselines to beat | MIT |
+| `strategies/README.md` | The index of the six strategies and their webhook alert message | |
 | `mql5/SafePreTradeCheck.mqh` | An MQL5 new-bar guard, spread gate, lot normalization and margin check | MIT |
 | `datasets/*.csv` | Research data behind ProEA's published studies | see the README |
 | `scripts/compile.mjs` | Sends every script to TradingView's compiler; used by `.github/workflows/compile.yml` | |
@@ -43,8 +45,8 @@ Keep every one of these, in new scripts and in edits:
 7. **Compile before you finish:** `node scripts/compile.mjs` (Node 20+; behind an HTTP proxy, set
    `NODE_USE_ENV_PROXY=1` so Node's `fetch` uses it). Every script must report 0 errors and 0 warnings.
 8. **The README is the rule.** Change a script's README (rule, settings, alerts) and `CHANGELOG.md` in the same change.
-   Comparisons stay strict where the README says so. For Bot Stack, the Pine inputs' defaults and the JSON in
-   `strategies/bot-stack/README.md` stay equal: they are the same rules ProEA's engine runs.
+   Comparisons stay strict where the README says so. For Bot Stack and the four classics, the Pine inputs' defaults
+   and the JSON in the strategy's `README.md` stay equal: they are the same rules ProEA's engine runs.
 
 ## Build a TradingView bot from your rules
 
@@ -55,11 +57,14 @@ server lists them.
 1. **`technical_indicators`**: read the market on the user's own price file (CSV: TradingView's Export chart data, an
    MT5 export, or a download the user makes). ProEA fetches no market data.
 2. **`backtest_strategy`**: run the user's rules on the same file, written as strategy JSON (start from the JSON in
-   `strategies/bot-stack/README.md`), with `out_of_sample_percent: 30` and `remove_each: true`. The answer reruns the
+   the closest strategy's `README.md`), with `out_of_sample_percent: 30` and `remove_each: true`. The answer reruns the
    rules without each entry condition from the same first bar, after fees, and gives each one's trades, unique vetoes
    and out-of-sample numbers.
-3. **Start from `strategies/bot-stack/bot-stack.pine`** and switch off the roles that changed no trade in that run
-   (0 unique vetoes). Change rules only where the user asked, and keep the house rules above.
+3. **Start from the closest strategy.** A breakout trader starts from `strategies/donchian-breakout`, a pullback
+   trader from `strategies/rsi2-pullback`, a mean-reversion trader from `strategies/bollinger-reversion`, a trend
+   follower from `strategies/ema-trend`, and a stack of filters from `strategies/bot-stack`. Each is a textbook
+   baseline to beat, not a recommendation. Switch off the roles that changed no trade in that run (0 unique vetoes).
+   Change rules only where the user asked, and keep the house rules above.
 4. **`pine_script_check`** on the result, then `node scripts/compile.mjs` locally.
 5. **`tradingview_webhook_check`** on the alert message for the user's receiver (TradersPost, PickMyTrade,
    PineConnector or their own server). The alert's Message box holds only `strategy.order.alert_message` inside

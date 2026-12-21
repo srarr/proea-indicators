@@ -88,4 +88,4 @@ Candle range theory is a public trading concept; this script is our reading of i
 
 ---
 
-[MPL-2.0](../../LICENSE) © ProEA · [All indicators](../../README.md)
+[MPL-2.0](../../LICENSE) © ProEA · [All indicators](../../README.md) · ⭐ [Star the repo](https://github.com/srarr/proea-indicators)

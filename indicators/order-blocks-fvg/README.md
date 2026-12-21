@@ -64,4 +64,4 @@ No score or rating, no entries, stops or targets, and it doesn't track how zones
 
 ---
 
-[MPL-2.0](../../LICENSE) © ProEA · [All indicators](../../README.md)
+[MPL-2.0](../../LICENSE) © ProEA · [All indicators](../../README.md) · ⭐ [Star the repo](https://github.com/srarr/proea-indicators)

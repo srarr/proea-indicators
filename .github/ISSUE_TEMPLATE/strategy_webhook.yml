@@ -1,0 +1,78 @@
+name: Bot Stack or webhook problem
+description: A strategy's alert didn't reach your receiver, or the receiver did something other than the order said.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Remove your secrets before you paste:** your PickMyTrade or custom token, your PineConnector License ID and
+        `secret=` key, and any account ID. Replace each with XXX. This issue is public.
+  - type: dropdown
+    id: script
+    attributes:
+      label: Script
+      options:
+        - "Bot Stack (strategy)"
+        - "Closed-bar webhook template (strategy)"
+        - "Donchian Breakout (strategy)"
+        - "RSI(2) Pullback (strategy)"
+        - "Bollinger Reversion (strategy)"
+        - "EMA Trend (strategy)"
+        - "ICT Killzones & Levels (JSON alert)"
+        - "ICT Levels Desk (MIT, JSON alert)"
+        - "Another script's alert"
+    validations:
+      required: true
+  - type: dropdown
+    id: receiver
+    attributes:
+      label: Receiver
+      options:
+        - TradersPost
+        - PickMyTrade
+        - PineConnector
+        - Custom JSON
+    validations:
+      required: true
+  - type: textarea
+    id: message
+    attributes:
+      label: The alert message as sent
+      description: From the alert log in TradingView, with your secrets replaced by XXX.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: properties
+    attributes:
+      label: Settings and Strategy Tester properties you changed
+      description: Inputs (receiver, alert quantity, side, roles) and properties (initial capital, commission, slippage, order size).
+      placeholder: Alert quantity Fixed 2; initial capital 50,000; Side Long
+  - type: input
+    id: symbol
+    attributes:
+      label: Symbol and exchange
+      placeholder: OANDA:XAUUSD
+    validations:
+      required: true
+  - type: input
+    id: timeframe
+    attributes:
+      label: Timeframe
+      placeholder: 15m
+    validations:
+      required: true
+  - type: input
+    id: when
+    attributes:
+      label: Bar date and time of the order, with your chart's time zone
+      placeholder: 2026-12-18 14:30, UTC-5 (New York)
+    validations:
+      required: true
+  - type: textarea
+    id: receiver_result
+    attributes:
+      label: What the receiver did
+      description: Its log or error message, and what you expected instead (for example, "the exit opened a short").
+    validations:
+      required: true

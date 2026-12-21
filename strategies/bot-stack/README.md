@@ -24,11 +24,11 @@ fees, with an out-of-sample part. The veto table here counts the way that test d
    **Add to chart**.
 3. Open the **Strategy Tester** for the trades, and read the veto table in the chart's corner.
 
-## The roles
+## Which indicators should a trading bot use?
 
-A trading bot built this way asks a few questions of every closed bar, and each question has one job. A long needs
-every switched-on role to say long; a short needs every one to say short. The roles model is the public NNFX
-(No Nonsense Forex) way of building an algorithm; not affiliated.
+One per job, not five that answer the same question. A trading bot built this way asks a few questions of every
+closed bar, and each question has one job. A long needs every switched-on role to say long; a short needs every one
+to say short.
 
 | Role (engine id) | The question | Default rule, long / short |
 |---|---|---|
@@ -60,9 +60,9 @@ Notes on two of the roles:
 - **Supertrend's sign:** TradingView's `ta.supertrend` gives direction −1 in an uptrend; ProEA's engine gives +1. So
   the engine's `direction > 0` is `dir < 0` in the script. The comment in the code says so.
 
-## Read the veto table
+## How do I know which filter is doing the work?
 
-For each switched-on role and each side, on every tested closed bar, whatever the position:
+Read the veto table. For each switched-on role and each side, on every tested closed bar, whatever the position:
 
 > **Unique veto:** every *other* switched-on role says yes for that side, and this role alone says no.
 
@@ -86,6 +86,24 @@ How to read it:
 This is the same count, by the same definition, as the `unique_vetoes` that ProEA's engine reports for each removed
 filter. One difference: in TradingView, switching a role off can move the first tested bar earlier (that role no
 longer has to warm up), while the engine's test keeps the full stack's first bar for every run.
+
+## An NNFX-style algorithm in Pine Script v6
+
+NNFX (No Nonsense Forex) is a public way of building a trading algorithm from parts: a baseline, confirmation
+indicators, a volume filter that asks whether the market moves enough to trade, an exit, and a stop and size set from
+the ATR. Bot Stack keeps that shape. Not affiliated with NNFX.
+
+| NNFX part | Bot Stack role |
+|---|---|
+| Baseline | Baseline: McGinley Dynamic(14), or an EMA of the same length |
+| Confirmation | Direction (Supertrend) and momentum (RSI(14) against 50) |
+| Volume | Trend strength (ADX(14) at least 25) and volatility (Bollinger width above its 20-bar average) |
+| Exit | A close through the 20 bars before |
+| Stop and size | 1.5 × ATR(14) from the fill, 1% of equity at risk |
+
+NNFX also has rules this script leaves out, such as how late an entry may come after a baseline cross, taking part
+off at a first target, and what to do around news. Swap any role for the indicator you trust and keep the veto table:
+it tells you whether the swap changed a trade.
 
 ## Run the same rules on ProEA's engine
 
@@ -196,7 +214,7 @@ blocked.
   - Data: your exported file and TradingView's chart can differ in session, adjustments and the first bar.
 - **Commission:** 0.1% a fill on both. Initial capital: 10,000 in the script.
 
-## Webhook alerts
+## Sending strategy alerts to TradersPost, PineConnector or PickMyTrade
 
 The builders are the same as the [closed-bar webhook template](../closed-bar-webhook-strategy-mit.pine). Pick the
 receiver in **Webhook alerts**, then create the alert with this strategy as the condition, **Order fills only**, your
@@ -213,7 +231,7 @@ valid JSON.
 | TradersPost | `buy` or `sell` with sentiment `bullish` or `bearish`, quantity, price and `stopLoss.stopPrice` | the opposite action with sentiment `flat`: closes, opens nothing |
 | PickMyTrade | `"data": "buy"` or `"sell"`, quantity, `sl` (a price), its own `token`, `account_id` if you set one | `"data": "close"` |
 | PineConnector | `LicenseID,buy,SYMBOL,vol_lots=…,sl_price=…` as text (`secret=` added if you set one) | `closelong` or `closeshort` |
-| Custom JSON | your token, ticker, timeframe, action, sentiment, quantity, close and stop | action with sentiment `flat` |
+| Custom JSON | your token, ticker, timeframe, action, sentiment, quantity, close and stop | action with sentiment `flat`, and `close` on a rule exit (a stop's exit carries no price: it is set when the trade opens) |
 
 The alert's stop price is set from the signal bar's close (the fill isn't known yet), while the strategy's own stop is
 set from the fill. **Alert quantity** sends a fixed number by default (lots for PineConnector, whole contracts for PickMyTrade);
@@ -221,11 +239,56 @@ set it before you go live. "Strategy's size" sends the computed size, in units o
 and Custom JSON only; PineConnector and PickMyTrade always get the fixed number. Check any message with the free [webhook JSON checker](https://proea.app/en/tools/tradingview-webhook-json-builder?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=bot_stack_webhook)
 before real money follows it.
 
+## FAQ
+
+<details>
+<summary><b>Does Bot Stack repaint?</b></summary>
+
+No. Every role, entry and exit is decided inside `barstate.isconfirmed`, orders fill at the next bar's open, and no
+other timeframe or symbol is read. The stop is a resting order, so it can fill inside a bar, as a stop at a broker
+would.
+</details>
+
+<details>
+<summary><b>Which markets and timeframes does it work on?</b></summary>
+
+Any symbol and timeframe TradingView charts: forex, futures, crypto, stocks. Size comes from the symbol's point value,
+so a stop-out costs about 1% of equity on each, or less where the size cap applies. On futures, the cap at the
+account's value means a fraction of a contract unless the initial capital covers one contract's full value. Whether a
+market suits these rules is what the veto table and the out-of-sample run are for.
+</details>
+
+<details>
+<summary><b>Can I swap an indicator for my own?</b></summary>
+
+Yes. Replace a role's rule in the code and keep its switch and its row in the veto table, so you can still see what it
+blocks. The file is MIT: keep the copyright and license notice. If ProEA's engine has your indicator, change the JSON
+too, so the two keep running the same rules.
+</details>
+
+<details>
+<summary><b>Can I run it on a prop firm account?</b></summary>
+
+Check the firm's own rules first: some firms limit automated strategies, copiers or VPS use. The free MCP server's
+`prop_automation_rules` says whether a firm allows an automated strategy, and the
+[Prop Firm skill](https://github.com/srarr/prop-firm-skill) replays a backtest's trades against a challenge's daily
+loss and drawdown rules. A backtest doesn't tell you a challenge would pass.
+</details>
+
+<details>
+<summary><b>How is it different from the four classic strategies?</b></summary>
+
+The [classics](../README.md) each test one textbook idea (a channel breakout, an RSI(2) pullback, a Bollinger
+reversion, an EMA trend) with a 2 × ATR(14) stop and their own exit. Bot Stack stacks five roles with a 1.5 × ATR(14)
+stop and a 20-bar exit channel. All five have a switch per role, the veto table and the same webhook alerts. Start from
+the one closest to how you trade, and treat it as a baseline to beat.
+</details>
+
 ## Free, Library or Suite
 
 | | What you get | Price |
 |---|---|---|
-| Free, here | This strategy, the closed-bar webhook template and 11 indicators with their Pine v6 source | $0 (MIT and MPL-2.0) |
+| Free, here | This strategy, five more MIT strategies (the closed-bar webhook template and four classics) and 17 indicators with their Pine v6 source | $0 (MIT and MPL-2.0) |
 | [Pine Pro Library](https://proea.app/en/pine-library?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=bot_stack_library) | 19 desks with their full Pine v6 source, among them 11 strategy twins of ICT, SMC and price-action desks, 8 of them with JSON alerts | $49 once |
 | [Complete Suite](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=bot_stack_suite#suite) | Pine Evolution Lab (tries many variants of a strategy and keeps a record of the ones that failed), Pine Quant Studio (one out-of-sample run with costs and Monte Carlo, inside Pine Complete Bundle), Pine Pro Library and more | $149 once |
 
@@ -233,3 +296,7 @@ before real money follows it.
 
 MIT, © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.). The header of [`bot-stack.pine`](bot-stack.pine) carries it. Trading
 involves substantial risk of loss; this is an engineering tool, not financial advice.
+
+---
+
+MIT © ProEA · [All scripts](../../README.md) · ⭐ [Star the repo](https://github.com/srarr/proea-indicators)

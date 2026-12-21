@@ -1,0 +1,75 @@
+name: Request a free script
+description: Ask for a free TradingView script that isn't here yet. No written source needed.
+title: "Script request: "
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe what you want to see on the chart, in your own words. Requests that many traders ask for, and that can be
+        written as an exact rule on closed candles, are the ones most likely to be built.
+  - type: textarea
+    id: what
+    attributes:
+      label: What should it mark?
+      description: The levels, zones, candles or signals, and when each one appears or ends. Plain words are fine.
+      placeholder: Mark the high and low of the first hour after the New York open, and the first close outside them.
+    validations:
+      required: true
+  - type: input
+    id: symbol
+    attributes:
+      label: Symbol and exchange
+      placeholder: OANDA:XAUUSD
+    validations:
+      required: true
+  - type: input
+    id: timeframe
+    attributes:
+      label: Timeframe
+      placeholder: 15m
+    validations:
+      required: true
+  - type: textarea
+    id: example
+    attributes:
+      label: A screenshot or a link
+      description: A chart with the marks drawn by hand, or a public page that explains the idea. Optional.
+  - type: dropdown
+    id: closest
+    attributes:
+      label: The closest script here
+      description: If one comes close, say below what it's missing.
+      options:
+        - "Fractal Model"
+        - "Gold Session Pools"
+        - "IFVG"
+        - "Expected Move Lines"
+        - "Order Blocks & FVG"
+        - "CRT: Candle Range Theory"
+        - "ICT Killzones & Levels"
+        - "Prop Drawdown Lines"
+        - "ETF Levels on Futures"
+        - "Opening Range 5/15/30"
+        - "ATR Trailing Stop"
+        - "Donchian Breakout 20/10 in R"
+        - "Previous Hour High & Low"
+        - "Risk Ticket"
+        - "Trade Log in R"
+        - "ICT Levels Desk (MIT)"
+        - "Value Envelope (MIT)"
+        - "Bot Stack (strategy)"
+        - "Closed-bar webhook template (strategy)"
+        - "Donchian Breakout (strategy)"
+        - "RSI(2) Pullback (strategy)"
+        - "Bollinger Reversion (strategy)"
+        - "EMA Trend (strategy)"
+        - "SafePreTradeCheck.mqh (MQL5)"
+        - "No close match"
+  - type: checkboxes
+    id: test
+    attributes:
+      label: Testing
+      options:
+        - label: I can test a draft on my chart and report back.
+          required: false

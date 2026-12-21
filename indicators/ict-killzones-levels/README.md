@@ -121,4 +121,4 @@ Not affiliated with ICT (The Inner Circle Trader).
 
 ---
 
-[MPL-2.0](../../LICENSE) © ProEA · [All indicators](../../README.md)
+[MPL-2.0](../../LICENSE) © ProEA · [All indicators](../../README.md) · ⭐ [Star the repo](https://github.com/srarr/proea-indicators)

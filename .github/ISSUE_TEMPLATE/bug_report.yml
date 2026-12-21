@@ -1,19 +1,37 @@
 name: Bug report
-description: An indicator drew something its rule says it shouldn't (or missed something it should).
+description: A script drew or did something its README's rule says it shouldn't (or missed something it should).
 labels: [bug]
 body:
   - type: dropdown
-    id: indicator
+    id: script
     attributes:
-      label: Indicator
+      label: Script
+      description: For a webhook message a receiver rejected, use the "Bot Stack or webhook problem" form instead.
       options:
-        - Fractal Model
-        - IFVG
-        - Order Blocks & FVG
-        - Gold Session Pools
-        - Prop Drawdown Lines
-        - ETF Levels on Futures
-        - Expected Move Lines
+        - "Fractal Model"
+        - "Gold Session Pools"
+        - "IFVG"
+        - "Expected Move Lines"
+        - "Order Blocks & FVG"
+        - "CRT: Candle Range Theory"
+        - "ICT Killzones & Levels"
+        - "Prop Drawdown Lines"
+        - "ETF Levels on Futures"
+        - "Opening Range 5/15/30"
+        - "ATR Trailing Stop"
+        - "Donchian Breakout 20/10 in R"
+        - "Previous Hour High & Low"
+        - "Risk Ticket"
+        - "Trade Log in R"
+        - "ICT Levels Desk (MIT)"
+        - "Value Envelope (MIT)"
+        - "Bot Stack (strategy)"
+        - "Closed-bar webhook template (strategy)"
+        - "Donchian Breakout (strategy)"
+        - "RSI(2) Pullback (strategy)"
+        - "Bollinger Reversion (strategy)"
+        - "EMA Trend (strategy)"
+        - "SafePreTradeCheck.mqh (MQL5)"
     validations:
       required: true
   - type: input

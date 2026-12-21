@@ -1,5 +1,5 @@
-name: Rule change or new indicator
-description: Propose a change to a rule, or a new open-source indicator, with its source.
+name: Rule change, with its source
+description: Propose a change to a script's rule, with its source. To ask for a new script, use "Request a free script".
 labels: [enhancement]
 body:
   - type: textarea
@@ -19,4 +19,4 @@ body:
   - type: textarea
     id: why
     attributes:
-      label: Why it matters to traders using the indicator
+      label: Why it matters to traders using the script

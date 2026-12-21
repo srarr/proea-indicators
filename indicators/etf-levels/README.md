@@ -44,4 +44,4 @@ Nothing to leave out: this is a utility.
 
 ---
 
-[MPL-2.0](../../LICENSE) © ProEA · [All indicators](../../README.md)
+[MPL-2.0](../../LICENSE) © ProEA · [All indicators](../../README.md) · ⭐ [Star the repo](https://github.com/srarr/proea-indicators)

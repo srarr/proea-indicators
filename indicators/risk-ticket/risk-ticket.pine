@@ -1,0 +1,145 @@
+//@version=6
+// This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © ProEA
+// Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/risk-ticket/README.md
+// Full desk: https://proea.app/en/premium-vault/signal-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_risk-ticket_header
+//
+// Risk Ticket [ProEA]: the size of one trade from the money you risk, and a daily loss lock line, on the chart's market.
+// One market at a time, the chart's own. It has no entries and no alerts, and it never places orders: you pick the
+// trade, it sizes it.
+//
+// Risk   account × risk % per trade. One R is that amount.
+// Entry  the close of the last closed candle, or a price you type. The stop is a price you type: below the entry is a
+//        long, above it a short.
+// Size   lots = risk ÷ (|entry − stop| × point value × units per lot), rounded down to your lot step. It is the
+//        quantity formula of TradingView's Long and Short Position tools, QtyRisk = (RiskSize / ((EntryPrice −
+//        StopPrice) × Point value)) / Lot size, with the rounding added.
+// Lock   a daily loss limit in R or money (0 = off). Room today = the limit + today's closed result, which you type:
+//        a Pine script can't read your account. The ticket never sizes past the room; with no room left it reads
+//        LOCKED and sizes nothing. The lock line is the price where this ticket's loss takes the day to its limit.
+// Decisions on closed candles only: on a candle still forming, the entry is the close before it. No other timeframe is
+// read, and nothing here is a forecast.
+indicator("Risk Ticket: Position Size + Daily Loss Lock [ProEA]", "Risk Ticket", overlay = true)
+
+string GA = "Account"
+float  acct     = input.float(10000, "Account size", minval = 0, group = GA, tooltip = "In the currency your point value is in: the account's, if you type the point value below, or the symbol's, if you leave it at 0.")
+float  riskPct  = input.float(1.0, "Risk per trade, % of the account", minval = 0, step = 0.1, group = GA, tooltip = "One R. The ticket sizes the trade so that the stop loses this much, or less after rounding.")
+
+string GT = "Ticket"
+string entrySrc = input.string("Last closed candle", "Entry", options = ["Last closed candle", "Price I type"], group = GT, tooltip = "Last closed candle: the close of the newest candle that has closed. Price I type: the entry price below.")
+float  entryIn  = input.price(0, "Entry price (when typed)", group = GT)
+float  stopIn   = input.price(0, "Stop price", confirm = true, group = GT, tooltip = "Below the entry for a long, above it for a short. TradingView asks you to click it on the chart when you add the script.")
+float  pvIn     = input.float(0, "Money per 1.0 move, per unit (0 = the symbol's)", minval = 0, group = GT, tooltip = "0 uses the symbol's point value, in the symbol's currency. Type it yourself to count in your account's currency, for example on a pair quoted in another currency.")
+float  lotUnits = input.float(1, "Units per lot", minval = 0, group = GT, tooltip = "1 for shares, coins and futures contracts. 100,000 for one standard FX lot. For metals, index CFDs and exchange lots, the contract size your broker or exchange states.")
+float  lotStep  = input.float(1, "Smallest size step, in lots", minval = 0, group = GT, tooltip = "1 for whole lots, shares or contracts. 0.01 for FX micro lots. The size is rounded down to this step.")
+
+string GL = "Daily lock"
+string lockUnit = input.string("R", "Daily loss limit in", options = ["R", "Money"], group = GL, tooltip = "R: this many times the risk per trade. Money: the amount itself.")
+float  lockAmt  = input.float(2.0, "Daily loss limit (0 = off)", minval = 0, group = GL)
+float  dayRes   = input.float(0, "Today's closed result so far (a loss is negative)", group = GL, tooltip = "Your day's closed trades, after costs. A Pine script can't read your account: type it after each closed trade, and set it back to 0 when a new day starts.")
+
+string GD = "Display"
+bool   showLines = input.bool(true, "Show the lines", group = GD)
+string posIn     = input.string("Top right", "Table position", options = ["Top right", "Bottom right", "Top left", "Bottom left"], group = GD)
+string sizeIn    = input.string("Small", "Text size", options = ["Tiny", "Small", "Normal"], group = GD)
+color  entryCol  = input.color(#2962ff, "Entry", group = GD)
+color  stopCol   = input.color(#f23645, "Stop", group = GD)
+color  lockCol   = input.color(#ff9800, "Lock line", group = GD)
+
+string txtSize = sizeIn == "Tiny" ? size.tiny : sizeIn == "Normal" ? size.normal : size.small
+string tblPos  = posIn == "Bottom right" ? position.bottom_right : posIn == "Top left" ? position.top_left : posIn == "Bottom left" ? position.bottom_left : position.top_right
+
+// the close of the newest closed candle: this one once it has closed, the one before it while it forms
+float lastClosed = barstate.isconfirmed ? close : close[1]
+bool  useClose   = entrySrc == "Last closed candle"
+float entry      = useClose ? (chart.is_standard ? lastClosed : na) : entryIn > 0 ? entryIn : na
+float stop       = stopIn > 0 ? stopIn : na
+int   dir        = na(entry) or na(stop) ? 0 : stop < entry ? 1 : stop > entry ? -1 : 0
+float dist       = dir != 0 ? math.abs(entry - stop) : na
+float pv         = pvIn > 0 ? pvIn : syminfo.pointvalue
+
+// the risk, the day's room and the size
+float riskTrade = acct * riskPct / 100
+float limit     = lockAmt > 0 ? (lockUnit == "R" ? lockAmt * riskTrade : lockAmt) : na
+float room      = na(limit) ? na : limit + dayRes
+bool  locked    = not na(room) and room <= 0
+bool  capped    = not na(room) and not locked and room < riskTrade
+float riskUse   = na(room) ? riskTrade : math.max(0.0, math.min(riskTrade, room))
+float perLot    = dist * pv * lotUnits
+float lots      = dir != 0 and perLot > 0 and lotStep > 0 ? math.floor(riskUse / perLot / lotStep + 1e-9) * lotStep : na
+float atRisk    = lots * perLot
+float lockPx    = not na(room) and lots > 0 ? entry - dir * room / (lots * lotUnits * pv) : na
+
+f_money(float v) =>
+    na(v) ? "–" : (v < 0 ? "−" : "") + str.tostring(math.abs(v), "#,##0.00")
+
+// the size's format: as many decimals as the lot step has
+f_sizeFmt(float step) =>
+    int   d = 0
+    float s = step
+    while d < 8 and math.abs(s - math.round(s)) > 1e-9
+        s := s * 10
+        d += 1
+    string f = "#,##0"
+    if d > 0
+        f := f + "."
+        for i = 1 to d
+            f := f + "0"
+    f
+
+f_row(table tb, int row, string a, string b, color tc, string sz) =>
+    table.cell(tb, 0, row, a, text_color = tc, text_size = sz, text_halign = text.align_left)
+    table.cell(tb, 1, row, b, text_color = tc, text_size = sz, text_halign = text.align_right)
+    row + 1
+
+f_wide(table tb, int row, string a, color tc, string sz) =>
+    table.cell(tb, 0, row, a, text_color = tc, text_size = sz, text_halign = text.align_left)
+    table.merge_cells(tb, 0, row, 1, row)
+    row + 1
+
+var line  entryLn  = na
+var line  stopLn   = na
+var line  lockLn   = na
+var label entryLab = na
+var label stopLab  = na
+var label lockLab  = na
+var table tbl      = table.new(tblPos, 2, 13, bgcolor = color.new(chart.bg_color, 8), frame_color = color.new(chart.fg_color, 70), frame_width = 1, border_width = 0)
+
+if barstate.islast
+    line.delete(entryLn)
+    line.delete(stopLn)
+    line.delete(lockLn)
+    label.delete(entryLab)
+    label.delete(stopLab)
+    label.delete(lockLab)
+    string unitTxt = lotUnits == 1 ? " units" : " lots"
+    string sizeTxt = na(lots) ? "" : str.tostring(lots, f_sizeFmt(lotStep)) + unitTxt
+    if showLines and dir != 0
+        entryLn  := line.new(bar_index - 15, entry, bar_index + 15, entry, color = entryCol, width = 2)
+        entryLab := label.new(bar_index + 15, entry, "Entry " + str.tostring(entry, format.mintick) + (locked ? " · LOCKED" : " · " + sizeTxt), style = label.style_label_left, color = color.new(entryCol, 80), textcolor = entryCol, size = txtSize)
+        stopLn   := line.new(bar_index - 15, stop, bar_index + 15, stop, color = stopCol, width = 2)
+        stopLab  := label.new(bar_index + 15, stop, "Stop " + str.tostring(stop, format.mintick) + (lots > 0 ? " · " + f_money(-atRisk) : ""), style = label.style_label_left, color = color.new(stopCol, 80), textcolor = stopCol, size = txtSize)
+        if not na(lockPx)
+            lockLn  := line.new(bar_index - 15, lockPx, bar_index + 15, lockPx, color = lockCol, style = line.style_dashed, width = 2)
+            lockLab := label.new(bar_index + 15, lockPx, "Daily lock " + str.tostring(lockPx, format.mintick) + " · the day at " + f_money(-limit), style = label.style_label_left, color = color.new(lockCol, 80), textcolor = lockCol, size = txtSize)
+
+    color fg  = chart.fg_color
+    color dim = color.new(chart.fg_color, 45)
+    string sideTxt  = dir == 1 ? "Long" : dir == -1 ? "Short" : "–"
+    string entryTxt = na(entry) ? (useClose ? "needs standard candles, or type it" : "type an entry price") : str.tostring(entry, format.mintick) + (useClose ? " · last close" : " · typed")
+    string stopTxt  = na(stop) ? "type a stop price" : dir == 0 and not na(entry) ? "the stop equals the entry" : str.tostring(stop, format.mintick) + (na(dist) ? "" : " · " + str.tostring(dist, format.mintick) + " away")
+    string sizeRow  = dir == 0 ? "–" : locked ? "0 · LOCKED for today" : na(lots) ? "check the point value and lot step" : lots <= 0 ? "0 · one step risks " + f_money(perLot * lotStep) : sizeTxt + (lotUnits == 1 ? "" : " · " + str.tostring(lots * lotUnits, "#,##0.########") + " units") + (capped ? " · capped by the day" : "")
+    string pvTxt    = str.tostring(pv, "#,##0.########") + (pvIn > 0 ? " · typed" : " " + syminfo.currency + " · the symbol's")
+    int row = 0
+    row := f_row(tbl, row, "Risk Ticket", sideTxt, fg, txtSize)
+    row := f_row(tbl, row, "Entry", entryTxt, na(entry) ? dim : fg, txtSize)
+    row := f_row(tbl, row, "Stop", stopTxt, na(dist) ? dim : fg, txtSize)
+    row := f_row(tbl, row, "Point value", pvTxt, fg, txtSize)
+    row := f_row(tbl, row, "Risk per trade", f_money(riskTrade) + " · " + str.tostring(riskPct, "#.##") + "%", fg, txtSize)
+    row := f_row(tbl, row, "Size", sizeRow, locked ? stopCol : fg, txtSize)
+    row := f_row(tbl, row, "At the stop", lots > 0 ? f_money(-atRisk) : "–", fg, txtSize)
+    row := f_row(tbl, row, "Daily loss limit", na(limit) ? "off" : f_money(limit) + (lockUnit == "R" ? " · " + str.tostring(lockAmt, "#.##") + "R" : ""), fg, txtSize)
+    row := f_row(tbl, row, "Today so far", f_money(dayRes), fg, txtSize)
+    row := f_row(tbl, row, "Room today", na(room) ? "–" : f_money(room), locked ? stopCol : fg, txtSize)
+    row := f_row(tbl, row, "Daily lock line", locked ? "LOCKED" : na(lockPx) ? "–" : str.tostring(lockPx, format.mintick), locked ? stopCol : lockCol, txtSize)
+    row := f_wide(tbl, row, "From the numbers you typed · closed candles · never an order", dim, txtSize)

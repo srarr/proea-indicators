@@ -116,7 +116,7 @@ f_exitMsg(int dir, float exitPx) =>
         "PineConnector" =>
             msg := inPinLic + "," + (dir == 1 ? "closelong" : "closeshort") + "," + resolvedTicker + (str.length(inPinSecret) > 0 ? ",secret=" + inPinSecret : "")
         =>
-            msg := '{"token":"' + inSecToken + '","ticker":"' + resolvedTicker + '","tf":"' + timeframe.period + '","action":"' + act + '","sentiment":"flat","close":' + f_px(exitPx) + '}'
+            msg := '{"token":"' + inSecToken + '","ticker":"' + resolvedTicker + '","tf":"' + timeframe.period + '","action":"' + act + '","sentiment":"flat"' + (na(exitPx) ? "" : ',"close":' + f_px(exitPx)) + '}'
     msg
 
 // ── State & Order Execution (Only When Candle Closes) ───────────────────────────
@@ -135,7 +135,7 @@ if barstate.isconfirmed
             longTarget := close + riskLong * inRrTarget
             msgBuy = f_entryMsg(1, inQty, close, longStop, longTarget)
             strategy.entry("Long", strategy.long, alert_message = msgBuy)
-            strategy.exit("Long Exit", "Long", stop = longStop, limit = longTarget, alert_message = f_exitMsg(1, close))
+            strategy.exit("Long Exit", "Long", stop = longStop, limit = longTarget, alert_message = f_exitMsg(1, na))
 
         else if not inLongOnly and bearSweepClose
             shortStop := math.max(high, close + stopDist)
@@ -143,4 +143,4 @@ if barstate.isconfirmed
             shortTarget := close - riskShort * inRrTarget
             msgSell = f_entryMsg(-1, inQty, close, shortStop, shortTarget)
             strategy.entry("Short", strategy.short, alert_message = msgSell)
-            strategy.exit("Short Exit", "Short", stop = shortStop, limit = shortTarget, alert_message = f_exitMsg(-1, close))
+            strategy.exit("Short Exit", "Short", stop = shortStop, limit = shortTarget, alert_message = f_exitMsg(-1, na))

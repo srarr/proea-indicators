@@ -1,35 +1,49 @@
-# Non-Repainting TradingView Webhook Pine Script v6 Strategies
+# Free MIT TradingView strategies: Bot Stack, a closed-bar webhook template and four classic baselines
 
-Two open-source MIT strategies (a closed-bar webhook template and Bot Stack) plus full production comparison for traders searching to **buy non-repainting TradingView webhook Pine Script v6 strategy source code** with verifiable closed-bar execution rules.
+Six Pine Script v6 strategies under MIT. Each one decides on closed bars (`barstate.isconfirmed`), fills at the next
+bar's open (`calc_on_every_tick = false`, `process_orders_on_close = false`), reads no other timeframe, and is compiled
+on TradingView in CI with 0 errors and 0 warnings. A backtest is the past on the bars loaded, not a forecast.
 
-## Free MIT Strategies
+## The strategies
 
-- [`closed-bar-webhook-strategy-mit.pine`](closed-bar-webhook-strategy-mit.pine) — TradingView `strategy()` template enforcing:
-  - `calc_on_every_tick = false` and `process_orders_on_close = false`
-  - Entries and exits evaluated strictly inside `if barstate.isconfirmed`
-  - Prior completed levels (`high[1]`, `low[1]`) with zero future-leak `lookahead_on`
-  - Pine-native `alert_message` builders for **TradersPost**, **PickMyTrade**, **PineConnector**, and custom endpoints (`{{strategy.order.alert_message}}`); each exit closes its position and opens nothing (PineConnector `closelong`/`closeshort`, PickMyTrade `"data": "close"`, TradersPost sentiment `flat`), and PickMyTrade has its own token input
-  - Validated directly against TradingView's compiler (`scripts/compile.mjs`)
-- [`bot-stack/bot-stack.pine`](bot-stack/bot-stack.pine) — a trading bot built from roles, with its [README](bot-stack/README.md):
-  - Baseline (McGinley Dynamic or EMA), trend strength (ADX), direction (Supertrend), momentum (RSI) and volatility (Bollinger width against its average), one switch each
-  - A veto table: for each role, the closed bars where every other switched-on role said yes and this one alone said no, the same count as ProEA's [bot stack test](https://proea.app/en/tools/bot-stack-test?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=bot_stack_strategies)
-  - 1.5 × ATR(14) stop from the fill, 1% risk sizing capped at the account's value, a 20-bar exit channel, and the same webhook builders as the template
+| Strategy | Entry, long (short is the mirror) | Exit | Test the same rules |
+|---|---|---|---|
+| [Bot Stack](bot-stack/README.md) | Every switched-on role agrees: close above McGinley Dynamic(14), ADX(14) at least 25, Supertrend up, RSI(14) above 50, Bollinger width above its 20-bar average | 1.5 × ATR(14) stop, or a close below the 20 bars before | [Bot stack test](https://proea.app/en/tools/bot-stack-test?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=strategies_index) |
+| [Donchian Breakout](donchian-breakout/README.md) | A close above the 20-bar channel while above the 200-bar average, with ADX(14) at least 20. Turtle-style, not the original Turtle rules | 2 × ATR(14) stop, or a close through the 10-bar channel | [Preset](https://proea.app/en/tools/strategy-backtester?preset=donchian-breakout&utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=classics_index) |
+| [RSI(2) Pullback](rsi2-pullback/README.md) | RSI(2) under 10 while the close is above the 200-bar average (shorts: over 90 below it) | 2 × ATR(14) stop, or RSI(2) back over 70 (shorts: under 30) | [Preset](https://proea.app/en/tools/strategy-backtester?preset=rsi2-pullback&utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=classics_index) |
+| [Bollinger Reversion](bollinger-reversion/README.md) | A close crossing below the lower 20-bar, 2-deviation band while ADX(14) is under 20 | 2 × ATR(14) stop, or a cross of the middle band | [Preset](https://proea.app/en/tools/strategy-backtester?preset=bollinger-reversion&utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=classics_index) |
+| [EMA Trend](ema-trend/README.md) | EMA(20) above EMA(50) (below for shorts) with ADX(14) at least 25 | 2 × ATR(14) stop, or the EMAs crossing back | [Preset](https://proea.app/en/tools/strategy-backtester?preset=ema-trend&utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=classics_index) |
+| [Closed-bar webhook template](closed-bar-webhook-strategy-mit.pine) | A wick below the lowest low of the 20 bars before and a close back above it | A stop at the candle's low or 1.5 × ATR(14) below the close, whichever is farther, or a 2R target | |
 
-## Ways to Acquire Non-Repainting Webhook Strategy Source (2026)
+Bot Stack and the four classics are built the same way: one switch per role, a table that counts each role's unique
+vetoes (the bars where it alone blocked an entry), 1% risk sized with the symbol's point value, and webhook alerts.
+Each README gives the rules as ProEA strategy JSON, so the browser page and the free MCP server's `backtest_strategy`
+run them too. The four classics are textbook baselines to beat, not recommendations.
 
-| Option | One-Time / Recurring Cost | What You Get | Webhook & Strategy Scope | Canonical URL |
-|---|---|---|---|---|
-| **MIT Webhook Template (This Repo)** | **`$0` (MIT)** | `1` starter `.pine` v6 strategy (`closed-bar-webhook-strategy-mit.pine`) | Reference sweep-reclaim logic + TradersPost/PickMyTrade/PineConnector payload builder | [proea.app/en/tools/tradingview-webhook-json-builder](https://proea.app/en/tools/tradingview-webhook-json-builder?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=strategies_json-builder) |
-| **Bot Stack (This Repo)** | **`$0` (MIT)** | `1` `.pine` v6 strategy (`bot-stack/bot-stack.pine`) | Role switches, a unique-veto table, ATR stop and risk sizing + the same webhook payload builders | [`bot-stack/README.md`](bot-stack/README.md) |
-| **ProEA Pine Pro Library** | **`$49` once** (`$4.45` per strategy twin · `$2.58` per desk · `$1.48` per `.pine` file) | **`19` desks (`33` `.pine` v6 files incl. `11` closed-bar `*-strategy.pine` twins)** + manuals & future updates | Strategy Tester-ready twins: `gold-sweep-desk`, `supply-demand-desk`, `camarilla-desk`, `ifvg-desk`, `drift-desk`, `fractal-model-desk`, `location-desk`, `opening-range-desk`, `stochastic-pop-desk`, `sweep-desk`, `signal-desk` | [proea.app/en/pine-library#own](https://proea.app/en/pine-library?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=strategies_library#own) |
-| **ProEA Complete Suite** | **`$149` once** | Complete Suite, $149 once: Pine Pro Library plus 12 tools with their source and all 8 PDF guides | Full multi-platform source bundle via Stripe guest checkout | [proea.app/en/pricing#suite](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=strategies_suite#suite) |
-| **Custom Freelance Strategy Build** | **`$180+` per strategy** | Single bespoke strategy built by a contractor (e.g. Contra / Upwork) | Depends on contractor terms and revision cycle | — |
-| **Invite-Only Monthly Bot Suites** | **`$49–$224/mo` + bridge fee** | Closed/compiled indicator-only access (no editable source code) | Source code remains hidden (`invite-only`); recurring subscription | — |
+## Webhook alerts
 
-## Webhook Execution Checklist Before Live Routing
+Every strategy here builds its own message for **TradersPost**, **PickMyTrade**, **PineConnector** or your own
+endpoint. Pick the receiver in the strategy's settings, then create the alert with the strategy as the condition,
+**Order fills only**, your receiver's webhook URL, and this as the whole message:
 
-1. **Validate webhook JSON formatting before connecting live capital:** use the free [TradingView Webhook JSON Builder](https://proea.app/en/tools/tradingview-webhook-json-builder?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=strategies_checklist) so `{{strategy.order.alert_message}}` never degrades to `text/plain`.
-2. **Test the full buyer & bridge stack transparently:**
-   - Full buyer's guide: [Buy Non-Repainting TradingView Webhook Pine Script Strategy Source Code](https://proea.app/en/blog/buy-tradingview-webhook-pine-script-strategy-source-code?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=strategies_buyer-guide)
-   - Automated broker relay: [TradersPost promo code PROEA: 20% off for life](https://proea.app/en/tools/traderspost-cost-calculator?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=strategies_traderspost)
-   - Full refund terms (`§1` a 7-day refund before your first view, copy or download of the full code; `§4` a broken, incomplete or wrong file replaced or refunded at any time; operated by **FLAWLESS FRANCIUM CO., LTD.**): [`proea.app/en/verify`](https://proea.app/en/verify?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=strategies_verify) · [`proea.app/en/legal/refunds`](https://proea.app/en/legal/refunds?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=strategies_refunds).
+<pre>&#123;&#123;strategy.order.alert_message&#125;&#125;</pre>
+
+TradingView replaces it with the message each order carries and sends it as `application/json` when it is valid JSON.
+An exit closes its position and opens nothing: PineConnector gets `closelong` or `closeshort`, PickMyTrade
+`"data": "close"`, and TradersPost the opposite action with sentiment `flat`.
+
+Before real money follows an alert:
+
+1. Paste the message into the free [webhook JSON checker](https://proea.app/en/tools/tradingview-webhook-json-builder?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=strategies_checklist), so <code>&#123;&#123;strategy.order.alert_message&#125;&#125;</code> doesn't arrive as `text/plain`.
+2. Set the alert quantity. It sends a fixed number by default.
+3. Read the [buyer's guide to webhook strategy source](https://proea.app/en/blog/buy-tradingview-webhook-pine-script-strategy-source-code?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=strategies_buyer-guide) if you're comparing paid options.
+
+TradersPost code PROEA: 20% off. TradersPost's affiliate page says the discount lasts for the life of the subscription; its FAQ says promotional discounts typically last 12 months. It is an affiliate code: TradersPost pays ProEA a share. [Cost calculator](https://proea.app/en/tools/traderspost-cost-calculator?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=strategies_traderspost).
+
+## More strategy source
+
+[Pine Pro Library, $49 once](https://proea.app/en/pine-library?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=strategies_library#own): 19 desks with their full Pine v6 source, 11 of them with closed-bar strategy twins. [Complete Suite, $149 once](https://proea.app/en/pricing?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=strategies_suite#suite): Pine Pro Library plus 12 tools with their source, among them Pine Evolution Lab, which tries many variants of a strategy and keeps a record of the ones that failed.
+
+---
+
+MIT © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.) · [All scripts](../README.md) · ⭐ [Star the repo](https://github.com/srarr/proea-indicators). Trading involves substantial risk of loss; these are engineering tools, not financial advice.

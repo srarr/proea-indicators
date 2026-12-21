@@ -1,0 +1,355 @@
+//@version=6
+// License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
+// SPDX-License-Identifier: MIT
+// Docs: https://github.com/srarr/proea-indicators/blob/main/strategies/ema-trend/README.md
+//
+// EMA Trend [ProEA]: be long while the EMA(20) is above the EMA(50) and ADX says the trend is strong (short while it
+// is below), and get out when the EMAs cross back. A textbook baseline to beat, not a recommendation. Each role asks
+// one question of the closed bar and has its own switch; a long needs every switched-on role to say long, a short
+// every one to say short.
+//  · Direction: is the EMA(20) above (long) or below (short) the EMA(50)?
+//  · Trend strength: is ADX(14) at least 25?
+// Exit: the EMA(20) crosses back below (long) or above (short) the EMA(50).
+// Risk: a stop 2 × ATR(14) from the fill, sized so the stop loses 1% of equity (never more than the equity buys).
+// The veto table counts, for each switched-on role, the closed bars where every OTHER switched-on role agreed on a side
+// and this one alone said no: its unique vetoes. 0 means switching the role off adds no entry signal on these bars.
+// The same rules and the same count as ProEA's rules engine (preset ema-trend), from the same first tested bar as
+// its remove_each test. A backtest is the past on the bars loaded, not a forecast.
+// Decisions are made on closed bars only (barstate.isconfirmed); no other timeframe or symbol is read, and every ta.*
+// call runs on every bar.
+strategy("EMA Trend [ProEA]", "EMA Trend", overlay = true,
+     initial_capital = 10000,
+     commission_type = strategy.commission.percent, commission_value = 0.1,
+     slippage = 2,
+     calc_on_every_tick = false, process_orders_on_close = false, pyramiding = 0,
+     // ProEA's engine caps a position at the account's value and simulates no margin calls; 0 turns TradingView's
+     // margin-call simulation off, so both run the same rules (the size cap below still applies).
+     margin_long = 0, margin_short = 0)
+
+// ── Roles ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+gRoles = "Roles: switch each filter on or off"
+string sideIn  = input.string("Both", "Side", options = ["Both", "Long", "Short"], group = gRoles)
+bool   dirOn   = input.bool(true, "Direction: EMA(fast) above / below EMA(slow)", inline = "ema", group = gRoles)
+int    fastLen = input.int(20, "", minval = 1, maxval = 500, inline = "ema", group = gRoles)
+int    slowLen = input.int(50, "", minval = 1, maxval = 500, inline = "ema", tooltip = "Long: the fast EMA is above the slow one. Short: it is below. The exit is the fast EMA crossing back through the slow one.", group = gRoles)
+bool   adxOn   = input.bool(true, "Trend strength: ADX(length) at least", inline = "adx", group = gRoles)
+int    adxLen  = input.int(14, "", minval = 1, maxval = 500, inline = "adx", group = gRoles)
+float  adxMin  = input.float(25, "", minval = 0, step = 1, inline = "adx", tooltip = "The same test on both sides: ADX measures trend strength, not its direction.", group = gRoles)
+
+gRisk = "Stop, size and exit"
+float stopAtr = input.float(2.0, "Stop, × ATR from the fill", minval = 0.1, step = 0.1, group = gRisk)
+int   atrLen  = input.int(14, "ATR length", minval = 1, maxval = 500, group = gRisk)
+float riskPct = input.float(1.0, "Risk per trade, % of equity", minval = 0.01, maxval = 100, step = 0.1, group = gRisk)
+
+gHook = "Webhook alerts"
+string inReceiver   = input.string("TradersPost", "Webhook receiver", options = ["TradersPost", "Custom JSON", "PickMyTrade", "PineConnector"], group = gHook)
+string inTickerOvr  = input.string("", "Symbol override (blank = syminfo.ticker)", tooltip = "PineConnector needs your broker's exact symbol, suffix and letter case included; PickMyTrade needs the Tradovate symbol (NQ, not NQ1!).", group = gHook)
+string inQtyMode    = input.string("Fixed", "Alert quantity", options = ["Fixed", "Strategy's size"], inline = "qty", group = gHook)
+float  inQty        = input.float(1.0, "", minval = 0.0001, step = 0.01, inline = "qty", tooltip = "Fixed sends this number (lots for PineConnector, whole contracts for PickMyTrade). Strategy's size sends the size this strategy computed, in units of the chart's symbol, to TradersPost and Custom JSON only: PineConnector and PickMyTrade always get the fixed number.", group = gHook)
+string inPinLic     = input.string("LICENSE_ID", "PineConnector License ID", group = gHook)
+string inPinSecret  = input.string("", "PineConnector secret= key (blank = Signal Authentication off)", group = gHook)
+string inPmtToken   = input.string("REPLACE_WITH_TOKEN", "PickMyTrade token", group = gHook)
+string inPmtAccount = input.string("", "PickMyTrade account_id (blank = your default account)", group = gHook)
+string inSecToken   = input.string("REPLACE_WITH_TOKEN", "Custom endpoint token", group = gHook)
+
+gShow = "Display"
+bool   showTable = input.bool(true, "Veto table", inline = "tbl", group = gShow)
+string tablePos  = input.string("Bottom right", "", options = ["Top right", "Bottom right", "Bottom left", "Top left"], inline = "tbl", group = gShow)
+bool   showEmas  = input.bool(true, "Plot the EMAs", group = gShow)
+
+// ── Indicators, all at the top level ──────────────────────────────────────────────────────────────────────────────
+// Wilder's average as ProEA's engine (TA-Lib) seeds it: na until `len` values exist, then their simple average, then
+// (previous × (len − 1) + value) ÷ len. Written out so the first values match the engine's bar for bar.
+f_wilder(float x, int len) =>
+    var int   n    = 0
+    var float sum  = 0.0
+    var float prev = na
+    float out = na
+    if not na(x)
+        n += 1
+        if n <= len
+            sum += x
+            if n == len
+                prev := sum / len
+                out  := prev
+        else
+            prev := (prev * (len - 1) + x) / len
+            out  := prev
+    out
+
+// EMA as the engine (TA-Lib) seeds it: na until `len` closes exist, then their simple average, then
+// alpha × close + (1 − alpha) × previous, with alpha = 2 ÷ (len + 1). So EMA(50)'s first value is on bar_index 49.
+f_ema(float x, int len) =>
+    var int   n     = 0
+    var float sum   = 0.0
+    var float prev  = na
+    float     alpha = 2.0 / (len + 1)
+    float     out   = na
+    if not na(x)
+        n += 1
+        if n <= len
+            sum += x
+            if n == len
+                prev := sum / len
+                out  := prev
+        else
+            prev := alpha * x + (1 - alpha) * prev
+            out  := prev
+    out
+
+// TA-Lib's smoothed sum, which the engine's ADX uses for the true range and the directional moves: the sum of the
+// first len − 1 values, then sum − sum ÷ len + value from the value number `len` on.
+f_wilderSum(float x, int len) =>
+    var int   n = 0
+    var float s = 0.0
+    float out = na
+    if not na(x)
+        n += 1
+        if n < len
+            s += x
+        else
+            s   := s - s / len + x
+            out := s
+    out
+
+// True range from the second bar on (the engine has none on the first bar), so ATR(14)'s first value is on
+// bar_index 14 and ADX(14)'s on bar_index 27, as in the engine.
+float trV = na(close[1]) ? na : math.max(high - low, math.abs(high - close[1]), math.abs(low - close[1]))
+
+// ADX as the engine computes it: +DI and −DI from the smoothed sums, DX from them, and ADX as Wilder's average of DX.
+f_adx(int len, float tr) =>
+    float upMove = high - high[1]
+    float dnMove = low[1] - low
+    float plusDm  = na(tr) ? na : upMove > dnMove and upMove > 0 ? upMove : 0
+    float minusDm = na(tr) ? na : dnMove > upMove and dnMove > 0 ? dnMove : 0
+    float sTr    = f_wilderSum(tr, len)
+    float sPlus  = f_wilderSum(plusDm, len)
+    float sMinus = f_wilderSum(minusDm, len)
+    float diP = na(sTr) ? na : sTr == 0 ? 0 : 100 * sPlus / sTr
+    float diM = na(sTr) ? na : sTr == 0 ? 0 : 100 * sMinus / sTr
+    float dx  = na(diP) ? na : diP + diM == 0 ? 0 : 100 * math.abs(diP - diM) / (diP + diM)
+    f_wilder(dx, len)
+
+float adxV  = f_adx(adxLen, trV)
+float atrV  = f_wilder(trV, atrLen)
+float emaF  = f_ema(close, fastLen)
+float emaSl = f_ema(close, slowLen)
+
+// The exit's cross, as the engine tests it: on this bar the fast EMA is past the slow one, and on the bar before it was
+// not (fast > slow and fast[1] ≤ slow[1] for a cross above; fast < slow and fast[1] ≥ slow[1] for a cross below).
+bool crossUp = emaF > emaSl and emaF[1] <= emaSl[1]
+bool crossDn = emaF < emaSl and emaF[1] >= emaSl[1]
+
+// ── Each role's answer for each side ──────────────────────────────────────────────────────────────────────────────
+bool dirL   = emaF > emaSl
+bool dirS   = emaF < emaSl
+bool adxL   = adxV >= adxMin
+bool adxS   = adxV >= adxMin
+
+bool anyOn  = dirOn or adxOn
+bool allL   = anyOn and (not dirOn or dirL) and (not adxOn or adxL)
+bool allS   = anyOn and (not dirOn or dirS) and (not adxOn or adxS)
+bool tradeL = sideIn != "Short"
+bool tradeS = sideIn != "Long"
+bool exitL  = crossDn
+bool exitS  = crossUp
+
+// The first tested bar: both EMAs on this bar and the bar before (the exit's cross reads them), every switched-on role
+// and the stop's ATR have a value. Like the engine's shared first bar, every count and every trade starts there:
+// bar_index 50 with the defaults, since the exit reads the EMA(50) one bar back.
+bool emasReady = not na(emaF) and not na(emaSl) and not na(emaF[1]) and not na(emaSl[1])
+bool ready = emasReady and (not adxOn or not na(adxV)) and not na(atrV)
+var bool started   = false
+var int  firstTime = na
+if barstate.isconfirmed and ready and not started
+    started   := true
+    firstTime := time
+
+// ── Unique vetoes ─────────────────────────────────────────────────────────────────────────────────────────────────
+// On every tested closed bar, whatever the position: for each side, a switched-on role whose answer is no while every
+// other switched-on role says yes gets one unique veto. Long and short are summed in the table.
+var array<int> vetoL = array.new<int>(2, 0)
+var array<int> vetoS = array.new<int>(2, 0)
+var array<int> trueL = array.new<int>(2, 0)
+var array<int> trueS = array.new<int>(2, 0)
+var int tested = 0
+var int sigL   = 0
+var int sigS   = 0
+if barstate.isconfirmed and started
+    tested += 1
+    array<bool> onA = array.from(dirOn, adxOn)
+    array<bool> cL  = array.from(dirL, adxL)
+    array<bool> cS  = array.from(dirS, adxS)
+    int failL = 0
+    int failS = 0
+    for i = 0 to 1
+        if array.get(onA, i)
+            if array.get(cL, i)
+                array.set(trueL, i, array.get(trueL, i) + 1)
+            else
+                failL += 1
+            if array.get(cS, i)
+                array.set(trueS, i, array.get(trueS, i) + 1)
+            else
+                failS += 1
+    for i = 0 to 1
+        if array.get(onA, i)
+            if tradeL and failL == 1 and not array.get(cL, i)
+                array.set(vetoL, i, array.get(vetoL, i) + 1)
+            if tradeS and failS == 1 and not array.get(cS, i)
+                array.set(vetoS, i, array.get(vetoS, i) + 1)
+    if tradeL and allL
+        sigL += 1
+    if tradeS and allS
+        sigS += 1
+
+// ── Webhook payload builders (the same as Bot Stack's and strategies/closed-bar-webhook-strategy-mit.pine) ────────
+// Set the alert's Message box to {{strategy.order.alert_message}} and nothing else: TradingView then sends the text
+// below for each fill, as application/json when it is valid JSON (PineConnector's is plain text by design).
+// dir: 1 = long, -1 = short. A stop or target that is na is left out of the message.
+//  · TradersPost: buy/sell with sentiment bullish/bearish opens; the exit is the opposite action with sentiment flat,
+//    which closes the position and opens nothing.
+//  · PickMyTrade: "data" is buy, sell or close (its docs: never another word such as flat); "sl" and "tp" are prices;
+//    "token" is PickMyTrade's own token, and "account_id" picks the Tradovate account (left out: your default one).
+//  · PineConnector: LicenseID,command,symbol,parameters as plain text. Entries are buy/sell with vol_lots (fixed lots),
+//    sl_price and tp_price (absolute prices); exits are closelong and closeshort, so a long's exit never opens a short.
+//    Once Signal Authentication is on, PineConnector withholds every alert without the right secret=.
+resolvedTicker = str.length(inTickerOvr) > 0 ? inTickerOvr : syminfo.ticker
+
+f_px(float x) =>
+    str.tostring(x, format.mintick)
+
+f_entryMsg(int dir, float qty, float entryPx, float stopPx, float targetPx) =>
+    string qtyStr = str.tostring(qty, "0.####")
+    string act    = dir == 1 ? "buy" : "sell"
+    string mood   = dir == 1 ? "bullish" : "bearish"
+    string msg    = ""
+    switch inReceiver
+        "TradersPost" =>
+            msg := '{"ticker":"' + resolvedTicker + '","action":"' + act + '","sentiment":"' + mood + '","quantity":' + qtyStr + ',"price":' + f_px(entryPx)
+            msg += na(stopPx) ? "" : ',"stopLoss":{"type":"stop","stopPrice":' + f_px(stopPx) + '}'
+            msg += na(targetPx) ? "" : ',"takeProfit":{"limitPrice":' + f_px(targetPx) + '}'
+            msg += '}'
+        "PickMyTrade" =>
+            msg := '{"symbol":"' + resolvedTicker + '","data":"' + act + '","quantity":' + qtyStr
+            msg += na(stopPx) ? "" : ',"sl":' + f_px(stopPx)
+            msg += na(targetPx) ? "" : ',"tp":' + f_px(targetPx)
+            msg += ',"token":"' + inPmtToken + '"' + (str.length(inPmtAccount) > 0 ? ',"account_id":"' + inPmtAccount + '"' : "") + '}'
+        "PineConnector" =>
+            msg := inPinLic + "," + act + "," + resolvedTicker + ",vol_lots=" + qtyStr
+            msg += na(stopPx) ? "" : ",sl_price=" + f_px(stopPx)
+            msg += na(targetPx) ? "" : ",tp_price=" + f_px(targetPx)
+            msg += str.length(inPinSecret) > 0 ? ",secret=" + inPinSecret : ""
+        =>
+            msg := '{"token":"' + inSecToken + '","ticker":"' + resolvedTicker + '","tf":"' + timeframe.period + '","action":"' + act + '","sentiment":"' + mood + '","qty":' + qtyStr + ',"close":' + f_px(entryPx)
+            msg += na(stopPx) ? "" : ',"stop":' + f_px(stopPx)
+            msg += na(targetPx) ? "" : ',"target":' + f_px(targetPx)
+            msg += '}'
+    msg
+
+// The exit of a long (dir 1) or of a short (dir -1): it closes that position and opens nothing.
+f_exitMsg(int dir, float exitPx) =>
+    string act = dir == 1 ? "sell" : "buy"
+    string msg = ""
+    switch inReceiver
+        "TradersPost" =>
+            msg := '{"ticker":"' + resolvedTicker + '","action":"' + act + '","sentiment":"flat"}'
+        "PickMyTrade" =>
+            msg := '{"symbol":"' + resolvedTicker + '","data":"close","token":"' + inPmtToken + '"' + (str.length(inPmtAccount) > 0 ? ',"account_id":"' + inPmtAccount + '"' : "") + '}'
+        "PineConnector" =>
+            msg := inPinLic + "," + (dir == 1 ? "closelong" : "closeshort") + "," + resolvedTicker + (str.length(inPinSecret) > 0 ? ",secret=" + inPinSecret : "")
+        =>
+            msg := '{"token":"' + inSecToken + '","ticker":"' + resolvedTicker + '","tf":"' + timeframe.period + '","action":"' + act + '","sentiment":"flat"' + (na(exitPx) ? "" : ',"close":' + f_px(exitPx)) + '}'
+    msg
+
+// ── Orders, decided on the closed bar, filled at the next bar's open ──────────────────────────────────────────────
+// Size: 1% of equity ÷ (the stop distance × the point value), capped at equity ÷ (close × the point value), so a
+// stop-out costs about 1% of equity and the position is never worth more than the account, on futures too (a point
+// value of 1 elsewhere). The stop is `loss` ticks from the entry's fill. The alert's stop price is set from this close,
+// since the fill price isn't known yet.
+float pv        = syminfo.pointvalue
+float stopDist  = atrV * stopAtr
+float qty       = stopDist > 0 ? math.min(strategy.equity * riskPct / 100 / (stopDist * pv), strategy.equity / (close * pv)) : na
+int   lossTicks = stopDist > 0 ? math.max(1, math.round(stopDist / syminfo.mintick)) : na
+bool  canEnter  = started and not na(qty) and qty > 0 and not na(lossTicks)
+// PineConnector reads lots and PickMyTrade's Tradovate takes whole contracts, so those two always get the fixed number;
+// "Strategy's size" (units of the chart's symbol) goes to TradersPost and Custom JSON only.
+float alertQty  = inQtyMode == "Fixed" or inReceiver == "PineConnector" or inReceiver == "PickMyTrade" ? inQty : qty
+bool  longIn    = canEnter and tradeL and allL
+bool  shortIn   = canEnter and tradeS and allS
+
+if barstate.isconfirmed
+    if strategy.position_size == 0
+        if longIn
+            strategy.entry("Long", strategy.long, qty = qty, alert_message = f_entryMsg(1, alertQty, close, close - stopDist, na))
+            strategy.exit("Long stop", "Long", loss = lossTicks, alert_message = f_exitMsg(1, na))
+        else if shortIn
+            strategy.entry("Short", strategy.short, qty = qty, alert_message = f_entryMsg(-1, alertQty, close, close + stopDist, na))
+            strategy.exit("Short stop", "Short", loss = lossTicks, alert_message = f_exitMsg(-1, na))
+    else if strategy.position_size > 0
+        // a short signal while long reverses, as in the engine: it is tested before the exit, and the long's close goes
+        // first, with its own alert
+        if shortIn
+            strategy.close("Long", comment = "Reverse", alert_message = f_exitMsg(1, close))
+            strategy.entry("Short", strategy.short, qty = qty, alert_message = f_entryMsg(-1, alertQty, close, close + stopDist, na))
+            strategy.exit("Short stop", "Short", loss = lossTicks, alert_message = f_exitMsg(-1, na))
+        else if exitL
+            strategy.close("Long", comment = "Exit cross", alert_message = f_exitMsg(1, close))
+    else
+        if longIn
+            strategy.close("Short", comment = "Reverse", alert_message = f_exitMsg(-1, close))
+            strategy.entry("Long", strategy.long, qty = qty, alert_message = f_entryMsg(1, alertQty, close, close - stopDist, na))
+            strategy.exit("Long stop", "Long", loss = lossTicks, alert_message = f_exitMsg(1, na))
+        else if exitS
+            strategy.close("Short", comment = "Exit cross", alert_message = f_exitMsg(-1, close))
+
+// ── Plots ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+plot(showEmas ? emaF : na, "Fast EMA", color.new(#089981, 0), 1)
+plot(showEmas ? emaSl : na, "Slow EMA", color.new(#e3b341, 0), 2)
+
+// ── The veto table ────────────────────────────────────────────────────────────────────────────────────────────────
+f_pos(string p) =>
+    switch p
+        "Top right"   => position.top_right
+        "Bottom left" => position.bottom_left
+        "Top left"    => position.top_left
+        => position.bottom_right
+
+f_pct(int n, int d) =>
+    d > 0 ? str.tostring(100.0 * n / d, "0.0") + "%" : "–"
+
+var table vt = table.new(f_pos(tablePos), 5, 6, bgcolor = color.new(#0d1117, 8), frame_color = color.new(#8b949e, 50), frame_width = 1, border_color = color.new(#8b949e, 80), border_width = 1)
+
+if showTable and barstate.islast
+    color hd  = color.new(#8b949e, 0)
+    color tx  = color.new(#e6edf3, 0)
+    color dim = color.new(#8b949e, 30)
+    table.cell(vt, 0, 0, "Role", text_color = hd, text_size = size.small, text_halign = text.align_left)
+    table.cell(vt, 1, 0, "Rule (long / short)", text_color = hd, text_size = size.small, text_halign = text.align_left)
+    table.cell(vt, 2, 0, "True, long", text_color = hd, text_size = size.small)
+    table.cell(vt, 3, 0, "True, short", text_color = hd, text_size = size.small)
+    table.cell(vt, 4, 0, "Unique vetoes", text_color = hd, text_size = size.small, tooltip = "Tested bars where every other switched-on role said yes for a side and this one alone said no, long and short summed. 0: switching this role off adds no entry signal on these bars.")
+    array<string> names = array.from("Direction", "Trend strength")
+    array<string> rules = array.from(
+         "EMA(" + str.tostring(fastLen) + ") above / below EMA(" + str.tostring(slowLen) + ")",
+         "ADX(" + str.tostring(adxLen) + ") ≥ " + str.tostring(adxMin))
+    array<bool> onA = array.from(dirOn, adxOn)
+    for i = 0 to 1
+        bool on = array.get(onA, i)
+        color c = on ? tx : dim
+        int vetoes = (tradeL ? array.get(vetoL, i) : 0) + (tradeS ? array.get(vetoS, i) : 0)
+        table.cell(vt, 0, i + 1, array.get(names, i), text_color = c, text_size = size.small, text_halign = text.align_left)
+        table.cell(vt, 1, i + 1, array.get(rules, i), text_color = c, text_size = size.small, text_halign = text.align_left)
+        table.cell(vt, 2, i + 1, on and tradeL ? f_pct(array.get(trueL, i), tested) : "–", text_color = c, text_size = size.small)
+        table.cell(vt, 3, i + 1, on and tradeS ? f_pct(array.get(trueS, i), tested) : "–", text_color = c, text_size = size.small)
+        table.cell(vt, 4, i + 1, on ? str.tostring(vetoes) : "off", text_color = on ? (vetoes == 0 ? color.new(#f0883e, 0) : tx) : dim, text_size = size.small)
+    table.cell(vt, 0, 3, "All switched-on roles", text_color = tx, text_size = size.small, text_halign = text.align_left)
+    table.cell(vt, 1, 3, "entry signal bars", text_color = dim, text_size = size.small, text_halign = text.align_left)
+    table.cell(vt, 2, 3, tradeL ? str.tostring(sigL) : "–", text_color = tx, text_size = size.small)
+    table.cell(vt, 3, 3, tradeS ? str.tostring(sigS) : "–", text_color = tx, text_size = size.small)
+    table.cell(vt, 4, 3, "", text_size = size.small)
+    string from = na(firstTime) ? "no bar yet: the roles are still warming up" : str.tostring(tested) + " closed bars tested from " + str.format_time(firstTime, "yyyy-MM-dd HH:mm", syminfo.timezone)
+    table.cell(vt, 0, 4, from, text_color = dim, text_size = size.small, text_halign = text.align_left)
+    table.merge_cells(vt, 0, 4, 4, 4)
+    table.cell(vt, 0, 5, anyOn ? "A textbook baseline to beat. The past on the bars loaded, not a forecast." : "Every role is off: switch at least one on.", text_color = dim, text_size = size.small, text_halign = text.align_left)
+    table.merge_cells(vt, 0, 5, 4, 5)

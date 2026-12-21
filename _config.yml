@@ -1,7 +1,7 @@
 # GitHub Pages (Jekyll) for this repository: README.md is the home page, each folder README its own page, with SEO
 # tags, a sitemap and links between the Markdown files rewritten to pages.
-title: "Free TradingView indicators with Pine Script v6 source"
-description: "Free TradingView indicators with Pine Script v6 source: Fractal Model, CRT, ICT killzones, IFVG, order blocks & FVG, gold sweeps, prop drawdown lines."
+title: "Free TradingView indicators and strategies with Pine Script v6 source"
+description: "Free TradingView indicators and strategies with Pine Script v6 source: Fractal Model, CRT, ICT killzones, IFVG, order blocks & FVG, gold sweeps, prop drawdown lines, and Bot Stack, a trading bot strategy with webhook alerts."
 theme: jekyll-theme-primer
 plugins:
   - jekyll-seo-tag
@@ -12,10 +12,10 @@ plugins:
 relative_links:
   enabled: true
   collections: false
-# strategies/README.md is left out because Liquid would eat its two strategy.order.alert_message placeholders (double braces).
+# Liquid runs on every published page and eats double braces, so a placeholder such as strategy.order.alert_message in
+# double braces is written with HTML entities (&#123;&#123; … &#125;&#125;) inside <pre> or <code>, never in backticks.
 exclude:
   - scripts
-  - strategies/README.md
   # instructions for coding agents, not pages
   - AGENTS.md
   - CLAUDE.md
