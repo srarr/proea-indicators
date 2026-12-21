@@ -1,0 +1,122 @@
+//@version=6
+// This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © ProEA
+// Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/atr-trailing-stop/README.md
+// Full desk: https://proea.app/en/pine-library/drift-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_atr-trailing-stop_header
+//
+// ATR Trailing Stop [ProEA]: an ATR trailing stop in one of three modes (SuperTrend, Chandelier Exit or Close-based),
+// a mark on each flip, and the stop's distance from the close in price and in ATR.
+// Decisions on closed candles: the stop is set at a candle's close for the next candle, and a flip is a close strictly
+// beyond the stop that stood while the candle formed. No other timeframe is read. Levels only: no trade plan.
+indicator("ATR Trailing Stop [ProEA]", "ATR Stop", overlay = true)
+
+string modeIn    = input.string("SuperTrend", "Mode", options = ["SuperTrend", "Chandelier Exit", "Close-based"], tooltip = "SuperTrend: the candle's midpoint (hl2) minus or plus the multiplier times the ATR, ratcheting. Chandelier Exit: the highest high minus, or the lowest low plus, the multiplier times the ATR, recomputed on every candle. Close-based: the close minus or plus the multiplier times the ATR, ratcheting.")
+string methodIn  = input.string("RMA (Wilder's)", "ATR method", options = ["RMA (Wilder's)", "SMA"], tooltip = "How the true ranges are averaged. RMA is Wilder's average: the first true ranges averaged, then each new one weighted 1/length. SMA is the plain average of the last true ranges.")
+int    stLen     = input.int(10, "ATR length", minval = 1, group = "SuperTrend", active = modeIn == "SuperTrend")
+float  stMult    = input.float(3.0, "Multiplier", minval = 0.1, step = 0.1, group = "SuperTrend", active = modeIn == "SuperTrend")
+int    ceLook    = input.int(22, "Candles for the highest high and lowest low", minval = 1, group = "Chandelier Exit", active = modeIn == "Chandelier Exit")
+int    ceLen     = input.int(22, "ATR length", minval = 1, group = "Chandelier Exit", active = modeIn == "Chandelier Exit")
+float  ceMult    = input.float(3.0, "Multiplier", minval = 0.1, step = 0.1, group = "Chandelier Exit", active = modeIn == "Chandelier Exit")
+int    cbLen     = input.int(5, "ATR length", minval = 1, group = "Close-based", active = modeIn == "Close-based")
+float  cbMult    = input.float(3.5, "Multiplier", minval = 0.1, step = 0.1, group = "Close-based", active = modeIn == "Close-based")
+color  longCol   = input.color(#089981, "Long stop", group = "Style")
+color  shortCol  = input.color(#f23645, "Short stop", group = "Style")
+bool   showMarks = input.bool(true, "Mark each flip", group = "Style")
+bool   showTable = input.bool(true, "Show the table", group = "Style")
+string sizeIn    = input.string("Small", "Table text size", options = ["Tiny", "Small", "Normal"], group = "Style")
+
+string lblSize = sizeIn == "Tiny" ? size.tiny : sizeIn == "Normal" ? size.normal : size.small
+
+bool  isST    = modeIn == "SuperTrend"
+bool  isCE    = modeIn == "Chandelier Exit"
+int   atrLen  = isST ? stLen : isCE ? ceLen : cbLen
+float mult    = isST ? stMult : isCE ? ceMult : cbMult
+// SuperTrend and Close-based stops ratchet: while long the stop never moves down, while short never up. The Chandelier
+// Exit is the plain formula, recomputed on every candle from its highest high or lowest low, so it can step back.
+bool  ratchet = not isCE
+
+// The ATR, written out: each candle's true range (the first candle's is its high minus its low), averaged by Wilder's
+// RMA (the first atrLen true ranges averaged, then each new one weighted 1/atrLen) or by a simple average.
+float tr     = na(close[1]) ? high - low : math.max(high - low, math.abs(high - close[1]), math.abs(low - close[1]))
+float atrRma = ta.rma(tr, atrLen)
+float atrSma = ta.sma(tr, atrLen)
+float atr    = methodIn == "SMA" ? atrSma : atrRma
+
+// the Chandelier's highest high and lowest low over its candles, this one included
+float hh = ta.highest(high, ceLook)
+float ll = ta.lowest(low, ceLook)
+
+// each mode's two levels on this candle: the long stop below price and the short stop above it
+float longLvl  = isST ? hl2 - mult * atr : isCE ? hh - mult * atr : close - mult * atr
+float shortLvl = isST ? hl2 + mult * atr : isCE ? ll + mult * atr : close + mult * atr
+// a full ATR (and, for the Chandelier, a full lookback) on standard candles: Heikin Ashi and other synthetic candles
+// aren't the market's prices, so no stop is drawn on them
+bool  ready    = chart.is_standard and not na(atr) and (not isCE or bar_index >= ceLook - 1)
+
+var int   dir       = 0     // 1 long, -1 short; 0 until the first ready candle
+var float trail     = na    // the stop set at the last close, in force while the next candle forms
+var int   flipTime  = na    // the open time of the last flip candle
+var float lastClose = na
+var float lastAtr   = na
+
+bool flipLong  = false
+bool flipShort = false
+
+if barstate.isconfirmed and ready
+    float prev = trail
+    if dir == 0
+        // the trail starts long on the first ready candle, without a mark
+        dir   := 1
+        trail := longLvl
+    else if dir == 1 and close < prev
+        // a close strictly below the long stop that stood while this candle formed: the stop flips to the short side
+        dir       := -1
+        trail     := shortLvl
+        flipShort := true
+    else if dir == -1 and close > prev
+        // a close strictly above the short stop that stood while this candle formed: the stop flips to the long side
+        dir      := 1
+        trail    := longLvl
+        flipLong := true
+    else if dir == 1
+        trail := ratchet ? math.max(longLvl, prev) : longLvl
+    else
+        trail := ratchet ? math.min(shortLvl, prev) : shortLvl
+    lastClose := close
+    lastAtr   := atr
+    if flipLong or flipShort
+        flipTime := time
+        alert(syminfo.ticker + ": closed " + (flipLong ? "above" : "below") + " the " + modeIn + " stop at " + str.tostring(close, format.mintick) + "; the stop flips to the " + (flipLong ? "long" : "short") + " side at " + str.tostring(trail, format.mintick), alert.freq_once_per_bar_close)
+
+// the stop on each candle is the one set at its close; on the candle still forming, the one set at the last close
+plot(dir == 1 ? trail : na, "Long stop", longCol, 2, plot.style_linebr)
+plot(dir == -1 ? trail : na, "Short stop", shortCol, 2, plot.style_linebr)
+plotshape(showMarks and flipLong, "Flip to long", shape.triangleup, location.belowbar, longCol, size = size.tiny)
+plotshape(showMarks and flipShort, "Flip to short", shape.triangledown, location.abovebar, shortCol, size = size.tiny)
+
+// the table: the stop in force and how far the last close stands from it, from closed candles
+var table tbl = table.new(position.top_right, 2, 6, bgcolor = color.new(chart.bg_color, 10), frame_color = color.new(chart.fg_color, 70), frame_width = 1, border_color = color.new(chart.fg_color, 85), border_width = 1)
+
+f_cell(int col, int row, string txt, color c) =>
+    table.cell(tbl, col, row, txt, text_color = c, text_size = lblSize, text_halign = col == 0 ? text.align_left : text.align_right)
+
+if barstate.islast and showTable
+    // the distance is positive while the close is on the stop's own side; a candle that leaves its new stop beyond its
+    // close shows a negative distance, and the next close decides
+    float  dist = dir == 1 ? lastClose - trail : dir == -1 ? trail - lastClose : na
+    string side = not chart.is_standard ? "needs standard candles" : dir == 1 ? "Long" : dir == -1 ? "Short" : "warming up"
+    f_cell(0, 0, modeIn, chart.fg_color)
+    f_cell(1, 0, "ATR " + str.tostring(atrLen) + " x " + str.tostring(mult, "#.##") + ", " + (methodIn == "SMA" ? "SMA" : "RMA"), chart.fg_color)
+    f_cell(0, 1, "Side", chart.fg_color)
+    f_cell(1, 1, side, dir == 1 ? longCol : dir == -1 ? shortCol : chart.fg_color)
+    f_cell(0, 2, "Stop", chart.fg_color)
+    f_cell(1, 2, na(dist) ? "" : str.tostring(trail, format.mintick), chart.fg_color)
+    f_cell(0, 3, "Distance from the close", chart.fg_color)
+    f_cell(1, 3, na(dist) ? "" : str.tostring(dist, format.mintick), chart.fg_color)
+    f_cell(0, 4, "Distance in ATR", chart.fg_color)
+    f_cell(1, 4, na(dist) ? "" : na(lastAtr) or lastAtr <= 0 ? "n/a" : str.tostring(dist / lastAtr, "0.00"), chart.fg_color)
+    f_cell(0, 5, "Last flip", chart.fg_color)
+    f_cell(1, 5, na(dist) ? "" : na(flipTime) ? "none yet" : str.format_time(flipTime, "yyyy-MM-dd HH:mm", syminfo.timezone), chart.fg_color)
+
+alertcondition(flipLong, "Flip to long", "{{ticker}} {{interval}}: closed above the ATR trailing stop at {{close}}; the stop flips to the long side")
+alertcondition(flipShort, "Flip to short", "{{ticker}} {{interval}}: closed below the ATR trailing stop at {{close}}; the stop flips to the short side")

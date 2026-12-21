@@ -1,0 +1,227 @@
+//@version=6
+// This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © ProEA
+// Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/opening-range-5-15-30/README.md
+// Full desk: https://proea.app/en/pine-library/opening-range-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_opening-range-5-15-30_header
+//
+// Opening Range 5/15/30 [ProEA]: the first 5, 15 and 30 minutes of a session as three opening ranges, each drawn from
+// its end to the session's end, with its height and the first close above and below it.
+// Decisions on closed candles. A candle belongs to a range when it opens inside it (start included, end excluded). A
+// range is built only when the chart's candle divides it and a candle opens at the session's start; otherwise the
+// table says which chart it needs. Marks only: no trade plan.
+indicator("Opening Range 5/15/30 [ProEA]", "OR 5/15/30", overlay = true, max_lines_count = 500, max_labels_count = 500)
+
+string sessIn    = input.session("0930-1600", "Session start and end", group = "Session", tooltip = "The three ranges start at the session's start. Their lines, and the watch for the first close beyond them, run to the session's end. Set the end equal to the start to run them to the next session's start.")
+string tz        = input.string("America/New_York", "Timezone (IANA)", group = "Session", tooltip = "The session is read in this timezone, whatever the chart's: America/New_York for the New York open, Europe/London for London, Asia/Tokyo for Tokyo.")
+bool   on5       = input.bool(true, "5-minute range", inline = "r5", group = "Ranges")
+color  col5      = input.color(#ff9800, "", inline = "r5", group = "Ranges")
+bool   on15      = input.bool(true, "15-minute range", inline = "r15", group = "Ranges")
+color  col15     = input.color(#2962ff, "", inline = "r15", group = "Ranges")
+bool   on30      = input.bool(true, "30-minute range", inline = "r30", group = "Ranges")
+color  col30     = input.color(#9c27b0, "", inline = "r30", group = "Ranges")
+color  upCol     = input.color(#089981, "First close above", group = "Style")
+color  dnCol     = input.color(#f23645, "First close below", group = "Style")
+string sizeIn    = input.string("Small", "Label size", options = ["Tiny", "Small", "Normal"], group = "Style")
+bool   showTable = input.bool(true, "Show the table", group = "Style")
+
+string lblSize = sizeIn == "Tiny" ? size.tiny : sizeIn == "Normal" ? size.normal : size.small
+
+// the session, in minutes of the day in the timezone; an end equal to the start runs to the next session's start
+int    startMin = int(nz(str.tonumber(str.substring(sessIn, 0, 2)), 0)) * 60 + int(nz(str.tonumber(str.substring(sessIn, 2, 4)), 0))
+int    endMin   = int(nz(str.tonumber(str.substring(sessIn, 5, 7)), 0)) * 60 + int(nz(str.tonumber(str.substring(sessIn, 7, 9)), 0))
+int    sessLen  = endMin == startMin ? 1440 : ((endMin - startMin) % 1440 + 1440) % 1440
+string startTxt = str.substring(sessIn, 0, 2) + ":" + str.substring(sessIn, 2, 4)
+
+// each candle's session: minutes since the start, and the local date the session started on (a candle before the
+// start belongs to the previous day's session)
+int nowMin     = hour(time, tz) * 60 + minute(time, tz)
+int sinceStart = ((nowMin - startMin) % 1440 + 1440) % 1440
+int localDay   = int(timestamp("UTC", year(time, tz), month(time, tz), dayofmonth(time, tz), 0, 0) / 86400000)
+int sessKey    = nowMin >= startMin ? localDay : localDay - 1
+
+// A range can be rebuilt exactly only from standard intraday candles whose length divides it, so that a candle opens on
+// its start and one closes on its end. A bigger candle would carry prices from after the window: no range is drawn then.
+int tfSec = timeframe.in_seconds()
+f_tfOk(int mins) =>
+    chart.is_standard and timeframe.isintraday and tfSec > 0 and (mins * 60) % tfSec == 0 and mins < sessLen
+f_need(int mins) =>
+    not chart.is_standard ? "needs standard candles" : mins >= sessLen ? "longer than the session" : mins == 5 ? "needs a 1 or 5-minute chart" : mins == 15 ? "needs a 1, 3, 5 or 15-minute chart" : "needs a 1, 2, 3, 5, 10, 15 or 30-minute chart"
+
+// The daily ATR(14) of the last CLOSED daily candle. The [1] offset with lookahead on gives yesterday's finished value on
+// every bar, in history and in realtime alike. Without the offset, lookahead on would give historical bars the value
+// today's daily candle ends with, before it has ended (a look into the future); with lookahead off, history would read
+// the previous day's value and realtime the forming day's, so the value would change once live (repainting).
+float dAtr = request.security(syminfo.tickerid, "D", ta.atr(14)[1], lookahead = barmerge.lookahead_on)
+
+type ORange
+    int    mins
+    bool   shown
+    color  col
+    string lineStyle
+    float  hi     = na
+    float  lo     = na
+    bool   ready  = false
+    float  atrD   = na
+    int    upTime = na
+    int    dnTime = na
+
+method reset(ORange r) =>
+    r.hi     := na
+    r.lo     := na
+    r.ready  := false
+    r.atrD   := na
+    r.upTime := na
+    r.dnTime := na
+
+// the range is set: its high and low drawn from the window's end to the session's end, with the daily ATR of the moment
+method fix(ORange r, int wEnd, int sEnd, float atrNow) =>
+    r.ready := true
+    r.atrD  := atrNow
+    string m = str.tostring(r.mins)
+    line.new(wEnd, r.hi, sEnd, r.hi, xloc.bar_time, color = r.col, style = r.lineStyle, width = 1)
+    line.new(wEnd, r.lo, sEnd, r.lo, xloc.bar_time, color = r.col, style = r.lineStyle, width = 1)
+    label.new(wEnd, r.hi, m, xloc.bar_time, color = color.new(r.col, 100), textcolor = r.col, style = label.style_label_lower_left, size = lblSize, tooltip = m + "-minute opening range high")
+    label.new(wEnd, r.lo, m, xloc.bar_time, color = color.new(r.col, 100), textcolor = r.col, style = label.style_label_upper_left, size = lblSize, tooltip = m + "-minute opening range low")
+
+// one closed candle of a session whose first candle opened on the start: [first close above, first close below]
+method step(ORange r, int sStart, int sEnd, float atrNow) =>
+    bool up = false
+    bool dn = false
+    if r.shown and f_tfOk(r.mins)
+        int wEnd = sStart + r.mins * 60000
+        if time < wEnd
+            // a candle that opens inside the window is part of the range; the one whose close reaches the end sets it
+            r.hi := na(r.hi) ? high : math.max(r.hi, high)
+            r.lo := na(r.lo) ? low : math.min(r.lo, low)
+            if time_close >= wEnd
+                r.fix(wEnd, sEnd, atrNow)
+        else
+            // no candle closed on the window's end (missing data): the first candle after it sets the range
+            if not r.ready and not na(r.hi)
+                r.fix(wEnd, sEnd, atrNow)
+            // the first close strictly beyond each side, from the window's end to the session's end
+            if r.ready and time < sEnd
+                if na(r.upTime) and close > r.hi
+                    r.upTime := time
+                    up := true
+                if na(r.dnTime) and close < r.lo
+                    r.dnTime := time
+                    dn := true
+    [up, dn]
+
+var ORange r5  = ORange.new(5, on5, col5, line.style_dotted)
+var ORange r15 = ORange.new(15, on15, col15, line.style_dashed)
+var ORange r30 = ORange.new(30, on30, col30, line.style_solid)
+
+// the session on the chart: its first candle's time and open, its end, and whether that candle opened on the start
+var int   lastKey   = -1
+var bool  dayOk     = false
+var int   sessStart = na
+var int   sessEnd   = na
+var float sessOpen  = na
+var int   lastTime  = na
+
+f_join(bool a, bool b, bool c) =>
+    string s = a ? "5" : ""
+    if b
+        s := s == "" ? "15" : s + "/15"
+    if c
+        s := s == "" ? "30" : s + "/30"
+    s
+
+bool up5  = false
+bool dn5  = false
+bool up15 = false
+bool dn15 = false
+bool up30 = false
+bool dn30 = false
+
+if barstate.isconfirmed
+    // a new session: its ranges start over; they are built only if this candle opened exactly on the start. A candle
+    // that opens after its session's end (a weekend or holiday open) starts none: the last session stays on the table.
+    if sessKey != lastKey and sinceStart < sessLen
+        lastKey   := sessKey
+        dayOk     := sinceStart == 0 and second(time, tz) == 0
+        sessStart := time
+        sessEnd   := timestamp(tz, year(time, tz), month(time, tz), dayofmonth(time, tz) + (endMin <= startMin ? 1 : 0), int(endMin / 60), endMin % 60)
+        sessOpen  := open
+        r5.reset()
+        r15.reset()
+        r30.reset()
+    if dayOk
+        [a5, b5]   = r5.step(sessStart, sessEnd, dAtr)
+        [a15, b15] = r15.step(sessStart, sessEnd, dAtr)
+        [a30, b30] = r30.step(sessStart, sessEnd, dAtr)
+        up5  := a5
+        dn5  := b5
+        up15 := a15
+        dn15 := b15
+        up30 := a30
+        dn30 := b30
+        // one mark per side per candle, naming every range this candle is the first close beyond
+        string upTxt = f_join(a5, a15, a30)
+        string dnTxt = f_join(b5, b15, b30)
+        if upTxt != ""
+            label.new(bar_index, high, upTxt, color = upCol, textcolor = color.white, style = label.style_label_down, size = lblSize, tooltip = "First close above the " + upTxt + "-minute opening range")
+        if dnTxt != ""
+            label.new(bar_index, low, dnTxt, color = dnCol, textcolor = color.white, style = label.style_label_up, size = lblSize, tooltip = "First close below the " + dnTxt + "-minute opening range")
+        if upTxt != "" or dnTxt != ""
+            alert(syminfo.ticker + ": first close " + (upTxt != "" ? "above the " + upTxt : "below the " + dnTxt) + "-minute opening range at " + str.tostring(close, format.mintick), alert.freq_once_per_bar_close)
+    lastTime := time
+
+// the table: the latest session's three ranges, from closed candles
+var table tbl = table.new(position.top_right, 5, 4, bgcolor = color.new(chart.bg_color, 10), frame_color = color.new(chart.fg_color, 70), frame_width = 1, border_color = color.new(chart.fg_color, 85), border_width = 1)
+
+f_hhmm(int t) =>
+    str.format_time(t, "HH:mm", tz)
+
+f_cells(ORange r) =>
+    string pts = ""
+    string pct = ""
+    string xa  = ""
+    string fc  = ""
+    if not r.shown
+        pts := "off"
+    else if not f_tfOk(r.mins)
+        pts := f_need(r.mins)
+    else if lastKey < 0
+        pts := "waiting for the session"
+    else if not dayOk
+        pts := "no candle opened at " + startTxt
+    else if not r.ready
+        pts := "forming"
+    else
+        float h = r.hi - r.lo
+        pts := str.tostring(h, format.mintick)
+        pct := sessOpen > 0 ? str.tostring(h / sessOpen * 100, "0.00") + "%" : "n/a"
+        xa  := na(r.atrD) or r.atrD <= 0 ? "n/a" : str.tostring(h / r.atrD, "0.00")
+        string a = na(r.upTime) ? "" : "above " + f_hhmm(r.upTime)
+        string b = na(r.dnTime) ? "" : "below " + f_hhmm(r.dnTime)
+        fc := a == "" and b == "" ? (lastTime < sessEnd ? "none yet" : "none") : a == "" ? b : b == "" ? a : r.upTime < r.dnTime ? a + ", " + b : b + ", " + a
+    [pts, pct, xa, fc]
+
+f_row(int row, ORange r) =>
+    [pts, pct, xa, fc] = f_cells(r)
+    table.cell(tbl, 0, row, str.tostring(r.mins) + " min", text_color = r.col, text_size = lblSize, text_halign = text.align_left)
+    table.cell(tbl, 1, row, pts, text_color = chart.fg_color, text_size = lblSize, text_halign = text.align_right)
+    table.cell(tbl, 2, row, pct, text_color = chart.fg_color, text_size = lblSize, text_halign = text.align_right)
+    table.cell(tbl, 3, row, xa, text_color = chart.fg_color, text_size = lblSize, text_halign = text.align_right)
+    table.cell(tbl, 4, row, fc, text_color = chart.fg_color, text_size = lblSize, text_halign = text.align_left)
+
+if barstate.islast and showTable
+    string head = dayOk ? str.format_time(sessStart, "dd MMM HH:mm", tz) : "Range"
+    table.cell(tbl, 0, 0, head, text_color = chart.fg_color, text_size = lblSize, text_halign = text.align_left)
+    table.cell(tbl, 1, 0, "Points", text_color = chart.fg_color, text_size = lblSize)
+    table.cell(tbl, 2, 0, "% of open", text_color = chart.fg_color, text_size = lblSize)
+    table.cell(tbl, 3, 0, "x daily ATR", text_color = chart.fg_color, text_size = lblSize)
+    table.cell(tbl, 4, 0, "First close", text_color = chart.fg_color, text_size = lblSize)
+    f_row(1, r5)
+    f_row(2, r15)
+    f_row(3, r30)
+
+alertcondition(up5, "First close above the 5-minute range", "{{ticker}}: first close above the 5-minute opening range at {{close}}")
+alertcondition(dn5, "First close below the 5-minute range", "{{ticker}}: first close below the 5-minute opening range at {{close}}")
+alertcondition(up15, "First close above the 15-minute range", "{{ticker}}: first close above the 15-minute opening range at {{close}}")
+alertcondition(dn15, "First close below the 15-minute range", "{{ticker}}: first close below the 15-minute opening range at {{close}}")
+alertcondition(up30, "First close above the 30-minute range", "{{ticker}}: first close above the 30-minute opening range at {{close}}")
+alertcondition(dn30, "First close below the 30-minute range", "{{ticker}}: first close below the 30-minute opening range at {{close}}")
