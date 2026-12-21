@@ -13,7 +13,7 @@
 
 # Free TradingView indicators with Pine Script v6 source code
 
-ICT, SMC, CRT, gold and prop firm tools by [ProEA](https://proea.app/?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=intro) (FLAWLESS FRANCIUM CO., LTD.): 11 indicators (9 under MPL-2.0, 2 complete desks under MIT), a webhook strategy template and an MQL5 pre-trade check. Every rule is written down, decided on closed candles and compiled on TradingView in CI.
+ICT, SMC, CRT, gold and prop firm tools by [ProEA](https://proea.app/?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=intro) (FLAWLESS FRANCIUM CO., LTD.): 11 indicators (9 under MPL-2.0, 2 complete desks under MIT), two MIT strategies (Bot Stack and a closed-bar webhook template) and an MQL5 pre-trade check. Every rule is written down, decided on closed candles and compiled on TradingView in CI.
 
 This repository is the open core of ProEA's paid desks. Each free script here is the rule a desk is built on, and the desk adds what the free script leaves out on purpose (each folder's README lists what that is).
 
@@ -26,7 +26,7 @@ This repository is the open core of ProEA's paid desks. Each free script here is
 
 Paid columns: 7-day refund before you view, copy or download the full code; a broken or incomplete file is replaced or refunded at any time. SHA-256 checksums: [proea.app/en/verify](https://proea.app/en/verify?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ladder_verify). MTR FullSystemEA, the MT5 EA in the Complete Suite: Risk: High. Modelled max drawdown 73%, not live results.
 
-[Indicators](#indicators) · [Free script or full desk](#free-script-or-full-desk) · [Complete desks under MIT](#complete-desks-under-mit) · [FAQ](#faq) · [Datasets](#datasets)
+[Indicators](#indicators) · [Strategies](#strategies) · [Drop this repo into your AI](#drop-this-repo-into-your-ai) · [Free script or full desk](#free-script-or-full-desk) · [Complete desks under MIT](#complete-desks-under-mit) · [FAQ](#faq) · [Datasets](#datasets)
 
 ---
 
@@ -44,6 +44,16 @@ Paid columns: 7-day refund before you view, copy or download the full code; a br
 | <a href="indicators/etf-levels/README.md"><img src="assets/etf-levels.png" width="220" alt="ETF Levels on Futures"></a> | **[ETF Levels on Futures](indicators/etf-levels/README.md)** | SPY, QQQ, SPX or NDX levels drawn on the ES or NQ chart at the live ratio or basis, rounded to the contract's tick. | — |
 | <a href="indicators/expected-move-lines/README.md"><img src="assets/expected-move-lines.png" width="220" alt="Expected Move Lines"></a> | **[Expected Move Lines](indicators/expected-move-lines/README.md)** | One and two standard deviations of the move the options market prices around yesterday's close (VIX ÷ √252, the rule of 16, or a typed IV). | — |
 
+## Strategies
+
+| Strategy | What it does | License |
+|---|---|---|
+| **[Bot Stack](strategies/bot-stack/README.md)** | A trading bot built from roles (baseline, trend strength, direction, momentum, volatility), one switch each, with a table that counts the bars each filter alone blocked: the same count as ProEA's [bot stack test](https://proea.app/en/tools/bot-stack-test?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=bot_stack), which reruns the rules without each filter. ATR stop, 1% risk sizing, an exit channel and webhook alerts. | MIT |
+| **[Closed-bar webhook template](strategies/closed-bar-webhook-strategy-mit.pine)** | A `strategy()` template decided on closed bars, with `alert_message` payloads for TradersPost, PickMyTrade, PineConnector and your own endpoint that close a position on its exit and open nothing. | MIT |
+
+Both fill at the next bar's open and are compiled on TradingView in CI. A backtest is the past on the bars loaded, not
+a forecast.
+
 ## Install in 60 seconds
 
 1. Open the indicator's folder and copy the `.pine` file. On GitHub, use **Copy raw file**.
@@ -57,6 +67,18 @@ paste errors: [how to add a Pine Script to TradingView][how-to-add].
 Downloaded the `.pine` file instead? Drop it into the [Pine file opener][opener]: it reads the file in your browser
 (nothing is uploaded), flags what Pine can't read, such as curly quotes or a chat's ``` lines, and copies the script in
 one tap.
+
+## Drop this repo into your AI
+
+Codex, Cursor and other coding agents read [`AGENTS.md`](https://github.com/srarr/proea-indicators/blob/main/AGENTS.md)
+at the root of a repository, and this repo's `CLAUDE.md` and `GEMINI.md` import it for Claude Code and Gemini CLI: the layout, the house rules every script keeps, and a recipe for building a TradingView bot from your own
+rules with the free ProEA MCP server. Open the repo in your agent and paste:
+
+```text
+Read AGENTS.md first. I want a TradingView strategy that trades my rules: start from strategies/bot-stack,
+test each filter on my price file before I keep it, and keep every house rule in AGENTS.md.
+Compile it with node scripts/compile.mjs and show me what changed and why.
+```
 
 ## How every script decides
 
@@ -73,8 +95,8 @@ one tap.
   *finished* candle, `[1]` with `lookahead_on`, so history shows only what was knowable live.
 - **The rule is the documentation.** Every folder states the exact rule, in the order the code applies it, with the
   strict comparisons spelled out: a close *exactly* on an edge is no flip.
-- **Honest scope.** Each README says what the script leaves out on purpose. None of them prints entries, stops or
-  targets, and none claims a win rate.
+- **Honest scope.** Each README says what the script leaves out on purpose. None of the indicators prints entries,
+  stops or targets; the two strategies do, as rules to test. None claims a win rate.
 - **Compiled on every change.** CI sends each script to TradingView's own Pine compiler on every push, every pull
   request and every Monday. Any error or warning fails the build. That's the badge above.
 
@@ -99,13 +121,14 @@ All of these full desks are in the [Complete Suite, $149 once][suite-full], with
 
 ## Complete desks under MIT
 
-Two complete desks, a strategy template and an MQL5 utility under MIT: read them in full before you buy anything.
+Two complete desks, two strategies and an MQL5 utility under MIT: read them in full before you buy anything.
 
 | File | Size | License | What it shows | Read more |
 |---|---|---|---|---|
 | [`indicators/value-envelope-mit.pine`](indicators/value-envelope-mit.pine) | 688 lines | MIT | Volume-profile value area envelopes, with strict closed-bar signal logic (`barstate.isconfirmed`) | [Value Envelope in Pine Pro Library](https://proea.app/en/pine-library?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=mit_value-envelope#sample) |
 | [`indicators/ict-levels-desk-mit.pine`](indicators/ict-levels-desk-mit.pine) | 1,203 lines (v1.3.0) | MIT | NDOG/NWOG, session opens, killzones, prior day/week/month highs and lows with closed-bar sweep detection. The same rules as [ICT Killzones & Levels](indicators/ict-killzones-levels/README.md), which is published on [TradingView](https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/) | [ICT Levels Desk in Pine Pro Library](https://proea.app/en/pine-library?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=mit_ict-levels#sample-ict) |
 | [`strategies/closed-bar-webhook-strategy-mit.pine`](strategies/closed-bar-webhook-strategy-mit.pine) | Strategy, Pine v6 | MIT | A non-repainting `strategy()` template (`barstate.isconfirmed`) with JSON `alert_message` payloads for TradersPost, PickMyTrade and PineConnector | [`strategies/README.md`](https://github.com/srarr/proea-indicators/blob/main/strategies/README.md) |
+| [`strategies/bot-stack/bot-stack.pine`](strategies/bot-stack/bot-stack.pine) | Strategy, Pine v6 | MIT | Roles with one switch each (McGinley Dynamic or EMA baseline, ADX, Supertrend, RSI, Bollinger width), an ATR stop, risk sizing and a unique-veto table | [`strategies/bot-stack/README.md`](strategies/bot-stack/README.md) |
 | [`mql5/SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) | 133 lines | MIT | A standalone MQL5 new-bar guard, spread gate, lot-step normalization and margin check | [`SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) |
 
 ## The research behind the rules
@@ -232,7 +255,7 @@ source (the paper, the creator's own words, or the desk's published rule). See [
 
 ## License and disclaimer
 
-The indicators in their own folders (`indicators/<name>/`) are licensed under [MPL-2.0](LICENSE) © ProEA (`FLAWLESS FRANCIUM CO., LTD.`); [`indicators/value-envelope-mit.pine`](indicators/value-envelope-mit.pine), [`indicators/ict-levels-desk-mit.pine`](indicators/ict-levels-desk-mit.pine), [`strategies/closed-bar-webhook-strategy-mit.pine`](strategies/closed-bar-webhook-strategy-mit.pine) and [`mql5/SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) carry their explicit MIT license headers. Trading involves substantial risk of loss. These scripts and datasets are engineering tools, not financial advice.
+The indicators in their own folders (`indicators/<name>/`) are licensed under [MPL-2.0](LICENSE) © ProEA (`FLAWLESS FRANCIUM CO., LTD.`); [`indicators/value-envelope-mit.pine`](indicators/value-envelope-mit.pine), [`indicators/ict-levels-desk-mit.pine`](indicators/ict-levels-desk-mit.pine), [`strategies/closed-bar-webhook-strategy-mit.pine`](strategies/closed-bar-webhook-strategy-mit.pine), [`strategies/bot-stack/bot-stack.pine`](strategies/bot-stack/bot-stack.pine) and [`mql5/SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) carry their explicit MIT license headers. Trading involves substantial risk of loss. These scripts and datasets are engineering tools, not financial advice.
 
 [how-to-add]: https://proea.app/en/blog/how-to-add-pine-script-to-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=how-to-add
 [opener]: https://proea.app/en/blog/open-pine-file?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=opener

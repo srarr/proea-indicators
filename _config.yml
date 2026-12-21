@@ -16,6 +16,10 @@ relative_links:
 exclude:
   - scripts
   - strategies/README.md
+  # instructions for coding agents, not pages
+  - AGENTS.md
+  - CLAUDE.md
+  - GEMINI.md
   - .github
   - CITATION.cff
   - CODE_OF_CONDUCT.md
