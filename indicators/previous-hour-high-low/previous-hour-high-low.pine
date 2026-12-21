@@ -1,0 +1,100 @@
+//@version=6
+// This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © ProEA
+// Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/previous-hour-high-low/README.md
+// Full desk: https://proea.app/en/pine-library/range-verdict?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_previous-hour-high-low_header
+//
+// Previous Hour High & Low [ProEA]: the high and low of the previous complete UTC hour on standard 15-minute candles,
+// with a mark where closes hold beyond a line two in a row and where a candle wicks out one side and closes back inside.
+// One market at a time, the chart's own. It draws two lines and four kinds of mark, nothing else: no entry, stop,
+// target, time window or order.
+//
+// The hour    a UTC clock hour (13:00 to 14:00 UTC, say), built from the chart's own four 15-minute candles. It counts
+//             only when all four are there, in a row, the first opening on the hour; after a gap in the data there are
+//             no lines until a whole hour has passed. It is not TradingView's 1-hour candle, which starts at the
+//             session's open (9:30 New York on an NYSE stock).
+// The lines   that hour's high and low, drawn through the hour after it. The first close of each new hour moves them.
+// Two closes  a close strictly above the high for the second time in a row inside the current hour, and each close in
+//             a row after it (below the low, the same). The count starts again each hour and after a gap.
+// Back inside a candle whose high goes above the previous hour's high while its low stays at or above the low, and
+//             whose close is strictly back inside the range (the low side, mirrored). A wick through both sides is no
+//             mark, and neither is a close on a line.
+// Decisions on closed candles only (barstate.isconfirmed). No other timeframe is read, and a mark made on a closed
+// candle never moves.
+indicator("Previous Hour High & Low [ProEA]", "Prev Hour H/L", overlay = true)
+
+string GD = "Display"
+bool  showLines = input.bool(true, "The previous hour's high and low", group = GD)
+bool  showFill  = input.bool(true, "Shade the range", group = GD)
+bool  markTwo   = input.bool(true, "Mark two closes beyond a line", group = GD, tooltip = "The second close in a row strictly beyond the same line inside the current hour, and each close in a row after it. The count starts again each hour and after a gap.")
+bool  markBack  = input.bool(true, "Mark a wick back inside", group = GD, tooltip = "A candle that trades beyond one line only and closes strictly back inside the range. A wick through both lines is no mark.")
+color lineCol   = input.color(#787b86, "Lines", group = GD)
+color twoCol    = input.color(#2962ff, "Two closes beyond", group = GD)
+color backCol   = input.color(#ff9800, "Wick back inside", group = GD)
+
+// Standard 15-minute candles only: the hour is four of them, and Heikin Ashi or Renko candles aren't the market's prices.
+bool chartReady = chart.is_standard and timeframe.isminutes and timeframe.multiplier == 15
+if barstate.isfirst and not chartReady
+    runtime.error("Previous Hour High & Low needs standard 15-minute candles: it builds each UTC hour from four of them.")
+
+// One close read against the previous hour's high (rh) and low (rl). up / dn: the closes in a row beyond the high / low
+// inside this hour, this close included. With accept, 1 is two closes above the high and -1 two below the low; without,
+// 1 is a wick below the low only and a close back inside, -1 the same above the high; 0 is neither.
+f_direction(float h, float l, float c, float rh, float rl, int up, int dn, bool accept) =>
+    bool inside = c > rl and c < rh
+    bool sweepHigh = h > rh
+    bool sweepLow = l < rl
+    accept ? (up >= 2 ? 1 : dn >= 2 ? -1 : 0) : (inside and sweepLow and not sweepHigh ? 1 : inside and sweepHigh and not sweepLow ? -1 : 0)
+
+// The hour: a UTC clock hour, complete only when its four candles are all there, in a row, the first at the top of the
+// hour and the last right before the next.
+int refHours = 1
+int frameMs = refHours * 3600000
+int frameId = int(math.floor(time / frameMs))
+bool newFrame = na(frameId[1]) or frameId != frameId[1]
+bool contiguous = not na(time[1]) and time - time[1] == 900000
+var float frameHigh = na
+var float frameLow = na
+var int frameCount = 0
+var int frameFirst = na
+var bool frameClean = true
+var float refHigh = na
+var float refLow = na
+var int upCount = 0
+var int downCount = 0
+int twoDir = 0     // 1: two closes in a row above the high; -1: below the low
+int backDir = 0    // 1: a wick below the low and a close back inside; -1: a wick above the high and a close back inside
+
+if barstate.isconfirmed
+    if newFrame
+        bool complete = frameCount == refHours * 4 and frameClean and frameFirst == (frameId - 1) * frameMs and time[1] == frameId * frameMs - 900000
+        refHigh := complete ? frameHigh : na
+        refLow := complete ? frameLow : na
+        frameHigh := high
+        frameLow := low
+        frameCount := 1
+        frameFirst := time
+        frameClean := time == frameId * frameMs
+        upCount := 0
+        downCount := 0
+    else
+        frameHigh := math.max(frameHigh, high)
+        frameLow := math.min(frameLow, low)
+        frameCount += 1
+        frameClean := frameClean and contiguous
+
+    bool hasRange = not na(refHigh) and refHigh > refLow
+    upCount := hasRange and close > refHigh ? (contiguous and not newFrame ? upCount : 0) + 1 : 0
+    downCount := hasRange and close < refLow ? (contiguous and not newFrame ? downCount : 0) + 1 : 0
+    twoDir := hasRange ? f_direction(high, low, close, refHigh, refLow, upCount, downCount, true) : 0
+    backDir := hasRange ? f_direction(high, low, close, refHigh, refLow, upCount, downCount, false) : 0
+
+// The lines hold what the last close decided: while a new hour's first candle forms they still show the hour before,
+// and its close moves them.
+ph = plot(showLines ? refHigh : na, "Previous hour high", lineCol, 1, plot.style_stepline)
+pl = plot(showLines ? refLow : na, "Previous hour low", lineCol, 1, plot.style_stepline)
+fill(ph, pl, showFill ? color.new(lineCol, 92) : na, "Previous hour range")
+plotshape(markTwo and twoDir == 1, "Two closes above the high", shape.triangleup, location.abovebar, twoCol, size = size.small)
+plotshape(markTwo and twoDir == -1, "Two closes below the low", shape.triangledown, location.belowbar, twoCol, size = size.small)
+plotshape(markBack and backDir == -1, "Wick above the high, close back inside", shape.triangledown, location.abovebar, backCol, size = size.small)
+plotshape(markBack and backDir == 1, "Wick below the low, close back inside", shape.triangleup, location.belowbar, backCol, size = size.small)
