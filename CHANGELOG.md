@@ -2,7 +2,38 @@
 
 All notable changes to these indicators. Dates are UTC. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/): a change to a rule is a minor version, a change that alters past marks is a major one.
 
-## [Unreleased]
+## [2.2.0] - 2026-12-21
+
+### Added
+- Four MIT strategies, textbook baselines to beat, not recommendations. Each is built like Bot Stack: long and short, a 2 × ATR(14) stop from the fill, 1% risk sized with the symbol's point value, a switch per role and a unique-veto table, webhook alerts whose exits only close, decided on closed bars and filled at the next open. Each README gives its rules as ProEA strategy JSON, and a link opens the same preset on ProEA's strategy backtester.
+  - **Donchian Breakout** (`strategies/donchian-breakout`): Turtle-style, not the original Turtle rules. A close beyond the 20-bar channel on the same side of the 200-bar average, with ADX(14) at least 20; out on a close through the 10-bar channel.
+  - **RSI(2) Pullback** (`strategies/rsi2-pullback`): RSI(2) under 10 above the 200-bar average, over 90 below it for shorts; out when RSI(2) is back over 70, or under 30 for shorts.
+  - **Bollinger Reversion** (`strategies/bollinger-reversion`): a close crossing outside the 20-bar, 2-deviation band while ADX(14) is under 20; out on a cross of the middle band.
+  - **EMA Trend** (`strategies/ema-trend`): EMA(20) crossing EMA(50) with ADX(14) at least 25; out on the opposite cross.
+- Six MPL-2.0 indicators, ProEA's own scripts, each with a README in the house format:
+  - **Opening Range 5/15/30** (`indicators/opening-range-5-15-30`): the first 5, 15 and 30 minutes of a session as three ranges, with each range's height and the first close above and below it. Marks only.
+  - **ATR Trailing Stop** (`indicators/atr-trailing-stop`): SuperTrend, Chandelier Exit or Close-based, a mark on each flip, and the stop's distance from the close in price and in ATR.
+  - **Donchian Breakout 20/10 in R** (`indicators/donchian-breakout-r`): each trade a 20-bar breakout with a 2 × ATR(20) stop and a 10-bar exit would have taken on your chart, measured in R from the signal close.
+  - **Previous Hour High & Low** (`indicators/previous-hour-high-low`): the previous complete UTC hour's high and low on 15-minute candles, two closes in a row beyond a line, and a wick out and close back inside.
+  - **Risk Ticket** (`indicators/risk-ticket`): the size of one trade from the money you risk and a stop you type, and a daily loss lock line.
+  - **Trade Log in R** (`indicators/trade-log-r`): the trades you type, drawn on the chart and totalled in R.
+- Issue forms: **Request a free script** (what it should mark, the symbol and the timeframe; no written source needed) and **Bot Stack or webhook problem** (the receiver, the message as sent, the properties changed and the bar time).
+- README: a one-line install under the intro, and one line at the end of the install steps asking for a star and saying how to watch releases. The same star link in every folder README's footer.
+- README FAQ: "Is there a free TradingView trading bot strategy with webhook alerts?", answered from Bot Stack's rules.
+- `strategies/bot-stack/README.md`: headings in traders' words, a five-question FAQ, and a footer with a link back to all scripts.
+- A link to the Prop Firm skill (`srarr/prop-firm-skill`) in the README and in Prop Drawdown Lines' README.
+
+### Changed
+- README: 17 indicators (15 under MPL-2.0, 2 complete desks under MIT) and 6 strategies, in the badges, the intro and the tables. The Indicators table puts the most-read folders first (Fractal Model, Gold Session Pools, IFVG). The license badge reads MPL-2.0 / MIT. "Are these trading signals?" now says the strategies print entries, as rules to test, and "Can I use the code" names the nine MIT files. The full-desk table gives CRT's line count and adds the six new indicators' desks, and "Is there a paid version?" names them.
+- `strategies/README.md` is a plain index of the six strategies. The table of other sellers' prices is gone, and the TradersPost line says it is an affiliate code and how long its discount lasts.
+- GitHub Pages publishes `strategies/README.md` (its placeholders are written as HTML entities), and the site's title and description name the strategies.
+- `AGENTS.md`: the layout and the counts; the recipe starts from Bot Stack or the closest of the four classics.
+- The bug form's script list holds all 23 scripts and the MQL5 check; the rule form is for rule changes, with the new request form for new scripts; the pull request template covers strategies.
+- `CITATION.cff` to 2.2.0.
+
+### Fixed
+- The compare links at the end of this file pointed at v2.0.0 and v2.1.0 tags that don't exist. They now compare commits.
+- The bug form required a script from a list that left out 6 of the 13 scripts, so those couldn't be reported.
 
 ## [2.1.0] - 2026-12-21
 
@@ -54,7 +85,7 @@ First public release. Every script compiles on TradingView's Pine v6 compiler wi
 - **Expected Move Lines.** ±1 and ±2 standard deviations around yesterday's close from the VIX or a typed IV.
 - CI: every script compiled on TradingView on each push, pull request and Monday.
 
-[Unreleased]: https://github.com/srarr/proea-indicators/compare/v2.1.0...HEAD
-[2.1.0]: https://github.com/srarr/proea-indicators/compare/v2.0.0...v2.1.0
-[2.0.0]: https://github.com/srarr/proea-indicators/compare/v1.0.0...v2.0.0
+[2.2.0]: https://github.com/srarr/proea-indicators/compare/6ca8989...main
+[2.1.0]: https://github.com/srarr/proea-indicators/compare/5b4a62c...6ca8989
+[2.0.0]: https://github.com/srarr/proea-indicators/compare/v1.0.0...5b4a62c
 [1.0.0]: https://github.com/srarr/proea-indicators/releases/tag/v1.0.0

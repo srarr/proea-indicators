@@ -61,9 +61,10 @@ Firm presets, the verdict (ON TRACK, AT RISK, FAILED) and the health score, the 
 - [EOD vs intraday trailing drawdown](https://proea.app/en/blog/eod-vs-intraday-trailing-drawdown?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_eod-intraday)
 - [Prop firm drawdown calculator](https://proea.app/en/tools/prop-firm-drawdown-calculator?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_calculator)
 - [The most-boosted prop firm indicators, code-read](https://proea.app/en/blog/best-prop-firm-indicator-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_roundup)
+- [Prop Firm skill](https://github.com/srarr/prop-firm-skill), free for AI agents: replays a backtest's trades against the same daily loss and drawdown floors, firm by firm
 
 ---
 
-[MPL-2.0](../../LICENSE) © ProEA · [All indicators](../../README.md)
+[MPL-2.0](../../LICENSE) © ProEA · [All indicators](../../README.md) · ⭐ [Star the repo](https://github.com/srarr/proea-indicators)
 
 Prop firm codes: [Topstep referral (15% off the first purchase)](https://proea.app/en/tools/topstep-discount-code?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_codes) · [Bulenox coupon](https://proea.app/en/tools/bulenox-coupon-code?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_codes)
