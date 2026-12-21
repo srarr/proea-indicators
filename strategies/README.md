@@ -38,7 +38,7 @@ Before real money follows an alert:
 2. Set the alert quantity. It sends a fixed number by default.
 3. Read the [buyer's guide to webhook strategy source](https://proea.app/en/blog/buy-tradingview-webhook-pine-script-strategy-source-code?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=strategies_buyer-guide) if you're comparing paid options.
 
-TradersPost code PROEA: 20% off (an affiliate code: TradersPost pays ProEA a share; its FAQ says promotional discounts typically last 12 months). [Cost calculator](https://proea.app/en/tools/traderspost-cost-calculator?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=strategies_traderspost).
+TradersPost code PROEA: 20% off. TradersPost's affiliate page says the discount lasts for the life of the subscription; its FAQ says promotional discounts typically last 12 months. It is an affiliate code: TradersPost pays ProEA a share. [Cost calculator](https://proea.app/en/tools/traderspost-cost-calculator?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=strategies_traderspost).
 
 ## More strategy source
 

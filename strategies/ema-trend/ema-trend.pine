@@ -13,8 +13,8 @@
 // Risk: a stop 2 × ATR(14) from the fill, sized so the stop loses 1% of equity (never more than the equity buys).
 // The veto table counts, for each switched-on role, the closed bars where every OTHER switched-on role agreed on a side
 // and this one alone said no: its unique vetoes. 0 means switching the role off adds no entry signal on these bars.
-// The same rules, the same count and the same first bar as ProEA's rules engine
-// (preset ema-trend). A backtest is the past on the bars loaded, not a forecast.
+// The same rules and the same count as ProEA's rules engine (preset ema-trend), from the same first tested bar as
+// its remove_each test. A backtest is the past on the bars loaded, not a forecast.
 // Decisions are made on closed bars only (barstate.isconfirmed); no other timeframe or symbol is read, and every ta.*
 // call runs on every bar.
 strategy("EMA Trend [ProEA]", "EMA Trend", overlay = true,
@@ -259,7 +259,7 @@ f_exitMsg(int dir, float exitPx) =>
         "PineConnector" =>
             msg := inPinLic + "," + (dir == 1 ? "closelong" : "closeshort") + "," + resolvedTicker + (str.length(inPinSecret) > 0 ? ",secret=" + inPinSecret : "")
         =>
-            msg := '{"token":"' + inSecToken + '","ticker":"' + resolvedTicker + '","tf":"' + timeframe.period + '","action":"' + act + '","sentiment":"flat","close":' + f_px(exitPx) + '}'
+            msg := '{"token":"' + inSecToken + '","ticker":"' + resolvedTicker + '","tf":"' + timeframe.period + '","action":"' + act + '","sentiment":"flat"' + (na(exitPx) ? "" : ',"close":' + f_px(exitPx)) + '}'
     msg
 
 // ── Orders, decided on the closed bar, filled at the next bar's open ──────────────────────────────────────────────
@@ -282,24 +282,24 @@ if barstate.isconfirmed
     if strategy.position_size == 0
         if longIn
             strategy.entry("Long", strategy.long, qty = qty, alert_message = f_entryMsg(1, alertQty, close, close - stopDist, na))
-            strategy.exit("Long stop", "Long", loss = lossTicks, alert_message = f_exitMsg(1, close))
+            strategy.exit("Long stop", "Long", loss = lossTicks, alert_message = f_exitMsg(1, na))
         else if shortIn
             strategy.entry("Short", strategy.short, qty = qty, alert_message = f_entryMsg(-1, alertQty, close, close + stopDist, na))
-            strategy.exit("Short stop", "Short", loss = lossTicks, alert_message = f_exitMsg(-1, close))
+            strategy.exit("Short stop", "Short", loss = lossTicks, alert_message = f_exitMsg(-1, na))
     else if strategy.position_size > 0
         // a short signal while long reverses, as in the engine: it is tested before the exit, and the long's close goes
         // first, with its own alert
         if shortIn
             strategy.close("Long", comment = "Reverse", alert_message = f_exitMsg(1, close))
             strategy.entry("Short", strategy.short, qty = qty, alert_message = f_entryMsg(-1, alertQty, close, close + stopDist, na))
-            strategy.exit("Short stop", "Short", loss = lossTicks, alert_message = f_exitMsg(-1, close))
+            strategy.exit("Short stop", "Short", loss = lossTicks, alert_message = f_exitMsg(-1, na))
         else if exitL
             strategy.close("Long", comment = "Exit cross", alert_message = f_exitMsg(1, close))
     else
         if longIn
             strategy.close("Short", comment = "Reverse", alert_message = f_exitMsg(-1, close))
             strategy.entry("Long", strategy.long, qty = qty, alert_message = f_entryMsg(1, alertQty, close, close - stopDist, na))
-            strategy.exit("Long stop", "Long", loss = lossTicks, alert_message = f_exitMsg(1, close))
+            strategy.exit("Long stop", "Long", loss = lossTicks, alert_message = f_exitMsg(1, na))
         else if exitS
             strategy.close("Short", comment = "Exit cross", alert_message = f_exitMsg(-1, close))
 

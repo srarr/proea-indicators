@@ -231,7 +231,7 @@ valid JSON.
 | TradersPost | `buy` or `sell` with sentiment `bullish` or `bearish`, quantity, price and `stopLoss.stopPrice` | the opposite action with sentiment `flat`: closes, opens nothing |
 | PickMyTrade | `"data": "buy"` or `"sell"`, quantity, `sl` (a price), its own `token`, `account_id` if you set one | `"data": "close"` |
 | PineConnector | `LicenseID,buy,SYMBOL,vol_lots=…,sl_price=…` as text (`secret=` added if you set one) | `closelong` or `closeshort` |
-| Custom JSON | your token, ticker, timeframe, action, sentiment, quantity, close and stop | action with sentiment `flat` |
+| Custom JSON | your token, ticker, timeframe, action, sentiment, quantity, close and stop | action with sentiment `flat`, and `close` on a rule exit (a stop's exit carries no price: it is set when the trade opens) |
 
 The alert's stop price is set from the signal bar's close (the fill isn't known yet), while the strategy's own stop is
 set from the fill. **Alert quantity** sends a fixed number by default (lots for PineConnector, whole contracts for PickMyTrade);

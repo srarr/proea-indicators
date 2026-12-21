@@ -26,10 +26,11 @@ In the order the code applies it:
   label at each exit with its R. The label's tooltip gives the entry, the stop, the exit and why it exited.
 - **The table:** direction, trades, wins, net R, average R, largest loss and the open trade's R at the last close.
 
-**Fills.** This indicator counts R from the signal bar's close. A TradingView strategy that keeps this repository's
-house rules fills at the next bar's open instead, so the same trade's R differs a little there. For the strategy
-version, with next-open fills in the Strategy Tester, see
-[the Donchian breakout strategy](../../strategies/donchian-breakout/README.md).
+**Fills.** This indicator counts R from the signal bar's close. For a Strategy Tester version, use
+[the Donchian breakout strategy](../../strategies/donchian-breakout/README.md) with Side set to Long, the trend filter
+(SMA 200) and trend strength (ADX) switched off, and ATR length 20. It then takes the same entries and exits, filled at
+the next bar's open, so each trade's R differs a little. On its defaults that strategy adds the SMA(200) and ADX(14)
+filters, uses ATR(14) and trades both ways.
 
 ## How it decides
 

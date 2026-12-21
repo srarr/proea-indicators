@@ -120,6 +120,10 @@ bar and the bar before, which the exit's cross reads), every switched-on role an
 - **0 unique vetoes:** switching that role off adds no entry signal on these bars, so the trades don't change.
 - **Many unique vetoes:** the role cuts signals the rest would have taken. Whether those were worth cutting is what
   the run without it tells you.
+- **Direction is the only role that picks the side.** ADX(14) says the same for long and short. With Direction off
+  and Side on Both, long and short fire on the same bars, and the strategy reverses at every open while ADX holds.
+  Read that run, here or in remove_each, as "no side rule", not as what Direction is worth. Set Side to Long or Short
+  to see ADX alone.
 
 This is the same count, by the same definition, as the `unique_vetoes` that ProEA's engine reports for each removed
 condition. One difference: in TradingView, switching a role off can move the first tested bar earlier (that role no
@@ -147,6 +151,10 @@ from their first one. The fills are not quite the same:
 - **Data:** export the bars from the same chart you test on, so both start on the same first bar. Your file and the
   chart can still differ in session, adjustments and history.
 - **Side:** the JSON trades both sides. Set Side to Both to compare.
+- **The first trade:** the strategy backtester's plain run can read the entry on the first bar the EMA(50) has a
+  value (the 50th). The script starts on the 51st, because the exit's cross reads the EMA(50) one bar back. When the
+  EMAs are already in order there with ADX(14) at least 25, the backtester's first trade starts one bar earlier.
+  The remove_each test starts on the 51st, like the script.
 
 ## What it leaves out
 
@@ -181,7 +189,7 @@ only**, your receiver's webhook URL, and this as the whole message:
 | TradersPost | `buy` or `sell` with sentiment `bullish` or `bearish`, quantity, price and `stopLoss.stopPrice` | the opposite action with sentiment `flat`: closes, opens nothing |
 | PickMyTrade | `"data": "buy"` or `"sell"`, quantity, `sl` (a price), its own `token`, `account_id` if you set one | `"data": "close"` |
 | PineConnector | `LicenseID,buy,SYMBOL,vol_lots=…,sl_price=…` as text (`secret=` added if you set one) | `closelong` or `closeshort` |
-| Custom JSON | your token, ticker, timeframe, action, sentiment, quantity, close and stop | action with sentiment `flat` |
+| Custom JSON | your token, ticker, timeframe, action, sentiment, quantity, close and stop | action with sentiment `flat`, and `close` on a rule exit (a stop's exit carries no price: it is set when the trade opens) |
 
 Exits only close: they never open the other side. A reversal sends the close and the new entry as two alerts. The
 alert's stop price is set from the signal bar's close (the fill isn't known yet); the strategy's own stop is set from

@@ -31,7 +31,7 @@ script follows. Open an issue first, quoting the source, before you write code.
 ## Pull requests
 
 - Pine Script **v6**, under the header the file already carries: MPL-2.0 in `indicators/<name>/`, MIT with its SPDX
-  line in the strategies and the `-mit` files.
+  line in the strategies; the two `-mit` desks and `mql5/SafePreTradeCheck.mqh` keep their MIT header as it is.
 - Decide structure on **closed candles**. Use `barstate.isconfirmed` or closed-candle values. A higher timeframe is
   read with `[1]` and `lookahead_on`, never a forming candle.
 - Comparisons stay **strict** where the README says so: a close exactly on an edge isn't through it.

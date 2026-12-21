@@ -25,13 +25,14 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 
 ### Changed
 - README: 17 indicators (15 under MPL-2.0, 2 complete desks under MIT) and 6 strategies, in the badges, the intro and the tables. The Indicators table puts the most-read folders first (Fractal Model, Gold Session Pools, IFVG). The license badge reads MPL-2.0 / MIT. "Are these trading signals?" now says the strategies print entries, as rules to test, and "Can I use the code" names the nine MIT files. The full-desk table gives CRT's line count and adds the six new indicators' desks, and "Is there a paid version?" names them.
-- `strategies/README.md` is a plain index of the six strategies. The table of other sellers' prices is gone, and the TradersPost line says it is an affiliate code and how long its discount lasts.
-- GitHub Pages publishes `strategies/README.md` (its placeholders are written as HTML entities), and the site's title and description name the strategies.
+- `strategies/README.md` is a plain index of the six strategies. The table of other sellers' prices is gone, and the TradersPost line says it is an affiliate code and quotes both of TradersPost's pages on how long the discount lasts.
+- `_config.yml` no longer leaves `strategies/README.md` out of GitHub Pages (its placeholders are written as HTML entities), and the Pages title and description name the strategies. Pages itself is not switched on yet.
 - `AGENTS.md`: the layout and the counts; the recipe starts from Bot Stack or the closest of the four classics.
 - The bug form's script list holds all 23 scripts and the MQL5 check; the rule form is for rule changes, with the new request form for new scripts; the pull request template covers strategies.
 - `CITATION.cff` to 2.2.0.
 
 ### Fixed
+- Custom JSON alerts: a stop's exit carried the close of the bar the trade opened on, about one stop away from where it filled. A stop's exit now carries no price; an exit by the rules still carries its signal bar's close. The same in Bot Stack and `closed-bar-webhook-strategy-mit.pine`. TradingView alerts keep the version they were created with, so create yours again after updating.
 - The compare links at the end of this file pointed at v2.0.0 and v2.1.0 tags that don't exist. They now compare commits.
 - The bug form required a script from a list that left out 6 of the 13 scripts, so those couldn't be reported.
 

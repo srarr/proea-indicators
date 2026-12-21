@@ -247,7 +247,7 @@ f_exitMsg(int dir, float exitPx) =>
         "PineConnector" =>
             msg := inPinLic + "," + (dir == 1 ? "closelong" : "closeshort") + "," + resolvedTicker + (str.length(inPinSecret) > 0 ? ",secret=" + inPinSecret : "")
         =>
-            msg := '{"token":"' + inSecToken + '","ticker":"' + resolvedTicker + '","tf":"' + timeframe.period + '","action":"' + act + '","sentiment":"flat","close":' + f_px(exitPx) + '}'
+            msg := '{"token":"' + inSecToken + '","ticker":"' + resolvedTicker + '","tf":"' + timeframe.period + '","action":"' + act + '","sentiment":"flat"' + (na(exitPx) ? "" : ',"close":' + f_px(exitPx)) + '}'
     msg
 
 // ── Orders, decided on the closed bar, filled at the next bar's open ──────────────────────────────────────────────
@@ -270,24 +270,24 @@ if barstate.isconfirmed
     if strategy.position_size == 0
         if longIn
             strategy.entry("Long", strategy.long, qty = qty, alert_message = f_entryMsg(1, alertQty, close, close - stopDist, na))
-            strategy.exit("Long stop", "Long", loss = lossTicks, alert_message = f_exitMsg(1, close))
+            strategy.exit("Long stop", "Long", loss = lossTicks, alert_message = f_exitMsg(1, na))
         else if shortIn
             strategy.entry("Short", strategy.short, qty = qty, alert_message = f_entryMsg(-1, alertQty, close, close + stopDist, na))
-            strategy.exit("Short stop", "Short", loss = lossTicks, alert_message = f_exitMsg(-1, close))
+            strategy.exit("Short stop", "Short", loss = lossTicks, alert_message = f_exitMsg(-1, na))
     else if strategy.position_size > 0
         // a short signal while long reverses, as in the engine: it is tested before the exit, and the long's close goes
         // first, with its own alert
         if shortIn
             strategy.close("Long", comment = "Reverse", alert_message = f_exitMsg(1, close))
             strategy.entry("Short", strategy.short, qty = qty, alert_message = f_entryMsg(-1, alertQty, close, close + stopDist, na))
-            strategy.exit("Short stop", "Short", loss = lossTicks, alert_message = f_exitMsg(-1, close))
+            strategy.exit("Short stop", "Short", loss = lossTicks, alert_message = f_exitMsg(-1, na))
         else if exitL
             strategy.close("Long", comment = "Exit channel", alert_message = f_exitMsg(1, close))
     else
         if longIn
             strategy.close("Short", comment = "Reverse", alert_message = f_exitMsg(-1, close))
             strategy.entry("Long", strategy.long, qty = qty, alert_message = f_entryMsg(1, alertQty, close, close - stopDist, na))
-            strategy.exit("Long stop", "Long", loss = lossTicks, alert_message = f_exitMsg(1, close))
+            strategy.exit("Long stop", "Long", loss = lossTicks, alert_message = f_exitMsg(1, na))
         else if exitS
             strategy.close("Short", comment = "Exit channel", alert_message = f_exitMsg(-1, close))
 
