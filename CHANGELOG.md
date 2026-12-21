@@ -9,7 +9,7 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
   - **Donchian Breakout** (`strategies/donchian-breakout`): Turtle-style, not the original Turtle rules. A close beyond the 20-bar channel on the same side of the 200-bar average, with ADX(14) at least 20; out on a close through the 10-bar channel.
   - **RSI(2) Pullback** (`strategies/rsi2-pullback`): RSI(2) under 10 above the 200-bar average, over 90 below it for shorts; out when RSI(2) is back over 70, or under 30 for shorts.
   - **Bollinger Reversion** (`strategies/bollinger-reversion`): a close crossing outside the 20-bar, 2-deviation band while ADX(14) is under 20; out on a cross of the middle band.
-  - **EMA Trend** (`strategies/ema-trend`): EMA(20) crossing EMA(50) with ADX(14) at least 25; out on the opposite cross.
+  - **EMA Trend** (`strategies/ema-trend`): long while EMA(20) is above EMA(50), short while below, when ADX(14) is at least 25; out when they cross back.
 - Six MPL-2.0 indicators, ProEA's own scripts, each with a README in the house format:
   - **Opening Range 5/15/30** (`indicators/opening-range-5-15-30`): the first 5, 15 and 30 minutes of a session as three ranges, with each range's height and the first close above and below it. Marks only.
   - **ATR Trailing Stop** (`indicators/atr-trailing-stop`): SuperTrend, Chandelier Exit or Close-based, a mark on each flip, and the stop's distance from the close in price and in ATR.

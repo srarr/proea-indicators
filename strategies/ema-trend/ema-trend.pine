@@ -3,10 +3,11 @@
 // SPDX-License-Identifier: MIT
 // Docs: https://github.com/srarr/proea-indicators/blob/main/strategies/ema-trend/README.md
 //
-// EMA Trend [ProEA]: go with a fresh cross of the EMA(20) over the EMA(50) when ADX says there is a trend, and get
-// out on the opposite cross. A textbook baseline to beat, not a recommendation. Each role asks one question of the
-// closed bar and has its own switch; a long needs every switched-on role to say long, a short every one to say short.
-//  · Cross: does the EMA(20) cross above (long) or below (short) the EMA(50) on this bar?
+// EMA Trend [ProEA]: be long while the EMA(20) is above the EMA(50) and ADX says the trend is strong (short while it
+// is below), and get out when the EMAs cross back. A textbook baseline to beat, not a recommendation. Each role asks
+// one question of the closed bar and has its own switch; a long needs every switched-on role to say long, a short
+// every one to say short.
+//  · Direction: is the EMA(20) above (long) or below (short) the EMA(50)?
 //  · Trend strength: is ADX(14) at least 25?
 // Exit: the EMA(20) crosses back below (long) or above (short) the EMA(50).
 // Risk: a stop 2 × ATR(14) from the fill, sized so the stop loses 1% of equity (never more than the equity buys).
@@ -28,9 +29,9 @@ strategy("EMA Trend [ProEA]", "EMA Trend", overlay = true,
 // ── Roles ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 gRoles = "Roles: switch each filter on or off"
 string sideIn  = input.string("Both", "Side", options = ["Both", "Long", "Short"], group = gRoles)
-bool   crossOn = input.bool(true, "Cross: EMA(fast) crosses EMA(slow)", inline = "ema", group = gRoles)
+bool   dirOn   = input.bool(true, "Direction: EMA(fast) above / below EMA(slow)", inline = "ema", group = gRoles)
 int    fastLen = input.int(20, "", minval = 1, maxval = 500, inline = "ema", group = gRoles)
-int    slowLen = input.int(50, "", minval = 1, maxval = 500, inline = "ema", tooltip = "Long: the fast EMA crosses above the slow one on this bar. Short: it crosses below. The exit is the opposite cross.", group = gRoles)
+int    slowLen = input.int(50, "", minval = 1, maxval = 500, inline = "ema", tooltip = "Long: the fast EMA is above the slow one. Short: it is below. The exit is the fast EMA crossing back through the slow one.", group = gRoles)
 bool   adxOn   = input.bool(true, "Trend strength: ADX(length) at least", inline = "adx", group = gRoles)
 int    adxLen  = input.int(14, "", minval = 1, maxval = 500, inline = "adx", group = gRoles)
 float  adxMin  = input.float(25, "", minval = 0, step = 1, inline = "adx", tooltip = "The same test on both sides: ADX measures trend strength, not its direction.", group = gRoles)
@@ -134,28 +135,28 @@ float atrV  = f_wilder(trV, atrLen)
 float emaF  = f_ema(close, fastLen)
 float emaSl = f_ema(close, slowLen)
 
-// A cross, as the engine tests it: on this bar the fast EMA is past the slow one, and on the bar before it was not
-// (fast > slow and fast[1] ≤ slow[1] for a cross above; fast < slow and fast[1] ≥ slow[1] for a cross below).
+// The exit's cross, as the engine tests it: on this bar the fast EMA is past the slow one, and on the bar before it was
+// not (fast > slow and fast[1] ≤ slow[1] for a cross above; fast < slow and fast[1] ≥ slow[1] for a cross below).
 bool crossUp = emaF > emaSl and emaF[1] <= emaSl[1]
 bool crossDn = emaF < emaSl and emaF[1] >= emaSl[1]
 
 // ── Each role's answer for each side ──────────────────────────────────────────────────────────────────────────────
-bool crossL = crossUp
-bool crossS = crossDn
+bool dirL   = emaF > emaSl
+bool dirS   = emaF < emaSl
 bool adxL   = adxV >= adxMin
 bool adxS   = adxV >= adxMin
 
-bool anyOn  = crossOn or adxOn
-bool allL   = anyOn and (not crossOn or crossL) and (not adxOn or adxL)
-bool allS   = anyOn and (not crossOn or crossS) and (not adxOn or adxS)
+bool anyOn  = dirOn or adxOn
+bool allL   = anyOn and (not dirOn or dirL) and (not adxOn or adxL)
+bool allS   = anyOn and (not dirOn or dirS) and (not adxOn or adxS)
 bool tradeL = sideIn != "Short"
 bool tradeS = sideIn != "Long"
 bool exitL  = crossDn
 bool exitS  = crossUp
 
-// The first tested bar: both EMAs on this bar and the bar before (the cross and the exit read them), every switched-on
-// role and the stop's ATR have a value. Like the engine's shared first bar, every count and every trade starts there:
-// bar_index 50 with the defaults, since the cross reads the EMA(50) one bar back.
+// The first tested bar: both EMAs on this bar and the bar before (the exit's cross reads them), every switched-on role
+// and the stop's ATR have a value. Like the engine's shared first bar, every count and every trade starts there:
+// bar_index 50 with the defaults, since the exit reads the EMA(50) one bar back.
 bool emasReady = not na(emaF) and not na(emaSl) and not na(emaF[1]) and not na(emaSl[1])
 bool ready = emasReady and (not adxOn or not na(adxV)) and not na(atrV)
 var bool started   = false
@@ -176,9 +177,9 @@ var int sigL   = 0
 var int sigS   = 0
 if barstate.isconfirmed and started
     tested += 1
-    array<bool> onA = array.from(crossOn, adxOn)
-    array<bool> cL  = array.from(crossL, adxL)
-    array<bool> cS  = array.from(crossS, adxS)
+    array<bool> onA = array.from(dirOn, adxOn)
+    array<bool> cL  = array.from(dirL, adxL)
+    array<bool> cS  = array.from(dirS, adxS)
     int failL = 0
     int failS = 0
     for i = 0 to 1
@@ -328,11 +329,11 @@ if showTable and barstate.islast
     table.cell(vt, 2, 0, "True, long", text_color = hd, text_size = size.small)
     table.cell(vt, 3, 0, "True, short", text_color = hd, text_size = size.small)
     table.cell(vt, 4, 0, "Unique vetoes", text_color = hd, text_size = size.small, tooltip = "Tested bars where every other switched-on role said yes for a side and this one alone said no, long and short summed. 0: switching this role off adds no entry signal on these bars.")
-    array<string> names = array.from("Cross", "Trend strength")
+    array<string> names = array.from("Direction", "Trend strength")
     array<string> rules = array.from(
-         "EMA(" + str.tostring(fastLen) + ") crosses above / below EMA(" + str.tostring(slowLen) + ")",
+         "EMA(" + str.tostring(fastLen) + ") above / below EMA(" + str.tostring(slowLen) + ")",
          "ADX(" + str.tostring(adxLen) + ") ≥ " + str.tostring(adxMin))
-    array<bool> onA = array.from(crossOn, adxOn)
+    array<bool> onA = array.from(dirOn, adxOn)
     for i = 0 to 1
         bool on = array.get(onA, i)
         color c = on ? tx : dim

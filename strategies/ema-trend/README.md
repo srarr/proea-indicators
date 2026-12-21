@@ -1,7 +1,7 @@
-# EMA Trend: a free moving-average crossover strategy for TradingView, with a switch per filter
+# EMA Trend: a free moving-average trend strategy for TradingView, with a switch per filter
 
-A free TradingView strategy (Pine Script v6, MIT) that buys when the EMA(20) crosses above the EMA(50) and sells
-short when it crosses below, only while ADX(14) is at least 25, and gets out on the opposite cross.
+A free TradingView strategy (Pine Script v6, MIT) that is long while the EMA(20) is above the EMA(50) and short
+while it is below, only when ADX(14) is at least 25, and gets out when the EMA(20) crosses back through the EMA(50).
 
 It is a textbook baseline to beat, not a recommendation; a backtest is the past on the bars loaded, not a forecast.
 
@@ -32,7 +32,7 @@ one to say short.
 
 | Role (switch) | The question | Long | Short |
 |---|---|---|---|
-| Cross | Did the fast average just cross the slow one? | EMA(20) crosses above EMA(50) | EMA(20) crosses below EMA(50) |
+| Direction | Which side of the slow average is the fast one? | EMA(20) above EMA(50) | EMA(20) below EMA(50) |
 | Trend strength | Is there a trend worth trading? | ADX(14) at least 25 | ADX(14) at least 25 |
 
 Around the roles, the parts no switch touches:
@@ -53,14 +53,14 @@ These are the script's defaults, written as ProEA's strategy JSON. The engine ru
 {
   "side": "both",
   "entry": { "all": [
-    {"left": {"ind": "ema", "period": 20}, "op": "crosses_above", "right": {"ind": "ema", "period": 50}},
+    {"left": {"ind": "ema", "period": 20}, "op": ">", "right": {"ind": "ema", "period": 50}},
     {"left": {"ind": "adx", "period": 14}, "op": ">=", "right": 25}
   ]},
   "exit": { "any": [
     {"left": {"ind": "ema", "period": 20}, "op": "crosses_below", "right": {"ind": "ema", "period": 50}}
   ]},
   "short_entry": { "all": [
-    {"left": {"ind": "ema", "period": 20}, "op": "crosses_below", "right": {"ind": "ema", "period": 50}},
+    {"left": {"ind": "ema", "period": 20}, "op": "<", "right": {"ind": "ema", "period": 50}},
     {"left": {"ind": "adx", "period": 14}, "op": ">=", "right": 25}
   ]},
   "short_exit": { "any": [
@@ -74,9 +74,10 @@ These are the script's defaults, written as ProEA's strategy JSON. The engine ru
 }
 ```
 
-A cross is tested as the engine tests it: on this bar the EMA(20) is past the EMA(50), and on the bar before it was
-not (above: fast > slow and the fast before ≤ the slow before; below: the mirror). A cross is one bar, so the ADX has to
-be at least 25 on that same bar.
+The exit's cross is tested as the engine tests it: on this bar the EMA(20) is past the EMA(50), and on the bar
+before it was not (above: fast > slow and the fast before ≤ the slow before; below: the mirror). The entry reads a state,
+not a cross, so a trade can start on any closed bar where the EMAs are in order and ADX(14) is at least 25: the first
+such bar after a cross, or the next one after a stop-out while the trend holds.
 
 ## How to test it
 
@@ -107,8 +108,8 @@ For each switched-on role and each side, on every tested closed bar, whatever th
 > **Unique veto:** every *other* switched-on role says yes for that side, and this role alone says no.
 
 The table sums long and short for each role. The tested bars start on the first closed bar where both EMAs (on that
-bar and the bar before), every switched-on role and the stop's ATR have a value: the 51st bar with the defaults, for
-the EMA(50) one bar back. The table prints the date of the first tested bar.
+bar and the bar before, which the exit's cross reads), every switched-on role and the stop's ATR have a value: the
+51st bar with the defaults, for the EMA(50) one bar back. The table prints the date of the first tested bar.
 
 | Column | What it says |
 |---|---|
@@ -149,8 +150,8 @@ from their first one. The fills are not quite the same:
 
 ## What it leaves out
 
-- **A re-entry after a stop.** A trade stopped out waits for the next fresh cross; it doesn't buy back while the EMAs
-  stay crossed.
+- **A pause after a stop.** A trade stopped out can start again on the next closed bar while the EMAs stay in order
+  and ADX(14) stays at least 25; there is no cool-down.
 - **A trailing stop or a target.** The opposite cross and the fixed stop are the only ways out.
 - **Time and news.** No session filter, no news filter, no day-of-week rule.
 - **More than one position.** One trade at a time, on one symbol.
