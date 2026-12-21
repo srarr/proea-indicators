@@ -7,12 +7,16 @@
 //    1. calc_on_every_tick = false and process_orders_on_close = false
 //    2. Signal decisions run strictly inside `if barstate.isconfirmed`
 //    3. Reference levels come strictly from prior completed bars (`high[1]`, `low[1]`)
-//    4. JSON alert payloads are formatted directly in Pine via `alert_message`
-//       so TradingView sends valid application/json when alert message is
-//       set solely to: {{strategy.order.alert_message}}
+//    4. Alert payloads are formatted directly in Pine via `alert_message`
+//       so TradingView sends valid application/json (PineConnector: its
+//       text command) when the alert message is set solely to:
+//       {{strategy.order.alert_message}}
+//    5. Every exit closes its position and opens nothing on the receiver
 //
-//  License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.) · https://proea.app
+//  License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
+//  SPDX-License-Identifier: MIT
 // ═══════════════════════════════════════════════════════════════════════════════
+// Docs: https://github.com/srarr/proea-indicators/blob/main/strategies/README.md
 //@version=6
 strategy(
      "ProEA Closed-Bar Webhook Template (MIT)",
@@ -35,11 +39,14 @@ inRrTarget  = input.float(2.0, "Reward-to-Risk target (R)", minval = 0.5, maxval
 inLongOnly  = input.bool(false, "Long signals only", group = gSig)
 
 gHook = "Webhook Payload Format"
-inReceiver  = input.string("TradersPost", "Webhook receiver", options = ["TradersPost", "Custom JSON", "PickMyTrade", "PineConnector"], group = gHook)
-inTickerOvr = input.string("", "Ticker override (blank = syminfo.ticker)", group = gHook)
-inQty       = input.float(1.0, "Alert quantity / lots", minval = 0.01, step = 0.01, group = gHook)
-inPinLic    = input.string("LICENSE_ID", "PineConnector license ID (if selected)", group = gHook)
-inSecToken  = input.string("REPLACE_WITH_TOKEN", "PickMyTrade / custom token", group = gHook)
+inReceiver   = input.string("TradersPost", "Webhook receiver", options = ["TradersPost", "Custom JSON", "PickMyTrade", "PineConnector"], group = gHook)
+inTickerOvr  = input.string("", "Symbol override (blank = syminfo.ticker)", tooltip = "PineConnector needs your broker's exact symbol, suffix and letter case included; PickMyTrade needs the Tradovate symbol (NQ, not NQ1!).", group = gHook)
+inQty        = input.float(1.0, "Alert quantity / lots", minval = 0.01, step = 0.01, group = gHook)
+inPinLic     = input.string("LICENSE_ID", "PineConnector License ID", group = gHook)
+inPinSecret  = input.string("", "PineConnector secret= key (blank = Signal Authentication off)", group = gHook)
+inPmtToken   = input.string("REPLACE_WITH_TOKEN", "PickMyTrade token", group = gHook)
+inPmtAccount = input.string("", "PickMyTrade account_id (blank = your default account)", group = gHook)
+inSecToken   = input.string("REPLACE_WITH_TOKEN", "Custom endpoint token", group = gHook)
 
 // ── Closed-Bar Levels & Indicators ──────────────────────────────────────────────
 priorHigh = ta.highest(high[1], inLookback)
@@ -53,24 +60,64 @@ bearSweepClose = barstate.isconfirmed and not na(priorHigh) and high > priorHigh
 plot(priorHigh, "Prior Pool High", color = color.new(#2962ff, 35), linewidth = 1)
 plot(priorLow, "Prior Pool Low", color = color.new(#ff6d00, 35), linewidth = 1)
 
-// ── Webhook JSON Payload Builders (Pine-Native, Valid application/json) ─────────
+// ── Webhook Payload Builders (Pine-Native) ──────────────────────────────────────
+// Set the alert's Message box to {{strategy.order.alert_message}} and nothing else: TradingView then sends the text
+// below for each fill, as application/json when it is valid JSON (PineConnector's is plain text by design).
+// dir: 1 = long, -1 = short. A stop or target that is na is left out of the message.
+//  · TradersPost: buy/sell with sentiment bullish/bearish opens; the exit is the opposite action with sentiment flat,
+//    which closes the position and opens nothing.
+//  · PickMyTrade: "data" is buy, sell or close (its docs: never another word such as flat); "sl" and "tp" are prices;
+//    "token" is PickMyTrade's own token, and "account_id" picks the Tradovate account (left out: your default one).
+//  · PineConnector: LicenseID,command,symbol,parameters as plain text. Entries are buy/sell with vol_lots (fixed lots),
+//    sl_price and tp_price (absolute prices); exits are closelong and closeshort, so a long's exit never opens a short.
+//    Once Signal Authentication is on, PineConnector withholds every alert without the right secret=.
 resolvedTicker = str.length(inTickerOvr) > 0 ? inTickerOvr : syminfo.ticker
 
-f_webhookMsg(string actionWord, string sentimentWord, float entryPx, float stopPx, float targetPx) =>
-    qtyStr    = str.tostring(inQty, "#.##")
-    priceStr  = str.tostring(entryPx, format.mintick)
-    stopStr   = str.tostring(stopPx, format.mintick)
-    targetStr = str.tostring(targetPx, format.mintick)
+f_px(float x) =>
+    str.tostring(x, format.mintick)
+
+f_entryMsg(int dir, float qty, float entryPx, float stopPx, float targetPx) =>
+    string qtyStr = str.tostring(qty, "0.####")
+    string act    = dir == 1 ? "buy" : "sell"
+    string mood   = dir == 1 ? "bullish" : "bearish"
+    string msg    = ""
     switch inReceiver
         "TradersPost" =>
-            '{"ticker":"' + resolvedTicker + '","action":"' + actionWord + '","sentiment":"' + sentimentWord + '","quantity":' + qtyStr + ',"price":' + priceStr + ',"stopLoss":{"type":"stop","stopPrice":' + stopStr + '},"takeProfit":{"limitPrice":' + targetStr + '}}'
+            msg := '{"ticker":"' + resolvedTicker + '","action":"' + act + '","sentiment":"' + mood + '","quantity":' + qtyStr + ',"price":' + f_px(entryPx)
+            msg += na(stopPx) ? "" : ',"stopLoss":{"type":"stop","stopPrice":' + f_px(stopPx) + '}'
+            msg += na(targetPx) ? "" : ',"takeProfit":{"limitPrice":' + f_px(targetPx) + '}'
+            msg += '}'
         "PickMyTrade" =>
-            '{"symbol":"' + resolvedTicker + '","data":"' + actionWord + '","quantity":' + qtyStr + ',"sl":' + stopStr + ',"tp":' + targetStr + ',"token":"' + inPinLic + '_' + inSecToken + '"}'
+            msg := '{"symbol":"' + resolvedTicker + '","data":"' + act + '","quantity":' + qtyStr
+            msg += na(stopPx) ? "" : ',"sl":' + f_px(stopPx)
+            msg += na(targetPx) ? "" : ',"tp":' + f_px(targetPx)
+            msg += ',"token":"' + inPmtToken + '"' + (str.length(inPmtAccount) > 0 ? ',"account_id":"' + inPmtAccount + '"' : "") + '}'
         "PineConnector" =>
-            pcCmd = actionWord == "buy" ? "buy" : actionWord == "sell" ? "sell" : "closelong"
-            inPinLic + "," + pcCmd + "," + resolvedTicker + ",risk=" + qtyStr + ",sl=" + stopStr + ",tp=" + targetStr
+            msg := inPinLic + "," + act + "," + resolvedTicker + ",vol_lots=" + qtyStr
+            msg += na(stopPx) ? "" : ",sl_price=" + f_px(stopPx)
+            msg += na(targetPx) ? "" : ",tp_price=" + f_px(targetPx)
+            msg += str.length(inPinSecret) > 0 ? ",secret=" + inPinSecret : ""
         =>
-            '{"token":"' + inSecToken + '","ticker":"' + resolvedTicker + '","tf":"' + timeframe.period + '","action":"' + actionWord + '","sentiment":"' + sentimentWord + '","qty":' + qtyStr + ',"close":' + priceStr + ',"stop":' + stopStr + ',"target":' + targetStr + '}'
+            msg := '{"token":"' + inSecToken + '","ticker":"' + resolvedTicker + '","tf":"' + timeframe.period + '","action":"' + act + '","sentiment":"' + mood + '","qty":' + qtyStr + ',"close":' + f_px(entryPx)
+            msg += na(stopPx) ? "" : ',"stop":' + f_px(stopPx)
+            msg += na(targetPx) ? "" : ',"target":' + f_px(targetPx)
+            msg += '}'
+    msg
+
+// The exit of a long (dir 1) or of a short (dir -1): it closes that position and opens nothing.
+f_exitMsg(int dir, float exitPx) =>
+    string act = dir == 1 ? "sell" : "buy"
+    string msg = ""
+    switch inReceiver
+        "TradersPost" =>
+            msg := '{"ticker":"' + resolvedTicker + '","action":"' + act + '","sentiment":"flat"}'
+        "PickMyTrade" =>
+            msg := '{"symbol":"' + resolvedTicker + '","data":"close","token":"' + inPmtToken + '"' + (str.length(inPmtAccount) > 0 ? ',"account_id":"' + inPmtAccount + '"' : "") + '}'
+        "PineConnector" =>
+            msg := inPinLic + "," + (dir == 1 ? "closelong" : "closeshort") + "," + resolvedTicker + (str.length(inPinSecret) > 0 ? ",secret=" + inPinSecret : "")
+        =>
+            msg := '{"token":"' + inSecToken + '","ticker":"' + resolvedTicker + '","tf":"' + timeframe.period + '","action":"' + act + '","sentiment":"flat","close":' + f_px(exitPx) + '}'
+    msg
 
 // ── State & Order Execution (Only When Candle Closes) ───────────────────────────
 var float longStop   = na
@@ -86,14 +133,14 @@ if barstate.isconfirmed
             longStop := math.min(low, close - stopDist)
             riskLong = math.max(close - longStop, syminfo.mintick * 5)
             longTarget := close + riskLong * inRrTarget
-            msgBuy = f_webhookMsg("buy", "bullish", close, longStop, longTarget)
+            msgBuy = f_entryMsg(1, inQty, close, longStop, longTarget)
             strategy.entry("Long", strategy.long, alert_message = msgBuy)
-            strategy.exit("Long Exit", "Long", stop = longStop, limit = longTarget, alert_message = f_webhookMsg("sell", "flat", close, longStop, longTarget))
+            strategy.exit("Long Exit", "Long", stop = longStop, limit = longTarget, alert_message = f_exitMsg(1, close))
 
         else if not inLongOnly and bearSweepClose
             shortStop := math.max(high, close + stopDist)
             riskShort = math.max(shortStop - close, syminfo.mintick * 5)
             shortTarget := close - riskShort * inRrTarget
-            msgSell = f_webhookMsg("sell", "bearish", close, shortStop, shortTarget)
+            msgSell = f_entryMsg(-1, inQty, close, shortStop, shortTarget)
             strategy.entry("Short", strategy.short, alert_message = msgSell)
-            strategy.exit("Short Exit", "Short", stop = shortStop, limit = shortTarget, alert_message = f_webhookMsg("buy", "flat", close, shortStop, shortTarget))
+            strategy.exit("Short Exit", "Short", stop = shortStop, limit = shortTarget, alert_message = f_exitMsg(-1, close))

@@ -4,6 +4,20 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-21
+
+### Added
+- **Bot Stack** (`strategies/bot-stack`), a free MIT strategy built from roles, one switch each: a baseline (McGinley Dynamic(14) with k 1, or an EMA of the same length), trend strength (ADX(14) at least 25), direction (Supertrend(factor 3, ATR 10)), momentum (RSI(14) against 50) and volatility (Bollinger width(20, 2) above its 20-bar average). A 1.5 × ATR(14) stop from the fill, 1% risk sizing capped at the account's value, and an exit on a close through the 20 bars before. Decided on closed bars, filled at the next open. A veto table counts each role's unique vetoes, the closed bars where every other switched-on role agreed and this one alone said no: the same count as ProEA's bot stack test. Its README gives the same rules as ProEA strategy JSON, so the browser page and the free MCP server's `backtest_strategy` (with `remove_each`) run them too. Webhook alerts for TradersPost, PickMyTrade, PineConnector and a custom endpoint.
+- `AGENTS.md`, read by coding agents such as Codex and Cursor: the layout, the house rules every script keeps, and a recipe for building a TradingView bot from your own rules with the free ProEA MCP server. `CLAUDE.md` and `GEMINI.md` import it for Claude Code and Gemini CLI.
+- README: a Strategies section and a "Drop this repo into your AI" prompt.
+
+### Changed
+- `CITATION.cff` to 2.1.0; GitHub Pages leaves `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` out.
+- `strategies/closed-bar-webhook-strategy-mit.pine`: the header's link moved to a `// Docs:` line, so the copy without Docs lines has no URL, as with the other MIT scripts; an SPDX line joins the MIT license line.
+
+### Fixed
+- `strategies/closed-bar-webhook-strategy-mit.pine`: exits close the position and open nothing. A long's exit used to send `sell` to PineConnector and PickMyTrade, which can open a short there; it now sends `closelong` (a short's exit `closeshort`) to PineConnector and `"data": "close"` to PickMyTrade. PickMyTrade has its own token input (and an optional `account_id`) instead of a token joined to the PineConnector License ID. PineConnector entries use `vol_lots`, `sl_price` and `tp_price` instead of the legacy `risk=`, `sl=` and `tp=`, with an optional `secret=` for Signal Authentication. TradersPost exits keep the opposite action with sentiment `flat`, without a stop or target.
+
 ## [2.0.0] - 2026-12-21
 
 Major release: ICT Levels Desk v1.3.0 moves past marks (NDOG day-close 16:00 → 17:00 New York; an open can no longer be crossed on its birth bar), and this changelog's rule is that a change that alters past marks is a major one.
@@ -40,6 +54,7 @@ First public release. Every script compiles on TradingView's Pine v6 compiler wi
 - **Expected Move Lines.** ±1 and ±2 standard deviations around yesterday's close from the VIX or a typed IV.
 - CI: every script compiled on TradingView on each push, pull request and Monday.
 
-[Unreleased]: https://github.com/srarr/proea-indicators/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/srarr/proea-indicators/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/srarr/proea-indicators/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/srarr/proea-indicators/compare/v1.0.0...v2.0.0
 [1.0.0]: https://github.com/srarr/proea-indicators/releases/tag/v1.0.0

@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" role="img" aria-labelledby="t d">
+  <title id="t">Bot Stack: the roles of a trading bot</title>
+  <desc id="d">Five roles each ask one question of the closed bar: baseline, trend strength, direction, momentum and volatility. When every switched-on role says yes, the bot enters at the next open, with an ATR stop, risk sizing and an exit channel. A role's unique vetoes are the bars where every other role said yes and it alone said no.</desc>
+  <style>
+    .bg { fill: #0d1117; }
+    .card { fill: #161b22; stroke: #30363d; stroke-width: 1; }
+    .h { font: 600 15px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e6edf3; }
+    .s { font: 13px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #8b949e; }
+    .m { font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #c9d1d9; }
+    .title { font: 700 20px -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; fill: #e6edf3; }
+    .sw { fill: #089981; }
+    .knob { fill: #e6edf3; }
+    .line { stroke: #30363d; stroke-width: 2; fill: none; }
+    .gate { fill: #1f2a1f; stroke: #089981; stroke-width: 1.5; }
+    .risk { fill: #161b22; stroke: #e3b341; stroke-width: 1.2; }
+    .veto { fill: #21160f; stroke: #f0883e; stroke-width: 1.2; }
+  </style>
+  <rect class="bg" width="960" height="400" rx="12"/>
+  <text class="title" x="32" y="44">Bot Stack: one question per role, one switch per role</text>
+  <text class="s" x="32" y="68">Asked of every closed bar. A long needs every switched-on role to say long; a short, every one to say short.</text>
+
+  <!-- five role cards -->
+  <g transform="translate(32,92)">
+    <rect class="card" width="168" height="112" rx="8"/>
+    <rect class="sw" x="128" y="12" width="28" height="16" rx="8"/><circle class="knob" cx="148" cy="20" r="6"/>
+    <text class="h" x="14" y="28">Baseline</text>
+    <text class="s" x="14" y="54">Which side of its</text>
+    <text class="s" x="14" y="72">average is price on?</text>
+    <text class="m" x="14" y="98">McGinley(14) or EMA</text>
+  </g>
+  <g transform="translate(212,92)">
+    <rect class="card" width="168" height="112" rx="8"/>
+    <rect class="sw" x="128" y="12" width="28" height="16" rx="8"/><circle class="knob" cx="148" cy="20" r="6"/>
+    <text class="h" x="14" y="28">Trend strength</text>
+    <text class="s" x="14" y="54">Is there a trend</text>
+    <text class="s" x="14" y="72">worth trading?</text>
+    <text class="m" x="14" y="98">ADX(14) ≥ 25</text>
+  </g>
+  <g transform="translate(392,92)">
+    <rect class="card" width="168" height="112" rx="8"/>
+    <rect class="sw" x="128" y="12" width="28" height="16" rx="8"/><circle class="knob" cx="148" cy="20" r="6"/>
+    <text class="h" x="14" y="28">Direction</text>
+    <text class="s" x="14" y="54">Which way is the</text>
+    <text class="s" x="14" y="72">trend pointing?</text>
+    <text class="m" x="14" y="98">Supertrend ATR 10 ×3</text>
+  </g>
+  <g transform="translate(572,92)">
+    <rect class="card" width="168" height="112" rx="8"/>
+    <rect class="sw" x="128" y="12" width="28" height="16" rx="8"/><circle class="knob" cx="148" cy="20" r="6"/>
+    <text class="h" x="14" y="28">Momentum</text>
+    <text class="s" x="14" y="54">Is the push on</text>
+    <text class="s" x="14" y="72">this side?</text>
+    <text class="m" x="14" y="98">RSI(14) vs 50</text>
+  </g>
+  <g transform="translate(752,92)">
+    <rect class="card" width="176" height="112" rx="8"/>
+    <rect class="sw" x="136" y="12" width="28" height="16" rx="8"/><circle class="knob" cx="156" cy="20" r="6"/>
+    <text class="h" x="14" y="28">Volatility</text>
+    <text class="s" x="14" y="54">Is the market moving</text>
+    <text class="s" x="14" y="72">more than usual?</text>
+    <text class="m" x="14" y="98">BB width &gt; its SMA</text>
+  </g>
+
+  <!-- connectors into the gate -->
+  <path class="line" d="M116 204 V224 H840 V204 M296 204 V224 M476 204 V224 M656 204 V224 M480 224 V240"/>
+
+  <!-- the gate -->
+  <rect class="gate" x="240" y="240" width="480" height="44" rx="8"/>
+  <text class="h" x="480" y="267" text-anchor="middle">Every switched-on role says yes → enter at the next open</text>
+
+  <!-- risk row -->
+  <path class="line" d="M480 284 V300"/>
+  <rect class="risk" x="110" y="300" width="740" height="36" rx="8"/>
+  <text class="s" x="480" y="323" text-anchor="middle">Stop 1.5 × ATR(14) from the fill · size so a stop costs 1% of equity · exit through the last 20 bars' extreme</text>
+
+  <!-- veto note -->
+  <rect class="veto" x="32" y="350" width="896" height="34" rx="8"/>
+  <text class="s" x="48" y="372"><tspan fill="#f0883e" font-weight="600">Unique veto:</tspan> a bar where every other switched-on role said yes and this one alone said no. 0 means switching it off adds no entry signal.</text>
+</svg>
