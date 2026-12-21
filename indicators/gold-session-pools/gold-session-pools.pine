@@ -1,6 +1,8 @@
 //@version=6
 // This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © ProEA
+// Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/gold-session-pools/README.md
+// Full desk: https://proea.app/en/pine-library/gold-sweep-desk?utm_source=github&utm_medium=pine_header&utm_campaign=proea_indicators&utm_content=gold-session-pools
 //
 // Gold Session Pools [ProEA]: gold's three liquidity pools and their sweeps, on New York time. The pools are yesterday's
 // high and low, the Asia range (candles opening 20:00 to 24:00) and the London range (02:00 to 05:00); each range is a

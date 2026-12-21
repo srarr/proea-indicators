@@ -1,4 +1,4 @@
-# Order Blocks & FVG
+# Order blocks and FVG indicator for SMC (free Pine Script v6)
 
 <img src="../../assets/order-blocks-fvg.png" alt="Order Blocks & FVG: illustration of the rule" width="100%">
 
@@ -51,12 +51,16 @@ Bullish order block · Bearish order block · Bullish fair value gap · Bearish 
 
 ## What it leaves out on purpose
 
-No score or rating, no entries, stops or targets, and it doesn't track how zones turned out. A bigger number describes the move that made the zone; it isn't a signal. The [SMC AI-Scored Toolkit](https://proea.app/en/indicators/smc?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators) adds the 0–100 score with regime weights, the sweep, higher-timeframe and time-of-day factors, resolution tracking (respected, failed, expired) and the trade-plan ticket.
+No score or rating, no entries, stops or targets, and it doesn't track how zones turned out. A bigger number describes the move that made the zone; it isn't a signal.
+
+### Its full toolkit
+
+**SMC AI-Scored Toolkit, $39 once** ([see it](https://proea.app/en/indicators/smc?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=order-blocks-fvg_full)), is the full toolkit for these zones: it adds the 0–100 score with regime weights, the sweep, higher-timeframe and time-of-day factors, resolution tracking (respected, failed, expired) and the trade-plan ticket. It is also inside Pine Complete Bundle, and so in the Complete Suite, $149 once, which holds Pine Pro Library plus 12 tools with their source and all 8 PDF guides ([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=order-blocks-fvg_suite#suite)). 7-day refund before download; in the Suite, before you view, copy or download any file's full code.
 
 ## Related reading
 
-- [Do order blocks work? 1,729 zones backtested](https://proea.app/en/blog/smc-zone-score-study?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
-- [The most-boosted SMC indicators, code-read](https://proea.app/en/blog/best-smc-indicator-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
+- [Do order blocks work? 1,729 zones backtested](https://proea.app/en/blog/smc-zone-score-study?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=order-blocks-fvg_study)
+- [The most-boosted SMC indicators, code-read](https://proea.app/en/blog/best-smc-indicator-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=order-blocks-fvg_roundup)
 
 ---
 

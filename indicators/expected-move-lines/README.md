@@ -1,4 +1,4 @@
-# Expected Move Lines
+# Expected move lines indicator (free Pine Script v6)
 
 <img src="../../assets/expected-move-lines.png" alt="Expected Move Lines: illustration of the rule" width="100%">
 
@@ -41,7 +41,7 @@ Nothing to leave out: this is a utility.
 
 ## Related reading
 
-- [Expected move calculator](https://proea.app/en/tools/expected-move-calculator?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators): the VIX, IV and straddle methods in the browser
+- [Expected move calculator](https://proea.app/en/tools/expected-move-calculator?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=expected-move-lines_tool): the VIX, IV and straddle methods in the browser
 
 ---
 

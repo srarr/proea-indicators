@@ -1,6 +1,8 @@
 //@version=6
 // This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © ProEA
+// Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/ifvg/README.md
+// Full desk: https://proea.app/en/pine-library/ifvg-desk?utm_source=github&utm_medium=pine_header&utm_campaign=proea_indicators&utm_content=ifvg
 //
 // IFVG [ProEA]: the inverse fair value gap (IFVG), decided on closed candles, by the rule IFVG Desk 1.2.0 uses.
 // A gap is candle 1 to candle 3 with no overlap, at least 0.05 ATR(14) wide. A later candle closing strictly beyond

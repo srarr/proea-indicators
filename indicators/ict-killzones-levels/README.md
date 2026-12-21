@@ -1,4 +1,4 @@
-# ICT Killzones & PDH/PDL Sweeps, NDOG/NWOG, FPFVG
+# ICT Killzones indicator: PDH/PDL sweeps, NDOG/NWOG, FPFVG (free Pine Script v6)
 
 <img src="../../assets/ict-killzones-levels.png" alt="ICT Killzones & Levels on XAUUSD 5-minute: Asia, London, New York AM and PM session boxes and candles, PDH and PDL, the midnight open, premium and discount, the dashboard with base rates and the 24-hour session clock" width="100%">
 
@@ -105,17 +105,17 @@ The script has 60 settings in all.
 No signals, no bias, no entries, stops or targets, and no win rate. It marks where price has been and what happened
 there. Reading that is yours.
 
-The same code is in this repository under MIT as [ICT Levels Desk](../ict-levels-desk-mit.pine) v1.3.0, the desk that
-[Pine Pro Library](https://proea.app/en/pine-library?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators) shows in full as a free sample before you pay. The rules are the same. What differs is
+The same rules are in this repository under MIT as [ICT Levels Desk](../ict-levels-desk-mit.pine), the desk that
+Pine Pro Library ($49 once) holds with 18 other desks ([see it](https://proea.app/en/pine-library/ict-levels-desk?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ict-killzones-levels_desk)). What differs is
 the name, the license header, the dashboard title, the alert texts and the JSON `src` field (`ICTLevels` here,
 `ICTLevelsDesk` there), so a webhook that filters on `src` needs the right one.
 
 ## Related reading
 
-- [ICT killzones explained](https://proea.app/en/blog/ict-killzones?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators) · [How price behaved in each killzone](https://proea.app/en/blog/ict-killzone-statistics?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
-- [NWOG, NDOG and midnight open indicators, code-read](https://proea.app/en/blog/nwog-ndog-midnight-open-indicators-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
-- [The most-boosted killzone indicators, code-read](https://proea.app/en/blog/best-killzone-indicator-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators) · [ICT indicators](https://proea.app/en/blog/best-ict-indicator-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
-- [Premium and discount](https://proea.app/en/blog/premium-and-discount?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators)
+- [ICT killzones explained](https://proea.app/en/blog/ict-killzones?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ict-killzones-levels_killzones) · [How price behaved in each killzone](https://proea.app/en/blog/ict-killzone-statistics?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ict-killzones-levels_killzone-stats)
+- [NWOG, NDOG and midnight open indicators, code-read](https://proea.app/en/blog/nwog-ndog-midnight-open-indicators-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ict-killzones-levels_nwog-roundup)
+- [The most-boosted killzone indicators, code-read](https://proea.app/en/blog/best-killzone-indicator-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ict-killzones-levels_killzone-roundup) · [ICT indicators](https://proea.app/en/blog/best-ict-indicator-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ict-killzones-levels_ict-roundup)
+- [Premium and discount](https://proea.app/en/blog/premium-and-discount?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ict-killzones-levels_premium-discount)
 
 Not affiliated with ICT (The Inner Circle Trader).
 

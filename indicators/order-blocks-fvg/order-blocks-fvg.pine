@@ -1,6 +1,8 @@
 //@version=6
 // This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © ProEA
+// Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/order-blocks-fvg/README.md
+// Full toolkit: https://proea.app/en/indicators/smc?utm_source=github&utm_medium=pine_header&utm_campaign=proea_indicators&utm_content=order-blocks-fvg
 //
 // Order Blocks & FVG [ProEA]: order blocks and fair value gaps decided on closed candles, each printed with two numbers you
 // can check: its displacement (how far the move that made it ran, in ATR) and its volume ratio (the origin candle's

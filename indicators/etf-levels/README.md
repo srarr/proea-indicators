@@ -1,4 +1,4 @@
-# ETF Levels on Futures
+# SPY to ES levels: ETF and index levels on futures (free Pine Script v6)
 
 <img src="../../assets/etf-levels.png" alt="ETF Levels on Futures: illustration of the rule" width="100%">
 
@@ -40,7 +40,7 @@ Nothing to leave out: this is a utility.
 
 ## Related reading
 
-- [SPY → ES and QQQ → NQ converter](https://proea.app/en/tools/spy-to-es-converter?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators): the same arithmetic in the browser
+- [SPY → ES and QQQ → NQ converter](https://proea.app/en/tools/spy-to-es-converter?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=etf-levels_tool): the same arithmetic in the browser
 
 ---
 
