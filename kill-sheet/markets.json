@@ -1,0 +1,19 @@
+{
+ "runs": 1200,
+ "level": 0.05,
+ "rates": {
+  "flat": { "label": "A market that goes nowhere", "real": false, "trades": 120, "alone": 0.064, "stamp": 0.029 },
+  "stocks": { "label": "Rises 9% a year, like a stock index", "real": false, "trades": 180, "alone": 0.369, "stamp": 0.044 },
+  "often": { "label": "The same, holding five days in six", "real": false, "trades": 181, "alone": 0.521, "stamp": 0.043 },
+  "gold": { "label": "Rises 9% a year, like gold", "real": false, "trades": 180, "alone": 0.417, "stamp": 0.039 },
+  "crypto": { "label": "Rises 50% a year, like bitcoin", "real": false, "trades": 155, "alone": 0.345, "stamp": 0.053 },
+  "sides": { "label": "Rises 9% a year, long and short", "real": false, "trades": 180, "alone": 0.049, "stamp": 0.045 },
+  "basket": { "label": "Ten stocks at once, going nowhere", "real": false, "trades": 916, "alone": 0.114, "stamp": 0.002 },
+  "risers": { "label": "Ten stocks at once, rising 9% a year", "real": false, "trades": 917, "alone": 0.339, "stamp": 0.001 },
+  "edgeSides": { "label": "Long and short", "real": true, "trades": 120, "alone": 0.829, "stamp": 0.822 },
+  "edgeSeldom": { "label": "Holds one day in five", "real": true, "trades": 97, "alone": 0.82, "stamp": 0.717 },
+  "edgeHalf": { "label": "Holds half of the time", "real": true, "trades": 120, "alone": 0.806, "stamp": 0.518 },
+  "edgeOften": { "label": "Holds five days in six", "real": true, "trades": 121, "alone": 0.814, "stamp": 0.261 },
+  "edgeBasket": { "label": "Ten stocks at once", "real": true, "trades": 916, "alone": 0.84, "stamp": 0.338 }
+ }
+}

@@ -199,6 +199,39 @@ none of the 38 that made money. The average trade told a little more: 6 of the 3
 that a working strategy would do it less than 1 time in 10, and none of the 38 others did. We picked that 1 in 10 after we saw
 the results, so it still needs a test of its own.
 
+### A market that rose
+
+Buy anything often enough in a rising market and the trades look like skill. So when the file has prices, ALIVE needs two
+passes: the luck test on the trades as they stand, and the same test with the market's own move taken out. Trades that
+ran at the same time count as one, because ten stocks bought on one good day are not ten tests. Here a coin says when to
+buy, on prices we made up:
+
+| The coin knows nothing | The trades alone pass | ALIVE |
+|---|--:|--:|
+| A market that goes nowhere | 6.4% | 2.9% |
+| Rises 9% a year, like a stock index | 36.9% | 4.4% |
+| The same, holding five days in six | 52.1% | 4.3% |
+| Rises 9% a year, like gold | 41.7% | 3.9% |
+| Rises 50% a year, like bitcoin | 34.5% | 5.3% |
+| Rises 9% a year, long and short | 4.9% | 4.5% |
+| Ten stocks at once, going nowhere | 11.4% | 0.2% |
+| Ten stocks at once, rising 9% a year | 33.9% | 0.1% |
+
+The second pass has a price. A strategy that only buys leaves little to compare with when it is hardly ever out of the
+market, so more real edges end IN DOUBT. All of these have one, of a size that the first test finds about 80% of the time:
+
+| The edge is real | The trades alone pass | ALIVE |
+|---|--:|--:|
+| Long and short | 82.9% | 82.2% |
+| Holds one day in five | 82% | 71.7% |
+| Holds half of the time | 80.6% | 51.8% |
+| Holds five days in six | 81.4% | 26.1% |
+| Ten stocks at once | 84% | 33.8% |
+
+So IN DOUBT on such a file doesn't mean that the strategy is bad. It means that holding at random times would have done
+about as well. `node kill-sheet/markets.mjs` makes both tables in about a minute. We found this hole ourselves in
+December 2026: until version 2.5.0 the sheet looked at the first column only.
+
 ## How it counts
 
 - **Luck.** A one-sided test on the average trade: Student's t, corrected for skew (Hall, 1992) because a few large
@@ -224,8 +257,11 @@ the results, so it still needs a test of its own.
 - **Live odds.** One z-test between the live average and what the sheet expects, with the doubt in both. A backtest that passed as the only version was a little lucky,
   a narrow pass more than a wide one, so its usual overshoot comes off first.
 - **How often the line catches.** The same redraws with the edge taken out, or turned around.
-- **The market's own move.** Each trade is compared with holding the same position for the same time at the market's
-  average pace.
+- **The market's own move.** Each trade is compared with holding the same position for the same time at its market's
+  average pace, and ALIVE has to stand without it. What the market cost you is not given back. It takes ALIVE away and
+  never says DEAD: money that came from the market is still money.
+- **Trades at the same time.** When trades overlap, or the file holds several markets, those that closed in the same
+  stretch of time (as long as the average trade, a day at least for several markets) are added up and counted as one.
 
 Every number is seeded: the same file gives the same sheet.
 
@@ -234,6 +270,8 @@ Every number is seeded: the same file gives the same sheet.
 - It reads closed trades. It can't see a fall inside an open trade, a fill you wouldn't have got, repainting or lookahead.
 - It doesn't know how many versions you tried. If you type 1, it believes you.
 - It judges the past on the trades in the file. A market that changes is not in it.
+- **Without prices it can't see a rising market.** From a list of results alone, "I bought and it went up" looks like
+  skill. The sheet warns you, and [the table above](#a-market-that-rose) shows how often luck passes then.
 - **A big loss that hasn't happened yet.** Systems that win often and lose big look fine until it comes. With one that wins 9 times in 10 and has no edge, the sheet said ALIVE up to 25.7% of the
   time. The kill line stopped 2 to 9 in 100 healthy ones that win often, and it stops 43% of the healthy ones when a loss as large as 100 wins is still to come. No test can see a loss that isn't in the file. For such a file the sheet names the one loss that would take the whole profit, beside the biggest it has seen.
 - **Doubling up after a loss** breaks both halves. It calls luck an edge up to 12.2% of the time, and its kill line stops 39.8% of the healthy

@@ -55,9 +55,16 @@ export function whyWords(s, v, { tries = 1, ideas = 1, cost = 0, best = 0 } = {}
   if (!s.alive) return "It made no profit.";
   if (v.why === "profit") return cost > 0 && best > 0 ? "With that cost and without those trades, nothing is left." : cost > 0 ? `At ${moneyWords(cost, s.currency, true)} a trade, nothing is left.` : best > 0 ? `Without its ${plural(best, "best trade", "best trades")}, nothing is left.` : "Nothing is left.";
   if (v.why === "untested") return need ? `Too few ${need[0]} to tell from luck: ${need[1]}, and the test needs ${need[2]}.` : "Every trade is the same, so there is nothing to test.";
+  if (v.by) return `${strictWords(s, v, { tries, ideas })}${best > 0 ? ` Without its ${plural(best, "best trade", "best trades")} it made ${moneyWords(v.net, s.currency)}.` : ""}`;
   const many = tries > 1 ? `With ${versionsWords(tries, ideas)}, luck` : "Luck alone";
   const luck = `${many} ${v.why === "luck" ? "usually does" : "does"} this well${v.why === "luck" ? ": " : " "}${chanceWords(v.chance)}${v.state === "alive" && s.rare ? ", if its big loss is already in the file" : ""}.`;
   return best > 0 ? `${luck} Without its ${plural(best, "best trade", "best trades")} it made ${moneyWords(v.net, s.currency)}.` : luck;
+}
+/** Why it is in doubt though its trades alone look good: the market did the work, or the trades ran together. */
+export function strictWords(s, v, { tries = 1, ideas = 1 } = {}) {
+  const luck = `${tries > 1 ? `with ${versionsWords(tries, ideas)} ` : ""}luck does this well`, run = s.stretches, days = run && run.long / 864e5, long = run && (days >= 1.5 ? `${Math.round(days)} days` : days >= 0.75 ? "a day" : `${plural(Math.max(1, Math.round(24 * days)), "hour")}`);
+  if (v.by === "market") return `${s.market.move === null ? "Its markets moved its way." : `The market ${s.market.move > 0 ? "rose" : "fell"} ${Math.round(Math.abs(100 * s.market.move)).toLocaleString("en-US")}% in that time.`} Take that out, and ${luck} ${chanceWords(v.chance)}.`;
+  return v.chance === null ? `Its trades run at the same time and come from only ${plural(run.count, "separate stretch", "separate stretches")} of ${long}. The test needs 30.` : `Its trades run at the same time, so they are not ${s.trades.toLocaleString("en-US")} separate tests. Counted in stretches of ${long}, ${luck} ${chanceWords(v.chance)}.`;
 }
 /** What to expect after the search, or null when one version was tried or nothing is left. `line` comes from lineOf(). */
 export const expectWords = (s, line) => (line && line.pace < 0.995 * line.was ? `Expect about ${paceWords(s, line.pace)} a trade, not ${paceWords(s, line.was)}. Give or take ${paceWords(s, line.give)}.` : null);
@@ -69,8 +76,9 @@ export const rareWords = (s) => (s.alive && s.rare ? `It wins often and loses bi
 export function killLines(s) {
   if (!s.alive) return ["Dead on arrival: it made no profit"];
   const cash = (v) => moneyWords(v, s.currency), t = s.tries, { tries, ideas } = s.asked;
+  const v = s.asked.by ? { by: s.asked.by, chance: s.asked.chance } : null;
   return [
-    t ? `${t.ideas.dead > 10000 ? "More than 10,000 versions, however you count them" : `${plural(t.ideas.dead, "unrelated idea")}, or ${t.settings.dead > 10000 ? "" : "about "}${n0(t.settings.dead)} settings of one`}, and luck usually does as well` : whyWords(s, { why: "untested", test: s.luck }).replace(/\.$/, ""),
+    v ? strictWords(s, v, { tries, ideas }).replace(/\.$/, "") : t ? `${t.ideas.dead > 10000 ? "More than 10,000 versions, however you count them" : `${plural(t.ideas.dead, "unrelated idea")}, or ${t.settings.dead > 10000 ? "" : "about "}${n0(t.settings.dead)} settings of one`}, and luck usually does as well` : whyWords(s, { why: "untested", test: s.luck }).replace(/\.$/, ""),
     `${cash(s.cost.profit)} more cost a trade, and the profit is gone${tries > 1 && s.cost.dead > 0 ? ` (after your ${versionsWords(tries, ideas)}, luck catches it at ${cash(s.cost.dead)})` : ""}`,
     `Without its ${plural(s.best.count, "best trade", "best trades")} of ${s.trades.toLocaleString("en-US")}, it made nothing`,
     ...(s.rare ? [`One loss of ${cash(s.rare.takes)} that isn't in the file. The biggest in it is ${cash(s.rare.biggest)}`] : []),
