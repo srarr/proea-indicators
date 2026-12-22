@@ -733,6 +733,24 @@ function browser(t) {
 }
 const list = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("\n");
 
+test("a file of returns has its own part of the page: months, a box for its market's prices, and the way back to trades", async (t) => {
+  const p = browser(t); await p.settled(); const R = random(25), at = (i) => new Date(Date.UTC(2010, 0, 1 + i)).toISOString().slice(0, 10), grid = p.root.querySelector(".ks-grid"), row = p.root.querySelector(".ks-share"), shown = () => p.root.querySelectorAll(".ks-grid").filter((n) => { for (let q = n; q; q = q.parentNode) if (q.hidden) return false; return true; }), sheet = () => shown()[0].querySelector(".ks-state").textContent;
+  assert.equal(shown().length, 1); assert.equal(shown()[0], grid); // no box for prices while the sheet shows trades
+  let r = 0, m = 0; const rows = Array.from({ length: 2000 }, (_, i) => { const move = 0.0002 + 0.024 * (R() + R() - 1), long = Math.floor(i / 9) % 2; r = long ? move + 0.0007 : 0; m += Math.log1p(move + (long ? 0.0007 : 0)); return [r, m]; });
+  await p.open(`date,return\n${rows.map(([v], i) => `${at(i)},${v}`).join("\n")}`, "mine.csv");
+  assert.match(p.words(".ks-name"), /^Kill Sheet · mine · 66 months, 31 Dec 2009 to 23 Jun 2015$/); assert.match(p.words(".ks-big"), /^66 months\. \d+% ended up\. \+\d+%\.$/); assert.equal(shown().length, 1); assert.notEqual(shown()[0], grid); assert.ok(shown()[0].contains(row), "the buttons for the picture and the copy came along");
+  assert.match(sheet(), /^▲ IN DOUBTLuck alone does this well 1 time in \d+, but a market that rose looks just like this\. Add the prices of the market it traded/); assert.ok(p.root.querySelector(".ks-todo").hidden); assert.equal(p.button(/^▶ Kill it for me/).hidden, true);
+  const box = p.root.querySelectorAll("input[type=file]").at(-1), give = async (text, name, done) => { box.files = [{ name, size: text.length, arrayBuffer: async () => new TextEncoder().encode(text).buffer }]; box.fire("change"); await p.until(done, name); };
+  await give("nothing", "bad.csv", () => /The price file can't be read/.test(shown()[0].textContent));
+  await give(`Date,Close\n2009-12-31,100\n${rows.map(([, v], i) => `${at(i)},${100 * Math.exp(v)}`).join("\n")}`, "spy.csv", () => /ALIVE\?/.test(sheet())); assert.match(sheet(), /^▲ ALIVE\?How many versions did you try\?If this was the only one: luck alone does this well 1 time in \d+, with the market's own move taken out\.$/); assert.match(shown()[0].textContent, /spy\.csv, column Close\. The market rose \d+% in that time\./);
+  p.button(/^It was my only version$/).click(); assert.match(sheet(), /^● ALIVE/); const tries = p.root.querySelector("#ks-months-tries"); tries.value = "9000"; tries.fire("input"); const ideas = p.root.querySelector("#ks-months-ideas"); ideas.value = "9000"; ideas.fire("input"); assert.match(sheet(), /^✕ DEADWith 9,000 versions of 9,000 ideas, luck usually does this well/);
+  tries.value = "1"; tries.fire("input"); await p.until(() => /When to switch it off: after a fall of [\d.]+%/.test(p.root.textContent), "the kill line in percent");
+  p.button(/^Copy/).click(); await p.until(() => p.seen.copied.length, "a copy"); assert.match(p.seen.copied[0], /^Kill Sheet: mine\nALIVE: this file didn't kill it\. .*\n66 months, \+\d+%\.\n\nhome\.example$/s); p.button(/^Save/).click(); await p.until(() => p.seen.pictures.length, "the picture"); assert.match(p.seen.pictures[0], />66 months, \+\d+%</); assert.doesNotMatch(p.seen.pictures[0], /trade/);
+  // several strategies: a button for each. Then a list of trades takes the page back
+  await p.open(`date,fast,slow\n${rows.map(([v], i) => `${at(i)},${v},${v / 2}`).join("\n")}`, "two.csv"); assert.match(p.words(".ks-err"), /holds 2 strategies: fast, slow\. Pick one.*still mine\./); p.button(/^slow$/).click(); await p.until(() => /two/.test(p.words(".ks-name")), "the one that was picked"); assert.match(sheet(), /^▲ IN DOUBT/);
+  await p.open(list(60, (i) => (i % 3 ? 50 : -40)), "trades.csv"); await p.settled(); assert.deepEqual(shown(), [grid]); assert.ok(grid.contains(row)); assert.match(p.words(".ks-big"), /^60 trades\./);
+});
+
 test("a stranger reads what the page is, sees the next five years and takes them along", async (t) => {
   const p = browser(t), stage = p.root.querySelector(".ks-stage"), row = p.root.querySelector(".ks-share"); await p.settled();
   assert.match(p.words(".ks-what"), /^Is your backtest skill or luck\? A backtest is a trading rule tried on past prices\. This one is an example\. Open your own list of trades, or press Kill it for me\.$/); assert.ok(p.button(/Kill it for me/)); assert.equal(row.parentNode === stage, false); assert.doesNotMatch(stage.textContent, /since then/);

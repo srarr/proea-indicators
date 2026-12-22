@@ -43,7 +43,7 @@ Then ask: *"Search for a mean reversion rule on my file. Write every version dow
 
 | Tool | What it does | Writes |
 |---|---|---|
-| `kill_sheet` | How often luck does as well after your search, what to expect from a trade now, what kills the backtest, when to switch it off. With live trades: how far they are from that line. With `max_loss`: the size that fits the most you can lose. With `example`: our own list, when you have none | nothing |
+| `kill_sheet` | How often luck does as well after your search, what to expect from a trade now, what kills the backtest, when to switch it off. With live trades: how far they are from that line. With `prices` beside daily returns or an equity curve: the same, counted in months. With `max_loss`: the size that fits the most you can lose. With `example`: our own list, when you have none | nothing |
 | `kill_sheet_report` | The same as a page with the slider, and as a picture | the two files you name, never over one that exists |
 | `log_version` | One more version tried, or a whole grid with `count` | one row in `kill-sheet-tries.csv` |
 | `count_versions` | How many versions of how many ideas so far | nothing |

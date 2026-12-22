@@ -7,6 +7,8 @@
 //                                       [--json] [--capital 100000] [--size money|account] [--live-size 17%|read]
 //                                       [--live-capital 10000] [--unseen] [--symbol ES] [--live-symbol ES]
 //                                       [--tries-from optimizer.csv] [--max-loss 5000]
+//   node kill-sheet/cli.mjs equity.csv --prices spy.csv [--column "RSI"] [--tries 100] [--max-loss 20%]
+//                                                                                      daily returns or an equity curve
 //   node kill-sheet/cli.mjs example                                                    our example, when you have no file yet
 //   node kill-sheet/cli.mjs tried "RSI 14 over 50, stop 2 ATR" --idea rsi [--count 26]   writes one more version down
 //   node kill-sheet/cli.mjs tries                                                      how many so far
@@ -26,6 +28,7 @@ import { html } from "./build.mjs";
 import { cardSvg } from "./card.mjs";
 import { killSheet, liveOf, sizeFor, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, only, readBytes, sample } from "./reader.mjs";
+import { asCurve, asPrices, curveCard, curveCatch, curveExpect, curveFall, curveHead, curveJson, curveLine, curveMarket, curveNow, curveSheet, curveVersions, curveWhy } from "./returns.mjs";
 import { HEAD, TRIES_FILE, countTries, tryRow, typedNumber } from "./tries.mjs";
 import { catchWords, expectWords, fallWords, killLines, lineWords, liveWords, moneyWords, nowWords, paceWords, plural, rareWords, versionsWords, whyWords } from "./words.mjs";
 
@@ -39,6 +42,8 @@ const HELP = `Usage: ${ME} trades.csv --tries 100
 
 The file is TradingView's List of trades (CSV or XLSX), a MetaTrader 4 or 5 report (HTML or XLSX), a NinjaTrader export,
 any table with a profit column, or one profit a line. ${EXPORT}
+It also reads what a Python backtest saves: a date and a return, or a date and the equity, in each row. That is counted in
+months, and it is never ALIVE without the prices of the market it traded.
 
 How many you tried
   --tries 100              every version you looked at, the ones you threw away too
@@ -49,6 +54,9 @@ How much to trade
   --max-loss 5000          the size that fits the most you can lose. Write 20% when the size grows with the account
   --capital 100000         the account the backtest started with, when the file doesn't say
   --size money|account     judge it in money, or in shares of the account
+A file of returns, or an equity curve
+  --prices spy.csv         the market it traded: a date and a close in each row
+  --column "RSI"           which strategy, when the file holds several
 Once it is live
   --live live.csv          the trades since then, held to the kill line
   --live-size 17%          the share of the backtest's size you trade. "read" takes what the files show
@@ -66,7 +74,7 @@ const args = process.argv.slice(2), files = [], opts = {};
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === "-h") opts.help = true; else if (a === "--json" || a === "--help" || a === "--unseen") opts[a.slice(2)] = true;
-  else if (["--tries", "--ideas", "--live", "--capital", "--size", "--html", "--card", "--live-size", "--live-capital", "--symbol", "--live-symbol", "--tries-from", "--max-loss", "--idea", "--count"].includes(a)) { if (args[i + 1] === undefined || args[i + 1].startsWith("--")) fail(`${a} needs a value.`); opts[a.slice(2)] = args[++i]; } else if (a.startsWith("-")) fail(`Unknown option ${a}.`); else if (a !== "") files.push(a);
+  else if (["--tries", "--ideas", "--live", "--capital", "--size", "--html", "--card", "--live-size", "--live-capital", "--symbol", "--live-symbol", "--tries-from", "--max-loss", "--prices", "--column", "--idea", "--count"].includes(a)) { if (args[i + 1] === undefined || args[i + 1].startsWith("--")) fail(`${a} needs a value.`); opts[a.slice(2)] = args[++i]; } else if (a.startsWith("-")) fail(`Unknown option ${a}.`); else if (a !== "") files.push(a);
 }
 function fail(words) { console.error(`${words}\nUsage: ${ME} trades.csv --tries 100    (--help shows every option)`); process.exit(2); }
 const stop = (words) => { console.error(words); process.exit(1); };
@@ -139,9 +147,12 @@ if (ideas > tries) fail("--ideas can't be more than --tries.");
 const most = opts["max-loss"] === undefined ? null : typedNumber(opts["max-loss"].replace(/%$/, "")), ofAccount = most !== null && /%$/.test(opts["max-loss"]);
 if (most !== null && !(most > 0 && !(ofAccount && most >= 100))) fail("--max-loss needs an amount above 0, such as 5000, or a share of the account below 100%, such as 20%.");
 
-const open = async (f) => { const bytes = bytesOf(f); try { return await readBytes(bytes); } catch (e) { if (e instanceof KillSheetError) stop(own(e.message, bytes)); throw e; } };
+const open = async (f, other) => { const bytes = bytesOf(f); try { return await readBytes(bytes, other); } catch (e) { if (e.columns) stop(AGENT ? `The file holds ${e.columns.length} strategies. Give a file with a date and one of them.` : `${e.message} Here: --column "${e.columns[0]}"`); if (e instanceof KillSheetError) stop(own(e.message, bytes)); throw e; } };
 const counted = opts.tries !== undefined || !!opts.unseen;
-let set = await open(files[0]);
+let set = await open(files[0], (q) => asCurve(q, { column: opts.column ?? null, capital }));
+if (set.curve) await months(set);
+if (opts.prices) fail("--prices belongs to a file of returns or an equity curve. This one is a list of trades, and the sheet finds the market in their own prices.");
+if (opts.column) fail("--column belongs to a file of returns or an equity curve. This one is a list of trades.");
 const market = (file, flag) => { const want = opts[flag]?.toUpperCase(), have = file.symbols?.map(([name]) => name) ?? []; if (want === "*" && flag === "live-symbol" && have.length) return want; if (want && !have.includes(want)) stop(`--${flag} ${opts[flag]}: ${have.length ? `the file holds ${have.slice(0, 20).join(", ")}` : "the file holds one market, or names none"}.`); return want ?? null; };
 const symbol = market(set, "symbol");
 if (symbol) set = only(set, symbol);
@@ -181,4 +192,29 @@ if (opts.json) {
     sheet.market && Math.abs(sheet.market.gift) > 0.03 * Math.abs(sheet.net) ? `${cash(sheet.market.gift, true)} of the result is the market's own move.` : null,
     ask || live ? null : `\n${paint("1", "WHAT NOW")}  ${nowWords(v)}`,
     sheet.warnings.length ? `\nAbout the file: ${sheet.warnings.join(" ")}${sheet.symbols ? ` To judge one of them: --symbol ${sheet.symbols[0][0]}` : ""}` : null, opts.html ? `\nReport: ${opts.html}` : null, opts.card ? `Picture: ${opts.card}` : null, example && !AGENT ? `\nNow yours: ${ME} trades.csv --tries 100` : null, ""].filter((l) => l !== null).join("\n"));
+}
+
+/** A file of returns or an equity curve: the same report, counted in months, and then the command is done. */
+async function months(curve) {
+  const none = ["live", "live-size", "live-capital", "live-symbol", "symbol", "unseen"].find((k) => opts[k] !== undefined);
+  if (none) fail(`--${none} needs a list of trades, and this file holds ${curve.source === "equity" ? "an equity curve" : "returns"}.${none === "live" ? " Hold the live account to the kill line at each month's end." : ""}`);
+  if (size === "money") fail("--size money needs a list of trades. Returns are shares of the account.");
+  if (most !== null && !ofAccount) fail("--max-loss is a share of the account here, such as --max-loss 20%.");
+  const prices = opts.prices ? await open(opts.prices, asPrices) : curve.bench; let s;
+  try { s = curveSheet(curve, { prices, tries, ideas }); } catch (e) { if (e instanceof KillSheetError) stop(e.message); throw e; }
+  const name = basename(files[0]).replace(/\.(csv|txt|tsv|xlsx|html?)$/i, ""), v = vitals(s, { tries, ideas }), ask = !counted && v.state === "alive", line = s.line, f = most === null ? null : sizeFor(s, line, most / 100);
+  const fit = most === null ? null : f === null ? "No size keeps it there, because there is no kill line to stop at." : `${f >= 1 ? "The size in this file already fits." : `Trade ${f < 0.01 ? "less than 1%" : `${Math.floor(100 * f)}%`} of the size in this file, and expect about ${paceWords(s, f * line.pace)} a month. That leaves room for the month that crosses the line, as bad as the worst so far. A worse one costs more.`}${counted ? "" : " That holds if this was your only version. If you tried more, count them first, and expect less."}`;
+  if (opts.html) save(opts.html, html({ example: { name, set: { ...curve, bench: null }, prices, most: most ?? undefined, tries: counted ? tries : undefined, ideas } }, `Kill Sheet: ${name}`));
+  if (opts.card) save(opts.card, cardSvg(s, { name, home: "github.com/srarr/proea-indicators", counted, say: curveCard(s, { counted }) }));
+  if (opts.json) console.log(JSON.stringify({ countedIn: from, ...curveJson(s, { counted }), ...(most === null ? {} : { maxLoss: { most: most / 100, unit: "share of the account", size: f, month: f === null ? null : f * line.pace, say: fit } }) }, null, 2));
+  else {
+    const colour = process.stdout.isTTY && !process.env.NO_COLOR, paint = (code, words) => (colour ? `\x1b[${code}m${words}\x1b[0m` : words), expect = curveExpect(s), n = Math.min(60, curve.g.length), top = Math.max(0, ...curve.g), low = Math.min(0, ...curve.g), moved = curveMarket(s);
+    console.log(["", `${paint("1", "KILL SHEET")}  ${name}`, `${curveHead(s)}. ${curve.source === "equity" ? "An equity curve" : "Returns"}, one row a ${curve.every}, counted in months.`, "", paint("34", Array.from({ length: n }, (_, i) => "▁▂▃▄▅▆▇█"[Math.min(7, Math.floor(((curve.g[Math.floor((i * (curve.g.length - 1)) / (n - 1))] - low) / (top - low || 1)) * 8))]).join("")), "",
+      ask ? `${paint("1;33", "NOT COUNTED")}  How many versions did you try? Say it with --tries 100. If this was the only one: ${curveWhy(s, v).replace(/^L/, "l")}` : `${paint({ alive: "1;32", doubt: "1;33", dead: "1;31" }[v.state], { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }[v.state])}  ${curveWhy(s, v, { tries, ideas })}`, expect ? paint("1", expect) : null, !counted && !ask && s.tries ? "Judged as your only version. If you tried more, say how many: --tries 100" : null,
+      written ? `Counted in ${from}: ${soFar(written)}.` : null, v.by !== "prices" ? null : AGENT ? "The argument for them is prices." : "Here: --prices spy.csv", "",
+      ...(s.alive ? [s.tries ? curveVersions(s.tries) : "Too little here to say what kills it", moved].filter(Boolean) : ["Dead on arrival: it made no profit"]).map((l) => `${paint("31", "✕")} ${l}`), "",
+      curveLine(s), line ? curveCatch(s, line) : null, s.alive ? curveFall(s) : null, fit ? `\n${paint("1", "SIZE")}  The most you can lose: ${most}% of the account. ${fit}` : null,
+      ask || v.by === "prices" ? null : `\n${paint("1", "WHAT NOW")}  ${curveNow(v)}`, s.warnings.length ? `\nAbout the file: ${s.warnings.join(" ")}` : null, opts.html ? `\nReport: ${opts.html}` : null, opts.card ? `Picture: ${opts.card}` : null, ""].filter((l) => l !== null).join("\n"));
+  }
+  process.exit(0);
 }

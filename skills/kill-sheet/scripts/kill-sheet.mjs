@@ -482,6 +482,7 @@ const joinedUp = (x, { of, count }) => { const y = new Float64Array(count); x.fo
  * needs neither. The chance is null when the trades come from too few stretches of time to test.
  */
 function stricter(sheet, cost, out) {
+  if (sheet.strict) return sheet.strict; // a file of months brings its own (returns.mjs)
   const m = sheet.market, helped = m && (out || m.gift > 0), x = series(sheet.base, cost, helped ? m.gifts : null), room = helped ? m.room : 1;
   const all = helped && !out ? [{ by: "market", p: roomier(luck(x), room) ?? 1 }] : [];
   if (sheet.stretches) { const q = luck(joinedUp(x, sheet.stretches)); if (q.why === null || q.why === "trades") all.push({ by: "together", p: roomier(q, room) }); }

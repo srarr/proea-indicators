@@ -35,4 +35,4 @@ jobs:
       - run: npm test
       # the published rates come out again: a tenth of each study, on one machine
       - if: matrix.os == 'ubuntu-latest' && matrix.node == 22
-        run: node kill-sheet/study.mjs --check && node kill-sheet/markets.mjs --check
+        run: node kill-sheet/study.mjs --check && node kill-sheet/markets.mjs --check && node kill-sheet/curves.mjs --check

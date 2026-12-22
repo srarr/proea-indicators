@@ -69,6 +69,7 @@ Keep every one of these, in new scripts and in edits:
 |---|---|
 | Any `.md` file, a script count, an issue form, a file's place, a job in `ROADMAP.md`, the 18 lines on the front page, or a name in `kill-sheet/reader.mjs` that recipe 1 sends people to (`PNL`, `RANK`, `OUT`, `IN`, `at`) | `node --test scripts/readme.test.mjs` |
 | `kill-sheet/`, or a Kill Sheet number in the root README | `node kill-sheet/test.mjs` |
+| `kill-sheet/returns.mjs`, `returns-page.mjs` or `curves.mjs` (daily returns and equity curves) | `node --test kill-sheet/curves.test.mjs` |
 | `overlap/`, or an overlap number in the root README or the finder's README | `node overlap/test.mjs` |
 | `duplicate-indicator-finder.pine`, `rsi-50-is-ema-27.pine` or `overlap/` | `node overlap/test-finder.mjs` |
 | `skills/`, `.claude-plugin/`, `overlap/`, `kill-sheet/` or the newest version in `CHANGELOG.md` | `node --test scripts/skills.test.mjs` |
@@ -80,11 +81,14 @@ Keep every one of these, in new scripts and in edits:
 - `skills/duplicate-indicator-finder/scripts/` holds byte-for-byte copies of `overlap.mjs`, `signals.mjs` and
   `matrix.json`. Copy them again after a change in `overlap/`.
 - After a change in `kill-sheet/`: `node kill-sheet/build.mjs`, `node kill-sheet/hero.mjs`, then copy `app.mjs`,
-  `build.mjs`, `card.mjs`, `cli.mjs`, `kill-sheet.mjs`, `reader.mjs`, `tries.mjs` and `words.mjs` to `skills/kill-sheet/scripts/`. A change to a
-  test or a line in the engine also needs `study.mjs`, `settings.mjs`, `real-prices.mjs` and `markets.mjs` run again.
+  `build.mjs`, `card.mjs`, `cli.mjs`, `kill-sheet.mjs`, `reader.mjs`, `returns.mjs`, `returns-page.mjs`, `tries.mjs` and
+  `words.mjs` to `skills/kill-sheet/scripts/`. A change to a test or a line in the engine also needs `study.mjs`, `settings.mjs`,
+  `real-prices.mjs`, `markets.mjs` and `curves.mjs` run again.
   `skills/kill-sheet/example/` holds copies of the two example files.
 - proea.app shows its own copy of the Kill Sheet, and the front page links to it. After a change in `kill-sheet/` that copy
   is old until the site gets the new files. `node scripts/hosted.mjs` asks both the same questions (Playwright, network).
+- A file of daily returns or equity is counted in months, never in trades (`returns.mjs`), and without its market's prices it is
+  never ALIVE. No kind without an edge in `curves.json` may pass more than 8 times in 100.
 - The Kill Sheet never scores and never promises: ALIVE means that this file didn't kill it. Where its kill line is named,
   its price is named too: how many of the edges that go away it misses.
 - The 18 lines on the front page are lines of `rsi-50-is-ema-27.pine`. Change the file first, then the page.
