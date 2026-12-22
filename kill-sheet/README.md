@@ -22,10 +22,11 @@ would trade them, and then shows the rest. It is a fair test only when those tra
 the whole file, they were picked too: the best of 10 versions with no edge at all still made money in its last third 85% of the time.
 
 **Already live?** Add a second file with the trades since then. It says how often a strategy that still works does that badly,
-and how much of the kill line is used up. You don't have to trade the backtest's size. When the prices are in both files, each trade is
-put back on the full size by itself before it is judged, so with a steady size, starting small and growing changes nothing. What it can't read it asks for, and until
-you answer it gives no verdict: the size when your sizes change by design (a stop that is nearer buys more) or a file has quantities and no prices, the account when the strategy sizes from it, and which market is
-the strategy's when a broker's statement holds several.
+and how much of the kill line is used up. You don't have to trade the backtest's size: each trade is put back on the full size before it is judged.
+
+**It never guesses your size.** If both files show the backtest's own size, it judges at once. If they show another one, it says which, and you confirm it with one click. If they can't
+show it (no prices, a stop that sets the size, several markets), it asks. It also asks for the account when the strategy sizes from it, and for the market when a
+statement holds several. Until you answer there is no verdict, because a wrong size switches off a healthy strategy or hides a dead one.
 
 On the command line, with Node 20 or newer:
 
@@ -34,7 +35,7 @@ git clone https://github.com/srarr/proea-indicators && cd proea-indicators
 node kill-sheet/cli.mjs trades.csv --tries 100                      # the sheet, in the terminal
 node kill-sheet/cli.mjs trades.csv --tries 300 --ideas 3            # 300 versions of 3 different ideas
 node kill-sheet/cli.mjs trades.csv --tries 100 --live live.csv      # how the live trades stand
-node kill-sheet/cli.mjs trades.csv --tries 100 --live live.csv --live-size 17%   # you trade 17% of the size
+node kill-sheet/cli.mjs trades.csv --tries 100 --live live.csv --live-size 17%   # you trade 17% of the size ("read" takes what the files show)
 node kill-sheet/cli.mjs trades.csv --tries 100 --live statement.csv --live-symbol ES   # only the ES trades of a statement
 node kill-sheet/cli.mjs trades.csv --unseen                         # only the trades marked as out of sample
 node kill-sheet/cli.mjs trades.csv --tries 100 --html report.html   # the page above, with your trades in it
@@ -208,8 +209,8 @@ the results, so it still needs a test of its own.
 - **Size.** If the size grows with the account, each trade counts as its share of the account, or the late years would
   decide everything. If not, it counts in money.
 - **One position in pieces.** Entries that close at the same moment in the same direction count as one trade. In a broker's list, which has fills and
-  tickets, that means the same market and side, closed within five seconds, both open at once, or opened at the same time and price: an order filled
-  in pieces, or a position sold in parts. TradingView's list keeps those parts as two trades, and then the live file's stay two as well.
+  tickets, that means the same market and side, closed within five seconds, both open at once, or opened at the same time and nearly the same price: an order filled
+  in pieces, or a position sold in parts. TradingView's list keeps those parts as two trades. When the live file has whole positions, the backtest is read that way too.
 - **The kill line.** The backtest is redrawn 2,000 times in short blocks, so streaks survive, with the average trade
   that the sheet expects. The limit on a fall gets smaller by half of that average with every trade the fall lasts (Page's
   CUSUM, with the textbook half), so an account that only stands still crosses it too, later. For one version it sits where 99% of the redraws stay above it, and from three tries on
@@ -218,7 +219,7 @@ the results, so it still needs a test of its own.
   backtest's dates. The sheet says how many of those there are, because a backtest that has already seen those days draws a softer line. A live
   file that holds the whole backtest on another clock, some hours apart, is found by its results.
 - **Live size.** The quantities in both files, times what one contract is worth in one beside the other, or else what a trade made for each point the price went. It compares units or money, whichever the
-  backtest kept steadier, so a market that doubled doesn't look like a position that doubled. `--live-size` overrules it, and then the sheet says so when the files show something else.
+  backtest kept steadier, so a market that doubled doesn't look like a position that doubled. Anything but the backtest's own size is a question first. `--live-size` answers it, and the sheet says so when the files show something else.
 - **Live odds.** One z-test between the live average and what the sheet expects, with the doubt in both. A backtest that passed as the only version was a little lucky,
   a narrow pass more than a wide one, so its usual overshoot comes off first.
 - **How often the line catches.** The same redraws with the edge taken out, or turned around.

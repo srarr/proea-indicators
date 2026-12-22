@@ -19,7 +19,7 @@ import { csv } from "./demo.mjs";
 import { heroWords } from "./hero.mjs";
 import { LIMITS, behind, bestOf, chanceOf, drawdown, judged, killLine, killSheet, lineOf, liveOf, luck, luckyMean, quiet, random, replays, separate, shuffles, sizeFor, standsAt, tail, together, triesTo, turns, versionsFor, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, MAX_TRADES, only, parseTrades, readBytes, sample } from "./reader.mjs";
-import { catchWords, chanceWords, expectWords, killLines, limitWords, lineWords, liveWords, moneyWords, rareWords, shareText, slowWords, stampWords, usedUp, versionsWords, whyWords } from "./words.mjs";
+import { askWords, catchWords, chanceWords, expectWords, killLines, limitWords, lineWords, liveWords, moneyWords, rareWords, shareText, slowWords, stampWords, usedUp, versionsWords, whyWords } from "./words.mjs";
 
 const at = (f) => fileURLToPath(new URL(f, import.meta.url)), read = (f) => readFileSync(at(f), "utf8");
 const EX = read("example/aud-usd-best-of-100.csv"), README = read("README.md");
@@ -186,7 +186,7 @@ test("luck's usual best is the average that the best of N reaches half the time,
 test("the kill line: how far behind the pace, crossed or not, and what standing still does", () => {
   assert.deepEqual([behind([1, 1, 1], 1).worst, behind([0, 0, 0, 0], 2).now, behind([5, -3, 1], 1).worst], [0, 8, 4]);
   const s = EXAMPLE_SHEET, live = liveOf(s, parseTrades(NEXT)); assert.equal(live.crossed, null); assert.equal(moneyWords(live.net, "USD"), "−$16,418"); near(live.now, 19511, 2); assert.ok(live.room > 0.5 && live.room < 0.7); near(s.line.climb, s.line.pace / 2, 1e-9);
-  const still = liveOf(s, { trades: Array.from({ length: 2000 }, () => ({ pnl: 0 })) }); near(still.crossed, s.line.line / s.line.climb, 1.01); assert.match(liveWords(s, still), /Switch it off/); assert.ok(still.warned < still.crossed);
+  const still = liveOf(s, { trades: Array.from({ length: 2000 }, () => ({ pnl: 0 })) }, s.line, { size: 1 }); near(still.crossed, s.line.line / s.line.climb, 1.01); assert.match(liveWords(s, still), /Switch it off/); assert.ok(still.warned < still.crossed);
   // a line drawn on 97% of the redraws: about 3 in 100 of them go past it
   const x = Array.from(s.x), r = replays(x, { paths: 1000, seed: 5, pace: s.luck.mean / 2 }), k = killLine(x, s.luck, { count: 1 }); near(r.slow.filter((v) => v > k.line).length / 1000, 1 - LIMITS.line, 0.02);
 });
@@ -242,8 +242,8 @@ test("live trades: the backtest's own are left out, and the sheet says how often
   const s = EXAMPLE_SHEET, both = parseTrades(`${EX.trim()}\n${NEXT.trim().split("\n").slice(1).join("\n")}\n`), live = liveOf(s, both), alone = liveOf(s, parseTrades(NEXT));
   assert.deepEqual([live.left, live.trades, live.net.toFixed(2)], [168, 68, alone.net.toFixed(2)]); near(live.like, alone.like, 1e-9); assert.match(liveWords(s, live), /^168 of these trades are already in the backtest/);
   const none = liveOf(s, parseTrades(EX)); assert.equal(none.trades, 0); assert.match(liveWords(s, none), /No trade is left/);
-  const list = (v) => ({ trades: Array.from({ length: 20 }, (_, i) => ({ pnl: v + (i % 2 ? 1 : -1), exit: null })) }), good = liveOf(s, list(s.line.pace)); near(good.like, 0.5, 1e-6);
-  assert.match(liveWords(s, liveOf(s, list(-1200))), /That is rare\. Before the next trade, check|Switch it off/); assert.doesNotMatch(liveWords(s, liveOf(s, list(-1200))), /Stop/); assert.equal(liveOf(s, { trades: list(5).trades.slice(0, 9) }).like, null);
+  const list = (v) => ({ trades: Array.from({ length: 20 }, (_, i) => ({ pnl: v + (i % 2 ? 1 : -1), exit: null })) }), at1 = (l) => liveOf(s, l, s.line, { size: 1 }), good = at1(list(s.line.pace)); near(good.like, 0.5, 1e-6);
+  assert.match(liveWords(s, at1(list(-1200))), /That is rare\. Before the next trade, check|Switch it off/); assert.doesNotMatch(liveWords(s, at1(list(-1200))), /Stop/); assert.equal(at1({ trades: list(5).trades.slice(0, 9) }).like, null);
 });
 
 test("the size for the most you can lose, and how often the line would catch a dead edge", () => {
@@ -262,31 +262,35 @@ const made = (n, m, { qty = () => 100, from = 0, prices = true, currency = "USD"
 
 test("live trades at another size, on another account or in another currency are held to the same line", () => {
   const R = random(21), up = Array.from({ length: 200 }, () => 0.012 * (R() - 0.4)), down = Array.from({ length: 60 }, () => 0.012 * (R() - 0.75)), s = killSheet(made(200, (i) => up[i]));
-  const live = (qty, o = {}, more = {}) => liveOf(s, made(60, (i) => down[i], { qty: () => qty, from: 300, ...more }), s.line, o), full = live(100), small = live(17), blind = live(17, {}, { prices: false }), told = live(17, { size: 0.17 }, { prices: false });
+  const live = (qty, o = { size: "read" }, more = {}) => liveOf(s, made(60, (i) => down[i], { qty: () => qty, from: 300, ...more }), s.line, o), full = live(100), small = live(17), blind = live(17, {}, { prices: false }), told = live(17, { size: 0.17 }, { prices: false });
   assert.ok(full.crossed > 5); assert.deepEqual([full.by, full.from], [1, null]);
   near(small.by, 0.17, 1e-6); assert.equal(small.from, "file"); assert.equal(small.crossed, full.crossed); near(small.like, full.like, 1e-9); near(small.net, 0.17 * full.net, 1e-6); assert.match(liveWords(s, small), /60 trades since, at 17% of the backtest's size: .* At the full size that is .*crossed the kill line/);
-  assert.deepEqual([blind.by, blind.unread, blind.ask], [1, "prices", null]); assert.match(liveWords(s, blind), /taken at the backtest's size\. If you trade another, give the live size/); assert.doesNotMatch(liveWords(s, full), /can't be read/); assert.doesNotMatch(liveWords(s, told), /can't be read/); assert.deepEqual([told.by, told.from, told.crossed], [0.17, "you", full.crossed]);
+  // a size that isn't the backtest's own is shown and asked about, and nothing is judged before the answer; without prices there is nothing to show
+  const sure = live(17, {}), same = live(100, {}); assert.deepEqual([same.ask, same.by, same.crossed], [null, 1, full.crossed]); assert.deepEqual([sure.ask, sure.why, sure.room, sure.crossed, askWords(sure)], ["size", null, null, null, "Confirm the live size."]); near(sure.shows, 0.17, 1e-6);
+  assert.match(liveWords(s, sure), /They read as 17% of the backtest's size\. Is that what you trade\? Until you answer, nothing is held to the kill line\.$/); assert.doesNotMatch(liveWords(s, sure), /crossed|used up/);
+  assert.deepEqual([blind.ask, blind.why, blind.shows, blind.room], ["size", "prices", null, null]); assert.match(liveWords(s, blind), /can't be read without prices in both files\. Give the live size\. 100% is the backtest's own/); assert.doesNotMatch(liveWords(s, full), /can't be read/); assert.equal(live(17, { size: "read" }, { prices: false }).ask, "size", "nothing to take"); assert.doesNotMatch(liveWords(s, told), /can't be read/); assert.deepEqual([told.by, told.from, told.crossed], [0.17, "you", full.crossed]);
   // the same trades, with the size changed on the way: the same verdict at the same trade, and one odd size doesn't hide either
   for (const [name, size, low, high] of [["small, then full", (i) => (i < 25 ? 10 : 100), 0.1, 1], ["cut after a loss", (i) => (i < 33 ? 100 : 20), 0.2, 1], ["one trade in five three times as large", (i) => (i % 5 ? 100 : 300), 1, 3]]) {
-    const l = liveOf(s, made(60, (i) => down[i], { qty: size, from: 300 })); assert.equal(l.crossed, full.crossed, name); near(l.like, full.like, 1e-9); near(l.low, low, 0.01); near(l.high, high, 0.01); assert.equal(l.from, "file");
+    const list = made(60, (i) => down[i], { qty: size, from: 300 }), l = liveOf(s, list, s.line, { size: "read" }); assert.equal(liveOf(s, list).ask, "size", name); assert.equal(l.crossed, full.crossed, name); near(l.like, full.like, 1e-9); near(l.low, low, 0.01); near(l.high, high, 0.01); assert.equal(l.from, "file");
   }
-  assert.match(liveWords(s, liveOf(s, made(60, (i) => down[i], { qty: (i) => (i < 25 ? 10 : 100), from: 300 }))), /at 10% to 100% of the backtest's size.*At the full size that is .*crossed the kill line/);
+  const rose = made(60, (i) => down[i], { qty: (i) => (i < 25 ? 10 : 100), from: 300 }); assert.match(liveWords(s, liveOf(s, rose)), /They read as 10% to 100% of the backtest's size\. Is that what you trade\?/);
+  assert.match(liveWords(s, liveOf(s, rose, s.line, { size: "read" })), /at 10% to 100% of the backtest's size.*At the full size that is .*crossed the kill line/);
   const off = live(17, { size: 1 }); near(off.shows, 0.17, 0.01); assert.match(liveWords(s, off), /The files show about 17% of the size, not 100%\. Check that first\./); assert.equal(live(17, { size: 0.16 }).shows, null);
-  // sizes that change by design can't be compared trade by trade: another level is a question, and nothing is judged until it is answered
+  // sizes that change by design can't be compared trade by trade: always a question, and nothing is judged until it is answered
   const R2 = random(4), sizes = Array.from({ length: 260 }, () => 20 + 80 * R2()), vary = killSheet(made(200, (i) => up[i], { qty: (i) => sizes[i] })), part = (by, o) => liveOf(vary, made(60, (i) => down[i], { qty: (i) => by * sizes[200 + i], from: 300 }), vary.line, o);
-  const asks = part(0.2), says = part(0.2, { size: 0.2 }), whole = part(1); assert.deepEqual([asks.ask, asks.room, asks.crossed, whole.ask, whole.by], ["size", null, null, null, 1]); near(asks.shows, 0.2, 0.06); assert.equal(says.crossed, whole.crossed);
-  assert.match(liveWords(vary, asks), /look about \d+% as large as the backtest's.*Give the live size\. One size has to hold .*Until then nothing is held to the kill line\./); assert.doesNotMatch(liveWords(vary, asks), /used up/);
+  const asks = part(0.2), says = part(0.2, { size: 0.2 }), whole = part(1, { size: 1 }); assert.deepEqual([asks.ask, asks.why, asks.room, asks.crossed, part(1).ask, part(1, { size: "read" }).ask], ["size", "varies", null, null, "size", "size"]); near(asks.shows, 0.2, 0.06); assert.equal(says.crossed, whole.crossed);
+  assert.match(liveWords(vary, asks), /look about \d+% as large as the backtest's.*Give the live size\. 100% is the backtest's own\. One size has to hold .*Until you answer, nothing is held to the kill line\./); assert.doesNotMatch(liveWords(vary, asks), /used up/);
   const eur = live(100, {}, { currency: "EUR" }); assert.equal(eur.ask, "currency"); assert.match(liveWords(s, eur), /in EUR\. The backtest is in USD/); assert.equal(eur.crossed, null);
   // a size that grows with the account needs the account it had when it went live
   const grow = killSheet(made(200, (i) => up[i], { qty: (i, cum) => (10000 + cum) / 100 }), { capital: 10000 }), bad = made(60, (i) => down[i], { qty: (i, cum) => (5000 + cum) / 100, from: 300 }); assert.equal(grow.compounding, true);
-  const asked = liveOf(grow, bad), given = liveOf(grow, bad, grow.line, { account: 5000 }); assert.equal(asked.ask, "account"); assert.equal(asked.room, null); assert.match(liveWords(grow, asked), /doesn't say how large the account was/); near(given.by, 1, 0.021); near(given.crossed, full.crossed, 3);
+  const asked = liveOf(grow, bad), given = liveOf(grow, bad, grow.line, { account: 5000, size: "read" }); assert.equal(asked.ask, "account"); assert.equal(asked.room, null); assert.match(liveWords(grow, asked), /doesn't say how large the account was/); near(given.by, 1, 0.021); near(given.crossed, full.crossed, 3);
 });
 
 test("a list without dates, and an account that rises too slowly", () => {
   const R = random(5), lines = (n, m) => Array.from({ length: n }, () => (100 * (R() - 0.5) + m).toFixed(2)), own = lines(120, 25), s = killSheet(parseTrades(own.join("\n"))), next = lines(30, 25);
   const whole = liveOf(s, parseTrades([...own, ...next].join("\n"))), other = liveOf(s, parseTrades([...next, ...own].join("\n")));
-  assert.deepEqual([whole.left, whole.trades], [120, 30]); assert.match(liveWords(s, whole), /^120 of these trades are already in the backtest/); assert.deepEqual([other.left, other.trades, other.undated], [0, 150, true]); assert.match(liveWords(s, other), /^Without dates .* all 150 are taken as live/);
-  const slow = liveOf(s, parseTrades(Array.from({ length: 120 }, (_, i) => (i % 2 ? 3 : -2)).join("\n"))); assert.ok(slow.crossed > 5 && slow.net > 0 && slow.creeps, JSON.stringify([slow.crossed, slow.net, slow.creeps])); assert.match(liveWords(s, slow), /Switch it off\. It has hardly fallen, but it is too slow/);
+  assert.deepEqual([whole.left, whole.trades], [120, 30]); assert.match(liveWords(s, whole), /^120 of these trades are already in the backtest/); assert.deepEqual([other.left, other.trades, other.undated, other.ask, whole.ask], [0, 150, true, "size", null]); assert.match(liveWords(s, other), /^Without dates .* all 150 are taken as live/);
+  const slow = liveOf(s, parseTrades(Array.from({ length: 120 }, (_, i) => (i % 2 ? 3 : -2)).join("\n")), s.line, { size: 1 }); assert.ok(slow.crossed > 5 && slow.net > 0 && slow.creeps, JSON.stringify([slow.crossed, slow.net, slow.creeps])); assert.match(liveWords(s, slow), /Switch it off\. It has hardly fallen, but it is too slow/);
   assert.equal(Math.ceil(s.line.raw.line / s.line.raw.climb), Number(slowWords(s, s.line).match(/^(\d+) trades that add nothing/)[1])); near(behind(Array(200).fill(0), s.line.raw.climb).at.findIndex((v) => v > s.line.raw.line) + 1, Math.ceil(s.line.raw.line / s.line.raw.climb), 1);
   assert.match(`${limitWords(EXAMPLE_SHEET, EXAMPLE_SHEET.line)}. ${slowWords(EXAMPLE_SHEET, EXAMPLE_SHEET.line)}`, /^a fall of \$49,620, less \$35\.51 for each trade it lasts\. a slow fall of \$43,653 over 168 trades crosses it too$/);
 });
@@ -297,17 +301,19 @@ test("a market that moved is not a position that grew, and a micro is a tenth", 
   const list = (from, n, { price, point = 100, qty = () => 1, sizes = true }) => parseTrades([`Open time,Close time,${sizes ? "Quantity," : ""}Entry price,Exit price,Profit USD`, ...Array.from({ length: n }, (_, i) => { const q = qty(i), a = price(i); return `${stamp(from + i, 10)},${stamp(from + i)},${sizes ? `${q},` : ""}${a},${(a + moves[from + i]).toFixed(4)},${(q * point * moves[from + i] - 0.045 * point * q).toFixed(2)}`; })].join("\n"));
   const then = (i) => 1850 + 60 * Math.sin(i / 9), now = () => 4400;
   for (const [name, odd, sizes] of [["always one contract", 1, true], ["two contracts once", 2, true], ["no sizes in the file", 1, false]]) { const s = killSheet(list(0, 300, { price: then, qty: (i) => (i === 150 ? odd : 1), sizes })), l = liveOf(s, list(300, 60, { price: now, sizes })); assert.deepEqual([l.by, l.ask], [1, null], name); assert.ok(l.crossed, name); }
-  const s = killSheet(list(0, 300, { price: then })), full = liveOf(s, list(300, 60, { price: now })), micro = liveOf(s, list(300, 60, { price: now, point: 10, qty: (i) => (i < 20 ? 1 : 5) }));
+  const s = killSheet(list(0, 300, { price: then })), read = [undefined, { size: "read" }], full = liveOf(s, list(300, 60, { price: now })), micro = liveOf(s, list(300, 60, { price: now, point: 10, qty: (i) => (i < 20 ? 1 : 5) }), ...read);
   near(micro.low, 0.1, 1e-3); near(micro.high, 0.5, 5e-3); assert.equal(micro.crossed, full.crossed);
   // the same without quantities: a level from the money, where a cost makes losers look larger, and a step on the way
-  const bare = killSheet(list(0, 300, { price: then, sizes: false })), small = liveOf(bare, list(300, 60, { price: now, point: 10, sizes: false })), step = liveOf(bare, list(300, 60, { price: now, qty: (i) => (i < 30 ? 1 : 5), sizes: false }));
+  const bare = killSheet(list(0, 300, { price: then, sizes: false })), small = liveOf(bare, list(300, 60, { price: now, point: 10, sizes: false }), ...read), step = liveOf(bare, list(300, 60, { price: now, qty: (i) => (i < 30 ? 1 : 5), sizes: false }), ...read);
   near(small.by, 0.1, 1e-3); assert.equal(small.high, small.low); assert.equal(small.crossed, full.crossed); near(step.low, 1, 0.01); near(step.high, 5, 0.6); near(step.crossed, full.crossed, 2);
 });
 test("live trades inside the backtest's dates count, unless they are the backtest's own", () => {
   const R = random(3), pay = (m) => (100 * (R() - 0.5) + m).toFixed(2), row = (d, h, p) => `${stamp(d, h)},${p}`, own = Array.from({ length: 150 }, (_, i) => row(i, 15, pay(18))), late = Array.from({ length: 60 }, (_, i) => row(100 + i, 16, pay(-40)));
-  const s = killSheet(parseTrades(["Close time,PnL", ...own].join("\n"))), l = liveOf(s, parseTrades(["Close time,PnL", ...late].join("\n"))), both = liveOf(s, parseTrades(["Close time,PnL", ...own, ...late.slice(50)].join("\n")));
+  const s = killSheet(parseTrades(["Close time,PnL", ...own].join("\n"))), l = liveOf(s, parseTrades(["Close time,PnL", ...late].join("\n")), s.line, { size: 1 }), both = liveOf(s, parseTrades(["Close time,PnL", ...own, ...late.slice(50)].join("\n")));
   assert.deepEqual([l.left, l.over, l.trades], [0, 49, 60]); assert.ok(l.crossed); assert.match(liveWords(s, l), /^49 of these trades closed before the backtest ends and aren't in it, so they count as live\. For a fair line, cut the backtest/);
   assert.deepEqual([both.left, both.over, both.trades], [150, 0, 10]);
+  // a limit order gives a live winner the backtest's own result, and a stop slips: the losers alone would tell a wrong story, so all of them count
+  const own2 = Array.from({ length: 150 }, (_, i) => (i % 3 ? 40 : -50)), held = (slip) => parseTrades(["Close time,PnL", ...own2.map((p, i) => `${stamp(i)},${p < 0 ? p - slip : p}`).slice(slip ? 90 : 0)].join("\n")), h = liveOf(killSheet(held(0)), held(1)); assert.deepEqual([h.left, h.over, h.trades], [0, 60, 60]);
 });
 test("a broker's fills and tickets are one trade when they close together, in the backtest and live", () => {
   const list = (parts, close = (d, k) => stamp(d, 15, 0).replace(/00$/, `0${k}`), more = () => "") => parseTrades(["Symbol,Type,Volume,Open time,Close time,Profit", ...Array.from({ length: 40 }, (_, i) => Array.from({ length: parts }, (_, k) => `ES,buy,${2 / parts},${stamp(i, 10)},${close(i, k)},${((i % 3 ? 30 : -40) * 2) / parts}`).join("\n") + more(i))].join("\n"));
@@ -335,26 +341,27 @@ test("a size that changes by design is asked for, not guessed", () => {
   const list = (from, k, { calm = 1, risk = 500, sizes = true } = {}) => parseTrades([`Open time,Close time,${sizes ? "Quantity," : ""}Entry price,Exit price,Profit USD`, ...Array.from({ length: k }, (_, j) => { const i = from + j, away = 100 * stop[i] * calm, q = risk / away, m = hit[i] * away; return `${stamp(i, 10)},${stamp(i)},${sizes ? `${q.toFixed(3)},` : ""}100,${(100 + m).toFixed(5)},${(q * m).toFixed(2)}`; })].join("\n"));
   for (const sizes of [true, false]) {
     const s = killSheet(list(0, 200, { sizes })), same = liveOf(s, list(200, 60, { sizes })), calm = liveOf(s, list(200, 60, { sizes, calm: 0.55 })), told = liveOf(s, list(200, 60, { sizes, calm: 0.55 }), s.line, { size: 1 });
-    assert.deepEqual([same.ask, same.by, same.varies], [null, 1, true]); assert.ok(same.crossed); assert.match(liveWords(s, same), /sizes change by themselves, so this is taken at the backtest's size\. If you trade another, give the live size/);
-    assert.deepEqual([calm.ask, calm.room], ["size", null], `calm, ${sizes}`); near(calm.shows, 1 / 0.55, 0.35); assert.match(liveWords(s, calm), /can be your size or a different market\. Give the live size\. One size has to hold for the whole list: if yours grew, give only the trades since then\. Until then nothing is held/);
-    assert.equal(told.crossed, same.crossed); assert.doesNotMatch(liveWords(s, told), /Check that first/);
+    assert.deepEqual([same.ask, same.why, same.room], ["size", "varies", null]); assert.ok(told.crossed);
+    assert.deepEqual([calm.ask, calm.room], ["size", null], `calm, ${sizes}`); near(calm.shows, 1 / 0.55, 0.35); assert.match(liveWords(s, calm), /can be your size or a different market\. Give the live size\. 100% is the backtest's own\. One size has to hold for the whole list: if yours grew, give only the trades since then\. Until you answer, nothing is held/);
+    assert.doesNotMatch(liveWords(s, told), /Check that first/);
   }
 });
 test("the micro first and then the mini, a losing streak, an option that ends at 0, and quantities without prices", () => {
   const R = random(44), moves = Array.from({ length: 320 }, () => 3 + 40 * (R() - 0.45)), rows = (from, n, { q = () => 1, point = () => 50, fee = () => 17.5, pick = () => true, prices = true, sym = null } = {}) => parseTrades([`${sym ? "Symbol," : ""}Open time,Close time,Quantity,${prices ? "Entry price,Exit price," : ""}Profit USD`, ...Array.from({ length: n }, (_, k) => k).filter((k) => pick(moves[from + k])).map((k) => { const m = Math.round(4 * moves[from + k]) / 4; return `${sym ? `${sym(k)},` : ""}${stamp(from + k, 10)},${stamp(from + k)},${q(k)},${prices ? `4200,${4200 + m},` : ""}${(q(k) * (point(k) * m - fee(k))).toFixed(2)}`; })].join("\n"));
-  const s = killSheet(rows(0, 200)), truth = liveOf(s, rows(200, 60)), grew = rows(200, 60, { point: (k) => (k < 40 ? 5 : 50), fee: (k) => (k < 40 ? 2.5 : 17.5), sym: (k) => (k < 40 ? "MESH1" : "ESH1") }), l = liveOf(s, grew, s.line, { symbol: "*" });
+  const s = killSheet(rows(0, 200)), truth = liveOf(s, rows(200, 60)), grew = rows(200, 60, { point: (k) => (k < 40 ? 5 : 50), fee: (k) => (k < 40 ? 2.5 : 17.5), sym: (k) => (k < 40 ? "MESH1" : "ESH1") }), l = liveOf(s, grew, s.line, { symbol: "*", size: "read" });
   assert.equal(truth.crossed, null); assert.equal(liveOf(s, grew).ask, "symbol"); assert.deepEqual([l.crossed, l.ask], [null, null]); near(l.low, 0.1, 0.02); near(l.high, 1, 0.02); near(l.now, truth.now, 0.05 * s.line.line);
+  // a few minis at the end of a list of micros: no one size fits them, whatever is said to be read
+  const last = liveOf(s, rows(200, 60, { point: (k) => (k < 56 ? 5 : 50), fee: (k) => (k < 56 ? 2.5 : 17.5) }), s.line, { size: "read" }); assert.deepEqual([last.ask, last.why, last.room], ["size", "mixed", null]); assert.match(liveWords(s, last), /micro and the mini stand in one list, so no one size fits them\. Give only the trades of one kind/);
+  // a backtest over two markets has no usual contract
+  const two2 = { ...rows(0, 200, { sym: (k) => (k % 2 ? "ESH1" : "NQH1") }) }; assert.deepEqual([liveOf(killSheet(two2), rows(200, 60, { sym: () => "ESH1" })).why], ["markets"]);
   const lost = liveOf(s, rows(200, 60, { pick: (m) => m < 0 })); assert.ok(lost.trades > 12); assert.deepEqual([lost.by, lost.from], [1, null]);
   // twenty a trade beside two hundred, and no price to say what one is worth
   const bare = killSheet(rows(0, 200, { q: () => 200, prices: false })), asked = liveOf(bare, rows(200, 60, { q: () => 20, prices: false })), even = liveOf(bare, rows(200, 60, { q: () => 200, prices: false })), two = liveOf(s, rows(200, 2)), odd = liveOf(s, rows(200, 2, { q: () => 3 }));
-  assert.deepEqual([asked.ask, asked.counts, asked.room], ["size", [20, 200], null]); assert.match(liveWords(bare, asked), /has about 20 a trade and the backtest 200, and there are no prices to tell what one of them is worth\. Give the live size/); assert.deepEqual([even.ask, even.unread], [null, "prices"]);
-  // always $10,000 of a market that fell by a third: more units, and the same size
-  const worth = (from, n, price, cash) => ({ ...parseTrades(["Close time,PnL", ...Array.from({ length: n }, (_, k) => `${stamp(from + k)},${(moves[from + k] * 10).toFixed(2)}`)].join("\n")), price, cash }), priced = (set) => ({ ...set, trades: set.trades.map((t, i) => { const p = set.price * (1 + 0.1 * Math.sin(i / 7)); return { ...t, qty: set.cash / p, in: p }; }) });
-  const usual = killSheet(priced(worth(0, 200, 60, 10000))); assert.deepEqual([10000, 1000].map((cash) => liveOf(usual, priced(worth(200, 60, 40, cash))).ask), [null, "size"]);
-  assert.deepEqual([two.ask, two.unread], [null, "few"]); assert.match(liveWords(s, two), /too few trades to read the size from/); assert.equal(odd.ask, "size"); assert.match(liveWords(s, odd), /about 3 a trade and the backtest 1, and there are too few trades/);
+  assert.deepEqual([asked.ask, asked.counts, asked.room], ["size", [20, 200], null]); assert.match(liveWords(bare, asked), /has about 20 a trade and the backtest 200, and there are no prices to tell what one of them is worth\. Give the live size/); assert.deepEqual([even.ask, even.why], ["size", "prices"]);
+  assert.deepEqual([two.ask, two.why], ["size", "few"]); assert.match(liveWords(s, odd), /about 3 a trade and the backtest 1, and there are too few trades/);
   // sold for a premium, and most of them end at 0
   const sold = (from, n, q, win) => parseTrades(["Open time,Close time,Side,Quantity,Entry price,Exit price,Profit USD", ...Array.from({ length: n }, (_, k) => { const p = Math.round(100 * (1 + 2 * R())) / 100, o = R() < win ? 0 : Math.round(250 * p) / 100; return `${stamp(from + k, 10)},${stamp(from + k)},short,${q},${p},${o},${(q * (100 * (p - o) - 1.3)).toFixed(2)}`; })].join("\n"));
-  const o = killSheet(sold(0, 200, 10, 0.72)), one = liveOf(o, sold(200, 40, 1, 0.72)); assert.equal(one.ask, null); near(one.by, 0.1, 0.005);
+  const o = killSheet(sold(0, 200, 10, 0.72)), one = liveOf(o, sold(200, 40, 1, 0.72), o.line, { size: "read" }); assert.equal(one.ask, null); near(one.by, 0.1, 0.005);
 });
 test("the backtest on another clock is still the backtest, and bond prices are read in 32nds", () => {
   const R = random(6), at0 = (i, h) => new Date(Date.UTC(2021, 0, 1 + i, 15 + h)).toISOString().replace("T", " ").slice(0, 19), pay = Array.from({ length: 190 }, (_, i) => (100 * (R() - (i < 150 ? 0.35 : 0.8))).toFixed(2)), list = (from, to, h) => parseTrades(["Close time,PnL", ...Array.from({ length: to - from }, (_, k) => `${at0(from + k, typeof h === "function" ? h(from + k) : h)},${pay[from + k]}`)].join("\n"));
@@ -371,7 +378,7 @@ test("the stamp speaks about the live trades once the watch line is passed", () 
 test("a file with several markets says so, and the live one waits for an answer", () => {
   const text = ["Symbol,Close time,PnL", ...Array.from({ length: 60 }, (_, i) => `${i % 3 ? ["ESH1", "CME:ESM1", "ES 09-21"][i % 3] : "YM1!"},${stamp(i)},${i % 2 ? 30 : -20}`)].join("\n"), set = parseTrades(text), s = killSheet(parseTrades(Array.from({ length: 60 }, (_, i) => (i % 5 ? 30 : -60)).join("\n")));
   assert.deepEqual(set.symbols, [["ES", 40], ["YM", 20]]); assert.match(killSheet(set).warnings.join(" "), /holds 40 ES and 20 YM trades\. All were taken as one strategy/); assert.equal(only(set, "YM").trades.length, 20);
-  const l = liveOf(s, set), es = liveOf(s, set, s.line, { symbol: "ES" }), all = liveOf(s, set, s.line, { symbol: "*" }); assert.deepEqual([l.ask, l.room, es.trades, es.ask, all.trades], ["symbol", null, 40, null, 60]); assert.match(liveWords(s, l), /holds 40 ES and 20 YM trades\. Say which market is this strategy's/);
+  const l = liveOf(s, set), es = liveOf(s, set, s.line, { symbol: "ES", size: 1 }), all = liveOf(s, set, s.line, { symbol: "*", size: 1 }); assert.deepEqual([l.ask, l.room, es.trades, es.ask, all.trades], ["symbol", null, 40, null, 60]); assert.match(liveWords(s, l), /holds 40 ES and 20 YM trades\. Say which market is this strategy's/);
   assert.equal(liveOf(killSheet(set), set).ask, null, "the strategy trades both"); assert.equal(parseTrades("Symbol,PnL\nSPY 240119C00470000,5\nSPY 240216P00480000,-3\nSPY,4").symbols, null);
 });
 test("the odds of a bad live stretch take off the luck of a narrow pass, and fade out with the search", () => {
@@ -379,7 +386,7 @@ test("the odds of a bad live stretch take off the luck of a narrow pass, and fad
   assert.ok(pass > 0.8 && pass < 1.5, String(pass)); assert.equal(none, 0); assert.ok(wide < pass / 3, String(wide)); assert.equal(killSheet(parseTrades(Array.from({ length: 60 }, (_, i) => (i % 2 ? 50 : -40)).join("\n"))).line.raw.lucky, 0, "it didn't pass");
 });
 test("the picture's stamp is the page's: lagging, crossed, or waiting for an answer", () => {
-  const s = killSheet(parseTrades(Array.from({ length: 200 }, (_, i) => (i % 3 ? 50 : -60)).join("\n"))), live = (n, v) => liveOf(s, parseTrades(Array.from({ length: n }, (_, i) => v + (i % 2 ? 40 : -40)).join("\n"))), svg = (l) => cardSvg(s, { live: l }), bad = live(12, -28);
+  const s = killSheet(parseTrades(Array.from({ length: 200 }, (_, i) => (i % 3 ? 50 : -60)).join("\n"))), live = (n, v) => liveOf(s, parseTrades(Array.from({ length: n }, (_, i) => v + (i % 2 ? 40 : -40)).join("\n")), s.line, { size: 1 }), svg = (l) => cardSvg(s, { live: l }), bad = live(12, -28);
   assert.ok(bad.like < LIMITS.pace && !bad.crossed, JSON.stringify([bad.like, bad.crossed])); assert.match(svg(bad), />LAGGING</); assert.match(svg(bad), /Live trades this bad come about 1 time in/); assert.match(svg(live(60, -60)), />CROSSED</); assert.match(svg({ ...live(12, 20), ask: "size" }), />LIVE\?<.*aren't judged yet\. Give the live size/); assert.match(svg(live(12, 20)), />ALIVE</);
 });
 
@@ -406,8 +413,8 @@ test("money and odds in words", () => {
   assert.deepEqual([0.0199, 0.33, 0.87, 0.999, 0.00001].map(chanceWords), ["1 time in 50", "33 times in 100", "87 times in 100", "almost every time", "1 time in 100,000"]);
   const words = shareText(EXAMPLE_SHEET); for (const w of ["1 time in 50", "100 versions", "1 time in 5", "Expect about $71", "1,186 settings", "35 unrelated", "$249", "21 best trades", "would catch it", moneyWords(EXAMPLE_SHEET.line.line, "USD")]) assert.ok(words.includes(w), w);
   // a file whose versions nobody counted gets no green stamp, and live trades that crossed the line say so
-  const s = killSheet(parseTrades(EX)), live = liveOf(s, { trades: Array.from({ length: 40 }, () => ({ pnl: -4000, exit: null })) });
-  assert.match(shareText(s, { counted: false }), /Versions not counted\. If this was the only one: luck does this well 1 time in 50/); assert.match(shareText(s, { live }), /LIVE: 40 trades since: .*crossed the kill line/);
+  const s = killSheet(parseTrades(EX)), live = liveOf(s, { trades: Array.from({ length: 40 }, () => ({ pnl: -4000, exit: null })) }, s.line, { size: 1 });
+  assert.match(shareText(s, { counted: false }), /Versions not counted\. If this was the only one: luck does this well 1 time in 50/); assert.match(shareText(s, { live }), /LIVE: 40 trades since, at 100% of the backtest's size: .*crossed the kill line/);
   assert.match(cardSvg(s, { counted: false }), />ALIVE\?</); assert.match(cardSvg(s, { counted: false }), /Versions not counted\. As the only one/); assert.match(cardSvg(s, { live }), />CROSSED</); assert.match(cardSvg(s), />ALIVE</);
 });
 

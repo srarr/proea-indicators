@@ -57,8 +57,8 @@ function style(values, sep) {
 
 /** A bond future's price in 32nds: 110'16 is 110 and 16/32, and 110'165 is 110 and 16.5/32. Null for any other cell. */
 function thirtySeconds(raw) {
-  const m = /^\s*(\d{2,3})['’-](\d{2})([0257]?)\s*$/.exec(String(raw ?? ""));
-  return m && Number(m[2]) < 32 ? Number(m[1]) + (Number(m[2]) + { "": 0, 0: 0, 2: 0.25, 5: 0.5, 7: 0.75 }[m[3]]) / 32 : null;
+  const m = /^\s*(\d{2,3})['’-](\d{2})([0-35-8]?)\s*$/.exec(String(raw ?? ""));
+  return m && Number(m[2]) < 32 && m[1] >= 80 && m[1] < 200 ? Number(m[1]) + (Number(m[2]) + { "": 0, 0: 0, 1: 0.125, 2: 0.25, 3: 0.375, 5: 0.5, 6: 0.625, 7: 0.75, 8: 0.875 }[m[3]]) / 32 : null; // 38'015 is thirty-eight thousand
 }
 
 /** The number in a cell. Thousands stand in groups, also the Indian way: 12,34,567. Anything else is not a number. */

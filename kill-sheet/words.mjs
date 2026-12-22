@@ -99,7 +99,20 @@ export function shareText(s, { name = "", home = "", cost = 0, best = 0, market 
 const percent = (v) => `${v < 0.1 ? Number((100 * v).toPrecision(2)) : whole(100 * v)}%`;
 const counted = (v) => Number(v.toPrecision(3)).toLocaleString("en-US");
 /** What is missing before the live trades can be judged, in a few words, or null when nothing is. */
-export const askWords = (live) => (live?.ask ? { symbol: "Say which market is this strategy's.", currency: "Give both files in one currency.", account: "Give the account when it went live.", size: "Give the live size." }[live.ask] : null);
+export const askWords = (live) => (live?.ask ? { symbol: "Say which market is this strategy's.", currency: "Give both files in one currency.", account: "Give the account when it went live.", size: live.shows !== null && !live.why ? "Confirm the live size." : "Give the live size.", whole: "Draw the sheet on whole positions." }[live.ask] : null);
+/** The live size that the files read as: "17%", or "10% to 100%" when it changed on the way. */
+export const readWords = (live) => (live.high > 1.1 * live.low ? `${percent(live.low)} to ${percent(live.high)}` : percent(live.shows ?? live.by));
+/** Why the live size is a question, and what to answer. */
+function sizeWords(live) {
+  const about = percent(live.shows ?? 1), few = live.why === "few";
+  const why = live.why === null ? `They read as ${readWords(live)} of the backtest's size. Is that what you trade?`
+    : live.counts ? `The live file has about ${counted(live.counts[0])} a trade and the backtest ${counted(live.counts[1])}, and ${few ? "there are too few trades" : "there are no prices"} to tell what one of them is worth.`
+    : { few: "There are too few trades to read their size from.", prices: "Their size can't be read without prices in both files.", markets: "The backtest trades several markets, so the files can't show their size.",
+      mixed: "A few of them are far larger or smaller than the rest, as when the micro and the mini stand in one list, so no one size fits them. Give only the trades of one kind, and their size.",
+      varies: `They look about ${about} as large as the backtest's. Its own sizes change too, so that can be your size or a different market.`,
+      either: `By the number of units and by the money in them they read as ${percent(live.low)} and ${percent(live.high)} of the backtest's size, and the backtest kept both steady.` }[live.why];
+  return `${why}${live.why === null || live.why === "mixed" ? "" : ` ${askWords(live)} 100% is the backtest's own.`}${live.why === "varies" ? " One size has to hold for the whole list: if yours grew, give only the trades since then." : ""}`;
+}
 
 /** How much of the kill line the live trades have used up, as whole percent. */
 export const usedUp = (live) => Math.max(0, Math.min(99, Math.ceil(100 * (1 - live.room))));
@@ -113,9 +126,10 @@ export function liveWords(s, live, line = s.line, { named = false } = {}) {
   const sum = `${both}${plural(live.trades, "trade")} since`, made = moneyWords(live.net, s.currency, true);
   if (live.ask === "currency") return `${sum}, in ${live.currency}. The backtest is in ${s.currency}, so they can't be compared. ${askWords(live)}`;
   if (live.ask === "account") return `${sum}: ${made}. This strategy is judged by share of the account, and the live file doesn't say how large the account was. ${askWords(live)} Until then nothing is held to the kill line.`;
-  if (live.ask === "size") return `${sum}: ${made}, or ${paceWords(s, live.pace)} a trade. ${live.counts ? `The live file has about ${counted(live.counts[0])} a trade and the backtest ${counted(live.counts[1])}, and ${live.trades < 3 ? "there are too few trades" : "there are no prices"} to tell what one of them is worth. ${askWords(live)}` : `They look about ${percent(live.shows)} as large as the backtest's. Its own sizes change too, so that can be your size or a different market. ${askWords(live)} One size has to hold for the whole list: if yours grew, give only the trades since then.`} Until then nothing is held to the kill line.`;
-  const sizes = live.high > 1.1 * live.low ? `${percent(live.low)} to ${percent(live.high)}` : percent(live.by) !== "100%" || live.from === "you" ? percent(live.by) : null;
-  const head = `${sum}${sizes ? `, at ${sizes} of the backtest's size` : ""}: ${made}, or ${paceWords(s, live.pace)} a trade.${sizes && sizes !== "100%" ? ` At the full size that is ${paceWords(s, live.full)} a trade.` : ""}${live.shows ? ` The files show about ${percent(live.shows)} of the size, not ${percent(live.by)}. Check that first.` : live.unread || live.varies ? ` ${live.unread === "few" ? "There are too few trades to read the size from" : live.unread ? "The size can't be read without prices in both files" : "This strategy's sizes change by themselves"}, so this is taken at the backtest's size. If you trade another, give the live size.` : ""}`;
+  if (live.ask === "whole") return `${sum}: ${made}. The backtest lists the parts of a position as trades of their own, and this file doesn't. ${askWords(live)}`;
+  if (live.ask === "size") return `${sum}: ${made}, or ${paceWords(s, live.pace)} a trade. ${sizeWords(live)} Until you answer, nothing is held to the kill line.`;
+  const sizes = live.high > 1.1 * live.low || percent(live.by) !== "100%" || live.from === "you" ? readWords({ ...live, shows: null }) : null;
+  const head = `${sum}${sizes ? `, at ${sizes} of the backtest's size` : ""}: ${made}, or ${paceWords(s, live.pace)} a trade.${sizes && sizes !== "100%" ? ` At the full size that is ${paceWords(s, live.full)} a trade.` : ""}${live.shows ? ` The files show about ${percent(live.shows)} of the size, not ${percent(live.by)}. Check that first.` : ""}`;
   if (!live.line) return head;
   if (live.crossed) return `${head} It crossed the kill line at trade ${live.crossed.toLocaleString("en-US")}. Switch it off.${live.creeps ? ` It has hardly fallen, but it is too slow: the line asks for ${paceWords(s, line.climb)} a trade.` : ""}`;
   const more = live.trades > s.trades ? " It has now traded longer than its backtest: draw a new sheet with all the trades." : "";

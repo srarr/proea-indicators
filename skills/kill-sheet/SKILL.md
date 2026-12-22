@@ -39,7 +39,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/cli.mjs" trades.csv --tries 100 --ideas 1
 `${CLAUDE_SKILL_DIR}` is the folder this file is in. If your app doesn't fill it in, write that folder's path yourself.
 
 - `--live live.csv`: the trades since it went live. Says how far they are from the kill line.
-- `--live-size 17%`: the share of the backtest's size they trade, when the files don't show it. Write the % sign: a tenth is `10%`.
+- `--live-size 17%`: the share of the backtest's size they trade, when the script asks. Write the % sign: a tenth is `10%`. `read` takes the size that the files show.
 - `--live-capital 10000`: the account when it went live, when the size grows with it.
 - `--live-symbol ES`: only that market, when the live file holds several. `--symbol ES` does the same for the backtest.
 - `--unseen`: only the trades that the file marks as out of sample.
@@ -58,6 +58,7 @@ It needs Node 20 or newer. No Node? Say so, and point to `kill-sheet.html` in th
 4. The kill line, and how often it would catch a dead edge in this file. When the script says not to count on it, say that. If the limit is
    more than they can lose, the size is too big: ask what the most is, and the page (`--html`) turns it into a size. That size is about right, not a guarantee: a loss larger than any in the file costs more.
 5. With live trades: when the script asks for the size, the account or the market, ask the human and run it again. Don't fill in a guess, and give no verdict before that.
+   When it says what the files read as, show the human that number and ask if it is what they trade. Use `--live-size read` only after a yes.
    Then the size it used, how often a strategy that still works does this badly, then how much of the kill line is used up.
    "That is rare" is a reason to check fills, costs and rules, not to stop. Only the kill line says to switch it off.
 6. When the script says it wins often and loses big: say it first. The loss that matters may not be in the file.

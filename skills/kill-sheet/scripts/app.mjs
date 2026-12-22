@@ -7,7 +7,7 @@
 import { LIMITS, chanceOf, judged, killSheet, lineOf, liveOf, luckyMean, noEdge, sizeFor, together, turns, versionsFor, vitals } from "./kill-sheet.mjs";
 import { cardSvg } from "./card.mjs";
 import { only, parseTrades, readBytes, sample } from "./reader.mjs";
-import { adviceWords, askWords, chanceWords, day, expectWords, fallWords, inHundred, lineWords, liveWords, moneyWords, paceWords, plural, rareWords, ratesWords, shareText, slowWords, stampWords, usedUp, versionsWords, whole, whyWords } from "./words.mjs";
+import { adviceWords, askWords, chanceWords, day, expectWords, fallWords, inHundred, lineWords, liveWords, moneyWords, paceWords, plural, rareWords, ratesWords, readWords, shareText, slowWords, stampWords, usedUp, versionsWords, whole, whyWords } from "./words.mjs";
 
 export const CSS = `
 .ks{--bg:#fff;--panel:#f6f8fa;--line:#d8dee4;--ink:#191919;--soft:#57606a;--you:#257de0;--luck:#e8590c;--ghost:#818b98;--dead:#cf222e;--doubt:#9a6700;--alive:#1a7f37;--deadbg:#ffebe9;--doubtbg:#fff8c5;--alivebg:#dafbe1;
@@ -126,18 +126,24 @@ export function mount(root, options = {}) {
     if (!f) return;
     try {
       const trades = await readBytes(new Uint8Array(await f.arrayBuffer()));
-      if (isLive) { after = trades; shown = true; liveSize = liveAccount = liveSymbol = null; if (whole1) file = { ...file, ask: null }; writeNext(); draw(); if (sheet.alive) say(liveWords(sheet, held(), heldTo)); next.querySelector("button")?.focus({ preventScroll: true }); onEvent("live", { trades: trades.trades.length }); return; }
+      if (isLive) { after = trades; shown = true; liveSize = liveAccount = liveSymbol = null; if (whole1) file = { ...file, ask: null }; fit(); writeNext(); draw(); if (sheet.alive) say(liveWords(sheet, held(), heldTo)); next.querySelector("button")?.focus({ preventScroll: true }); onEvent("live", { trades: trades.trades.length }); return; }
       whole1 = null; load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx)$/i, "") });
       onEvent("file", { trades: sheet.trades, state: vitals(sheet).state });
     } catch (e) { if (isLive) { next.querySelector(".ks-err")?.remove(); next.append(el("p", { class: "ks-err", role: "alert" }, e.message)); } else { err.textContent = e.message; err.hidden = false; } onEvent("error", {}); }
   }
 
+  /** A live file with whole positions beside a backtest that keeps their parts as trades of their own: the sheet is drawn again on whole ones. */
+  function fit() {
+    if (!after || held().ask !== "whole") return;
+    const { cost, best, market, ...told } = knobs;
+    load(set, { ...file, whole: true, after, most, liveSize, liveCapital: liveAccount, liveSymbol, ...told, tries: counted ? told.tries : undefined }); shown = true;
+  }
   function load(trades, about) {
     stop();
     err.hidden = true; view = null; shown = false;
     set = trades; file = about;
     after = about.after ?? null; liveSize = about.liveSize ?? null; liveAccount = about.liveCapital ?? null; liveSymbol = about.liveSymbol ?? null;
-    sheet = killSheet(set, { tries: about.tries, ideas: about.ideas, capital: about.capital ?? null, size: about.size ?? "auto" });
+    sheet = killSheet(set, { tries: about.tries, ideas: about.ideas, capital: about.capital ?? null, size: about.size ?? "auto", whole: about.whole ?? false });
     knobs = { tries: about.tries ?? 1, ideas: about.ideas ?? 1, cost: 0, best: 0, market: false };
     counted = about.tries != null; most = about.most ?? null;
     line = heldTo = sheet.line;
@@ -191,12 +197,15 @@ export function mount(root, options = {}) {
       return q;
     };
     const q = tell();
-    next.replaceChildren(el("p", {}, words, file.ask ? ` ${tied(file.reveal)}` : ""), note, ...(own ? [button("Back to all the trades", "", back)] : file.ask ? [] : [add("Change the live file"), liveBoxes(q)]));
+    next.replaceChildren(el("p", {}, words, file.ask ? ` ${tied(file.reveal)}` : ""), note, ...(own ? [button("Back to all the trades", "", back)] : file.ask ? [] : [liveBoxes(q), add("Change the live file")]));
   }
   /** What the live file can't say by itself: which market, the size it was traded at, and the account of a strategy that sizes from it. */
   function liveBoxes(q) {
-    const pc = (v) => String(Number((100 * v).toPrecision(2))), hint = (t) => (t.ask === "size" ? `about ${pc(t.shows)}` : t.unread || t.varies ? "100" : t.high > 1.1 * t.low ? `${pc(t.low)} to ${pc(t.high)}` : pc(t.by));
-    const told = () => { const t = tell(), size = next.querySelector("#ks-live-size"); if (liveSize === null) size.placeholder = hint(t); draw(); say(liveWords(sheet, t, heldTo)); };
+    const hint = (t) => (t.ask === "size" && t.shows === null ? "fill it in" : `${t.why ? "about " : ""}${readWords(t).replaceAll("%", "")}`), typed = () => (liveSize > 0 ? Number((100 * liveSize).toPrecision(4)) : "");
+    // the size is a question unless both files show the backtest's own: one click says that the files are right, or that nothing changed
+    const answers = el("div", { class: "ks-row" }), answer = (words, value, cls) => button(words, cls, () => { liveSize = value; told(); next.querySelector("#ks-live-size").focus({ preventScroll: true }); });
+    const offer = (t) => { answers.hidden = t.ask !== "size"; answers.replaceChildren(...(t.ask !== "size" ? [] : [t.shows !== null && !t.why ? answer(`Yes, ${readWords(t)}`, "read", "ks-main") : "", t.why === "mixed" ? "" : answer("I trade the backtest's size", 1, t.shows !== null && !t.why ? "" : "ks-main")])); };
+    const told = () => { const t = tell(), size = next.querySelector("#ks-live-size"); size.value = typed(); size.placeholder = hint(t); offer(t); draw(); say(liveWords(sheet, t, heldTo)); };
     const box = (id, words, value, shown0, most, then) => {
       const i = el("input", { type: "number", class: "ks-num", id, min: 0, max: most, step: "any", inputmode: "decimal", value, placeholder: shown0 });
       i.addEventListener("change", () => { const v = Number(i.value), far = most && v > most; i.setCustomValidity(far ? "100 is the size of the backtest. The most is 1,000." : ""); if (far) return void i.reportValidity(); then(v > 0 ? v : null); told(); });
@@ -204,7 +213,8 @@ export function mount(root, options = {}) {
     };
     const pick = q.symbols && el("select", { id: "ks-live-symbol" }, el("option", { value: "" }, "choose"), ...q.symbols.slice(0, 40).map(([name, n]) => el("option", { value: name, selected: name === liveSymbol }, `${name} (${n.toLocaleString("en-US")})`)), el("option", { value: "*", selected: liveSymbol === "*" }, "all of them"));
     pick?.addEventListener("change", () => { liveSymbol = pick.value || null; told(); });
-    return el("div", { class: "ks-live" }, pick ? el("label", { for: "ks-live-symbol" }, "This strategy's market", pick) : null, box("ks-live-size", "Live size, % of the backtest's", liveSize === null ? null : Number((100 * liveSize).toPrecision(4)), hint(q), 1000, (v) => { liveSize = v === null ? null : v / 100; }),
+    offer(q);
+    return el("div", { class: "ks-live" }, answers, pick ? el("label", { for: "ks-live-symbol" }, "This strategy's market", pick) : null, box("ks-live-size", "Live size, % of the backtest's", typed() || null, hint(q), 1000, (v) => { liveSize = v === null ? null : v / 100; }),
       sheet.compounding ? box("ks-live-account", "Account when it went live", liveAccount, q.ask === "account" ? "fill it in" : null, null, (v) => { liveAccount = v; }) : null);
   }
   /**
