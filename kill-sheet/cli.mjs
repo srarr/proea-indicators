@@ -11,7 +11,7 @@
 // number a line. --tries is every version you looked at, --ideas how many different ideas were among them. --live is a
 // second file with the trades since it went live; --live-size is the share of the backtest's size you trade, when the
 // files don't show it, and --live-capital the account when it went live. --unseen judges only the trades that the file
-// marks as out of sample. --symbol and --live-symbol take one market out of a file that holds several. Node 20+, no dependencies, no network. The report opens from disk.
+// marks as out of sample. --symbol and --live-symbol take one market out of a file that holds several, and --live-symbol "*" takes them all. Node 20+, no dependencies, no network. The report opens from disk.
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { html } from "./build.mjs";
@@ -44,7 +44,7 @@ if (ideas > tries) fail("--ideas can't be more than --tries.");
 const open = async (f) => { try { return await readBytes(readFileSync(f)); } catch (e) { if (e instanceof KillSheetError || e.code) { console.error(e.code === "ENOENT" ? `There is no file ${f}.` : e.message); process.exit(1); } throw e; } };
 const counted = opts.tries !== undefined || !!opts.unseen;
 let set = await open(files[0]);
-const market = (file, flag) => { const want = opts[flag]?.toUpperCase(), have = file.symbols?.map(([name]) => name) ?? []; if (want && !have.includes(want)) { console.error(`--${flag} ${opts[flag]}: ${have.length ? `the file holds ${have.slice(0, 20).join(", ")}` : "the file holds one market, or names none"}.`); process.exit(1); } return want ?? null; };
+const market = (file, flag) => { const want = opts[flag]?.toUpperCase(), have = file.symbols?.map(([name]) => name) ?? []; if (want === "*" && flag === "live-symbol" && have.length) return want; if (want && !have.includes(want)) { console.error(`--${flag} ${opts[flag]}: ${have.length ? `the file holds ${have.slice(0, 20).join(", ")}` : "the file holds one market, or names none"}.`); process.exit(1); } return want ?? null; };
 const symbol = market(set, "symbol");
 if (symbol) set = only(set, symbol);
 if (opts.unseen) { if (!set.unseen) { console.error("No trade in this file is marked as out of sample."); process.exit(1); } set = sample(set, false, capital); }
@@ -67,7 +67,7 @@ if (opts.json) {
     set.unseen ? `${plural(set.unseen, "trade")} of ${set.trades.length.toLocaleString("en-US")} ${set.unseen === 1 ? "is" : "are"} marked as out of sample. Judge ${set.unseen === 1 ? "it" : "them"} alone, as one version: --unseen` : null, "",
     ...killLines(sheet).map((l) => `${paint("31", "✕")} ${l}`), "",
     lineWords(sheet), sheet.line ? catchWords(sheet, sheet.line) : null, sheet.line ? `Its worst fall in the backtest was ${fallWords(sheet, sheet.drawdown.backtest)}. A strategy that still works falls past that at least ${Math.round(100 * sheet.line.past)} times in 100.` : null,
-    live ? `\n${paint("1", "LIVE")}  ${liveWords(sheet, live)}${live.ask && live.ask !== "currency" ? ` Here: ${{ symbol: `--live-symbol ${live.symbols?.[0][0]}`, account: "--live-capital 10000", size: "--live-size 50%" }[live.ask]}` : ""}${live.notes.length ? `\nAbout the live file: ${live.notes.join(" ")}` : ""}` : null,
+    live ? `\n${paint("1", "LIVE")}  ${liveWords(sheet, live)}${live.ask && live.ask !== "currency" ? ` Here: ${{ symbol: `--live-symbol ${live.symbols?.[0][0]}, or --live-symbol "*" when all of them are`, account: "--live-capital 10000", size: "--live-size 50%" }[live.ask]}` : ""}${live.notes.length ? `\nAbout the live file: ${live.notes.join(" ")}` : ""}` : null,
     sheet.market && Math.abs(sheet.market.gift) > 0.03 * Math.abs(sheet.net) ? `${cash(sheet.market.gift, true)} of the result is the market's own move.` : null,
     sheet.warnings.length ? `\nAbout the file: ${sheet.warnings.join(" ")}${sheet.symbols ? ` To judge one of them: --symbol ${sheet.symbols[0][0]}` : ""}` : null, opts.html ? `\nReport: ${opts.html}` : null, opts.card ? `Picture: ${opts.card}` : null, ""].filter((l) => l !== null).join("\n"));
 }

@@ -69,7 +69,7 @@ Take every number from the output. Three rules for the words:
 - **DEAD is not "it can't work".** It means luck does as well more often than not after that search, or that no profit is left.
 - **The kill line** rarely stops a healthy strategy (about 1 in 20 in our tests, over as many trades as the backtest had), and it misses
   61% of the edges that go away. Not crossing it proves nothing. Say both when you give it. It doesn't hold for a strategy that doubles its size after a
-  loss, or for one that wins often and loses big: there it stopped 40% and 43% of the healthy ones.
+  loss: there it stopped 40% of the healthy ones. For one that wins often and loses big it stopped 2 to 9 in 100, and 43% when a loss as large as 100 wins was still to come.
 
 Don't shuffle the order of the trades to test for luck. Shuffling keeps the average trade, so it can't tell. It only answers how deep
 the falls could have been.
@@ -91,7 +91,7 @@ Expect about $71 a trade, not $249. Give or take $111.
 ✕ One loss of $41,804 that isn't in the file. The biggest in it is $5,018
 
 Kill line: switch it off after a fall of $49,620, less $35.51 for each trade it lasts. So a slow fall of $43,653 over 168 trades crosses it too. It holds for the next 168 trades.
-If the edge were gone today, this line would catch it 2 times in 100 within the next 168 trades, and miss it the other 98. It is a rough guide for a strategy that wins often and loses big: in our tests it stopped 43 in 100 healthy ones, because one more big loss can cross it. Don't count on it here: the backtest is too thin for a sharp line. Compare the average live trade with $71 too, and trade smaller.
+If the edge were gone today, this line would catch it 2 times in 100 within the next 168 trades, and miss it the other 98. Don't count on it here: the backtest is too thin for a sharp line. Compare the average live trade with $71 too, and trade smaller. It wins often and loses big. The line stopped 2 to 9 in 100 healthy ones like that in our tests, and 43 in 100 when a loss as large as 100 wins was still to come. This file can't say which yours is.
 Its worst fall in the backtest was $10,526. A strategy that still works falls past that at least 81 times in 100.
 
 LIVE  68 trades since: −$16,418, or −$241 a trade. Expect $71. A strategy that still works, after a backtest like this one, does this badly about 1 time in 15. It has used up 40% of the kill line.

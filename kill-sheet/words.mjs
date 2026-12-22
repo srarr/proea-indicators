@@ -37,8 +37,15 @@ export function slowWords(s, line) {
 }
 /** "2 times in 100": how often the line would catch this strategy with its edge gone, as whole times in a hundred. */
 export const inHundred = (p) => { const n = Math.round(100 * p); return n < 1 ? "less than 1 time in 100" : `${n} ${n === 1 ? "time" : "times"} in 100`; };
+const missed = (p) => (p < 0.005 ? "nearly every time" : p > 0.995 ? "hardly ever" : `the other ${100 - Math.round(100 * p)}`);
+/** What to do when the line is worth little on this file, and what it can't know about one that wins often and loses big. */
+export const adviceWords = (s, line) => `${line.catches.gone < 0.2 ? ` Don't count on it here: the backtest is too thin for a sharp line. Compare the average live trade with ${paceWords(s, line.pace)} too, and trade smaller.` : ""}${s.rare ? ` ${OFTEN}` : ""}`;
+/** How often the line stopped healthy strategies that win often, with nothing hidden and with a loss of 100 wins hidden, from study.json. */
+const OFTEN = "It wins often and loses big. The line stopped 2 to 9 in 100 healthy ones like that in our tests, and 43 in 100 when a loss as large as 100 wins was still to come. This file can't say which yours is.";
 /** What the line is worth on this file, and what to do when that is little. */
-export const catchWords = (s, line) => `If the edge were gone today, this line would catch it ${inHundred(line.catches.gone)} within the next ${plural(s.trades, "trade")}, and miss it ${line.catches.gone < 0.005 ? "nearly every time" : line.catches.gone > 0.995 ? "hardly ever" : `the other ${100 - Math.round(100 * line.catches.gone)}`}.${s.rare ? " It is a rough guide for a strategy that wins often and loses big: in our tests it stopped 43 in 100 healthy ones, because one more big loss can cross it." : ""}${line.catches.gone < 0.2 ? ` Don't count on it here: the backtest is too thin for a sharp line. Compare the average live trade with ${paceWords(s, line.pace)} too, and trade smaller.` : ""}`;
+export const catchWords = (s, line) => `If the edge were gone today, this line would catch it ${inHundred(line.catches.gone)} within the next ${plural(s.trades, "trade")}, and miss it ${missed(line.catches.gone)}.${adviceWords(s, line)}`;
+/** The same with what it does to a strategy that still works beside it, for the page. */
+export const ratesWords = (s, line) => `Over the next ${plural(s.trades, "trade")} it stops a strategy that still works about 1 time in 20. If the edge were gone today, it would catch it ${inHundred(line.catches.gone)} and miss it ${missed(line.catches.gone)}. If the edge turned against you by as much, it would catch it ${inHundred(line.catches.turned)}.`;
 
 /** "100 versions", "256 versions of 3 ideas". */
 export const versionsWords = (tries, ideas = 1) => { const k = Math.min(tries, ideas); return `${plural(tries, "version")}${k > 1 ? ` of ${k.toLocaleString("en-US")} ideas` : ""}`; };
@@ -56,7 +63,7 @@ export function whyWords(s, v, { tries = 1, ideas = 1, cost = 0, best = 0 } = {}
 export const expectWords = (s, line) => (line && line.pace < 0.995 * line.was ? `Expect about ${paceWords(s, line.pace)} a trade, not ${paceWords(s, line.was)}. Give or take ${paceWords(s, line.give)}.` : null);
 
 /** For a strategy that wins often and loses big: the loss that isn't in the file. Null for any other. */
-export const rareWords = (s) => (s.alive && s.rare ? `It wins often and loses big: one more loss of ${moneyWords(s.rare.takes, s.currency)} takes the whole profit. The biggest so far is ${moneyWords(s.rare.biggest, s.currency)}.` : null);
+export const rareWords = (s) => (s.alive && s.rare ? `It wins often and loses big: one loss of ${moneyWords(s.rare.takes, s.currency)} would take the whole profit. The biggest so far is ${moneyWords(s.rare.biggest, s.currency)}.` : null);
 
 /** What kills it, as short lines: what, and at what point. */
 export function killLines(s) {
@@ -90,26 +97,31 @@ export function shareText(s, { name = "", home = "", cost = 0, best = 0, market 
 }
 
 const percent = (v) => `${v < 0.1 ? Number((100 * v).toPrecision(2)) : whole(100 * v)}%`;
+const counted = (v) => Number(v.toPrecision(3)).toLocaleString("en-US");
 /** What is missing before the live trades can be judged, in a few words, or null when nothing is. */
 export const askWords = (live) => (live?.ask ? { symbol: "Say which market is this strategy's.", currency: "Give both files in one currency.", account: "Give the account when it went live.", size: "Give the live size." }[live.ask] : null);
 
+/** How much of the kill line the live trades have used up, as whole percent. */
+export const usedUp = (live) => Math.max(0, Math.min(99, Math.ceil(100 * (1 - live.room))));
+/** The live trades in one short line, for the stamp. */
+export const stampWords = (s, live) => `Live: ${plural(live.trades, "trade")}, ${moneyWords(live.net, s.currency, true)}. ${usedUp(live)}% of the kill line is used up.`;
 /** Where the live trades stand. `live` comes from liveOf(), `line` is the line it was held to; `named` says which, when the screen shows another. */
 export function liveWords(s, live, line = s.line, { named = false } = {}) {
   if (live.ask === "symbol") return `The live file holds ${symbolWords(live.symbols)}. ${askWords(live)} Until then nothing is judged.`;
-  const both = `${live.left ? `${live.left === 1 ? "1 of these trades is" : `${live.left.toLocaleString("en-US")} of these trades are`} already in the backtest, so ${live.left === 1 ? "it was" : "they were"} left out. ` : ""}${live.over ? `${live.over === 1 ? "1 of these trades" : `${live.over.toLocaleString("en-US")} of these trades`} closed before the backtest ends and ${live.over === 1 ? "isn't" : "aren't"} in it, so ${live.over === 1 ? "it counts" : "they count"} as live. For a fair line, cut the backtest at the day it went live. ` : ""}${live.undated ? `Without dates the sheet can't tell which trades are new, so all ${live.trades.toLocaleString("en-US")} are taken as live. ` : ""}`;
+  const late = live.late ? `The live file's clock is ${Number((Math.abs(live.late) / 60).toFixed(2))} ${Math.abs(live.late) === 60 ? "hour" : "hours"} ${live.late > 0 ? "ahead of" : "behind"} the backtest's. ` : "", both = `${late}${live.left ? `${live.left === 1 ? "1 of these trades is" : `${live.left.toLocaleString("en-US")} of these trades are`} already in the backtest, so ${live.left === 1 ? "it was" : "they were"} left out. ` : ""}${live.over ? `${live.over === 1 ? "1 of these trades" : `${live.over.toLocaleString("en-US")} of these trades`} closed before the backtest ends and ${live.over === 1 ? "isn't" : "aren't"} in it, so ${live.over === 1 ? "it counts" : "they count"} as live. For a fair line, cut the backtest at the day it went live. ` : ""}${live.undated ? `Without dates the sheet can't tell which trades are new, so all ${live.trades.toLocaleString("en-US")} are taken as live. ` : ""}`;
   if (!live.trades) return `${both}No trade is left. Give a file with trades that closed after the backtest.`;
   const sum = `${both}${plural(live.trades, "trade")} since`, made = moneyWords(live.net, s.currency, true);
   if (live.ask === "currency") return `${sum}, in ${live.currency}. The backtest is in ${s.currency}, so they can't be compared. ${askWords(live)}`;
   if (live.ask === "account") return `${sum}: ${made}. This strategy is judged by share of the account, and the live file doesn't say how large the account was. ${askWords(live)} Until then nothing is held to the kill line.`;
-  if (live.ask === "size") return `${sum}: ${made}, or ${paceWords(s, live.pace)} a trade. They look about ${percent(live.shows)} as large as the backtest's, but the sizes change too much to be sure. ${askWords(live)} Until then nothing is held to the kill line.`;
+  if (live.ask === "size") return `${sum}: ${made}, or ${paceWords(s, live.pace)} a trade. ${live.counts ? `The live file has about ${counted(live.counts[0])} a trade and the backtest ${counted(live.counts[1])}, and ${live.trades < 3 ? "there are too few trades" : "there are no prices"} to tell what one of them is worth. ${askWords(live)}` : `They look about ${percent(live.shows)} as large as the backtest's. Its own sizes change too, so that can be your size or a different market. ${askWords(live)} One size has to hold for the whole list: if yours grew, give only the trades since then.`} Until then nothing is held to the kill line.`;
   const sizes = live.high > 1.1 * live.low ? `${percent(live.low)} to ${percent(live.high)}` : percent(live.by) !== "100%" || live.from === "you" ? percent(live.by) : null;
-  const head = `${sum}${sizes ? `, at ${sizes} of the backtest's size` : ""}: ${made}, or ${paceWords(s, live.pace)} a trade.${sizes && sizes !== "100%" ? ` At the full size that is ${paceWords(s, live.full)} a trade.` : ""}${live.shows ? ` The files show about ${percent(live.shows)} of the size, not ${percent(live.by)}. Check that first.` : !live.sized && !live.from ? " The size can't be read without prices in both files, so this is taken at the backtest's size. If you trade another, give the live size." : ""}`;
+  const head = `${sum}${sizes ? `, at ${sizes} of the backtest's size` : ""}: ${made}, or ${paceWords(s, live.pace)} a trade.${sizes && sizes !== "100%" ? ` At the full size that is ${paceWords(s, live.full)} a trade.` : ""}${live.shows ? ` The files show about ${percent(live.shows)} of the size, not ${percent(live.by)}. Check that first.` : live.unread || live.varies ? ` ${live.unread === "few" ? "There are too few trades to read the size from" : live.unread ? "The size can't be read without prices in both files" : "This strategy's sizes change by themselves"}, so this is taken at the backtest's size. If you trade another, give the live size.` : ""}`;
   if (!live.line) return head;
   if (live.crossed) return `${head} It crossed the kill line at trade ${live.crossed.toLocaleString("en-US")}. Switch it off.${live.creeps ? ` It has hardly fallen, but it is too slow: the line asks for ${paceWords(s, line.climb)} a trade.` : ""}`;
   const more = live.trades > s.trades ? " It has now traded longer than its backtest: draw a new sheet with all the trades." : "";
   const like = live.like === null ? "" : live.like >= 0.5 ? ` That is at or above the ${paceWords(s, line.pace)} to expect.` : ` Expect ${paceWords(s, line.pace)}. A strategy that still works, after a backtest like this one, does this badly ${chanceWords(live.like).replace(/^1 time/, "about 1 time")}.`;
   const rare = live.like !== null && live.like < 0.02 ? ` That is rare. Before the next trade, check the fills, the costs and the rules. It is one look, not a verdict: ${LOOKS}.` : "";
-  return `${head}${like}${rare} It has used up ${Math.max(0, Math.min(99, Math.ceil(100 * (1 - live.room))))}% of the kill line${named ? ` as tested, ${fallWords(s, line.line)}` : ""}.${live.warned ? ` It passed the watch line at trade ${live.warned.toLocaleString("en-US")}: 1 healthy strategy in 5 gets there.` : ""}${more}`;
+  return `${head}${like}${rare} It has used up ${usedUp(live)}% of the kill line${named ? ` as tested, ${fallWords(s, line.line)}` : ""}.${live.warned ? ` It passed the watch line at trade ${live.warned.toLocaleString("en-US")}: 1 healthy strategy in 5 gets there.` : ""}${more}`;
 }
 /** How often a healthy strategy shows a rare result at some look, from study.json. */
 const LOOKS = "looked at after every trade, about 1 healthy strategy in 8 sees this at some point, and up to 1 in 4 when it wins often";

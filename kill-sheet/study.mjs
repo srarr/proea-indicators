@@ -13,6 +13,8 @@ import { availableParallelism } from "node:os";
 import { LIMITS, behind, bestOf, drawdown, killLine, luck, oddsOf, quantile, random, replays, shuffles, tail } from "./kill-sheet.mjs";
 
 const OUT = new URL("./study.json", import.meta.url);
+/** JSON with one row a line, so that a change to it can be read. */
+const perLine = (v) => JSON.stringify(v, null, 1).replace(/[{[][^{}[\]]*[}\]]/g, (m) => m.replace(/\n\s*/g, " "));
 const SIZES = [60, 100, 200, 500], FAMILY = [30, 60, 100, 200], TRIES = [1, 10, 100];
 const RUNS = { luck: 6000, monteCarlo: 600, line: 500, family: 400, hard: 4000, search: 200 };
 // trades in the backtest and as many after it, with the edge per trade in standard deviations
@@ -256,5 +258,5 @@ if (!isMainThread) {
     const old = JSON.parse(readFileSync(OUT, "utf8")).summary, near = (a, b, by) => Math.abs(a - b) <= by, [a, b] = [old, summary];
     const ok = near(a.luck.sheet.alarm, b.luck.sheet.alarm, 0.01) && near(a.luck.sheet.found, b.luck.sheet.found, 0.03) && near(a.luck.shuffle.found, b.luck.shuffle.found, 0.03) && near(a.tries[100].alive, b.tries[100].alive, 0.03) && near(a.line.sheet.healthy, b.line.sheet.healthy, 0.025) && near(a.line.sheet.faded, b.line.sheet.faded, 0.06) && near(a.line.flat.faded, b.line.flat.faded, 0.06);
     console.log(ok ? "The rates match study.json." : "The rates have moved away from study.json."); process.exitCode = ok ? 0 : 1;
-  } else writeFileSync(OUT, `${JSON.stringify({ made: "node kill-sheet/study.mjs", runs: RUNS, sizes: SIZES, lines: LINES, level: LIMITS.level, summary, ...all }, null, 1)}\n`);
+  } else writeFileSync(OUT, `${perLine({ made: "node kill-sheet/study.mjs", runs: RUNS, sizes: SIZES, lines: LINES, level: LIMITS.level, summary, ...all })}\n`);
 }

@@ -23,8 +23,8 @@ the whole file, they were picked too: the best of 10 versions with no edge at al
 
 **Already live?** Add a second file with the trades since then. It says how often a strategy that still works does that badly,
 and how much of the kill line is used up. You don't have to trade the backtest's size. When the prices are in both files, each trade is
-put back on the full size by itself before it is judged, so starting small and growing changes nothing. What it can't read it asks for, and until
-you answer it gives no verdict: the size when your sizes change by design, the account when the strategy sizes from it, and which market is
+put back on the full size by itself before it is judged, so with a steady size, starting small and growing changes nothing. What it can't read it asks for, and until
+you answer it gives no verdict: the size when your sizes change by design (a stop that is nearer buys more) or a file has quantities and no prices, the account when the strategy sizes from it, and which market is
 the strategy's when a broker's statement holds several.
 
 On the command line, with Node 20 or newer:
@@ -208,13 +208,15 @@ the results, so it still needs a test of its own.
 - **Size.** If the size grows with the account, each trade counts as its share of the account, or the late years would
   decide everything. If not, it counts in money.
 - **One position in pieces.** Entries that close at the same moment in the same direction count as one trade. In a broker's list, which has fills and
-  tickets, that means the same market and side, closed within five seconds, both open at once.
+  tickets, that means the same market and side, closed within five seconds, both open at once, or opened at the same time and price: an order filled
+  in pieces, or a position sold in parts. TradingView's list keeps those parts as two trades, and then the live file's stay two as well.
 - **The kill line.** The backtest is redrawn 2,000 times in short blocks, so streaks survive, with the average trade
   that the sheet expects. The limit on a fall gets smaller by half of that average with every trade the fall lasts (Page's
   CUSUM, with the textbook half), so an account that only stands still crosses it too, later. For one version it sits where 99% of the redraws stay above it, and from three tries on
   where 97% do: after a search the sheet has already taken the luck of the pick off the average. Both let about 1 healthy strategy in 20 cross. If the limit is more than you can lose, trade smaller.
 - **Which trades are live.** A trade is the backtest's own when it closed at the same time with the same result. Every other one counts as live, also inside the
-  backtest's dates. The sheet says how many of those there are, because a backtest that has already seen those days draws a softer line.
+  backtest's dates. The sheet says how many of those there are, because a backtest that has already seen those days draws a softer line. A live
+  file that holds the whole backtest on another clock, some hours apart, is found by its results.
 - **Live size.** The quantities in both files, times what one contract is worth in one beside the other, or else what a trade made for each point the price went. It compares units or money, whichever the
   backtest kept steadier, so a market that doubled doesn't look like a position that doubled. `--live-size` overrules it, and then the sheet says so when the files show something else.
 - **Live odds.** One z-test between the live average and what the sheet expects, with the doubt in both. A backtest that passed as the only version was a little lucky,
@@ -231,11 +233,11 @@ Every number is seeded: the same file gives the same sheet.
 - It doesn't know how many versions you tried. If you type 1, it believes you.
 - It judges the past on the trades in the file. A market that changes is not in it.
 - **A big loss that hasn't happened yet.** Systems that win often and lose big look fine until it comes. With one that wins 9 times in 10 and has no edge, the sheet said ALIVE up to 25.7% of the
-  time. And its kill line stops 43% of the healthy ones, because one more big loss can cross it alone. No test can see a loss that isn't in the file. For such a file the sheet names the one loss that would take the whole profit, beside the biggest it has seen.
+  time. The kill line stopped 2 to 9 in 100 healthy ones that win often, and it stops 43% of the healthy ones when a loss as large as 100 wins is still to come. No test can see a loss that isn't in the file. For such a file the sheet names the one loss that would take the whole profit, beside the biggest it has seen.
 - **Doubling up after a loss** breaks both halves. It calls luck an edge up to 12.2% of the time, and its kill line stops 39.8% of the healthy
   ones. The sheet warns when the size goes up after losses. With long good and bad spells it is 15.3% and 17.2%.
 - **Wild and calm weather that lasts** hardly touches the luck test (5%), but the kill line stops 11.8% of the healthy ones.
-- **Ten entries of one position, listed one by one with only the day of the close**, can't be joined. Then the kill line stops 34.9% of the healthy ones.
+- **Ten entries of one position, listed one by one with only the day of the close**, can't be joined when they were bought at different prices. Then the kill line stops 34.9% of the healthy ones.
 - The readers were tested on files we made in the layouts of TradingView, MetaTrader 5, Interactive Brokers and StrategyQuant, not on your export.
   If yours doesn't open or the total is wrong, open an issue and take the names and account numbers out of it first.
 

@@ -55,6 +55,12 @@ function style(values, sep) {
   return { comma: three ? of === "," && sep === ";" : sep === ";", sure: !three };
 }
 
+/** A bond future's price in 32nds: 110'16 is 110 and 16/32, and 110'165 is 110 and 16.5/32. Null for any other cell. */
+function thirtySeconds(raw) {
+  const m = /^\s*(\d{2,3})['’-](\d{2})([0257]?)\s*$/.exec(String(raw ?? ""));
+  return m && Number(m[2]) < 32 ? Number(m[1]) + (Number(m[2]) + { "": 0, 0: 0, 2: 0.25, 5: 0.5, 7: 0.75 }[m[3]]) / 32 : null;
+}
+
 /** The number in a cell. Thousands stand in groups, also the Indian way: 12,34,567. Anything else is not a number. */
 const amount = (raw, comma = false) => {
   if (typeof raw === "number") return raw;
@@ -329,6 +335,9 @@ export function parseTrades(input) {
   // a list of fills books the profit on the fill that closes, and a zero on the one that opens
   if (!deals && (at.qty >= 0 || at.type >= 0) && !named && at.in[0] < 0) { const none = (r) => num(r, P) === 0; if (body.filter(none).length >= 0.3 * body.length) drop(none, (n) => `${count(n, "row")} with a profit of exactly 0 left out, as the fills that open a trade.`); }
 
+  // bond futures write their prices in 32nds; one other price in the columns, and the mark is a thousands mark
+  const cells = body.flatMap((r) => [r[at.priceIn], r[at.priceOut]]).filter((x) => !empty(x)), bond = cells.length > 1 && cells.every((x) => thirtySeconds(x) !== null), price = (r, i) => (bond ? thirtySeconds(r[i]) : num(r, i));
+
   /* a trade on two rows whose words are in another language: the same number and the same P&L twice */
   if (!deals && at.id >= 0 && at.type >= 0 && body.length >= 10) {
     const groups = [];
@@ -365,7 +374,7 @@ export function parseTrades(input) {
     const loss = lossAt >= 0 ? num(r, lossAt) : null, pnl = loss ? -Math.abs(loss) : num(r, P) ?? loss;
     if (pnl === null) { bad++; sample ||= String(r[P] ?? "").trim(); continue; }
     const side = long(r, at.type), qty = num(r, at.qty);
-    let [a, b] = [time(r, at.in), time(r, at.out)], [p, q] = [num(r, at.priceIn), num(r, at.priceOut)], dir = deals && side ? -side : side;
+    let [a, b] = [time(r, at.in), time(r, at.out)], [p, q] = [price(r, at.priceIn), price(r, at.priceOut)], dir = deals && side ? -side : side;
     if (a !== null && b !== null && a > b && head.some((x) => /bought|buy/.test(x))) { [a, b] = [b, a]; [p, q] = [q, p]; dir = -1; } // sold first: a short
     trades.push({ pnl: pnl + fee + owed, exit: b, entry: a, qty: qty === null ? null : Math.abs(qty), in: p, out: q, dir, ...(at.sym >= 0 ? { sym: rootOf(r[at.sym]) } : {}), ...(at.sample >= 0 ? { unseen: /^(?:oos|out)/i.test(String(r[at.sample] ?? "").trim()) } : {}) });
     owed = 0;

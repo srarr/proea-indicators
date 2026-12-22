@@ -216,22 +216,38 @@ export function shuffles(x, { paths = LIMITS.paths, seed = 20261222 } = {}) {
  * Pieces of one position are one trade: ten entries that close at the same moment hold one opinion, not ten, and a
  * broker's two fills of one order are one exit. Read apart, they make a test see more evidence than there is and make the
  * size look smaller than it was. In TradingView's list the close is the same bar. In any other file it is the same symbol
- * and side within five seconds, both open at once; a file that has only the day of the close can't be joined.
+ * and side within five seconds, both open at once.
+ *
+ * `entries` also joins the rows that opened together, at the same time and price, whenever they closed: an order that was
+ * filled in pieces, or a position that was sold in parts. TradingView's own list keeps such parts as two trades, and so
+ * does Kill Line, so there it is off (see killSheet and liveOf).
  */
-export function together(set) {
-  const tv = set.source === "tradingview", out = [], last = new Map();
+export function together(set, { entries = set.source !== "tradingview" } = {}) {
+  const tv = set.source === "tradingview", out = [], last = new Map(), opened = new Map();
   for (const t of set.trades) {
-    const key = `${t.sym ?? ""}|${t.dir ?? ""}`, q = tv ? out.at(-1) : last.get(key);
-    const one = q && t.exit != null && q.exit != null && (tv ? q.exit === t.exit && q.dir === t.dir : t.exit % 864e5 !== 0 && Math.abs(t.exit - q.exit) <= 5000 && (t.entry == null || t.entry < q.exit));
-    if (!one) { const c = { ...t, parts: 1 }; out.push(c); last.set(key, c); continue; }
+    const key = `${t.sym ?? ""}|${t.dir ?? ""}`, from = t.entry != null && t.in > 0 ? `${key}|${t.entry}|${t.in}` : null, bare = t.exit != null && t.exit % 864e5 === 0;
+    const near = tv ? out.at(-1) : last.get(key), twin = from && opened.get(from);
+    const shut = near && t.exit != null && near.exit != null && (tv ? near.exit === t.exit && near.dir === t.dir : !bare && Math.abs(t.exit - near.exit) <= 5000 && (t.entry == null || t.entry < near.exit));
+    // opened together: always one with `entries`; without it only when they also closed within five minutes, as fills do
+    const q = twin && t.exit != null && twin.exit != null && (entries || (!tv && Math.abs(t.exit - twin.exit) <= 3e5)) ? twin : shut ? near : null;
+    if (!q) { const c = { ...t, parts: 1 }; out.push(c); last.set(key, c); if (from) opened.set(from, c); continue; }
     const size = q.qty > 0 && t.qty > 0 ? q.qty + t.qty : null, w = size ? t.qty / size : 1 / (q.parts + 1);
-    for (const k of ["in", "out"]) if (q[k] > 0 && t[k] > 0 && q[k] !== t[k]) q[k] += (t[k] - q[k]) * w;
-    q.pnl += t.pnl; q.qty = size; q.parts++; q.entry = q.entry == null || t.entry == null ? null : Math.min(q.entry, t.entry);
+    for (const k of ["in", "out"]) if (q[k] >= 0 && t[k] >= 0 && q[k] !== null && t[k] !== null && q[k] !== t[k]) q[k] += (t[k] - q[k]) * w;
+    q.pnl += t.pnl; q.qty = size; q.parts++; q.entry = q.entry == null || t.entry == null ? null : Math.min(q.entry, t.entry); if (q === twin) q.exit = Math.max(q.exit, t.exit);
+    if (from) opened.set(from, q);
   }
-  return out.length === set.trades.length ? set : { ...set, trades: out.map(({ parts, ...t }) => t), rows: set.trades.length };
+  if (out.length === set.trades.length) return set;
+  if (out.every((t) => t.exit != null)) out.sort((a, b) => a.exit - b.exit);
+  return { ...set, trades: out.map(({ parts, ...t }) => t), rows: set.trades.length };
+}
+/** Whether a list keeps the parts of a position that was sold bit by bit as trades of their own. */
+function inParts(trades) {
+  const n = new Map();
+  for (const t of trades) if (t.entry != null && t.in > 0) { const k = `${t.sym ?? ""}|${t.dir ?? ""}|${t.entry}|${t.in}`; n.set(k, (n.get(k) ?? 0) + 1); }
+  return [...n.values()].reduce((a, k) => a + (k > 1 ? k : 0), 0) > 0.05 * trades.length;
 }
 /** What `together` did, in a sentence, or nothing. */
-const joinedWords = (set) => (set.rows ? [`Rows that closed at the same moment were joined into one trade: ${set.rows.toLocaleString("en-US")} in the file, ${set.trades.length.toLocaleString("en-US")} here.`] : []);
+const joinedWords = (set) => (set.rows ? [`Rows that belong to one position were joined into one trade: ${set.rows.toLocaleString("en-US")} in the file, ${set.trades.length.toLocaleString("en-US")} here.`] : []);
 /** Whether the size goes up after a loss, as a martingale's does: the typical size after a loss over the one after a win. */
 function chases(base) {
   const size = base.value ?? base.pnl.map(Math.abs), after = (keep) => { const v = size.filter((_, i) => i && keep(base.pnl[i - 1])).sort((a, b) => a - b); return v.length >= 10 ? sum(v) / v.length : null; }, lost = after((p) => p < 0), won = after((p) => p > 0);
@@ -244,8 +260,9 @@ export function symbolWords(symbols) {
   return symbols.length > 5 ? `${n.slice(0, 4).join(", ")} trades and ${rest.toLocaleString("en-US")} of ${symbols.length - 4} other symbols` : `${n.slice(0, -1).join(", ")} and ${n.at(-1)} trades`;
 }
 
-/** The money a trade made or lost for each point the price went: its size, whatever the file calls it. Null without prices. */
-const perPoint = (t) => (t.in > 0 && t.out > 0 && t.out !== t.in && t.pnl ? Math.abs(t.pnl / (t.out - t.in)) : null);
+/** The money a trade made or lost for each point the price went: its size, whatever the file calls it. Null without prices.
+ *  An option can end at 0, so an exit at 0 is a price. */
+const perPoint = (t) => (t.in > 0 && t.out !== null && t.out >= 0 && t.out !== t.in && t.pnl ? Math.abs(t.pnl / (t.out - t.in)) : null);
 const known = (list) => list.filter((q) => q > 0 && Number.isFinite(q)).sort((a, b) => a - b);
 /** The middle of a list of sizes; null when too few of them can be read. */
 const middle = (list) => { const v = known(list); return v.length >= Math.max(3, 0.6 * list.length) ? quantile(v, 0.5) : null; };
@@ -261,6 +278,14 @@ const slope = (paid, gone) => {
   if (a.length < 5 || b.length < 5) return null;
   const v = (mid(a.map((q) => q[0])) - mid(b.map((q) => q[0]))) / (mid(a.map((q) => q[1])) - mid(b.map((q) => q[1]))); return v > 0 ? v : null;
 };
+/**
+ * The sizes of `list` beside the backtest's usual one, winners held to its winners and losers to its losers: a cost makes
+ * a loser look larger than it was and a winner smaller, and a losing streak is all losers.
+ */
+const beside = (v, list, bv, back) => {
+  const up = (t) => went(t) > 0, all = middle(bv), side = [true, false].map((s) => middle(bv.filter((_, i) => up(back[i]) === s)) ?? all);
+  return v.map((q, i) => q && q / side[up(list[i]) ? 0 : 1]);
+};
 /** How far apart the middle half of the sizes is: 0 when they are all one. */
 const apart = (list) => { const v = known(list); return Math.log(quantile(v, 0.75) / quantile(v, 0.25)); };
 const near = (r, by = 0.1) => Math.abs(Math.log(r)) <= by;
@@ -274,45 +299,56 @@ const around = (list, i, k = 5) => { const from = Math.max(0, Math.min(list.leng
  * A strategy can keep its units steady (always two contracts) or its money (always $10,000 of stock). Whichever the
  * backtest kept steadier is compared, so a market that doubled doesn't look like a position that doubled. When both files
  * have quantities they are used as they stand, times what a contract is worth in one file beside the other (a micro is a
- * tenth). Otherwise the size is read from the money: one level for all of them when that explains it, or smoothed over five
- * trades, because costs blur a single one.
+ * tenth). Otherwise, or when the live file holds two kinds of contract, the size is read from the money: one level for all
+ * of them when that explains it, or smoothed over five trades, because costs blur a single one.
  *
- * Null when a file has no prices. `each` is the share of every trade. `doubt` comes with a rough share and no `each`: the
- * backtest's sizes change by design, or units and money tell two stories, and the live sizes lie outside what the
- * backtest did itself. A share that nobody can name is a question for the person, not a guess.
+ * Only a backtest that kept one of the two steady can be compared like that. When it sized by the distance to the stop, or
+ * doubled up, a larger position says nothing about a larger share: calmer months look the same. Then the live trades are
+ * taken at the backtest's size when they look like it (`varies`), and otherwise `doubt` asks. A share that nobody can name
+ * is a question for the person, not a guess.
+ *
+ * `each` is the share of every trade, null when they are taken as they are. `unread` says why nothing could be read:
+ * "prices" when a file has none, "few" for one or two trades. `counts` are the usual quantities, live and backtest, when
+ * they differ and there is no price to say what one of them is worth.
  */
 function sharesOf(base, trades, held) {
-  const back = base.list, bm = back.map(perPoint), lm = trades.map(perPoint);
-  if (middle(bm) === null || middle(lm) === null) return null;
-  // the usual size in both files, both read the same way: by the slope, or by the middle trade when one of them is too short
-  const level = (paid, list, each) => [paid.map((v, i) => slope(v, list[i])), each.map(middle)].find(([a, b]) => a && b) ?? [null, null], gone = [back, trades].map((l) => l.map(went)), part = [back, trades].map((l) => l.map((t) => went(t) / t.in));
-  const exact = back.every((t) => t.qty > 0) && trades.every((t) => t.qty > 0), times = (k, list) => k.map((v, i) => v && v * list[i].in);
+  const back = base.list, bm = back.map(perPoint), lm = trades.map(perPoint), counted = back.every((t) => t.qty > 0) && trades.every((t) => t.qty > 0);
+  if (middle(bm) === null || middle(lm) === null) {
+    const few = middle(bm) !== null && trades.length < 3, usual = (list, account) => quantile(list.map((t, i) => t.qty / (base.compounding ? account[i] : 1)).sort((a, b) => a - b), 0.5);
+    const read = counted ? usual(trades, held) / usual(back, base.account) : 1, counts = [trades, back].map((l) => (counted ? quantile(l.map((t) => t.qty).sort((a, b) => a - b), 0.5) : null));
+    return { each: null, read, doubt: !near(read, 0.15), varies: false, counts, unread: few ? "few" : "prices" };
+  }
+  const gone = [back, trades].map((l) => l.map(went)), part = [back, trades].map((l) => l.map((t) => went(t) / t.in)), times = (k, list) => k.map((v, i) => v && v * list[i].in);
+  // the usual live size as a share of the backtest's: by the slope of both, or trade by trade when one of them is too short for it
+  const level = (paid, far, sizes) => { const [a, b] = paid.map((v, i) => slope(v, far[i])); return a && b ? b / a : middle(sizes); };
+  const kb = bm.map((v, i) => v && v / back[i].qty), kl = lm.map((v, i) => v && v / trades[i].qty), wide = (k) => { const v = known(k); return v.length > 3 ? quantile(v, 0.9) / quantile(v, 0.1) : 1; };
+  // two kinds of contract in one file, the micro first and then the mini: no one worth fits them all
+  const exact = counted && !(wide(kl) > 3 && wide(kl) > 1.6 * wide(kb));
   let own = bm, now = lm;
   if (exact) {
-    const kb = bm.map((v, i) => v && v / back[i].qty), kl = lm.map((v, i) => v && v / trades[i].qty);
-    const paid = [back, trades].map((l) => l.map((t) => t.pnl / t.qty)), ratio = ([a, b]) => b / a;
-    const units = ratio(level(paid, gone, [kb, kl])), money = ratio(level(paid, part, [times(kb, back), times(kl, trades)])); // the second when the profit is paid in another currency than the price
-    const worth = near(units) || near(money) ? 1 : apart(kb) <= apart(times(kb, back)) ? units : money;
+    const paid = [back, trades].map((l) => l.map((t) => t.pnl / t.qty)), units = level(paid, gone, beside(kl, trades, kb, back)), money = level(paid, part, beside(times(kl, trades), trades, times(kb, back), back)); // the second when the profit is paid in another currency than the price
+    const loose = Math.min(...[back, trades].flatMap((l) => [l.filter((t) => went(t) > 0).length, l.filter((t) => went(t) < 0).length])) < 5 ? 0.41 : 0.1; // without a slope it is a rough reading, and no other contract is worth nearly the same
+    const worth = near(units, loose) || near(money, loose) ? 1 : apart(kb) <= apart(times(kb, back)) ? units : money;
     own = back.map((t) => t.qty); now = trades.map((t) => t.qty * worth);
   }
   const per = (list, account) => (base.compounding ? list.map((v, i) => v && v / account[i]) : list);
   const paid = [[back, base.account], [trades, held]].map(([l, account]) => per(l.map((t) => t.pnl), account));
   const [units, money] = [[own, now, gone], [times(own, back), times(now, trades), part]].map(([b, l, far]) => {
-    const was = per(b, base.account), is = per(l, held), [mid, usual] = exact ? [middle(was), middle(is)] : level(paid, far, [was, is]);
-    return { was: was.map((v) => v && v / mid), is: is.map((v) => v && v / mid), read: usual / mid, apart: apart(was) };
+    const was = per(b, base.account), is = per(l, held), mid = middle(was), alike = exact ? [was, is].map((v) => v.map((q) => q && q / mid)) : [beside(was, back, was, back), beside(is, trades, was, back)];
+    return { was: alike[0], is: alike[1], read: exact ? middle(is) / mid : level(paid, far, alike[1]), apart: apart(alike[0]) };
   });
   const [best, other] = units.apart <= money.apart ? [units, money] : [money, units], read = best.read, sure = best.apart < 0.8 * other.apart || near(read / other.read);
-  const ends = (list) => { const v = list.filter((q) => q !== null); return v.length ? [Math.min(...v), Math.max(...v)] : [1, 1]; };
-  if (sure && best.apart < Math.log(1.6)) {
-    const all = known(best.was), alike = quantile(all, 0.95) < 1.3 * quantile(all, 0.05), still = exact && all.at(-1) < 1.02 * all[0], [low, high] = ends(best.was.map((_, i) => around(best.was, i))), smooth = best.is.map((_, i) => around(best.is, i) ?? read), far = quantile(trades.map((t) => Math.abs(t.out / t.in - 1)).sort((a, b) => a - b), 0.5);
+  const all = known(best.was), alike = quantile(all, 0.95) < 1.3 * quantile(all, 0.05), ends = (list) => { const v = list.filter((q) => q !== null); return v.length ? [Math.min(...v), Math.max(...v)] : [1, 1]; };
+  if (sure && (exact ? alike : best.apart < Math.log(1.25))) {
+    const still = exact && all.at(-1) < 1.02 * all[0], [low, high] = ends(best.was.map((_, i) => around(best.was, i))), smooth = best.is.map((_, i) => around(best.is, i) ?? read), far = quantile(trades.map((t) => Math.abs(t.out / t.in - 1)).sort((a, b) => a - b), 0.5);
     // one share for all of them, unless they moved more than the backtest's own sizes (or the costs) explain; then each by itself
     const room = exact ? 1.1 : 1.5, one = !(exact && alike) && smooth.every((q) => q / read >= low / room && q / read <= high * room);
     const each = Float64Array.from(best.is, (v, i) => { const clear = v && alike && (exact || (!near(v / smooth[i], 0.41) && Math.abs(trades[i].out / trades[i].in - 1) >= far)), q = one ? read : clear ? v : smooth[i]; return near(q, still ? 0.02 : 0.1) ? 1 : q; });
-    return { each, read: quantile(Float64Array.from(each).sort(), 0.5), low: Math.min(...each), high: Math.max(...each), doubt: false };
+    return { each, read: quantile(Float64Array.from(each).sort(), 0.5), low: Math.min(...each), high: Math.max(...each), doubt: false, varies: false, unread: null };
   }
   // sizes that change by design: each stretch of the live trades has to look like some stretch of the backtest
   const k = Math.max(5, Math.min(20, Math.ceil(trades.length / 3))), [low, high] = ends(best.was.map((_, i) => around(best.was, i, k))), strange = best.is.some((_, i) => { const q = around(best.is, i, k); return q !== null && (q < low / 1.25 || q > high * 1.25); });
-  return { each: null, read, doubt: strange || !near(read, 0.15) || (!sure && !near(other.read, 0.15)) };
+  return { each: null, read, doubt: strange || !near(read, 0.15) || (!sure && !near(other.read, 0.15)), varies: true, unread: null };
 }
 
 /**
@@ -489,18 +525,28 @@ export function sizeFor(sheet, line, most) {
 /**
  * The live trades of a list that may also hold the backtest's own. A trade is the backtest's only when it closed at the
  * same time with the same result: somebody who is live and tests up to today has live trades inside the backtest's dates,
- * and they count (`over` says how many). Without dates, a list that starts with the backtest's results in its order is the
+ * and they count (`over` says how many). The same list on another clock is found by its results, all of them the same
+ * hours apart (`late`, in minutes). Without dates, a list that starts with the backtest's results in its order is the
  * whole list.
  */
 function since(sheet, set) {
   if (set.follows) return { trades: set.trades, left: 0, over: 0 };
   if (sheet.last !== null && set.trades.some((t) => t.exit != null)) {
-    const early = set.trades.filter((t) => t.exit != null && t.exit <= sheet.last), at = new Map();
-    for (const t of sheet.base.list) if (t.exit != null) at.set(Math.round(t.exit / 6e4), [...(at.get(Math.round(t.exit / 6e4)) ?? []), t.pnl]);
-    const own = new Set(early.filter((t) => at.get(Math.round(t.exit / 6e4))?.some((p) => Math.abs(p - t.pnl) <= Math.max(0.011, 1e-4 * Math.abs(p)))));
+    const at = new Map(), minute = (ms) => Math.round(ms / 6e4), dated = set.trades.filter((t) => t.exit != null);
+    for (const t of sheet.base.list) if (t.exit != null) at.set(minute(t.exit), [...(at.get(minute(t.exit)) ?? []), t.pnl]);
+    const own = (list, late) => list.filter((t) => at.get(minute(t.exit) - late)?.some((p) => Math.abs(p - t.pnl) <= Math.max(0.011, 1e-4 * Math.abs(p))));
+    const early = (late) => dated.filter((t) => t.exit - late * 6e4 <= sheet.last);
+    let late = 0, mine = own(early(0), 0);
+    // the backtest's own results, hours apart: the same list on another clock, an hour more or less in summer
+    if (mine.length < 0.5 * Math.min(at.size, dated.length)) {
+      let most = mine.length;
+      for (let m = -1560; m <= 1560; m += 15) { const n = own(dated, m).length; if (n > most) { most = n; late = m; } }
+      const both = late ? new Set([-60, 0, 60].flatMap((m) => own(dated, late + m))) : null;
+      if (both && both.size >= 10 && both.size >= 0.8 * Math.min(at.size, dated.length)) mine = [...both]; else late = 0;
+    }
     // a list where most of the early trades are the backtest's is the backtest's list: a price that was corrected since doesn't make one live
-    const out = own.size >= 0.5 * early.length ? new Set(early) : own, trades = set.trades.filter((t) => !out.has(t));
-    return { trades, left: out.size, over: early.length - out.size };
+    const first = early(late), out = new Set(mine.length >= 0.5 * first.length ? [...first, ...mine] : mine), trades = set.trades.filter((t) => !out.has(t));
+    return { trades, left: out.size, over: first.filter((t) => !out.has(t)).length, late };
   }
   const own = sheet.base.pnl, same = set.trades.length > own.length && own.every((p, i) => Math.abs(p - set.trades[i].pnl) <= 1e-6 * Math.max(1, Math.abs(p)));
   return { trades: same ? set.trades.slice(own.length) : set.trades, left: same ? own.length : 0, over: 0, undated: !same && set.trades.length > own.length };
@@ -518,15 +564,17 @@ function since(sheet, set) {
  * account crosses the line where a full one would, also when it started small and grew. The share is read from the two
  * files (sharesOf), or `size` gives one for all of them. `by` is the share in the middle, `low` and `high` its ends when
  * it changed, `from` who said so ("you", "file"), and `shows` what the files say when the person said something else.
+ * `unread` and `varies` say that it was taken at the backtest's size, and why.
  *
  * `ask` names what is missing for a verdict, and then nothing is held to the line: "symbol" (the file holds more than one
  * market, and `symbol` doesn't say which are this strategy's), "currency", "account" (the strategy is judged by share of
- * the account, and the list doesn't say how large it was) or "size" (the files show another size, but not which).
+ * the account, and the list doesn't say how large it was) or "size" (the files show another size, but not which; `counts`
+ * holds the usual quantities when there are no prices to say what one is worth).
  */
 export function liveOf(sheet, list, line = sheet.line, { size = null, account = null, symbol = null } = {}) {
-  const only = symbol && symbol !== "*" ? { ...list, trades: list.trades.filter((t) => t.sym === symbol) } : list, set = together(only), { trades, left, over = 0, undated = false } = since(sheet, set), pnl = trades.map((t) => t.pnl);
+  const only = symbol && symbol !== "*" ? { ...list, trades: list.trades.filter((t) => t.sym === symbol) } : list, set = together(only, { entries: !inParts(sheet.base.list) }), { trades, left, over = 0, late = 0, undated = false } = since(sheet, set), pnl = trades.map((t) => t.pnl);
   const notes = [...(list.warnings ?? []).map((w) => w.replace("take that off with the cost slider", "give a file with the net result: the cost slider moves only the backtest")), ...joinedWords(set)];
-  const none = { trades: pnl.length, left, over, undated, notes, net: sum(pnl), pace: null, full: null, by: 1, low: 1, high: 1, from: null, shows: null, sized: false, symbols: list.symbols ?? null, ask: null, line: line?.line ?? null, x: new Float64Array(0), crossed: null, warned: null, creeps: false, floor: null, now: null, room: null, like: null };
+  const none = { trades: pnl.length, left, over, late, undated, notes, net: sum(pnl), pace: null, full: null, by: 1, low: 1, high: 1, from: null, shows: null, unread: null, varies: false, counts: null, symbols: list.symbols ?? null, ask: null, line: line?.line ?? null, x: new Float64Array(0), crossed: null, warned: null, creeps: false, floor: null, now: null, room: null, like: null };
   const theirs = new Set((sheet.symbols ?? []).map(([name]) => name));
   if (list.symbols?.length > 1 && !symbol && !(theirs.size > 1 && list.symbols.every(([name]) => theirs.has(name)))) return { ...none, ask: "symbol" };
   if (!pnl.length) return none;
@@ -536,12 +584,12 @@ export function liveOf(sheet, list, line = sheet.line, { size = null, account = 
   let e = start ?? 0;
   const held = pnl.map((p) => { const was = e; e += p; return was; });
   // the strategy's own list goes on at its own size; anything else is read, or was said
-  const seen = goes || set.follows ? null : sharesOf(sheet.base, trades, held), said = size > 0 ? size : null, shows = said && seen && !near(seen.read / said, 0.41) ? seen.read : null;
+  const seen = goes || set.follows ? null : sharesOf(sheet.base, trades, held), said = size > 0 ? size : null, shows = said && seen && !seen.varies && !seen.unread && !near(seen.read / said, 0.41) ? seen.read : null;
   const pace = sheet.compounding ? Math.expm1(sum(pnl.map((p, i) => Math.log(Math.max(1e-9, 1 + p / held[i])))) / pnl.length) : none.net / pnl.length;
-  if (!said && seen?.doubt) return { ...none, pace, sized: true, shows: seen.read, ask: "size" };
+  if (!said && seen?.doubt) return { ...none, pace, shows: seen.read, counts: seen.unread ? seen.counts : null, varies: seen.varies, ask: "size" };
   const each = said || !seen?.each ? new Float64Array(pnl.length).fill(said ?? 1) : seen.each, by = said ?? (seen?.each ? seen.read : 1), changed = !said && seen?.each && seen.high > 1.1 * seen.low;
   const x = Float64Array.from(pnl, (p, i) => (sheet.compounding ? Math.log(Math.max(1e-9, 1 + p / each[i] / held[i])) : p / each[i])), mean = sum(x) / x.length, show = (v) => (sheet.compounding ? Math.expm1(v) : v);
-  const out = { ...none, pace, full: show(mean), by, low: changed ? seen.low : by, high: changed ? seen.high : by, from: said ? "you" : by !== 1 || changed ? "file" : null, shows, sized: !!seen || goes || !!set.follows, x };
+  const out = { ...none, pace, full: show(mean), by, low: changed ? seen.low : by, high: changed ? seen.high : by, from: said ? "you" : by !== 1 || changed ? "file" : null, shows, unread: said ? null : seen?.unread ?? null, varies: !said && !!seen?.varies, x };
   if (!line) return out;
   const { at, now } = behind(x, line.raw.climb), first = (v) => { const i = at.findIndex((q) => q > v); return i < 0 ? null : i + 1; }, crossed = first(line.raw.line);
   let run = 0;

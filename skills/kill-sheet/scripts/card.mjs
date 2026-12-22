@@ -2,7 +2,7 @@
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 import { LIMITS, luckyMean, noEdge, vitals } from "./kill-sheet.mjs";
-import { askWords, chanceWords, expectWords, moneyWords, plural, rareWords, versionsWords, whyWords } from "./words.mjs";
+import { askWords, chanceWords, expectWords, moneyWords, plural, rareWords, stampWords, usedUp, versionsWords, whyWords } from "./words.mjs";
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 const LOOK = {
@@ -23,7 +23,7 @@ const cut = (words, size, room) => { let t = String(words); if (wide(t, size) <=
 export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best = 0, market = 0, counted = true, live = null } = {}) {
   const c = LOOK[dark ? "dark" : "light"], out = [], W = 1200, H = 630, { tries, ideas, count } = s.asked, knobs = { tries, ideas };
   const text = (x, y, size, fill, words, more = "", room = Infinity) => { const w = wide(words, size) * (/font-weight="7|font-weight="8/.test(more) ? 1.06 : 1), fit = Math.min(size, (size * room) / w); out.push(`<text x="${x}" y="${y}" font-size="${Number(fit.toFixed(1))}" fill="${fill}"${more}>${esc(words)}</text>`); return Math.min(w, room); };
-  const cash = (v, plus, small) => moneyWords(v, s.currency, plus, small), bold = ' font-weight="750"', v = vitals(s, knobs), crossed = live?.crossed ?? null, open = live?.trades || live?.ask ? live : null, waits = askWords(open), lags = open && !crossed && open.like !== null && open.like < LIMITS.pace, ask = !counted && v.state === "alive" && tries === 1, tone = crossed ? "dead" : (waits || lags) && v.state !== "dead" ? "doubt" : ask ? "doubt" : v.state, state = crossed ? "CROSSED" : waits ? "LIVE?" : lags ? "LAGGING" : ask ? "ALIVE?" : { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }[v.state], w = state.length * 21 + 48;
+  const cash = (v, plus, small) => moneyWords(v, s.currency, plus, small), bold = ' font-weight="750"', v = vitals(s, knobs), crossed = live?.crossed ?? null, open = live?.trades || live?.ask ? live : null, waits = askWords(open), lags = open && !crossed && open.like !== null && open.like < LIMITS.pace, ask = !counted && v.state === "alive" && tries === 1, held = open && !waits && open.room !== null, used = held && !crossed && open.warned, tone = crossed ? "dead" : (waits || lags || used) && v.state !== "dead" ? "doubt" : ask ? "doubt" : v.state, state = crossed ? "CROSSED" : waits ? "LIVE?" : lags ? "LAGGING" : used ? `${usedUp(open)}% USED` : ask ? "ALIVE?" : { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }[v.state], w = state.length * 21 + 48;
   text(48, 62, 26, c.soft, cut(`KILL SHEET${name ? `  ·  ${name.replace(/\.(csv|txt|tsv|xlsx)$/i, "")}` : ""}`, 26, W - 48 - w - 48 - 40), ' font-weight="650" letter-spacing="0.5"');
   text(48, 124, 54, c.ink, `${plural(s.trades, "trade")}, ${cash(s.net, true)}`, bold, 590);
   const as = (q) => (s.compounding ? s.start * Math.expm1(q) : q), run = (x) => { let t = 0; return Array.from(x, (q) => (t += q)); }, mine = run(s.x).map(as);
@@ -43,7 +43,7 @@ export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best =
   out.push(`<rect x="${W - 48 - w}" y="34" width="${w}" height="58" rx="10" fill="none" stroke="${c[tone]}" stroke-width="4"/>`);
   text(W - 48 - w / 2, 75, 34, c[tone], state, ' font-weight="800" letter-spacing="2" text-anchor="middle"');
   text(W - 48, 122, 21, c.soft, v.chance !== null && s.alive ? `${ask ? "Versions not counted. As the only one, luck" : `${versionsWords(tries, ideas)}: luck`} does this well ${chanceWords(v.chance)}` : whyWords(s, v, knobs), ' text-anchor="end"', 490);
-  const expect = crossed ? `At live trade ${crossed.toLocaleString("en-US")} it passed its kill line` : waits ? `The live trades aren't judged yet. ${waits}` : lags ? `Live trades this bad come ${chanceWords(open.like).replace(/^1 time/, "about 1 time")} while it works` : s.alive ? expectWords(s, s.line) ?? (v.state === "alive" ? rareWords(s)?.replace(/^.*?: o/, "O").replace(/\. The biggest.*/, "") : null) : null;
+  const expect = crossed ? `At live trade ${crossed.toLocaleString("en-US")} it passed its kill line` : waits ? `The live trades aren't judged yet. ${waits}` : lags ? `Live trades this bad come ${chanceWords(open.like).replace(/^1 time/, "about 1 time")} while it works` : held && s.alive ? stampWords(s, open) : s.alive ? expectWords(s, s.line) ?? (v.state === "alive" ? rareWords(s)?.replace(/^.*?: o/, "O").replace(/\. The biggest.*/, "") : null) : null;
   if (expect) text(W - 48, 152, 23, c.ink, expect, ' text-anchor="end" font-weight="700"', 560);
   // what kills it, in three columns that never touch
   const big = (n) => (n > 10000 ? "10,000+" : n.toLocaleString("en-US"));

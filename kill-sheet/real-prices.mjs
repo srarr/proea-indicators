@@ -12,6 +12,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { behind, bestOf, killLine, LIMITS, luck, random, separate, tail } from "./kill-sheet.mjs";
 
+/** JSON with one row a line, so that a change to it can be read. */
+const perLine = (v) => JSON.stringify(v, null, 1).replace(/[{[][^{}[\]]*[}\]]/g, (m) => m.replace(/\n\s*/g, " "));
 const COST = 0.0003, PICK = 10, AFTER = 5, STARTS = [1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010];
 const [head, ...lines] = readFileSync(new URL("../overlap/data/h10-daily.csv", import.meta.url), "utf8").trim().split("\n").map((l) => l.split(","));
 const PAIRS = head.slice(1);
@@ -100,5 +102,5 @@ if (process.argv[1]?.endsWith("real-prices.mjs")) {
   const searches = PAIRS.reduce((k, q) => k + STARTS.filter((s) => PRICES[q].days[0] <= `${s}-01-01`).length, 0) * Object.keys(RULES).length;
   const held = rows.filter((r) => r.crossed !== null), lost = held.filter((r) => r.after < 0), line = { held: held.length, lost: lost.length, could: Number(lost.reduce((a, r) => a + r.could, 0).toFixed(1)), stopped: lost.filter((r) => r.crossed).length, wrong: held.filter((r) => r.crossed && r.after >= 0).length, slow: lost.filter((r) => r.like !== null && r.like < LIMITS.pace).length, slowWrong: held.filter((r) => r.after >= 0 && r.like !== null && r.like < LIMITS.pace).length, slow10: lost.filter((r) => r.like !== null && r.like < 0.1).length, slow10Wrong: held.filter((r) => r.after >= 0 && r.like !== null && r.like < 0.1).length, trades: r4(mean(held.map((r) => r.afterTrades / r.trades))) };
   console.table(groups); console.log({ line, searches, inside, crossed: rows.filter((r) => r.crossed).length, held: rows.filter((r) => r.crossed !== null).length });
-  writeFileSync(new URL("./real-prices.json", import.meta.url), `${JSON.stringify({ made: "node kill-sheet/real-prices.mjs", cost: COST, years: { pick: PICK, after: AFTER }, grids: Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, r.grid.length])), searches, groups, inside, line, crossed: rows.filter((r) => r.crossed).length, held: rows.filter((r) => r.crossed !== null).length, rows: rows.map((r) => ({ ...r, picked: r4(r.picked), said: r4(r.said), after: r4(r.after), p: r.p && Number(r.p.toPrecision(3)), best: r.best && Number(r.best.toPrecision(3)) })) }, null, 1)}\n`);
+  writeFileSync(new URL("./real-prices.json", import.meta.url), `${perLine({ made: "node kill-sheet/real-prices.mjs", cost: COST, years: { pick: PICK, after: AFTER }, grids: Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, r.grid.length])), searches, groups, inside, line, crossed: rows.filter((r) => r.crossed).length, held: rows.filter((r) => r.crossed !== null).length, rows: rows.map((r) => ({ ...r, picked: r4(r.picked), said: r4(r.said), after: r4(r.after), p: r.p && Number(r.p.toPrecision(3)), best: r.best && Number(r.best.toPrecision(3)) })) })}\n`);
 }
