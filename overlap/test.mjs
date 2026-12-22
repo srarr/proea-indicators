@@ -367,7 +367,7 @@ test("overlap/README.md prints the signal table word for word, and the numbers o
   const front = read("../README.md");
   const bars = identities[0].walks.bars + identities[0].fed.bars;
   for (const words of [
-    `Other ways to count give the ten ${shown(measures.variance_of_the_count, 1)} to ${shown(measures.joint_entropy_in_bits, 1)}, so read ${shown(ten.votes, 2)} as "about ${shown(ten.votes, 0)}"`,
     `Our own code counted ${identities[0].walks.disagreements + identities[0].fed.disagreements} disagreements in ${bars.toLocaleString("en-US")} bars`,
+    `RSI + MACD above 0 + Stochastic is three indicators and casts about ${shown(votes(["rsi", "macd0", "stoch"]), 1)} votes`,
   ]) assert.ok(front.includes(words), `README.md should say: ${words}`);
 });

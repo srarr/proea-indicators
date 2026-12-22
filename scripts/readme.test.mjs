@@ -17,7 +17,7 @@ const walk = (dir) =>
   });
 const FILES = walk(".");
 const PAGES = FILES.filter((f) => f.endsWith(".md"));
-const README = read("README.md");
+const README = read("README.md"), PAID = read("docs/free-or-paid.md");
 
 /** A page without its fenced code, where a link is only text. */
 const prose = (md) => md.replace(/^(```|~~~)[^\n]*\n[\s\S]*?^\1[ \t]*$/gm, "");
@@ -88,8 +88,9 @@ test("script counts match the folders", () => {
   const mit = indicators.filter((f) => f.endsWith("-mit.pine"));
   const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
   const [n, m, s] = [indicators.length, indicators.length - mit.length, strategies.length];
-  for (const said of [`${n} indicators by [ProEA]`, `${m} under MPL-2.0, ${mit.length} complete desks under MIT`, `${n} indicators and ${s} strategies`,
+  for (const said of [`${n} indicators by [ProEA]`, `${m} under MPL-2.0, ${mit.length} complete desks under MIT`, `[${n} indicators](#indicators)`, `[${s} strategies](#strategies)`,
     `badge/indicators-${n}-`, `badge/strategies-${s}-`, `the ${words[s]} strategies`]) assert.ok(README.includes(said), `README.md should say: ${said}`);
+  assert.ok(PAID.includes(`${n} indicators and ${s} strategies`));
   const agents = read("AGENTS.md").replace(/\s+/g, " ");
   for (const said of [`${n} indicators (${m} under MPL-2.0, ${mit.length} complete desks under MIT), ${words[s]} MIT strategies`, `Every Pine script (${scripts.length} files)`])
     assert.ok(agents.includes(said), `AGENTS.md should say: ${said}`);
@@ -113,9 +114,9 @@ test("both issue forms list every script", () => {
   }
 });
 
-test("line counts of the free scripts on the front page are the files' own", () => {
-  const start = README.indexOf("| Free script (lines) |");
-  const rows = README.slice(start, README.indexOf("</details>", start)).split("\n").filter((l) => /^\| [^|]+ \([\d,]+\) \|/.test(l));
+test("line counts of the free scripts in docs/free-or-paid.md are the files' own", () => {
+  const start = PAID.indexOf("| Free script (lines) |");
+  const rows = PAID.slice(start, PAID.indexOf("</details>", start)).split("\n").filter((l) => /^\| [^|]+ \([\d,]+\) \|/.test(l));
   assert.ok(rows.length >= 13);
   const lines = new Map(FILES.filter((f) => /^indicators\/.+\/.+\.pine$/.test(f)).map((f) => [read(f).split("\n").length - 1, f]));
   for (const row of rows) {
@@ -136,9 +137,9 @@ test("alert counts on the front page are the scripts' own", () => {
   }
 });
 
-test("the Federal Reserve bars agree with the walks as closely as the front page says", () => {
+test("the Federal Reserve bars agree with the walks as closely as overlap/README.md says", () => {
   const { stacks } = JSON.parse(read("overlap/matrix.json"));
-  assert.match(README, /weekly bars built from Federal Reserve H\.10 rates every score is within 0\.2 votes of these/);
+  assert.match(read("overlap/README.md").replace(/\s+/g, " "), /every score of the Fed bars is within 0\.2 votes of the walks/);
   for (const s of stacks) assert.ok(Math.abs(s.votes - s.fed.votes) < 0.2, s.label);
 });
 
@@ -159,10 +160,12 @@ test("no price of ours stands above the pictures, and one line asks for a star",
 
 test("the risk line stands beside every mention of MTR", () => {
   const RISK = "Risk: High. Modelled max drawdown 73%, not live results.";
-  const blocks = README.split(/\n(?:\n|(?=<details>))/);
-  // The table's cell names the product; its risk line is the paragraph right under the table.
-  blocks.forEach((b, i) => {
-    if (/\bMTR\b/.test(prose(b))) assert.ok(b.includes(RISK) || blocks[i + 1]?.includes(`MTR FullSystemEA, the MT5 EA in the Complete Suite: ${RISK}`), b.slice(0, 120));
-  });
-  assert.equal(README.split(RISK).length - 1, 2);
+  for (const page of [README, PAID]) {
+    const blocks = page.split(/\n(?:\n|(?=<details>))/);
+    // The table's cell names the product; its risk line is the paragraph right under the table.
+    blocks.forEach((b, i) => {
+      if (/\bMTR\b/.test(prose(b))) assert.ok(b.includes(RISK) || blocks[i + 1]?.includes(`MTR FullSystemEA, the MT5 EA in the Complete Suite: ${RISK}`), b.slice(0, 120));
+    });
+    assert.equal(page.split(RISK).length - 1, 1);
+  }
 });

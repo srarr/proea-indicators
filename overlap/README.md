@@ -70,6 +70,8 @@ rest. It measures overlap, not edge: **a coin flip adds votes too**, and it know
 | RSI + MACD over signal + EMA 20 over 50 | 3 | 2.34 | 2.33 | 47% |
 | Bot Stack, our own: McGinley + ADX 25 + Supertrend + RSI + Bollinger width | 5 | 2.98 | 2.97 | 21% |
 
+In this table every score of the Fed bars is within 0.2 votes of the walks.
+
 Our own [Bot Stack](../strategies/bot-stack/README.md) is in the table, under 3 votes for 5 roles. McGinley and RSI
 give the same answer on 97% of bars, so those two roles are close to one. Its two filters, ADX and band width, take no
 side at all: that is why they add votes, and it says nothing about whether they help.
