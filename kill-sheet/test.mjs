@@ -568,6 +568,11 @@ test("a stranger reads what the page is, sees the next five years and takes them
   await p.until(() => copy.textContent === "Copy the result" && save.textContent === "Save the picture" && share.textContent === "Share", "the buttons go back");
 });
 
+test("what came next is shown beside the verdict it belongs to, also when somebody asks while the sheet still moves", async (t) => {
+  const p = browser(t); await p.settled(); p.button(/Kill it for me/).click(); await p.until(() => !/With 100 versions/.test(p.words(".ks-state")), "the sheet to move");
+  p.button(/^Show the next five years$/).click(); assert.match(p.words(".ks-state"), /With 100 versions, luck does this well 1 time in 5/); assert.match(p.words(".ks-after"), /for 100 versions the sheet said to expect about \$71/);
+});
+
 test("a person's own file: the last third is hidden, shown and shared, whichever way it went", async (t) => {
   for (const [name, late, said] of [["good.csv", 60, /The last 40, hidden until now: \+2,400\./], ["bad.csv", -20, /The last 40, hidden until now: −800\./], ["lost.csv", 90, /80 trades: −\d+\. The last 40, hidden until now: \+3,600\./]]) {
     const p = browser(t); await p.open(list(120, (i) => (i < 80 ? (name === "lost.csv" ? (i % 2 ? 30 : -50) : i % 3 ? 50 : -60) : late)), name); await p.settled();

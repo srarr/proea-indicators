@@ -1597,7 +1597,7 @@ color:var(--ink);background:var(--bg);font:16px/1.5 system-ui,-apple-system,"Seg
 .ks-tick[data-end=left]{transform:none}.ks-tick[data-end=left]::before{left:0}.ks-tick[data-end=right]{transform:translateX(-100%)}.ks-tick[data-end=right]::before{left:auto;right:0}
 .ks-tick[data-row="2"]{top:52px}.ks-tick[data-row="2"]::before{top:-25px;height:24px}.ks-tick.d{color:var(--dead)}.ks-tick.q{color:var(--doubt)}
 .ks-set{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:12px;font-size:14px}.ks-set select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:6px;padding:5px 6px;min-height:32px}.ks-set .ks-num{width:120px}
-.ks-check{display:flex;gap:10px;align-items:flex-start;font-weight:650;font-size:15px;line-height:1.3;cursor:pointer}.ks-check input{width:20px;height:20px;margin:0;accent-color:var(--you)}
+.ks-knob .ks-check{display:flex;justify-content:flex-start;gap:10px;align-items:flex-start;font-weight:650;font-size:15px;line-height:1.3;cursor:pointer}.ks-check input{width:20px;height:20px;margin:0;accent-color:var(--you)}
 .ks-after{margin-top:14px;border-radius:12px;border:2px dashed var(--line);padding:14px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
 .ks-after p{max-width:60ch}
 .ks-kills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
@@ -1776,7 +1776,7 @@ function mount(root, options = {}) {
       return;
     }
     if (!shown && file.ask) {
-      next.replaceChildren(el("p", {}, file.ask), button(file.button, "ks-main", () => { shown = true; writeNext(); draw(); const p = next.querySelector("p"); p.tabIndex = -1; p.focus({ preventScroll: true }); see(); if (sends()) ahead = setTimeout(() => picture().catch(() => {}), 300); onEvent("reveal", {}); }));
+      next.replaceChildren(el("p", {}, file.ask), button(file.button, "ks-main", () => { stop(); shown = true; writeNext(); draw(); const p = next.querySelector("p"); p.tabIndex = -1; p.focus({ preventScroll: true }); see(); if (sends()) ahead = setTimeout(() => picture().catch(() => {}), 300); onEvent("reveal", {}); }));
       return;
     }
     shown = true;
