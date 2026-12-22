@@ -26,7 +26,7 @@ import { html } from "./build.mjs";
 import { cardSvg } from "./card.mjs";
 import { killSheet, liveOf, sizeFor, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, only, readBytes, sample } from "./reader.mjs";
-import { HEAD, TRIES_FILE, countTries, tryRow } from "./tries.mjs";
+import { HEAD, TRIES_FILE, countTries, tryRow, typedNumber } from "./tries.mjs";
 import { catchWords, expectWords, fallWords, killLines, lineWords, liveWords, moneyWords, nowWords, paceWords, plural, rareWords, versionsWords, whyWords } from "./words.mjs";
 
 /** A command as it can be typed again: "node kill-sheet/cli.mjs", or the path of the copy that a skill installed. */
@@ -66,7 +66,7 @@ const args = process.argv.slice(2), files = [], opts = {};
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === "-h") opts.help = true; else if (a === "--json" || a === "--help" || a === "--unseen") opts[a.slice(2)] = true;
-  else if (["--tries", "--ideas", "--live", "--capital", "--size", "--html", "--card", "--live-size", "--live-capital", "--symbol", "--live-symbol", "--tries-from", "--max-loss", "--idea", "--count"].includes(a)) { if (args[i + 1] === undefined || args[i + 1].startsWith("--")) fail(`${a} needs a value.`); opts[a.slice(2)] = args[++i]; } else if (a.startsWith("-")) fail(`Unknown option ${a}.`); else files.push(a);
+  else if (["--tries", "--ideas", "--live", "--capital", "--size", "--html", "--card", "--live-size", "--live-capital", "--symbol", "--live-symbol", "--tries-from", "--max-loss", "--idea", "--count"].includes(a)) { if (args[i + 1] === undefined || args[i + 1].startsWith("--")) fail(`${a} needs a value.`); opts[a.slice(2)] = args[++i]; } else if (a.startsWith("-")) fail(`Unknown option ${a}.`); else if (a !== "") files.push(a);
 }
 function fail(words) { console.error(`${words}\nUsage: ${ME} trades.csv --tries 100    (--help shows every option)`); process.exit(2); }
 const stop = (words) => { console.error(words); process.exit(1); };
@@ -74,7 +74,7 @@ if (opts.help) { console.log(HELP); process.exit(0); }
 /** Why a file can't be opened, in a sentence. */
 const closed = (e, f) => ({ ENOENT: `There is no file ${f}.`, ENOTDIR: `There is no file ${f}.`, EACCES: `${f} can't be opened: you have no permission to read it.`, EPERM: `${f} can't be opened: you have no permission to read it.` }[e.code] ?? `${f} can't be read (${e.code}).`);
 const bytesOf = (f) => {
-  if (statSync(f, { throwIfNoEntry: false })?.isDirectory()) { let inside; try { inside = readdirSync(f).find((n) => /\.(csv|xlsx)$/i.test(n)); } catch {} stop(`${f} is a folder. Give one file${inside ? `, such as ${join(f, inside)}` : " in it"}.`); }
+  if (statSync(f, { throwIfNoEntry: false })?.isDirectory()) { let inside; try { inside = readdirSync(f).find((n) => /^[^.~].*\.(csv|xlsx)$/i.test(n) && n !== TRIES_FILE); } catch {} stop(`${f} is a folder. Give one file${inside ? `, such as ${join(f, inside)}` : " in it"}.`); }
   try { return readFileSync(f); } catch (e) { stop(`${closed(e, f)}${e.code === "ENOENT" && f === files[0] ? ` No list yet? ${ME} example shows the sheet on ours. ${EXPORT}` : ""}`); }
 };
 const AGENT = Boolean(process.env.KILL_SHEET_AGENT); // mcp/server.mjs runs this for an agent
@@ -84,15 +84,15 @@ function own(words, bytes) {
   const [kept, quoted] = words.split(/: /), said = quoted === undefined ? words : /[.?!] /.test(kept) ? kept.replace(/(?<=[.?!]) [^.?!]*$/, "") : `${kept}.`, bare = (t) => t.replace(/[^\p{L}\p{N}\n]+/gu, "");
   return ["utf8", "latin1"].some((code) => bare(bytes.toString(code).replace(/\r/g, "\n")).split("\n").some((l) => l.length > 9 && bare(said).includes(l.slice(0, 24)))) ? "This file can't be read as a table with a profit column." : said;
 }
-/** Writes a file, or says in a sentence why it can't. */
-const save = (file, words, write = writeFileSync) => { try { write(file, words); } catch (e) { stop(e.code === "ENOENT" ? `There is no folder ${dirname(file)}.` : `${file} can't be written${e.code === "EISDIR" ? ": it is a folder" : ` (${e.code})`}.`); } };
+/** Writes a file, or says in a sentence why it can't. For an agent never over one that is there. */
+const save = (file, words, write = (f, w) => writeFileSync(f, w, { flag: AGENT ? "wx" : "w" })) => { try { write(file, words); } catch (e) { stop(e.code === "ENOENT" ? `There is no folder ${dirname(file)}.` : `${file} can't be written${e.code === "EISDIR" ? ": it is a folder" : e.code === "EEXIST" ? ": it exists" : ` (${e.code})`}.`); } };
 const tally = (file) => { const bytes = bytesOf(file); try { return countTries(bytes.toString("utf8")); } catch (e) { stop(`${file}: ${own(e.message, bytes)}`); } };
 const soFar = (c) => `${versionsWords(c.tries, c.ideas)}`;
 if (files[0] === "tried" || files[0] === "tries") {
   const file = opts["tries-from"] ?? TRIES_FILE;
   if (files[0] === "tried") {
     if (files.length !== 2) fail('Say what this version was, in quotes: tried "RSI 14 over 50, stop 2 ATR" --idea rsi');
-    let row; try { row = tryRow({ version: files[1], idea: opts.idea, count: opts.count === undefined ? 1 : Number(opts.count) }, new Date()); } catch (e) { fail(e.message); }
+    let row; try { row = tryRow({ version: files[1], idea: opts.idea, count: opts.count === undefined ? 1 : typedNumber(opts.count, true) }, new Date()); } catch (e) { fail(e.message); }
     const old = existsSync(file) ? bytesOf(file).toString("utf8") : null;
     if (old !== null && old.trim() && old.replace(/^\uFEFF/, "").split(/\r?\n/)[0] !== HEAD) stop(`${file} is not a count that this tool made, so nothing was written to it.`);
     save(file, `${old?.trim() ? (old.endsWith("\n") ? "" : "\n") : `${HEAD}\n`}${row}\n`, appendFileSync);
@@ -116,7 +116,9 @@ ${ME} --help shows every option.`);
 if (files.length !== 1) fail(files.length && existsSync(files.join(" ")) ? `A name with spaces needs quotes: "${files.join(" ")}"` : "Give one file.");
 // our own example: the best of 100 settings, and what came after it
 const example = files[0] === "example";
-if (example) { if (!EXAMPLE) stop("The example is not in this copy. Take the whole folder."); files[0] = EXAMPLE; if (opts["tries-from"] === undefined) opts.tries ??= "100"; opts.live ??= join(dirname(EXAMPLE), "aud-usd-the-next-five-years.csv"); }
+if (example) { if (!EXAMPLE) stop("The example is not in this copy. Take the whole folder."); files[0] = EXAMPLE; if (opts["tries-from"] === undefined) opts.tries ??= "100"; }
+const five = example && opts.live === undefined; // a live file of their own takes the place of those five years
+if (five) opts.live = join(dirname(EXAMPLE), "aud-usd-the-next-five-years.csv");
 for (const [k, end, why] of [["card", /\.svg$/i, 'an SVG picture, so its name must end in .svg. For a PNG, use --html report.html, open it and press "Save the picture"'], ["html", /\.html?$/i, "a web page, so its name must end in .html"]]) if (opts[k] !== undefined && !end.test(opts[k])) fail(`--${k} writes ${why}.`);
 // the count: typed, from a table, or from the file that "tried" keeps in this folder
 const from = opts["tries-from"] ?? (opts.tries === undefined && !opts.unseen && existsSync(TRIES_FILE) ? TRIES_FILE : null);
@@ -124,17 +126,17 @@ if (opts["tries-from"] && opts.tries !== undefined) fail("Give --tries or --trie
 const written = from === null ? null : tally(from);
 if (written && written.tries < 1) stop(`${from} holds no version.`);
 if (written) { opts.tries = String(written.tries); opts.ideas ??= String(written.ideas); }
-const [tries, ideas] = ["tries", "ideas"].map((k) => { const v = opts[k] === undefined ? 1 : Number(opts[k]); if (!(Number.isInteger(v) && v >= 1)) fail(`--${k} needs a whole number from 1.`); return v; });
-const capital = opts.capital === undefined ? null : Number(opts.capital), size = opts.size ?? "auto";
+const [tries, ideas] = ["tries", "ideas"].map((k) => { const v = opts[k] === undefined ? 1 : typedNumber(opts[k], true); if (!(Number.isInteger(v) && v >= 1)) fail(`--${k} needs a whole number from 1.`); return v; });
+const capital = opts.capital === undefined ? null : typedNumber(opts.capital), size = opts.size ?? "auto";
 if (capital !== null && !(capital > 0)) fail("--capital needs an amount above 0.");
 if (!["auto", "money", "account"].includes(size)) fail("--size is money or account.");
-const typed = opts["live-size"], share = typed === undefined ? null : typed === "read" ? typed : Number(typed.replace(/%$/, "")) / 100, account = opts["live-capital"] === undefined ? null : Number(opts["live-capital"]);
+const typed = opts["live-size"], share = typed === undefined ? null : typed === "read" ? typed : Number(typed.replace(/%$/, "")) / 100, account = opts["live-capital"] === undefined ? null : typedNumber(opts["live-capital"]);
 if (share !== null && share !== "read" && !(share > 0)) fail('--live-size needs a percentage above 0, such as 17%, or the word "read".');
 if (share !== null && !/%$/.test(typed) && share <= 0.01) fail(`--live-size is a percentage. Did you mean ${Number((10000 * share).toPrecision(4))}%? Write it with the sign: --live-size ${Number((10000 * share).toPrecision(4))}%`);
 if (share > 10) fail("--live-size is more than ten times the backtest's size. It is a percentage: 100% is the size of the backtest.");
 if (account !== null && !(account > 0)) fail("--live-capital needs an amount above 0.");
 if (ideas > tries) fail("--ideas can't be more than --tries.");
-const most = opts["max-loss"] === undefined ? null : Number(opts["max-loss"].replace(/%$/, "")), ofAccount = most !== null && /%$/.test(opts["max-loss"]);
+const most = opts["max-loss"] === undefined ? null : typedNumber(opts["max-loss"].replace(/%$/, "")), ofAccount = most !== null && /%$/.test(opts["max-loss"]);
 if (most !== null && !(most > 0 && !(ofAccount && most >= 100))) fail("--max-loss needs an amount above 0, such as 5000, or a share of the account below 100%, such as 20%.");
 
 const open = async (f) => { const bytes = bytesOf(f); try { return await readBytes(bytes); } catch (e) { if (e instanceof KillSheetError) stop(own(e.message, bytes)); throw e; } };
@@ -154,7 +156,7 @@ const fit = most === null ? null : (() => {
   if (!line) return { ...told, say: "No size keeps it there, because there is no kill line to stop at." };
   if (ofAccount !== sheet.compounding) return { ...told, say: sheet.compounding ? "The size here grows with the account, so give the most you can lose as a share of it, such as --max-loss 20%." : "The size here doesn't grow with the account, so give the most you can lose in money, such as --max-loss 5000." };
   const f = sizeFor(sheet, line, told.most);
-  return { ...told, size: f, trade: f * line.pace, say: f >= 1 ? "The size in this file already fits." : `Trade ${f < 0.01 ? "less than 1%" : `${Math.floor(100 * f)}%`} of the size in this file, and expect about ${paceWords(sheet, f * line.pace)} a trade. That leaves room for the trade that crosses the line, as large as the biggest loss so far. A larger one costs more.` };
+  return { ...told, size: f, trade: f * line.pace, say: `${f >= 1 ? "The size in this file already fits." : `Trade ${f < 0.01 ? "less than 1%" : `${Math.floor(100 * f)}%`} of the size in this file, and expect about ${paceWords(sheet, f * line.pace)} a trade. That leaves room for the trade that crosses the line, as large as the biggest loss so far. A larger one costs more.`}${counted ? "" : " That holds if this was your only version. If you tried more, count them first, and expect less."}` };
 })();
 
 if (opts.html) save(opts.html, html({ example: { name, set, after, most: most !== null && ofAccount === sheet.compounding ? most : undefined, whole, liveSize: share, liveCapital: account, liveSymbol, tries: counted ? tries : undefined, ideas, capital: opts.unseen ? null : capital, size, lede: `${tries > 1 ? `Made as the best of ${versionsWords(tries, ideas)}. ` : ""}Drag it until it dies.` } }, `Kill Sheet: ${name}`));
@@ -168,7 +170,7 @@ if (opts.json) {
   let run = 0; const curve = Array.from(sheet.x, (q) => (run += q)), lo = Math.min(0, ...curve), hi = Math.max(0, ...curve), wide = 60;
   const spark = Array.from({ length: wide }, (_, i) => "▁▂▃▄▅▆▇█"[Math.min(7, Math.floor(((curve[Math.floor((i * (curve.length - 1)) / (wide - 1))] - lo) / (hi - lo || 1)) * 8))]).join("");
   const expect = expectWords(sheet, sheet.line);
-  console.log(["", example ? "Our example, not your file: the best of 100 settings on ten years of AUD/USD, then the five years after them.\nReal prices. We chose it because it fools people.\n" : null, `${paint("1", "KILL SHEET")}  ${name}`, `${plural(sheet.trades, "trade")}, ${cash(sheet.net, true)}`, "", paint("34", spark), "",
+  console.log(["", example ? `Our example, not your file: the best of 100 settings on ten years of AUD/USD${five ? ", then the five years after them" : ""}.\nReal prices. We chose it because it fools people.\n` : null, `${paint("1", "KILL SHEET")}  ${name}`, `${plural(sheet.trades, "trade")}, ${cash(sheet.net, true)}`, "", paint("34", spark), "",
     ask ? `${paint("1;33", "NOT COUNTED")}  How many versions did you try? Say it with --tries 100. If this was the only one: ${whyWords(sheet, v).replace(/^L/, "l")}` : `${paint({ alive: "1;32", doubt: "1;33", dead: "1;31" }[v.state], { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }[v.state])}  ${whyWords(sheet, v, { tries, ideas })}`, expect ? paint("1", expect) : null, v.state === "alive" ? rareWords(sheet) : null, !counted && !ask && sheet.tries ? "Judged as your only version. If you tried more, say how many: --tries 100" : null,
     written ? `Counted in ${from}: ${soFar(written)}.` : null,
     set.unseen ? `${plural(set.unseen, "trade")} of ${set.trades.length.toLocaleString("en-US")} ${set.unseen === 1 ? "is" : "are"} marked as out of sample. Judge ${set.unseen === 1 ? "it" : "them"} alone, as one version: --unseen` : null, "",

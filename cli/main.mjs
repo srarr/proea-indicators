@@ -44,7 +44,10 @@ const run = (script, args) => {
 
 const [first, ...rest] = process.argv.slice(2), asked = rest.some((a) => a === "-h" || a === "--help");
 if (["demo", "open"].includes(first) && asked) console.log(HELP);
-else if (first === undefined || first === "demo") (await import("./demo.mjs")).play({ me });
+else if (first === undefined || first === "demo") {
+  process.stdout.on("error", (e) => { if (e.code !== "EPIPE") throw e; process.exit(0); }); // piped into head, which has read enough
+  (await import("./demo.mjs")).play({ me });
+}
 else if (["help", "--help", "-h"].includes(first)) console.log(HELP);
 else if (first === "--version" || first === "-v") console.log(JSON.parse(readFileSync(here("../package.json"), "utf8")).version);
 else if (first === "overlap") run("../overlap/overlap.mjs", rest);

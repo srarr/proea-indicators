@@ -239,11 +239,13 @@ test("plain names find their signal, and a name with two rules asks which one", 
   for (const s of SIGNALS) assert.equal(ids(s.id), s.id);
   for (const s of SIGNALS) assert.equal(ids(s.label), s.id, s.label); // what the card calls it can be typed back
   for (const [names, want] of [[["adx"], "adx25"], [["ema", "20"], "ema20"], [["ema 20"], "ema20"], [["EMA20"], "ema20"], [["20 EMA"], "ema20"], [["stochastic"], "stoch"], [["RSI (14)", "MACD histogram"], "rsi macdsig"],
-    [["%B"], "pctb"], [["Bollinger", "width"], "bbw"], [["rsi,", "ema", "50,", "adx"], "rsi ema50 adx25"], [["MACD(12, 26) above 0"], "macd0"], [["Close > SMA(200)"], "sma200"], [["RSI > 50 and MACD > 0"], "rsi macd0"], [["Williams %R above -50", "+DI/-DI"], "stoch di"], [["EMA 20 > 50"], "ema20x50"]]) assert.equal(ids(...names), want, names.join(" "));
+    [["%B"], "pctb"], [["Bollinger", "width"], "bbw"], [["rsi,", "ema", "50,", "adx"], "rsi ema50 adx25"], [["MACD(12, 26) above 0"], "macd0"], [["Close > SMA(200)"], "sma200"], [["RSI > 50 and MACD > 0"], "rsi macd0"], [["Williams %R above -50", "+DI/-DI"], "stoch di"], [["EMA 20 > 50"], "ema20x50"],
+    [["EMA(20) above EMA(50)"], "ema20x50"], [["ema", "20", ">", "ema", "50"], "ema20x50"], [["9/21 EMA cross"], "ema9x21"], [["200 day SMA"], "sma200"], [["RSI+EMA20 vs macd0; cci"], "rsi ema20 macd0 cci"]]) assert.equal(ids(...names), want, names.join(" "));
+  for (const s of SIGNALS) for (const words of [s.rule, s.rule.replace(/ \(the .*\)$/, "")]) assert.equal(ids(words), s.id, words); // and so can the rule that --list prints
   for (const [name, ...choices] of [["macd", "macd0", "macdsig"], ["bollinger", "pctb", "bbw"], ["ema", "ema20", "ema50"], ["ichimoku", "kijun"]]) assert.throws(() => named(name), (e) => new RegExp(`^"${name}" can be [\\s\\S]*${choices.map((c) => `^  ${c} `).join("[\\s\\S]*")}`, "m").test(e.message), name);
-  // a length or a level that no signal here has is never taken for the one that is here
-  for (const [name, close] of [["ema 21", "ema20"], ["rsi 7", "rsi"], ["rsi above 70", "rsi"], ["stoch rsi", "stoch"], ["supertend", "supertrend"], ["mcgingley", "mcginley"]]) assert.throws(() => named([name]), (e) => e.message.startsWith(`Unknown signal "${name}"`) && e.message.includes(`\n  ${close} `), name);
-  for (const name of ["vwap", "constructor", "__proto__", "toString", "!!!"]) assert.throws(() => named(name), /^Error: Unknown signal "[^"]+"\.$/, name);
+  // a length, a level or a side that no signal here has is never taken for the one that is here
+  for (const [name, close] of [["ema 21", "ema20"], ["rsi 7", "rsi"], ["rsi above 70", "rsi"], ["rsi > 14", "rsi"], ["rsi > 0", "rsi"], ["rsi < 50", "rsi"], ["RSI crosses above 30", "rsi"], ["macd < 0", "macd0"], ["EMA20 < EMA50", "ema50"], ["ema 9 > ema 50", "ema9x21"], ["close below ema 20", "ema20"], ["200 ma", "sma200"], ["adx rising", "adx25"], ["bolinger", "bbw"], ["stoch rsi", "stoch"], ["supertend", "supertrend"], ["mcgingley", "mcginley"]]) assert.throws(() => named([name]), (e) => e.message.startsWith(`Unknown signal "${name}"`) && e.message.includes(`\n  ${close} `), name);
+  for (const name of ["vwap", "atr 14", "volume above average", "constructor", "__proto__", "toString", "!!!"]) assert.throws(() => named(name), /^Error: Unknown signal "[^"]+"\.$/, name);
 });
 
 test("what a person types wrong comes back as one clear sentence and the command as it was called", (t) => {
