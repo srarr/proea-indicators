@@ -3,7 +3,8 @@
 // checked for its form only. overlap/test.mjs checks the overlap numbers.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -215,6 +216,15 @@ test("recipe 1 does what it says: its example fails today, and passes after the 
   const own = read("kill-sheet/test.mjs");
   assert.match(own, /\bpnl = \(text\) =>/);
   assert.match(own, /\bwarned = \(text\) =>/);
+});
+
+test("SECURITY.md says what the MCP server opens and what its errors repeat, and the server does that", async () => {
+  const { call } = await import("../mcp/server.mjs"), says = read(".github/SECURITY.md").replace(/\s+/g, " "), folder = mkdtempSync(join(tmpdir(), "security page "));
+  try {
+    const answer = async (name) => { writeFileSync(join(folder, name), "my own words;and a number\n1;2\n"); return (await call("kill_sheet", { file: join(folder, name) })).content[0].text; };
+    assert.equal(says.includes("It opens whatever file your agent names"), !/only .*\.csv/.test(await answer("notes.pem")), "SECURITY.md and the server disagree on which files are opened");
+    assert.equal(says.includes("an error can quote the first row"), (await answer("notes.csv")).includes("my own words"), "SECURITY.md and the server disagree on what an error repeats");
+  } finally { rmSync(folder, { recursive: true, force: true }); }
 });
 
 test("a good first job names its files and its proof, and the scripts without a picture are the ones that have none", () => {
