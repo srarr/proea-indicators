@@ -6,7 +6,7 @@ count how many reach the target first. That is what luck gives. Your entry has t
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/ghost-days-dark.svg">
-    <img src="../assets/ghost-days-light.svg" width="100%" alt="The same trade entered at three hours of the day: a stop a fifth of a usual day's range away, a target of 2R, flat when the day ends. 100 real trades are drawn for each hour. Entered at 02:00 UTC, the target comes first 31 times in 100, the stop 61, neither 8. At 14:00, the target comes first 24 times in 100, the stop 54, neither 22. At 21:00, the target comes first 7 times in 100, the stop 24, neither 69. The textbook says 33 at any hour.">
+    <img src="../assets/ghost-days-light.svg" width="100%" alt="The clock eats your target. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. 100 blind entries on real days are drawn for each. With 22 hours left, the target comes first 31 times in 100, the stop 61, neither 8, and 1 trade in 3 gets as far as 1.8R. With 10 hours left, the target comes first 24 times in 100, the stop 54, neither 22, and 1 trade in 3 gets as far as 1.5R. With 3 hours left, the target comes first 7 times in 100, the stop 24, neither 69, and 1 trade in 3 gets as far as 0.7R. The textbook says 33 in 100 and 2R, at any hour.">
   </picture>
 </p>
 
@@ -31,7 +31,7 @@ node ghost-days/cli.mjs prices.csv --at "2026-12-18 10:15" --stop 20 --target 40
 node ghost-days/cli.mjs prices.csv --stop 20 --target 40 --html out.html           # the page, with your prices in it
 ```
 
-## Same 2R trade. Only the hour changes.
+## The clock eats your target
 
 The textbook says a 2R target comes first 1 time in 3. It would, if you could wait for ever. A day trade has a close.
 We counted 39,960 trades on 3,330 real days of ETH, BTC and ARB, 2023 to 2026: a stop of a fifth of a usual day's range, a target of 2R, flat by midnight UTC.
@@ -46,10 +46,24 @@ Entered at 02:00, the target came first 31 times in 100. At 14:00, 24. At 21:00,
 | 18:00 | 33 | **14** | 15 | 19 | 46 |
 | 21:00 | 33 | **7** | 8 | 8 | 69 |
 
-Fewer hits doesn't mean less money. Before costs the average trade came to 0.01R to 0.03R at every hour ([`by-hour.mjs`](by-hour.mjs) counts it again): late in the day more trades
-just end in between. What the clock changes is how far price still gets. A tighter stop moves every row toward 33, a wider one away from it.
+**How far 1 trade in 3 still gets** before its stop: 1.8R from 02:00, 1.5R from 14:00, 0.7R from 21:00. The textbook says 2R at any hour. A tighter stop moves every row toward the
+textbook, a wider one away from it.
 
-These are coins that never close, and midnight UTC is our choice of an end. Your market has other hours. That is why the page draws this table for your file, your stop and every hour of your day.
+**The other half is today.** The ghosts are stretched or squeezed to how lively the day looks at that minute. The same trade, on the quietest and the busiest third of the days:
+
+| Entered at (UTC) | Quiet days: target first | The ghosts had said | Busy days: target first | The ghosts had said |
+|---|--:|--:|--:|--:|
+| 02:00 | **25** | 26 | **34** | 34 |
+| 06:00 | **24** | 24 | **33** | 33 |
+| 10:00 | **22** | 21 | **31** | 32 |
+| 14:00 | **16** | 17 | **29** | 31 |
+| 18:00 | **9** | 8 | **21** | 23 |
+| 21:00 | **4** | 3 | **12** | 13 |
+
+**Fewer hits doesn't mean less money.** Before costs the average trade came to 0.01R to 0.03R at every hour: late in the day more trades just end in between. What the clock and the day change is how
+far price still gets. [`by-hour.mjs`](by-hour.mjs) counts all of this again.
+
+These are coins that never close, and midnight UTC is our choice of an end. Your market has other hours. That is why the page draws the first table for your file, your stop and every hour of your day.
 
 ## Does it work? One exam, taken once
 

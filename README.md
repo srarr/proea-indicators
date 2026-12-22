@@ -5,19 +5,19 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/ghost-days-dark.svg">
-    <img src="assets/ghost-days-light.svg" width="100%" alt="The same trade entered at three hours of the day: a stop a fifth of a usual day's range away, a target of 2R, flat when the day ends. 100 real trades are drawn for each hour. Entered at 02:00 UTC, the target comes first 31 times in 100, the stop 61, neither 8. At 14:00, the target comes first 24 times in 100, the stop 54, neither 22. At 21:00, the target comes first 7 times in 100, the stop 24, neither 69. The textbook says 33 at any hour.">
+    <img src="assets/ghost-days-light.svg" width="100%" alt="The clock eats your target. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. 100 blind entries on real days are drawn for each. With 22 hours left, the target comes first 31 times in 100, the stop 61, neither 8, and 1 trade in 3 gets as far as 1.8R. With 10 hours left, the target comes first 24 times in 100, the stop 54, neither 22, and 1 trade in 3 gets as far as 1.5R. With 3 hours left, the target comes first 7 times in 100, the stop 24, neither 69, and 1 trade in 3 gets as far as 0.7R. The textbook says 33 in 100 and 2R, at any hour.">
   </picture>
 </p>
 
-**We counted 39,960 trades on 3,330 real days of ETH, BTC and ARB.** Entered at 02:00 UTC, a 2R target came first 31 times in 100. At 14:00, 24. At 21:00, 7. The textbook says 33, because it forgets that the day ends.
+**We entered blind 39,960 times, on real days of ETH, BTC and ARB.** With 22 hours left, a 2R target came first 31 times in 100. With 10 hours, 24. With 3 hours, 7. The textbook says 33, because it forgets that the day ends. What 1 trade in 3 still reaches falls from 1.8R to 0.7R.
 
-Fewer hits doesn't mean less money. Before costs the average trade came to 0.01R to 0.03R at every hour, less than costs of 0.1% take. Late in the day more trades just end in between. What the clock changes is how far price still gets.
+**The clock is half of it. The other half is today.** At 14:00 the target came first 16 times in 100 on quiet days, and 29 on busy ones. The ghosts had said 17 and 31, before.
 
-## Now your trade, on your market
+None of this is an edge. Before costs the average trade came to 0.01R to 0.03R at every hour, less than costs of 0.1% take. It is what luck gives from here, and which target still fits the time you have. Your entry has to bring the rest.
 
-Drop in your chart's data from TradingView, MetaTrader, NinjaTrader or Sierra Chart, and drag your stop and your target. Every real past day in your file runs on from your price, from the same clock time, and you see which line it reaches first. Below it the page draws the picture above for **your** stop, at every hour of **your** day.
+## Your market, your day, this minute
 
-This is one day, 18 December at 14:00. It says 18, not 24: that day had been quieter than the ones before it, so the same target was farther away. The page counts that in.
+Drop in your chart's data from TradingView, MetaTrader, NinjaTrader or Sierra Chart, and drag your stop and your target. Every real past day in your file runs on from your price, from the same clock time, stretched or squeezed to how lively today is. You see which line it reaches first. This is 18 December at 14:00. The day had been quiet, so it says 18:
 
 <p align="center">
   <a href="https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=shot_ghost-days">
@@ -28,20 +28,55 @@ This is one day, 18 December at 14:00. It says 18, not 24: that day had been qui
   </a>
 </p>
 
-That is what luck gives. Your entry has to do better, and the page says by how much after your costs. Then press **Beat the ghosts**: ten days from your file with the date hidden. You choose long, short or pass.
+Then press **Beat the ghosts**: ten days from your file with the date hidden. You choose long, short or pass.
 
-**Were the odds right?** The popular way shuffles single past candles. We [wrote down](ghost-days/PREREG.md) that a miss of 3 points or more would be a fail, then ran both once on the 3,330 days, which neither had seen. 359,640 forecasts each:
+## Were the odds right?
 
-| The odds they gave, against what came | Ghost days | Shuffled candles |
-|---|--:|--:|
-| Largest miss in 100, on quiet, middle or busy days: ETH, BTC, ARB | **2.9, 0.9, 1.7** | 15.1, 15.2, 10.6 |
-| "Neither by the close" on all days, in 100. It came 30, 30, 28 | **28, 29, 29** | 22, 22, 22 |
+The popular way to get such odds shuffles single past candles. We [wrote down first](ghost-days/PREREG.md) what would be a fail: a miss of 3 points on quiet, middle or busy days. Then we ran both ways, once.
 
-The page does the same exam on your file, and says so when it does badly. We used crypto because its trades stand on a public chain, so anyone can count again. Midnight UTC is our choice of a close. On your futures or shares, the day ends when your market does. [How a ghost is made, the exam and where it stops](ghost-days/README.md). Rather have it offline? Download [`ghost-days.html`](ghost-days/ghost-days.html) (GitHub: **Download raw file**) and open it with the network off.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/ghost-days-exam-dark.svg">
+    <img src="assets/ghost-days-exam-light.svg" width="100%" alt="The largest miss of the odds, in points of 100, on days neither way had seen. ETH: ghost days 2.9, shuffled candles 15.1. BTC: ghost days 0.9, shuffled candles 15.2. ARB: ghost days 1.7, shuffled candles 10.6. The pass mark, written down first, was 3.">
+  </picture>
+</p>
 
-**Did the trades you already made beat luck?** That is the next question, and a paid one: [Ghost Desk](https://proea.app/en/ghost-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ghost-desk) plays each of them among its ghosts and says which part was market, fills, direction, timing, exits and costs.
+ETH passed only just. The page does the same exam on your file, and says so when it does badly. We used crypto because its trades stand on a public chain, so anyone can count again. On your futures or shares, the day ends when your market does.
 
-Also in this repository: [19 free TradingView indicators in Pine Script v6](#indicators), [7 strategies](#strategies), [a finder for indicators that are copies of each other](#are-your-indicators-copies-of-each-other), and the Kill Sheet, next.
+[How a ghost is made, every number, and where it stops](ghost-days/README.md). Rather have it offline? Download [`ghost-days.html`](ghost-days/ghost-days.html) (GitHub: **Download raw file**) and open it with the network off.
+
+## Did the trades you already made beat luck?
+
+<p align="center">
+  <a href="https://proea.app/en/ghost-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=shot_ghost-desk">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/ghost-desk-dark.webp">
+      <img src="assets/ghost-desk-light.webp" width="100%" alt="Ghost Desk, open on a simulated trader with 480 trades. The headline: You lost 0.02R a trade. Your direction made 0.23R. Your exits cost you 0.20R. Under it, the steps from market to result, each with how far off it can be, and a wall of all 480 trades, each placed by how many of its own ghosts it beat.">
+    </picture>
+  </a>
+</p>
+
+That is the next question, and a paid one. [Ghost Desk](https://proea.app/en/ghost-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ghost-desk) plays every trade you made among its own ghosts, and splits your result into market, fills, direction, timing, exits and costs. This is a simulated trader on real prices, so we know the truth. The direction was good. The exits gave it away.
+
+## Also in this repository
+
+- **[Kill Sheet](#drag-your-backtest-until-it-dies):** drag your backtest until it dies. How often does luck do as well, and when do you switch it off?
+- **[Duplicate finder](#are-your-indicators-copies-of-each-other):** which of your indicators are copies of each other?
+- **[19 free TradingView indicators](#indicators)** in Pine Script v6, and [7 strategies](#strategies).
+
+If one of these keeps your money out of a bad trade, a star on this repo helps the next trader find it.
+
+<p>
+  <a href="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml"><img alt="Compiles on TradingView" src="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml/badge.svg"></a>
+  <a href="#license-and-disclaimer"><img alt="License: MPL-2.0 / MIT" src="https://img.shields.io/badge/license-MPL--2.0%20%2F%20MIT-2f81f7"></a>
+  <img alt="Pine Script v6" src="https://img.shields.io/badge/Pine%20Script-v6-089981">
+  <a href="#indicators"><img alt="19 indicators" src="https://img.shields.io/badge/indicators-19-e3b341"></a>
+  <a href="#strategies"><img alt="7 strategies" src="https://img.shields.io/badge/strategies-7-e3b341"></a>
+  <a href="https://github.com/srarr/proea-indicators/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/srarr/proea-indicators?label=release&color=8b949e"></a>
+  <a href="https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/"><img alt="Published on TradingView" src="https://img.shields.io/badge/TradingView-published-2962ff"></a>
+</p>
+
+[Ghost Days](ghost-days/README.md) · [Kill Sheet](kill-sheet/README.md) · [Duplicate finder](#are-your-indicators-copies-of-each-other) · [Indicators](#indicators) · [Strategies](#strategies) · [Free or paid](#free-or-paid) · [Install](#install-in-60-seconds) · [Ask your AI](#ask-your-ai) · [FAQ](#faq) · [Datasets](#datasets)
 
 ## Drag your backtest until it dies
 
@@ -81,20 +116,6 @@ What we measured, on strategies whose truth we knew and then on real prices:
 </details>
 
 [Every number, and where it stops](kill-sheet/README.md).
-
-If either of the two keeps your money out of a bad trade, a star on this repo helps the next trader find it.
-
-<p>
-  <a href="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml"><img alt="Compiles on TradingView" src="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml/badge.svg"></a>
-  <a href="#license-and-disclaimer"><img alt="License: MPL-2.0 / MIT" src="https://img.shields.io/badge/license-MPL--2.0%20%2F%20MIT-2f81f7"></a>
-  <img alt="Pine Script v6" src="https://img.shields.io/badge/Pine%20Script-v6-089981">
-  <a href="#indicators"><img alt="19 indicators" src="https://img.shields.io/badge/indicators-19-e3b341"></a>
-  <a href="#strategies"><img alt="7 strategies" src="https://img.shields.io/badge/strategies-7-e3b341"></a>
-  <a href="https://github.com/srarr/proea-indicators/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/srarr/proea-indicators?label=release&color=8b949e"></a>
-  <a href="https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/"><img alt="Published on TradingView" src="https://img.shields.io/badge/TradingView-published-2962ff"></a>
-</p>
-
-[Ghost Days](ghost-days/README.md) · [Kill Sheet](kill-sheet/README.md) · [Duplicate finder](#are-your-indicators-copies-of-each-other) · [Indicators](#indicators) · [Strategies](#strategies) · [Free or paid](#free-or-paid) · [Install](#install-in-60-seconds) · [Ask your AI](#ask-your-ai) · [FAQ](#faq) · [Datasets](#datasets)
 
 ## Are your indicators copies of each other?
 
