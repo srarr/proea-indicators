@@ -68,12 +68,14 @@ The page does the same exam on your file, and says so when it does badly. Here, 
   <a href="https://proea.app/en/ghost-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=shot_ghost-desk">
     <picture>
       <source media="(prefers-color-scheme: dark)" srcset="assets/ghost-desk-dark.webp">
-      <img src="assets/ghost-desk-light.webp" width="100%" alt="Ghost Desk, open on a simulated trader with 480 trades. The headline: You lost 0.02R a trade. Your direction made 0.23R. Your exits cost you 0.20R. Under it, the steps from market to result, each with how far off it can be, and a wall of all 480 trades, each placed by how many of its own ghosts it beat.">
+      <img src="assets/ghost-desk-light.webp" width="100%" alt="Ghost Desk on a simulated trader with 480 trades. You lost 0.02R a trade. Your direction made 0.23R. Your exits cost you 0.22R. Under it, the steps from market to result: market 0.00R, fill +0.05R, direction +0.23R, timing -0.01R and could be luck, exits -0.22R, costs -0.07R, each with how far off it can be.">
     </picture>
   </a>
 </p>
 
 That is the next question, and a paid one. [Ghost Desk](https://proea.app/en/ghost-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ghost-desk) plays every trade you made among its own ghosts, and splits your result into market, fills, direction, timing, exits and costs. This is a simulated trader on real prices, so we know the truth. The direction was good. The exits gave it away.
+
+It also runs the trades you hold right now on the same past days, all at once, and counts how often they touch your daily limit.
 
 ## Also in this repository
 
