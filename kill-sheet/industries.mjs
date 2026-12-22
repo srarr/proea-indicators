@@ -9,7 +9,8 @@
 //                                                 industries.json, and runs the made-up prices again
 //   node kill-sheet/industries.mjs --made-up      the whole study on made-up prices. Writes nothing
 //
-// Behind a proxy, set NODE_USE_ENV_PROXY=1. The full run takes about ten minutes on three free cores, --check under one.
+// Behind a proxy, set NODE_USE_ENV_PROXY=1. On a busy computer with four cores the full run took 17 minutes, --check 22
+// seconds.
 //
 // THE DESIGN was committed before the first run on the real prices. industries.md has it in words, with what would count
 // against the sheet, and the results under it. Everything that could be turned to get a nicer answer stands in DESIGN.
@@ -268,7 +269,7 @@ if (!isMainThread && workerData?.industries) {
     if (wrong.length) { console.error(wrong.join("\n")); process.exit(1); }
     console.log(`Agrees with industries.json: ${was.rows.length} picks, ${was.worlds.length} worlds, and the made-up prices (${Math.round((Date.now() - t0) / 1000)} seconds).\nThe real prices were not read: the full run needs the download.`);
   } else {
-    const set = has("--made-up") ? madeUp() : await real(), got = await whole(set, has("--made-up") ? 12 : DESIGN.worlds), sum = short(summary(got)), say = verdicts(sum), pct = (v) => (v === null || v === undefined ? "" : `${(100 * v).toFixed(2)}%`), span = (i) => `${pct(i.mean)} (${pct(i.low)} to ${pct(i.high)}, ${i.starts} start years)`;
+    const set = has("--made-up") ? madeUp() : await real().catch((e) => { console.error(e.message); process.exit(1); }), got = await whole(set, has("--made-up") ? 12 : DESIGN.worlds), sum = short(summary(got)), say = verdicts(sum), pct = (v) => (v === null || v === undefined ? "" : `${(100 * v).toFixed(2)}%`), span = (i) => `${pct(i.mean)} (${pct(i.low)} to ${pct(i.high)}, ${i.starts} start years)`;
     console.table(Object.fromEntries(Object.entries(sum.groups).map(([k, g]) => [k, g.count ? { picks: g.count, starts: g.starts, picked: pct(g.picked), said: pct(g.said), after: pct(g.after), made: g.made, "picked, market out": pct(g.pickedOut), "said, market out": pct(g.saidOut), "after, market out": pct(g.afterOut), "made, market out": g.madeOut } : { picks: 0 }])));
     for (const [k, i] of Object.entries(sum.share)) console.log(`share ${k}: ${span(i)}, worth ${Math.round(i.worth)} separate picks`);
     for (const [k, g] of Object.entries(sum.groups)) if (g.count) for (const [f, i] of Object.entries(g.interval)) console.log(`${k}, ${f}: ${span(i)}`);

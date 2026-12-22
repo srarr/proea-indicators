@@ -8,11 +8,11 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { deflateRawSync } from "node:zlib";
-import { DESIGN, coins, flipped, interval, long, madeUp, parse, picks, quick, rowsHash, stateOf, unzip } from "./industries.mjs";
+import { DESIGN, GROUPS, coins, flipped, interval, long, madeUp, parse, picks, quick, rowsHash, short, stateOf, summary, unzip, verdicts } from "./industries.mjs";
 import { RULES } from "./real-prices.mjs";
 import { random } from "./kill-sheet.mjs";
 
-const PAGE = readFileSync(new URL("./industries.md", import.meta.url), "utf8").replace(/\s+/g, " "), says = (w) => assert.ok(PAGE.includes(w), w);
+const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8"), PAGE = read("./industries.md").replace(/\s+/g, " "), DATA = JSON.parse(read("./industries.json")), says = (w) => assert.ok(PAGE.includes(w), w);
 /** The library's layout, with made-up returns. */
 const TEXT = "Made up.\r\n\r\n  Average Value Weighted Returns -- Daily\r\n,NoDur,Durbl\r\n20250130,   0.10,  -1.25\r\n20250131,   2.00,   0.00\r\n20250203,   9.99,   9.99\r\n\r\n\r\n  Average Equal Weighted Returns -- Daily\r\n,NoDur,Durbl\r\n20250130,   7.00,   7.00\r\n\r\nCopyright\r\n";
 /** A zip with one file, as small as the format allows. */
@@ -78,4 +78,35 @@ test("an interval counts start years, and the page says how often that holds the
 test("the page says what the code does", () => {
   const { days, starts, each, worlds, cost, least, names, first, last } = DESIGN, date = (d) => new Date(d).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
   says(`${days.toLocaleString("en-US")} days from ${date(first)} to ${date(last)}`); says(`up to ${starts.length * names.length * 3} picks: ${names.length} industries, 3 rules, ${starts.length} start years`); says(`${each} coins that are in the market half of the time and ${each} that`); says(`on ${worlds} worlds`); says(`pays ${100 * cost}% of its size`); says(`at least ${least} trades`); says(`starting in ${starts[0]}, ${starts[1]} and so on to ${starts.at(-1)}`);
+});
+
+test("every summary and every answer is what the picks, the coins and the worlds say", () => {
+  assert.deepEqual(short(summary(DATA)), DATA.summary); assert.deepEqual(verdicts(DATA.summary), DATA.verdicts);
+  assert.deepEqual([DATA.rowsHash, DATA.last, DATA.cost, DATA.worlds.length, DATA.coins.length], [DESIGN.rows, DESIGN.last, DESIGN.cost, DESIGN.worlds, DESIGN.names.length * DESIGN.starts.length]);
+  for (const q of DATA.rows) { assert.equal(stateOf(q.p, q.p, q.tries), q.alone); assert.equal(stateOf(q.p, q.worst, q.tries), q.says); assert.ok(DESIGN.starts.includes(q.start) && q.trades >= DESIGN.least && RULES[q.rule].grid.some((s) => s.join() === q.setting.join())); }
+});
+
+test("the page and README.md print the study's own numbers", () => {
+  const { groups, gaps, coin, against, share, aliveBefore1975: old, aliveFrom1975: late } = DATA.summary, pct = (v, d = 2) => `${Number((100 * v).toFixed(d))}%`.replace("-", "−"), span = (i, d = 2) => `${pct(i.low, d)} to ${pct(i.high, d)}`, page = read("./industries.md"), readme = read("./README.md"), flat = readme.replace(/\s+/g, " ");
+  const both = (w) => { says(w); assert.ok(flat.includes(w), w); }, { half, often } = coin, every = groups["All the picks"], alive = groups.ALIVE, alone = groups["The trades alone pass"];
+  for (const [name, g] of Object.entries(groups).slice(0, 5)) {
+    const label = name === "All the picks" ? "Every pick" : name;
+    assert.ok(page.includes(`| ${label} | ${g.count} | ${g.starts} | ${pct(g.picked)} | ${pct(g.said)} | ${pct(g.after)} | ${g.made} of ${g.count} |`), label);
+    assert.ok(page.includes(`| ${label}, timing only | ${pct(g.pickedOut)} | ${pct(g.saidOut)} | ${pct(g.afterOut)} | ${span(g.interval.afterOut)} | ${g.madeOut} of ${g.count} |`), `${label}, timing only`);
+  }
+  for (const [label, g] of [["Every pick", every], ["ALIVE until version 2.5.0", alone], ["ALIVE now", alive]]) assert.ok(readme.includes(`| ${label} | ${g.count} | ${pct(g.picked)} | ${pct(g.said)} | ${pct(g.after)} | ${pct(g.afterOut)} |`), label);
+  assert.deepEqual(DATA.verdicts, { coin: null, worlds: false, aliveEarns: null, aliveLeads: null, tooHopeful: null, secondPass: null }); says("one came out for the sheet, five can't tell, and none against"); assert.ok(flat.includes("One of the six answers is for the sheet, five can't tell, and none is against"));
+  says(`it was ALIVE ${pct(half.alive.mean, 1)} of the time (interval ${span(half.alive, 1)}), five days in six ${pct(often.alive.mean, 1)} (${span(often.alive, 1)})`); says(`The trades alone passed ${pct(half.alone.mean, 1)} and ${pct(often.alone.mean, 1)} of the time. The worst start year was ${pct(Math.max(half.worst, often.worst), 1)}, from ${half.worstStart}`); assert.ok(half.worst > often.worst);
+  assert.ok(flat.includes(`ALIVE ${pct(often.alive.mean, 1)} to ${pct(half.alive.mean, 1)} of the time, and its trades alone passed ${pct(half.alone.mean, 1)} to ${pct(often.alone.mean, 1)}`));
+  says(`${pct(against.alive.mean, 1)} of the picks were ALIVE there, and ${pct(against.alone.mean, 1)} passed on the trades alone. By rule it was ${pct(against.breakout.mean, 1)} for the breakout, ${pct(against.cross.mean, 1)} for the averages and ${pct(against.reversion.mean, 1)} for Bollinger`); assert.ok(flat.includes(`Where nothing can be timed, ${pct(against.alive.mean, 1)} of the best-of-many picks were ALIVE`));
+  says(`${pct(alive.afterOut)} a year over the market's own move, and the interval holds zero`); assert.ok(flat.includes(`The ${pct(alive.afterOut)} proves no edge`) && flat.includes(`holds zero (${span(alive.interval.afterOut)})`)); assert.ok(alive.interval.afterOut.low < 0);
+  says(`${pct(gaps.rest.mean)} a year better than the other picks from the same start year (${span(gaps.rest)})`); says(`did ${pct(gaps.kept.mean)} a year better than those that lost it (${span(gaps.kept)})`);
+  const { late: more, lateOut: less } = every.interval; says(`What came was ${pct(more.mean)} a year more than the sheet expected (${span(more)})`); says(`it was ${pct(-less.mean)} less (${span(less)}). For ALIVE it was ${pct(alive.interval.late.mean)} more and ${pct(-alive.interval.lateOut.mean)} less`);
+  for (const [label, k] of [["Picks that pass on the trades alone", "alone"], ["Picks called ALIVE", "alive"], ["Picks called DEAD", "dead"], ["Every pick, the next five years, timing only", "afterOut"], ["ALIVE, the next five years, timing only", "aliveOut"], ["ALIVE over the rest, timing only", "gap"]]) { const q = against[k]; assert.ok(page.includes(`| ${label} | ${pct(q.real)} | ${pct(q.mean)} | ${span(q)} | ${q.p.toFixed(3)} |`), label); }
+  says(`the most was ${pct(Math.max(...DATA.worlds.map((w) => w.alive)), 1)}, so p is the smallest`); assert.equal(against.alive.p, short(2 / (DESIGN.worlds + 1))); assert.deepEqual([Object.keys(against).length, Object.values(against).filter((q) => q.p < 0.05).length], [13, 6]); says("Thirteen numbers were held beside the worlds, so one under 0.05 is no surprise; six were");
+  says(`${pct(share.alive.mean, 1)} of them were ALIVE, and the interval runs from ${span(share.alive, 1)}`);
+  says(`${old.count} of the ${alive.count} ALIVE picks start before 1975, and they made ${pct(old.afterOut)} a year over the market's own move. The ${late.count} from 1975 on lost ${pct(-late.afterOut)} a year against it. That is ${["no", "one", "two", "three", "four", "five"][late.starts]} start years`); assert.ok(flat.includes(`${old.count} of the ${alive.count} start before 1975`) && flat.includes(`The ${late.count} since then lost ${pct(-late.afterOut)} a year`));
+  assert.deepEqual(Object.entries(groups).slice(0, 5).filter(([, g]) => g.interval.afterOut.low > 0 || g.interval.afterOut.high < 0).map(([k]) => k), ["DEAD"]);
+  says(`as about ${Math.round(share.alive.worth)} separate picks would. On what ALIVE earned, the ${alive.count} tell as much as about ${Math.round(alive.interval.afterOut.worth)}`); says(`in the market ${pct(every.inMarket, 0)} of the time. The industries themselves grew by ${pct(every.hold)} a year`);
+  says(`There ${DATA.trial.alive} of ${DATA.trial.picks} picks came out ALIVE`); assert.equal(Object.keys(GROUPS).length, 6);
 });
