@@ -78,6 +78,17 @@ test("a broken message gets an error and the next one still gets its answer", as
   assert.equal(said(by[6]).split("\n").length, 21);
 });
 
+test("an app that goes away in the middle of an answer leaves no error behind", async (t) => {
+  const child = spawn(process.execPath, [SERVER], { cwd: folder(t), stdio: ["pipe", "pipe", "pipe"] }), ping = '{"jsonrpc":"2.0","id":1,"method":"ping"}\n';
+  let err = ""; child.stderr.on("data", (d) => (err += d)); child.stdin.on("error", () => {});
+  child.stdin.write(ping);
+  await new Promise((done) => child.stdout.once("data", done));
+  child.stdout.destroy();
+  const beat = setInterval(() => child.stdin.write(ping), 20), code = await new Promise((done) => child.on("exit", done));
+  clearInterval(beat);
+  assert.deepEqual([code, err], [0, ""]);
+});
+
 test("versions written down are the versions the sheet counts", async (t) => {
   const cwd = folder(t);
   const { by } = await talk([use(1, "log_version", { version: "grid: 99 settings", idea: "bands", count: 99 }), use(2, "log_version", { version: "--tries 5", idea: "bands" }), use(3, "log_version", { version: "grid: 99 settings", idea: "bands", count: 99 })], cwd);
