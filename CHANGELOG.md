@@ -9,6 +9,7 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 - **A List of trades in another language is read right.** A Chinese TradingView file gave the running total as the profit, and counted each trade twice. Now the reader finds the columns by what is in them, in any language, and says which one it took as the profit. A short or filtered list is read right or turned away with one sentence.
 - A log of entries and exits keeps its break-even trades, and each exit finds its own entry. Exchange fills with the fee booked in the P&L are read this way too.
 - Kill Sheet page: hiding the last third of a file whose first part lost money left no way to show it again.
+- Live or hidden trades were called "at or above" the pace to expect when they made less than it. Now the sheet says so only when it is true, on the page and in the command.
 - The server at proea.app answers 5 tool calls in 24 hours for one network without an account. The pages and skills here still said 10.
 - The README checks compared paths in a way that fails on Windows.
 
