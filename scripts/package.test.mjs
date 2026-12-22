@@ -7,7 +7,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { frames } from "../cli/demo.mjs";
+import { frames, play } from "../cli/demo.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url)), read = (f) => readFileSync(join(ROOT, f), "utf8");
 const pack = JSON.parse(read("package.json"));
@@ -41,6 +41,14 @@ test("the packed files alone run every command from an empty folder", (t) => {
   const lost = run("no-such-file.csv");
   assert.equal(lost.status, 1);
   assert.match(lost.stderr, /There is no file no-such-file\.csv/);
+  for (const [args, words] of [[["-h"], /^Drag your backtest until it dies\./], [["demo", "-h"], /^Drag your/], [["open", "-h"], /^Drag your/], [["trades.csv", "-h"], /^Usage: kill-sheet trades\.csv --tries 100/], [["overlap", "-h"], /^Usage: kill-sheet overlap rsi/m], [["mcp", "-h"], /^ {2}claude mcp add kill-sheet -- kill-sheet mcp$/m], [["tried", "--help"], /^Usage: kill-sheet/]]) {
+    const r = run(...args);
+    assert.equal(r.status, 0, `${args.join(" ")}: ${r.stderr}`);
+    assert.match(r.stdout, words, args.join(" "));
+  }
+  assert.match(run("example", "--max-loss", "5000").stdout, /^\nOur example, not your file: [\s\S]*With 100 versions[\s\S]*^SIZE {2}The most you can lose: \$5,000\.[\s\S]*^LIVE {2}68 trades since/m);
+  assert.match(run("overlap", "ema 20", "macd").stderr, /^"macd" can be one of these\.[\s\S]*^Usage: kill-sheet overlap rsi/m);
+  assert.match(run("overlap", "rsi", "--csv", "none.csv").stderr, /^There is no file none\.csv\./);
   const list = spawnSync(process.execPath, [main, "mcp"], { cwd: empty, encoding: "utf8", input: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' });
   assert.equal(JSON.parse(list.stdout).result.tools.length, 6);
   assert.deepEqual(readdirSync(empty), ["kill-sheet-tries.csv"]); // it leaves nothing else behind
@@ -53,4 +61,37 @@ test("what the terminal plays is what the front page says", () => {
   assert.ok(list.every((f, i) => i === 0 || (f.luck >= list[i - 1].luck && f.sheet.line.pace <= list[i - 1].sheet.line.pace)));
   assert.equal(Math.round(live.net), -16418);
   for (const said of ["$41,804", "$16,418", "about 1 time in 5"]) assert.ok(readme.includes(said), said);
+});
+
+test("started by npx, it names the command that npx runs, and mcp/README.md has the same lines", () => {
+  const run = (...args) => execFileSync(process.execPath, [join(ROOT, "cli/main.mjs"), ...args], { encoding: "utf8", env: { ...process.env, npm_command: "exec" } });
+  assert.match(run("-h"), /^ {2}npx github:srarr\/proea-indicators example/m);
+  const lines = run("mcp", "-h").match(/^ {2}(claude|codex|gemini) .+$/gm).map((l) => l.trim()), page = read("mcp/README.md");
+  assert.equal(lines.length, 3);
+  for (const line of lines) assert.ok(line.includes(" npx -y github:srarr/proea-indicators mcp") && page.includes(`| \`${line}\` |`), line);
+  assert.doesNotMatch([page, run("-h"), read("cli/main.mjs"), read("kill-sheet/cli.mjs")].join(), /npx (-y )?kill-sheet/); // that name is not ours on npm
+});
+
+test("the terminal plays about ten seconds, never wraps or scrolls, and keeps the reveal for the end", async () => {
+  const colour = process.env.NO_COLOR;
+  const film = async (more) => { const writes = [], moments = []; await play({ me: "npx github:srarr/proea-indicators", wait: (ms) => { moments.push(ms); }, out: { isTTY: true, columns: 80, rows: 24, getColorDepth: () => 8, write: (w) => writes.push(w), ...more } }); return { writes, moments, all: writes.join("") }; };
+  const plain = (w) => w.replace(/\x1b\[[?\d;]*[a-zA-Z]/g, "");
+  try {
+    delete process.env.NO_COLOR;
+    const { writes, moments, all } = await film(), drawn = writes.filter((w) => w.startsWith("\x1b[?2026h")).map(plain);
+    assert.ok(moments.every((m, i) => i === 0 || m >= moments[i - 1]) && moments.at(-1) >= 9000 && moments.at(-1) <= 11000, `${moments.at(-1)} ms`);
+    for (const w of drawn) { const lines = w.split("\n"); assert.equal(lines.length, drawn[0].split("\n").length); assert.ok(lines.length <= 24 && lines.every((l) => l.length <= 80), w); }
+    assert.ok(!all.includes("\x1b[2J") && writes[0] === "\x1b[?25l" && writes.at(-1) === "\x1b[?25h"); // nothing is wiped, and the cursor comes back
+    const shown = drawn.findIndex((w) => w.includes("−$16,418"));
+    assert.ok(shown >= drawn.length - 2 && /IN DOUBT/.test(drawn[shown]) && /Now yours: +npx github/.test(drawn.at(-1)));
+    assert.match(all, /\x1b\[38;5;202m/);
+    assert.match((await film({ getColorDepth: () => 4 })).all, /\x1b\[33m/); // the same picture where there are 16 colours
+    for (const still of [{ isTTY: false, columns: undefined }, { columns: 60 }, { rows: 15 }]) { const r = await film(still); assert.equal(r.writes.length, 1); assert.match(plain(r.all), /made \$41,804[\s\S]*IN DOUBT[\s\S]*−\$16,418[\s\S]*Now yours:/); }
+    assert.ok((await film({ columns: 60 })).all.split("\n").filter((l) => /[▁-█]/.test(l)).every((l) => plain(l).length <= 60));
+    assert.doesNotMatch((await film({ isTTY: false })).all, /\x1b/); // a pipe gets words
+    process.env.NO_COLOR = "1";
+    const mono = (await film()).all;
+    assert.doesNotMatch(mono, /\x1b\[[\d;]*m/);
+    assert.ok(mono.includes("▒")); // luck has a shade of its own
+  } finally { if (colour === undefined) delete process.env.NO_COLOR; else process.env.NO_COLOR = colour; }
 });

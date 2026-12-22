@@ -6,7 +6,7 @@
 //   node kill-sheet/test.mjs     Node 20+, no dependencies, no network, about ten seconds
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { deflateRawSync } from "node:zlib";
 import { join } from "node:path";
@@ -538,4 +538,49 @@ test("the command line: the sheet, a report, a card, JSON, and clear errors", (t
   writeFileSync(join(dir, "sqx.csv"), ['"Ticket";"Symbol";"Type";"Open time";"Open price";"Size";"Close time";"Close price";"Profit/Loss";"Sample type"', ...grown(160, 10000)].join("\n")); assert.match(cli("sqx.csv", "--unseen", "--capital", "10000").stdout, /switch it off after a fall of \d+\.\d%/, "the account had grown before the first unseen trade");
   writeFileSync(join(dir, "bad.csv"), "a,b\n1,2\n");
   for (const [args, code, words] of [[["bad.csv"], 1, /No profit and loss column/], [["none.csv"], 1, /There is no file/], [[], 2, /Give one file/], [["bad.csv", "--tries", "0"], 2, /whole number/], [["bad.csv", "--nope"], 2, /Unknown option/], [["bad.csv", "--live-size", "0"], 2, /percentage above 0/], [["bad.csv", "--live-size", "0.1"], 2, /Did you mean 10%\? .*--live-size 10%/], [["bad.csv", "--live-size", "5000%"], 2, /more than ten times/], [["bad.csv", "--live-capital", "x"], 2, /amount above 0/], [["bad.csv", "--tries", "2", "--ideas", "3"], 2, /can't be more/]]) { const r = cli(...args); assert.equal(r.status, code, args.join(" ")); assert.match(r.stderr, words); assert.doesNotMatch(r.stderr, /\n\s+at /); }
+});
+
+test("the command line for a stranger: what to type next, our example, and one sentence for a file that can't be read", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "kill sheet ")); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const env = { ...process.env, KILL_SHEET_AS: "kill-sheet" }, cli = (...a) => spawnSync(process.execPath, [at("cli.mjs"), ...a], { encoding: "utf8", cwd: dir, env }), ex = at("example/aud-usd-best-of-100.csv"), next = at("example/aud-usd-the-next-five-years.csv");
+  const none = cli(); assert.equal(none.status, 2); assert.match(none.stderr, /^Give one file: your list of trades\.\n\n {2}kill-sheet trades\.csv --tries 100 [\s\S]*\n {2}kill-sheet example [\s\S]*List of trades tab, and press Download\./);
+  for (const a of [["-h"], ["--help"], ["tried", "-h"], ["no.csv", "--tries", "2", "-h"]]) { const r = cli(...a); assert.equal(r.status, 0, a.join(" ")); assert.match(r.stdout, /^Usage: kill-sheet trades\.csv --tries 100/); }
+  // the example is the sheet of its two files, and says whose it is
+  const shown = cli("example"), plain = cli(ex, "--tries", "100", "--live", next).stdout.trim(); assert.equal(shown.status, 0, shown.stderr);
+  assert.match(shown.stdout, /^\nOur example, not your file: /); assert.match(shown.stdout, /\nNow yours: kill-sheet trades\.csv --tries 100\n\n$/); assert.ok(shown.stdout.includes(plain));
+  assert.deepEqual([JSON.parse(cli("example", "--json").stdout).example, JSON.parse(cli(ex, "--json").stdout).example], [true, undefined]); assert.match(cli("example", "--tries", "1").stdout, /^ALIVE {2}/m);
+  cli("tried", "mine", "--idea", "mine", "--count", "7"); assert.match(cli("example").stdout, /With 100 versions/, "the count in this folder is another search's"); assert.match(cli(ex).stdout, /With 7 versions|7 versions of/);
+  mkdirSync(join(dir, "reports")); writeFileSync(join(dir, "reports", "list.csv"), "PnL\n1\n"); writeFileSync(join(dir, "my list.csv"), "PnL\n1\n"); mkdirSync(join(dir, "empty"));
+  for (const [a, code, words] of [[["none.csv"], 1, /^There is no file none\.csv\. No list yet\? kill-sheet example shows the sheet on ours\. In TradingView, open the Strategy Report, the List of trades tab, and press Download\.\n$/], [["reports"], 1, /^reports is a folder\. Give one file, such as reports[\\/]list\.csv\.\n$/], [["empty"], 1, /^empty is a folder\. Give one file in it\.\n$/],
+    [["my", "list.csv"], 2, /^A name with spaces needs quotes: "my list\.csv"/], [["list.csv/x"], 1, /^There is no file/], [[ex, "--live", "gone.csv"], 1, /^There is no file gone\.csv\.\n$/], [[ex, "--live", "reports"], 1, /^reports is a folder/], [[ex, "--tries-from", "gone.csv"], 1, /^There is no file gone\.csv\.\n$/],
+    [["none.csv", "--card", "out.png"], 2, /^--card writes an SVG picture, so its name must end in \.svg\. For a PNG, .*"Save the picture"/], [[ex, "--card", "out"], 2, /must end in \.svg/], [[ex, "--html", "out.pdf"], 2, /^--html writes a web page, so its name must end in \.html/], [[ex, "--card", "nowhere/out.svg"], 1, /^There is no folder nowhere\.\n$/]]) {
+    const r = cli(...a); assert.equal(r.status, code, a.join(" ")); assert.match(r.stderr, words); assert.doesNotMatch(r.stderr, /ENOENT|EISDIR|ENOTDIR|\n\s+at /);
+  }
+  assert.ok(!existsSync(join(dir, "out.png")) && !existsSync(join(dir, "out")));
+  writeFileSync(join(dir, "locked.csv"), "PnL\n1\n"); chmodSync(join(dir, "locked.csv"), 0); let open = true; try { readFileSync(join(dir, "locked.csv")); } catch { open = false; }
+  if (!open) assert.match(cli("locked.csv").stderr, /^locked\.csv can't be opened: you have no permission to read it\.\n$/); // root and Windows may read it all the same
+});
+
+test("--max-loss gives the size that the page gives, in the page's own words", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "kill sheet ")); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cli = (...a) => spawnSync(process.execPath, [at("cli.mjs"), ...a], { encoding: "utf8", cwd: dir }), ex = at("example/aud-usd-best-of-100.csv"), said = cli(ex, "--tries", "100", "--max-loss", "10000").stdout.match(/^SIZE {2}(.+)$/m)[1];
+  assert.match(README, /for about \$10,000, trade 18% of it/); assert.match(said, /^The most you can lose: \$10,000\. Trade 18% of the size in this file, and expect about \$13\.\d\d a trade\. That leaves room/);
+  for (const words of ["The size in this file already fits.", "less than 1%", " of the size in this file, and expect about ", " a trade. That leaves room for the trade that crosses the line, as large as the biggest loss so far. A larger one costs more."]) for (const f of ["app.mjs", "cli.mjs"]) assert.ok(read(f).includes(words), `${f} should say: ${words}`);
+  const f = sizeFor(EXAMPLE_SHEET, EXAMPLE_SHEET.line, 10000), j = JSON.parse(cli(ex, "--tries", "100", "--max-loss", "10000", "--json").stdout).maxLoss; near(j.size, f, 1e-12); near(j.trade, f * EXAMPLE_SHEET.line.pace, 1e-9); assert.deepEqual([j.most, j.unit], [10000, "money"]); assert.ok(said.endsWith(j.say));
+  assert.match(cli(ex, "--max-loss", "9000000").stdout, /The size in this file already fits\./); assert.match(cli(ex, "--tries", "100", "--max-loss", "20%").stdout, /^SIZE .*give the most you can lose in money, such as --max-loss 5000\.$/m);
+  const grows = cli(ex, "--tries", "100", "--capital", "100000", "--size", "account"); assert.doesNotMatch(grows.stdout, /^SIZE/m);
+  assert.match(cli(ex, "--tries", "100", "--capital", "100000", "--size", "account", "--max-loss", "20%").stdout, /^SIZE {2}The most you can lose: 20% of the account\. Trade \d+% of the size/m); assert.match(cli(ex, "--tries", "100", "--capital", "100000", "--size", "account", "--max-loss", "5000").stdout, /as a share of it, such as --max-loss 20%/);
+  writeFileSync(join(dir, "lost.csv"), `PnL\n${Array.from({ length: 60 }, (_, i) => (i % 2 ? 10 : -30)).join("\n")}\n`); const lost = cli("lost.csv", "--max-loss", "500"); assert.match(lost.stdout, /No size keeps it there, because there is no kill line/); assert.equal(JSON.parse(cli("lost.csv", "--max-loss", "500", "--json").stdout).maxLoss.size, null);
+  cli(ex, "--tries", "100", "--max-loss", "10000", "--html", "r.html"); assert.match(readFileSync(join(dir, "r.html"), "utf8"), /"most":10000/); // the page opens with the same sum
+  for (const wrong of ["0", "-5", "five", "100%", ""]) { const r = cli(ex, "--max-loss", wrong); assert.equal(r.status, 2, wrong); assert.match(r.stderr, /^--max-loss needs an amount above 0, such as 5000, or a share of the account below 100%, such as 20%\./); }
+});
+
+test("an installed skill has the example beside its scripts, byte for byte, and names itself in the lines to type", (t) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "a skill "))); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  cpSync(at("../skills/kill-sheet"), join(dir, "kill-sheet"), { recursive: true });
+  for (const f of ["aud-usd-best-of-100.csv", "aud-usd-the-next-five-years.csv"]) assert.ok(read(`example/${f}`) === read(`../skills/kill-sheet/example/${f}`), `Copy kill-sheet/example/${f} to skills/kill-sheet/example/ again.`);
+  const env = { ...process.env }; delete env.KILL_SHEET_AS;
+  const own = (cwd, ...a) => spawnSync(process.execPath, [join(dir, "kill-sheet/scripts/cli.mjs"), ...a], { encoding: "utf8", cwd, env }), shown = own(tmpdir(), "example");
+  assert.equal(shown.status, 0, shown.stderr); assert.ok(shown.stdout.includes(read("../skills/kill-sheet/SKILL.md").match(/```text\n([\s\S]*?)```/)[1])); assert.match(shown.stdout, /Now yours: node "[^"]*kill-sheet[\\/]scripts[\\/]cli\.mjs" trades\.csv --tries 100/);
+  assert.match(own(join(dir, "kill-sheet"), "-h").stdout, /^Usage: node scripts[\\/]cli\.mjs trades\.csv/);
 });

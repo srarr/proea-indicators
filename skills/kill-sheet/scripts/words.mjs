@@ -66,6 +66,17 @@ export function strictWords(s, v, { tries = 1, ideas = 1 } = {}) {
   if (v.by === "market") return `${s.market.move === null ? "Its markets moved its way." : `The market ${s.market.move > 0 ? "rose" : "fell"} ${Math.round(Math.abs(100 * s.market.move)).toLocaleString("en-US")}% in that time.`} Take that out, and ${luck} ${chanceWords(v.chance)}.`;
   return v.chance === null ? `Its trades run at the same time and come from only ${plural(run.count, "separate stretch", "separate stretches")} of ${long}. The test needs 30.` : `Its trades run at the same time, so they are not ${s.trades.toLocaleString("en-US")} separate tests. Counted in stretches of ${long}, ${luck} ${chanceWords(v.chance)}.`;
 }
+/** The step after the verdict. It never says to trade, and never to try one more version. */
+export function nowWords(v) {
+  const fresh = "Write the rule down and stop changing it. Then test it once on prices the search never saw: later years, or another market.";
+  if (v.why === "profit") return "Leave it. If you change the rule, that is one more version: keep the count.";
+  if (v.why === "luck") return `Don't trade it because of this file. ${fresh}`;
+  if (v.why === "untested") return "Collect more trades first. This file can't answer the question.";
+  if (v.by === "market") return "Compare it with holding the same market for the same time. The rule has to do better than that, and this file doesn't show that it does.";
+  if (v.by) return "It needs more time, not more markets: trades that run together count as one test.";
+  if (v.state === "doubt") return fresh;
+  return "Write the kill line down before the first live trade, and start at a size at which you can take that loss.";
+}
 /** What to expect after the search, or null when one version was tried or nothing is left. `line` comes from lineOf(). */
 export const expectWords = (s, line) => (line && line.pace < 0.995 * line.was ? `Expect about ${paceWords(s, line.pace)} a trade, not ${paceWords(s, line.was)}. Give or take ${paceWords(s, line.give)}.` : null);
 
