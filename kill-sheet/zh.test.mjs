@@ -11,20 +11,22 @@ import { test } from "node:test";
 import { CSS } from "./app.mjs";
 import { EXAMPLE } from "./build.mjs";
 import { cardSvg } from "./card.mjs";
+import { CASES as HISTORIES, days, files } from "./curves.mjs";
 import { judged, killSheet, liveOf, random, vitals } from "./kill-sheet.mjs";
 import { CASES, trades } from "./markets.mjs";
-import { parseTrades } from "./reader.mjs";
+import { parseTrades, readBytes } from "./reader.mjs";
+import { CURVELESS, asCurve, asPrices, curveCard, curveCatch, curveExpect, curveFall, curveHead, curveKills, curveLimit, curveLine, curveMarket, curveNow, curveRates, curveShare, curveSheet, curveSlow, curveVersions, curveWhy } from "./returns.mjs";
 import { browser } from "./stand-in.mjs";
-import { adviceWords, catchWords, chanceWords, expectWords, killLines, limitWords, lineWords, liveWords, moneyWords, nowWords, postLength, rareWords, ratesWords, revealWords, shareText, slowWords, stampWords, strictWords, turnedWords, versionsWords, whyWords } from "./words.mjs";
+import { adviceWords, catchWords, chanceWords, expectWords, killLines, limitWords, lineWords, liveWords, moneyWords, nowWords, postLength, rareWords, ratesWords, revealWords, shareText, slowWords, stampOf, stampWords, strictWords, turnedWords, versionsWords, whyWords } from "./words.mjs";
 import { SAYS, chinese, firstLanguage, share, used, zh } from "./zh.mjs";
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8"), EX = read("example/aud-usd-best-of-100.csv"), NEXT = read("example/aud-usd-the-next-five-years.csv");
-const SHOWN = ["reader.mjs", "kill-sheet.mjs", "words.mjs", "card.mjs", "app.mjs"]; // the modules whose words land on the page
+const SHOWN = ["reader.mjs", "kill-sheet.mjs", "words.mjs", "card.mjs", "app.mjs", "returns.mjs", "returns-page.mjs"]; // the modules whose words land on the page
 
 /* ---------- what counts as Chinese ---------- */
 
-/** Names that stay as they are, and may stand beside another English word. */
-const NAMES = /Kill Sheet|KILL SHEET|IN DOUBT|Net P&L|Net profit|TradingView|TradeStation|MetaTrader|CSV|XLSX/g;
+/** Names that stay as they are, and may stand beside another English word: ours, those of other programs, and a few from the files below. */
+const NAMES = /Kill Sheet|KILL SHEET|IN DOUBT|Net P&L|Net profit|TradingView|TradeStation|MetaTrader|CSV|XLSX|Adj Close|[A-Z]{3}_close|momentum|[a-z]+\.csv/g;
 const english = (words) => /[A-Za-z’']{2,}[\s,.;:]+[A-Za-z’']{2,}/.exec(words.replace(NAMES, "|"))?.[0] ?? null;
 const numbers = (words) => (words.replaceAll("\u2060", "").match(/\d[\d,]*(?:\.\d+)?(?:e[+-]?\d+)?[KM%]?/g) ?? []).map((q) => q.replace(/,$/, "")).sort().join(" ");
 const HOME = "home.example", same = (en, cn, where) => { if (en === HOME) return assert.equal(cn, en); assert.equal(english(cn), null, `${where}: English in the Chinese text\n  ${en}\n  ${cn}`); assert.equal(numbers(cn), numbers(en), `${where}: other numbers\n  ${en}\n  ${cn}`); assert.doesNotMatch(cn, /undefined|null|NaN|\{\w+\}/, where); };
@@ -79,7 +81,7 @@ test("every sentence in the sources has a Chinese one", () => {
 
 /** The ways a piece of code in a hole can come out, as far as its own words go. A null is a value that only the run knows. */
 function outcomes(code) {
-  code = code.trim(); let depth = 0, quote = null, ask = -1, other = -1, deep = 0;
+  code = code.trim(); if (/^(?:span|every)\b/.test(code)) return [unit]; let depth = 0, quote = null, ask = -1, other = -1, deep = 0;
   while (code.startsWith("(") && code.endsWith(")") && literalsClose(code)) code = code.slice(1, -1).trim();
   for (let i = 0; i < code.length; i++) {
     const c = code[i];
@@ -90,31 +92,48 @@ function outcomes(code) {
     if (c === "?" && ask < 0 && !/[?.]/.test(code[i + 1]) && code[i - 1] !== "?") ask = i; else if (c === ":" && ask >= 0) { other = i; break; } else if (c === "?" && ask >= 0 && !/[?.]/.test(code[i + 1])) { other = -2; break; }
   }
   if (ask >= 0 && other > 0) return [...outcomes(code.slice(ask + 1, other)), ...outcomes(code.slice(other + 1))];
-  const many = /^(?:count|plural)\(.*, ("[^"]*")(?:, ("[^"]*"))?\)$/.exec(code);
+  const many = /^(?:count|plural)\(.*?, ("[^"]*")(?:, ("[^"]*"))?\)$/.exec(code);
   if (many) { const [one, more = `${one}s`] = many.slice(1).filter(Boolean).map((q) => JSON.parse(q)); return [`1 ${one}`, `7 ${more}`]; }
   const all = literals(code), only = all.at(0);
   return only && only.at === 0 && all.length === (code[0] === "`" ? all.length : 1) && /["`]$/.test(code) && closes(code) ? expand(only.parts) : [null];
 }
+/** What a hole for the length of a row holds: the same in the whole message. */
+let unit = "day";
 const closes = (code) => literals(`${code};"end"`).at(-1).parts[0] === "end" && !/^(["`])[\s\S]*?\1\s*[^\s]/.test(code.replace(/\$\{[^}]*\}/g, "")), literalsClose = (code) => { let d = 0; for (let i = 0; i < code.length - 1; i++) { if (code[i] === "(") d++; else if (code[i] === ")" && !--d) return false; } return true; };
 const expand = (parts) => parts.reduce((list, p) => list.flatMap((head) => (typeof p === "string" ? [[...head, p]] : outcomes(p.code).map((q) => [...head, ...(Array.isArray(q) ? q : [q])]))), [[]]);
 
 test("each message of the reader and of the engine is there whole, whatever stands in its holes", () => {
   let n = 0; const missing = [];
-  for (const f of ["reader.mjs", "kill-sheet.mjs"]) {
-    const all = literals(read(f)), lines = all.filter((q) => talks(q.parts.filter((p) => typeof p === "string").join(" ")) && !NOT_SHOWN.some((re) => re.test(q.parts[0])));
+  for (const f of ["reader.mjs", "kill-sheet.mjs", "returns.mjs"]) {
+    // what returns.mjs says about a sheet stands under a heading of its own there, and is asked over every state below
+    const all = literals(read(f).split("/* ---------- the words ---------- */")[0]), lines = all.filter((q) => talks(q.parts.filter((p) => typeof p === "string").join(" ")) && !NOT_SHOWN.some((re) => re.test(q.parts[0])));
     // a hole can also take a piece of a sentence that stands elsewhere in the module: how the reader found a column
     const pieces = lines.filter((q) => /^[a-z]/.test(q.parts[0])).flatMap((q) => expand(q.parts)).map((q) => q.map((p) => p ?? "Zed").join(""));
     for (const how of pieces.filter((q) => /^(?:by|because) /.test(q))) checked(`The header isn't in English. The profit was read from the column Zed, ${how}.`, f);
-    const whole = lines.filter((q) => /^[A-Z]/.test(q.parts[0] || "A") && /[.?]$/.test(q.parts.at(-1)));
-    for (const { line, parts } of whole) for (const form of expand(parts)) {
-      n++; const holes = form.filter((p) => p === null).length, fit = (fills) => { for (let k = 0; k < fills.length ** holes; k++) { let left = k; const en = form.map((p) => { if (p !== null) return p; const w = fills[left % fills.length]; left = Math.floor(left / fills.length); return w; }).join(""), cn = zh(en); if (!english(cn) && numbers(cn) === numbers(en)) return true; } return false; };
-      if (!fit(["Zed", "12", "40 ES and 20 YM trades"]) && !fit(["Zed", "12", ...pieces])) missing.push(`${f}:${line}  ${form.map((p) => p ?? "…").join("")}`);
+    const last = (q) => q.parts.filter((p) => typeof p === "string" && p.trim()).at(-1), whole = lines.filter((q) => /^[A-Z]/.test(q.parts[0] || "A") && /[.?]\s*$/.test(last(q)));
+    const weekly = (parts) => { unit = "week"; const all = expand(parts); unit = "day"; return all; };
+    for (const { line, parts } of whole) for (const [at, form] of expand(parts).entries()) {
+      n++; const holes = form.filter((p) => p === null).length, fit = (fills, form) => { for (let k = 0; k < fills.length ** holes; k++) { let left = k; const en = form.map((p) => { if (p !== null) return p; const w = fills[left % fills.length]; left = Math.floor(left / fills.length); return w; }).join(""), cn = zh(en); if (!english(cn) && numbers(cn) === numbers(en)) return true; } return false; };
+      if (![["Zed", "12", "40 ES and 20 YM trades"], ["12", "1 Jan 2020"], ["Zed", "12", ...pieces], ["1 Jan 2020", "rose 12% in one day"], ["12", "Pick one."]].some((fills) => fit(fills, form) || fit(fills, weekly(parts)[at]))) missing.push(`${f}:${line}  ${form.map((p) => p ?? "…").join("")}`);
     }
   }
   assert.ok(n > 100, `${n} messages were found`); assert.deepEqual(missing, [], "add these to SAYS in zh.mjs");
 });
 
 /* ---------- 2: the words, over every state ---------- */
+
+const iso = (d) => new Date(d * 864e5).toISOString().slice(0, 10);
+/** Files that are no curve and no prices, with the reader that is asked and a word of what it says. */
+const REFUSED = (() => {
+  const T = Array.from({ length: 300 }, (_, i) => 16000 + i + 2 * Math.floor(i / 5)), up = (i) => 1e4 * (1 + 0.001 * i + 0.01 * Math.sin(i)), r = (i) => (i % 3 ? 0.004 * Math.sin(i) : 0), table = (head, row) => `${head}\n${T.map((d, i) => row(iso(d), i)).join("\n")}\n`;
+  return {
+    "prices.csv": [table("Date,Open,High,Low,Close,Volume", (d, i) => `${d},${up(i)},${up(i)},${up(i)},${up(i)},5`), asCurve, /a market's prices, not/], "undated.csv": [`equity\n${T.map((_, i) => up(i)).join("\n")}`, asCurve, /This is an equity curve, not/], "zeros.csv": [T.map((_, i) => r(i)).join("\n"), asCurve, /numbers are exactly 0/],
+    "pnl.csv": [table("date,pnl", (d, i) => `${d},${1e4 * r(i)}`), asCurve, /profit for each day/], "twice.csv": [table("date,equity", (d, i) => `${iso(T[i >> 1])},${up(i)}`), asCurve, /the same date/], "profit.csv": [table("date,equity", (d, i) => `${d},${up(i) - 1e4}`), asCurve, /starts at 0/], "broke.csv": [table("date,equity", (d, i) => `${d},${i === 200 ? -5 : up(i)}`), asCurve, /falls to 0 or below/],
+    "years.csv": [`date,equity\n${T.slice(0, 12).map((_, i) => `${2005 + i}-12-31,${100 + 7 * i}`).join("\n")}`, asCurve, /only one row every/], "money.csv": [table("date,return", (d, i) => `${d},${1e5 * r(i)}`), asCurve, /looks like money/], "gone.csv": [table("date,return", (d, i) => `${d},${i === 200 ? "-100%" : `${100 * r(i)}%`}`), asCurve, /loses everything/], "thin.csv": [table("date,equity,note", (d, i) => `${d},${i < 4 ? up(i) : ""},${i}`), asCurve, /too few numbers/],
+    "below.csv": [table("date,cum_returns", (d, i) => `${d},${i === 200 ? "-150%" : `${i / 10}%`}`), asCurve, /falls below -100%/], "strategies.csv": [table("date,momentum,carry", (d, i) => `${d},${r(i)},${-r(i)}`), asCurve, /holds 2 strategies/],
+    "words.csv": ["a,b\n1,2\n", asPrices, /price file can't be read/], "empty.csv": [table("Date,Volume", (d) => `${d},5`), asPrices, /no column with prices/], "markets.csv": [table("Date,SPY_close,QQQ_close", (d, i) => `${d},${up(i)},${up(i)}`), asPrices, /several markets/],
+  };
+})();
 
 test("the words that the page and the command line share, over every state they know", () => {
   const list = (n, f) => parseTrades(Array.from({ length: n }, (_, i) => f(i)).join("\n")), ex = parseTrades(EX), rare = list(200, (i) => (i % 20 === 19 ? -600 - i : 100 + (i % 7)));
@@ -138,6 +157,59 @@ test("the words that the page and the command line share, over every state they 
   checked("Kill Sheet: drag your backtest until it dies", "the title of the page"); checked(stampWords(s, live), "stamp"); for (const v of [0, 0.0012, 0.7, 45.4, 41804, 2.3e6]) for (const code of ["USD", "EUR", "THB", null]) checked(`${moneyWords(v, code)}, ${moneyWords(-v, code, true)}`, "money");
 });
 
+/** A made-up history of one kind (curves.mjs), as the reader hands it on: the first one that luck makes less than 2 times in 100, and that `fits`. */
+const history = (name, more = {}, fits = () => true) => { for (let k = 1; ; k++) { const how = { ...HISTORIES[name], ...more }, [c, prices] = files(days(how, random(k)), how.every), s = curveSheet(c, { prices, line: null }); if (s.alive && s.luck.p !== null && s.luck.p < 0.02 && fits(s)) return { c, prices, s }; } };
+const MONTHS = { an_edge: history("sides12"), half: history("half12"), other: history("other"), booked: history("booked"), often: history("often"), itself: history("holds"), close: history("close"), short: history("often", { size: -1, mu: -0.0004 }), rare: history("seldom", { gap: 200 }, (s) => s.busy < 30 && s.busy > 10),
+  doubles: history("doubles", {}, (s) => s.strict.by === "adds"), paid: history("bonds", {}, (s) => s.strict.by === "still"), weeks: history("weeks"), other_weeks: history("other", { every: 5 }), paid_weeks: history("bonds", { every: 5 }, (s) => s.strict.by === "still") };
+for (const [name, more] of [["lost", { ...HISTORIES.flat, mu: -0.001 }], ["young", { ...HISTORIES.index, years: 2 }]]) { const [c, prices] = files(days(more, random(12))); MONTHS[name] = { c, prices }; }
+
+test("the words for daily returns and equity curves, over every state they know", () => {
+  const seen = new Set(), say = (words, where) => { if (words) checked(words, where); };
+  for (const [name, { c, prices }] of Object.entries(MONTHS)) for (const given of ["none", "beside", "inside"]) for (const every of new Set([c.every, "day", "week", "month"])) for (const asked of [{ tries: 1, ideas: 1 }, { tries: 100, ideas: 1 }, { tries: 300, ideas: 7 }, { tries: 90000, ideas: 90000 }]) {
+    if (every !== c.every && asked.tries !== 1) continue;
+    const s = curveSheet({ ...c, every, bench: given === "inside" ? prices : null }, { ...(given === "beside" ? { prices } : {}), ...asked, paths: 200 }), v = vitals(s, asked), where = `${name}, prices ${given}, ${JSON.stringify(asked)}`; seen.add(`${v.state} ${v.by ?? v.why ?? ""}`.trim()); if (s.prices?.same) seen.add("itself");
+    for (const words of [curveWhy(s, v, asked), stampOf(s, { counted: false }).ask && `If this was the only one: ${curveWhy(s, v).replace(/^L/, "l")}`, curveNow(v, s.every), `${curveHead(s)}.`, curveMarket(s) && `${curveMarket(s)}.`, curveExpect(s), curveLine(s), curveLine(s, null), curveFall(s), ...s.warnings, ...(s.alive ? curveKills(s) : []).flat(), s.tries && curveVersions(s.tries).replace(/, and luck.*/, ""), s.tries && curveVersions(s.tries), ...(s.line ? [curveLimit(s, s.line), curveSlow(s, s.line), curveRates(s, s.line), curveCatch(s, s.line)] : [])]) say(words, where);
+    for (const counted of [true, false]) { const card = curveCard(s, { counted }); for (const words of [card.head, card.expect, card.dies, card.why, ...card.kills.flat()]) say(words, `the picture: ${where}`); say(curveShare(s, { counted }), `the copied text: ${where}`); }
+  }
+  for (const state of ["alive", "doubt another", "doubt market", "doubt rows", "doubt adds", "doubt still", "doubt prices", "doubt few", "doubt untested", "doubt doubt", "dead profit", "dead luck", "itself"]) assert.ok(seen.has(state), `no history here is ${state}: ${[...seen].join(", ")}`);
+  // what those histories don't reach: how much of it was the market, which way it went, how sharp the line is, and how many versions it takes
+  const s = curveSheet(MONTHS.often.c, { prices: MONTHS.often.prices, paths: 200 }), v = vitals(s), one = (what) => ({ ...s, ...what });
+  for (const share of [null, -0.4, 0.01, 0.4, 1.3]) for (const beta of [0.52, -0.52, 0]) for (const same of [false, true]) for (const move of [0.84, -0.3, 12.4]) for (const by of ["market", "another"]) { const q = one({ prices: { ...s.prices, share, beta, same, move }, strict: { ...s.strict, by } }); for (const w of [curveMarket(q) && `${curveMarket(q)}.`, ...curveKills(q).flat(), ...curveCard(q).kills.flat(), curveWhy(q, { ...v, by }), curveWhy(q, { ...v, by }, { tries: 40, ideas: 2 })]) say(w, "the market's share"); }
+  for (const gone of [0, 0.001, 0.02, 0.5, 1]) for (const months of [1, 58]) for (const [line, climb] of [[0.4, 0.02], [0.9, 0.001]]) { const q = one({ trades: months }), l = { ...s.line, catches: { gone }, raw: { line, climb } }; for (const w of [curveRates(q, l), curveCatch(q, l), curveSlow(q, l), `So ${curveSlow(q, l)}.`, `The rule: ${curveLimit(q, l)}.`, curveLine(q, l)]) say(w, "the line"); }
+  for (const dead of [[1, 1], [35, 1186], [120, 14400], [20000, 4e8]]) { const q = one({ tries: { ideas: { doubt: 1, dead: dead[0] }, settings: { doubt: 1, dead: dead[1] } } }); for (const w of [curveVersions(q.tries), curveVersions(q.tries).replace(/, and luck.*/, ""), ...curveKills(q).flat(), ...curveCard(q).kills.flat()]) say(w, "how many versions"); }
+  for (const why of ["trades", "wins", "losses", "same"]) { const q = one({ wins: 3, losses: 2, luck: { ...s.luck, p: null, why }, tries: null, line: null }), u = { state: "doubt", why: "untested", by: null, chance: null, test: q.luck }; for (const w of [curveWhy(q, u), curveNow(u), curveLine(q), ...curveKills(q).flat()]) say(w, "untested"); }
+  say(CURVELESS, "what it can't say");
+  // a word stands for months: a stretch, a rest or a need that said 笔 would call a month a trade
+  for (const [en, cn] of SAYS) if (/\bmonths?\b/i.test(en) && !/\btrades?\b/i.test(en)) { assert.match(cn, /月|越线的那/, en); assert.doesNotMatch(cn, /笔|交易/, `${en}\n  ${cn}`); }
+});
+
+test("what the reader says about returns, equity curves and prices, from files that make it say so", async () => {
+  const bytes = (w) => new TextEncoder().encode(w), told = async (text, how = asCurve) => { try { return (await readBytes(bytes(text), how)).warnings; } catch (e) { return [e.message]; } }, T = MONTHS.half.c.t.slice(0, 700), E = MONTHS.half.c.g.slice(0, 700).map((g) => 1e4 * Math.exp(g)), R = E.map((e, i) => (i ? e / E[i - 1] - 1 : 0));
+  const table = (head, row) => `${head}\n${T.map((d, i) => row(iso(d), i)).join("\n")}\n`, all = [];
+  for (const [text, how] of Object.values(REFUSED).concat([
+    [table("date,return", (d, i) => `${d},${100 * R[i]}`)], [table("date,return", (d, i) => `${d},${9 * R[i]}`)], [table("date,cum_returns", (d, i) => `${d},${E[i] / 1e4 - 1}`)], [table("Date,Strategy,Benchmark", (d, i) => `${d},${100 * R[i]},${100 * R[(i + 1) % 700]}`)], [table("", (d, i) => `${d},${R[i]}`).slice(1)], [table("", (d, i) => `${d},${R[i]},${-R[i]}`).slice(1)],
+    [table("date,a1,b1", (d, i) => `${d},${R[i]},${-R[i]}`), (q) => asCurve(q, { column: "a1" })], [table("date,a1,b1", (d, i) => `${d},${R[i]},${-R[i]}`), (q) => asCurve(q, { column: "c1" })], [`date,equity\n${T.filter((_, i) => i % 9 === 0 || i % 31 === 0).map((d, i) => `${iso(d + (i % 3))},${E[i]}`).join("\n")}`], [table("date,equity", (d, i) => `${d},${E[i] - 1e4}`), (q) => asCurve(q, { capital: 5 })]])) all.push(...(await told(text, how)));
+  // logs, money from outside, a split, rows that are there twice or hold nothing, and a result for each day, week or month where a trade should be
+  const P = MONTHS.half.prices.g.slice(0, 700).map(Math.exp), jump = (v, f) => v.map((x, i) => (i < 350 ? x : f(x))), some = (step, head, row) => `${head}\n${T.flatMap((d, i) => (i % step ? [] : [row(iso(d), i / step)])).join("\n")}\n`, pnl = (i) => (i % 9 ? 90 * Math.sin(7 * i) + 5 : -40);
+  for (const [text, how] of [
+    [table("date,cum_log_returns", (d, i) => `${d},${Math.log(E[i] / 1e4)}`)], [table("date,cum_log_returns,note", (d, i) => `${d},${Math.log(E[i] / 1e4)},${i}`)], [table("date,cum_log_returns,Benchmark", (d, i) => `${d},${Math.log(E[i] / 1e4)},${P[i]}`)], [table("date,cum_returns,Benchmark", (d, i) => `${d},${E[i] / 1e4 - 1},${P[i]}`)], [table("date,cum_returns,note", (d, i) => `${d},${E[i] / 1e4 - 1},${i}`)],
+    ...[(x) => 2 * x, (x) => x / 2].flatMap((f) => [[table("date,equity", (d, i) => `${d},${jump(E, f)[i]}`)], [some(5, "date,equity", (d, i) => `${d},${jump(E, f)[5 * i]}`)], [table("date,close", (d, i) => `${d},${jump(P, f)[i]}`), asPrices], [some(5, "date,close", (d, i) => `${d},${jump(P, f)[5 * i]}`), asPrices]]), [table("date,equity", (d, i) => `${d},${E[i] + 900 * Math.floor(i / 60)}`)],
+    [table("date,return", (d, i) => `${d},${R[i]}${i === 9 ? `\n${d},${R[i]}` : ""}`)], [table("date,return", (d, i) => `${d},${i === 9 ? "NaN" : R[i]}`)], [`date,return\n${[...T, ...T].map((d, i) => `${iso(d)},${R[i % 700]}`).join("\n")}`],
+    [table("date,pnl", (d, i) => `${d},${pnl(i)}`)], [some(5, "date,pnl", (d, i) => `${d},${pnl(i)}`)], [some(21, "date,pnl", (d, i) => `${d},${pnl(i)}`)], [`date,pnl\n${T.flatMap((d, i) => (i % 3 ? [`${iso(d)},${pnl(i)}`] : [])).join("\n")}`],
+    ...[["Daily", 2], ["Weekly", 5], ["Monthly", 21]].flatMap(([name, k]) => [[some(k, `Date,${name} P&L`, (d, i) => `${d},${pnl(i)}`)], [some(k, `Date,${name} P&L`, (d, i) => `${d},${i % 3 ? pnl(i) : 0}`)]]), ...[1, 5, 21, 60].map((k) => [some(k, "Date,Trades,P&L", (d, i) => `${d},${1 + (i % 4)},${pnl(i)}`)]),
+    [table("date,benchmark", (d, i) => `${d},${P[i]}`)], [`return\n${R.join("\n")}`], [E.join("\n")], [T.map((_, i) => (0.01 * Math.sin(7 * i)).toFixed(6)).join("\n")], [`year,return\n${Array.from({ length: 40 }, (_, i) => `${1980 + i},0.0${1 + (i % 7)}`).join("\n")}`], [table("exit time,profit", (d, i) => `${d},${pnl(i)}`), asPrices], [table("", (d, i) => `${d},${P[i]},3,${P[i]},9`).slice(1), asPrices]]) { const said = await told(text, how); assert.ok(said.length, text.slice(0, 80)); all.push(...said); }
+  assert.ok(all.length > 60, `${all.length}`); for (const w of all) checked(w, "a file of returns");
+  for (const [, , re] of Object.values(REFUSED)) assert.ok(all.some((w) => re.test(w)), `nothing says ${re}`);
+  // the name we give to a column that has none is ours, and turns; a column's own name stays whole
+  assert.equal(zh("The strategy was read from the column without a name."), "策略取自“没有列名”这一列。"); assert.equal(zh("The file holds 3 strategies: v2. Final, without a name, live. Pick one."), "文件里有 3 个策略：“v2. Final, 没有列名, live”。请选一个。");
+  for (const w of ["v2. Final", "Adj. Close", "cum. ret", "P. & L.", "luck", "黄金。第二版"]) {
+    assert.equal(zh(`The strategy was read from the column ${w}, and its market from ${w}. The rows are not evenly spaced.`), `策略取自“${w}”这一列，它的市场取自“${w}”。各行的间隔不均匀。`); assert.equal(zh(`The strategy was read from the column ${w}. ${w} was read as a running return: 0.84 at the end is 84%.`), `策略取自“${w}”这一列。“${w}”按累计收益率来读：最后的 0.84 就是 84%。`);
+    assert.equal(zh(`The strategy was read from the column ${w}, and its market from SPX. ${w} was read as a running return: 0.84 at the end is 84%.`), `策略取自“${w}”这一列，它的市场取自“SPX”。“${w}”按累计收益率来读：最后的 0.84 就是 84%。`); assert.equal(zh(`${w} was read as a running return: 0.84 at the end is 84%.`), `“${w}”按累计收益率来读：最后的 0.84 就是 84%。`);
+    for (const [beside, cn] of [["", "策略取自“W”这一列。"], [", and its market from SPX", "策略取自“W”这一列，它的市场取自“SPX”。"]]) assert.equal(zh(`The strategy was read from the column ${w}${beside}. ${w} was read as a running log return: 0.61 at the end is 84%.`), `${cn.replace("W", w)}“${w}”按累计对数收益率来读：最后的 0.61 就是 84%。`);
+    assert.equal(zh(`prices ${w}.csv, column ${w}. The market rose 84% in that time.`), `“prices ${w}.csv”里的“${w}”这一列。这段时间市场涨了 84%。`); assert.equal(zh(` · ${w} · 116 months, 3 Jan 2005 to 27 Aug 2014`), ` · ${w} · 116 个月，3 Jan 2005 至 27 Aug 2014`); assert.equal(zh(`The column ${w} starts at 0, so it is a running profit and not an account. Add the account it started with to every row.`), `“${w}”这一列从 0 开始，所以它是累计盈亏，不是账户资金。请在每一行都加上起始账户资金。`);
+  }
+});
+
 /* ---------- 3: the page, driven twice ---------- */
 
 const rows = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("\n"), stamp = (d, h = 15) => new Date(Date.UTC(2021, 0, 1 + d, h)).toISOString().replace("T", " ").slice(0, 19);
@@ -155,14 +227,19 @@ function texts(p) {
   go(p.root); return out;
 }
 const tick = () => new Promise((r) => setTimeout(r));
+/** What a person does on the page: finds a thing, presses a button by its English words, types, and takes the text and the picture away. */
+function hands(p, look) {
+  const $ = (s) => p.root.querySelector(s), press = (re) => { const b = p.root.querySelectorAll("button").find((b) => re.test(b.words)); assert.ok(b, `no button ${re}`); b.click(); };
+  const type = (sel, v, kind = "input") => { const n = $(sel); assert.ok(n, sel); n.value = v; n.fire(kind); };
+  const words = async (name) => { const c = p.seen.copied.length, d = p.seen.downloads; press(/^Copy/); await p.until(() => p.seen.copied.length > c, "copy"); press(/^Save/); await p.until(() => p.seen.downloads > d, "picture"); await tick(); look(`${name}: copied`, [p.seen.copied.at(-1).slice(0, 10)]); look(`${name}: copied`, [p.seen.copied.at(-1).split("\n\n")[0].split("\n").slice(1).join("\n")]); look(`${name}: picture`, [...p.seen.pictures.at(-1).matchAll(/<(?:text|title)[^>]*>([^<]*)</g)].map((m) => m[1].replace(/&amp;/g, "&"))); look(`${name}: buttons`, texts(p)); };
+  return { $, press, type, words };
+}
 /** Drives the page through what a person can do, and hands every text on it to `look(where, texts)`. The buttons are found by their English words. */
 async function tour(p, look) {
   let clock = 0; globalThis.requestAnimationFrame = (f) => setTimeout(() => f((clock += 700)));
-  const $ = (s) => p.root.querySelector(s), press = (re) => { const b = p.root.querySelectorAll("button").find((b) => re.test(b.words)); assert.ok(b, `no button ${re}`); b.click(); };
+  const { $, press, type, words } = hands(p, look);
   const see = async (name) => { await p.settled(); await new Promise((r) => setTimeout(r, 110)); await p.settled(); look(name, texts(p)); };
-  const type = (sel, v, kind = "input") => { const n = $(sel); assert.ok(n, sel); n.value = v; n.fire(kind); };
   const drag = (id, f) => { const n = $(`#ks-${id}`); n.value = Math.round(n.getAttribute("max") * f); n.fire("input"); };
-  const words = async (name) => { const c = p.seen.copied.length, d = p.seen.downloads; press(/^Copy/); await p.until(() => p.seen.copied.length > c, "copy"); press(/^Save/); await p.until(() => p.seen.downloads > d, "picture"); await tick(); look(`${name}: copied`, [p.seen.copied.at(-1).slice(0, 10)]); look(`${name}: copied`, [p.seen.copied.at(-1).split("\n\n")[0].split("\n").slice(1).join("\n")]); look(`${name}: picture`, [...p.seen.pictures.at(-1).matchAll(/<(?:text|title)[^>]*>([^<]*)</g)].map((m) => m[1].replace(/&amp;/g, "&"))); look(`${name}: buttons`, texts(p)); };
   const narrow = async (name) => { const chart = $(".ks-stage").children[1], n = $("#ks-tries-n").value; chart.clientWidth = 340; type("#ks-tries-n", 101); await see(`${name}, as narrow as a phone`); chart.clientWidth = 600; type("#ks-tries-n", n); };
   const live = async (text, name = "live.csv") => { const i = p.root.querySelectorAll("input[type=file]")[1], n = p.seen.events.length; i.files = [{ name, size: 10, arrayBuffer: async () => new TextEncoder().encode(text).buffer }]; i.fire("change"); await p.until(() => p.seen.events.slice(n).some((k) => k === "live" || k === "error"), name); };
 
@@ -224,10 +301,46 @@ async function tour(p, look) {
   const fails = async () => { throw new Error("no"); }, button = (re) => p.root.querySelectorAll("button").find((b) => re.test(b.words)), told = async (re, word) => { press(re); await p.until(() => new RegExp(word).test(p.root.querySelectorAll("button").map((b) => b.textContent).join()), word); await tick(); look(`the button: ${word}`, [button(re).textContent, p.root.querySelectorAll(".ks-sr").at(-1).textContent]); };
   await told(/^Share/, "Shared|已分享"); navigator.share = fails; await told(/^Share/, "Can't share|分享不了"); navigator.clipboard.writeText = fails; document.execCommand = () => false; await told(/^Copy/, "Can't copy|复制不了"); globalThis.Image = class { set src(v) { setTimeout(() => this.onerror(new Error("no"))); } }; p.app.set("tries", 3); await told(/^Save/, "Can't save|保存不了");
 }
-const driven = async (t, options) => { const p = browser(t, options), all = []; await tour(p, (where, list) => all.push([where, list])); return all; };
 
-test("the page says in Chinese what it says in English, with the same numbers", async (t) => {
-  const en = await driven(t, { chinese }), cn = await driven(t, { chinese, language: "zh" });
+/** A curve and its prices as the files that people have. */
+const csv = { returns: ({ c }) => `date,return\n${c.t.map((d, i) => `${iso(d)},${Math.expm1(c.g[i] - (c.g[i - 1] ?? 0)).toFixed(8)}`).join("\n")}\n`, equity: ({ c }) => `Date,Equity\n${c.t.map((d, i) => `${iso(d)},${(1e5 * Math.exp(c.g[i])).toFixed(2)}`).join("\n")}\n`, prices: ({ prices: q }, name = "Close") => `Date,${name}\n${q.t.map((d, i) => `${iso(d)},${(100 * Math.exp(q.g[i])).toFixed(6)}`).join("\n")}\n`,
+  both: ({ c, prices: q }) => `Date,Strategy,Benchmark\n${c.t.map((d, i) => `${iso(d)},${Math.expm1(c.g[i] - (c.g[i - 1] ?? 0)).toFixed(8)},${Math.expm1(q.g[i + 1] - q.g[i]).toFixed(8)}`).join("\n")}\n`, every: ({ c }, k) => `date,equity\n${c.t.map((d, i) => [d, i]).filter(([, i]) => i % k === 0).map(([d, i]) => `${iso(d)},${(1e5 * Math.exp(c.g[i])).toFixed(2)}`).join("\n")}\n` };
+/** The same for a file of returns or equity: its prices, its versions, its size, and every box that opens. */
+async function tourOfMonths(p, look) {
+  const { $, press, type, words } = hands(p, look), see = async (name) => { await new Promise((r) => setTimeout(r, 135)); await tick(); look(name, texts(p)); }, M = MONTHS;
+  const price = async (text, name) => { const i = p.root.querySelectorAll("input[type=file]")[2], n = p.seen.events.length; i.files = [{ name, size: 10, arrayBuffer: async () => new TextEncoder().encode(text).buffer }]; i.fire("change"); await p.until(() => p.seen.events.slice(n).some((k) => k === "prices" || k === "error"), name); };
+  const drag = (v) => { const n = $("#ks-months-range"); n.value = v; n.fire("input"); n.fire("change"); }, narrow = async (name) => { const chart = p.root.querySelectorAll(".ks-stage")[1].children[1]; chart.clientWidth = 340; type("#ks-months-tries", 12); await see(`${name}, as narrow as a phone`); chart.clientWidth = 600; };
+  const opened = () => p.root.querySelectorAll("details").forEach((d) => { d.open = true; });
+
+  // without prices: the box asks for them, and no version makes it green
+  await p.open(csv.returns(M.an_edge), "returns.csv"); await see("returns"); await words("returns"); opened(); press(/only version/); await see("returns, only version"); await words("returns, only version");
+  for (const [n, k] of [[2, 1], [256, 3], [100, 1], [90000, 90000]]) { type("#ks-months-tries", n); type("#ks-months-ideas", k); await see(`returns, ${n} of ${k}`); await words(`returns, ${n} of ${k}`); }
+  type("#ks-months-ideas", 1); for (const v of [0, 300, 700, 1000]) { drag(v); await see(`returns, dragged to ${v}`); }
+  drag(300); await see("returns, back"); opened(); for (const most of [0.1, 5, 90]) { type("#ks-months-most", most); await tick(); look(`the most to lose: ${most}%`, texts(p)); } await words("returns, with a size"); await narrow("returns");
+  // prices that are refused, one after the other, and then the right ones
+  const P = M.an_edge.prices, short = { prices: { t: P.t.slice(900), g: P.g.slice(900) } }, hole = { prices: { t: P.t.filter((_, i) => i < 500 || i > 700), g: P.g.filter((_, i) => i < 500 || i > 700) } };
+  for (const [name, text] of [["short.csv", csv.prices(short)], ["hole.csv", csv.prices(hole)], ...["words.csv", "empty.csv", "markets.csv", "profit.csv"].map((k) => [k, REFUSED[k][0]])]) { await price(text, name); await tick(); look(`prices refused: ${name}`, texts(p)); }
+  await price(csv.prices(M.an_edge), "prices.csv"); await see("prices"); await words("prices"); opened(); type("#ks-months-tries", 1); await see("prices, one version"); await words("prices, one version"); drag(960); await see("prices, 7,000"); type("#ks-months-most", 3); await tick(); look("prices, a size", texts(p));
+  await p.open(csv.returns(M.an_edge), "again.csv"); await price(csv.prices(M.an_edge, "Adj Close"), "adjusted.csv"); await see("prices, not counted"); await words("prices, not counted"); await narrow("prices");
+  await price(csv.prices(M.other), "other.csv"); await see("another market's prices"); await words("another market's prices");
+  // each kind of history: prices in the same file, the market itself, one that is short, prices that explain a part, and too little to tell
+  await p.open(csv.both(M.often), "often.csv"); await see("prices in the same file"); await words("prices in the same file"); type("#ks-months-tries", 3); await see("prices in the same file, three"); await words("prices in the same file, three");
+  for (const [name, kind] of [["itself", "equity"], ["short", "returns"], ["close", "equity"], ["half", "equity"], ["booked", "equity"], ["rare", "returns"], ["lost", "equity"], ["young", "returns"], ["paid", "returns"], ["doubles", "equity"], ["paid_weeks", "returns"]]) { await p.open(csv[kind](M[name]), `${name}.csv`); await see(name); await words(name); await price(csv.prices(M[name]), "prices.csv"); await see(`${name}, with prices`); await words(`${name}, with prices`); }
+  for (const [name, k] of [["weeks", 5], ["months", 21]]) { await p.open(csv.every(M.half, k), `${name}.csv`); await see(name); await words(name); await price(csv.prices(M.half), "prices.csv"); await see(`${name}, with prices`); await words(`${name}, with prices`); }
+  await p.open(csv.returns(M.half), "days.csv"); await price(csv.every({ c: M.half.prices }, 21), "monthly.csv"); await see("prices by the month"); await words("prices by the month");
+  // several strategies in one file are a question, and each name is a button; what is no curve says so, on the sheet before
+  const E = M.half.c, two = `date,momentum,live,\n${E.t.map((d, i) => `${iso(d)},${Math.exp(E.g[i])},${Math.exp(-E.g[i])},${Math.exp(E.g[i] / 2)}`).join("\n")}`;
+  await p.open(`date,Share,动量\n${E.t.map((d, i) => `${iso(d)},${E.g[i] - (E.g[i - 1] ?? 0)},${(E.g[i - 1] ?? 0) - E.g[i]}`).join("\n")}`, "names.csv"); look("strategies called like our own words", texts(p));
+  await p.open(two, "strategies.csv"); look("several strategies", texts(p)); press(/^momentum$/); await p.until(() => /strategies/.test(p.words(".ks-name")), "momentum"); await see("one of several"); await words("one of several");
+  for (const [name, [text, how]] of Object.entries(REFUSED)) if (how === asCurve) { await p.open(text, name); await tick(); look(`refused: ${name}`, texts(p)); }
+  await p.open(csv.returns({ c: { t: E.t, g: E.g.map((g, i) => g - (i > 900 ? 6 : 0)) } }), "ruined.csv"); await tick(); look("refused: 99% in one month", texts(p));
+  // as the command line packs it, and a list of trades after it
+  p.app.load({ ...M.an_edge.c, bench: null }, { name: "", prices: M.an_edge.prices, tries: 40, ideas: 2, most: 10 }); await see("from the command line"); await words("from the command line"); p.app.set("tries", 5); await see("set by the host page");
+  await p.open(EX, "own.csv"); await p.settled(); await see("a list of trades after it"); await words("a list of trades after it");
+}
+const driven = async (t, options, how = tour) => { const p = browser(t, options), all = []; await how(p, (where, list) => all.push([where, list])); return all; };
+/** The two runs, text by text: no English left, the same numbers, and what is copied fits in one post. */
+function compared(en, cn) {
   assert.deepEqual(cn.map(([w]) => w), en.map(([w]) => w)); let n = 0;
   en.forEach(([where, list], i) => {
     const now = cn[i][1];
@@ -236,11 +349,27 @@ test("the page says in Chinese what it says in English, with the same numbers", 
     list.forEach((w, k) => { n++; if (/copied$/.test(where) && /Give or take/.test(w) && !/上下浮动/.test(now[k])) w = w.replace(/ Give or take .*/, ""); same(w, now[k], where); assert.equal(now[k].includes("\u2060"), w.includes("\u2060"), "a minus sign stays with its number"); });
     if (/copied$/.test(where)) now.forEach((w, k) => assert.ok(postLength(w) <= 280, `${where}: ${postLength(w)}`));
   });
+  return n;
+}
+/** Words in Latin letters that the page still shows in Chinese, each with a place: a word that stands alone gets past english(). */
+const latin = (cn, own) => [...new Map(cn.flatMap(([where, list]) => list.flatMap((w) => (w.replace(NAMES, "|").replace(HOME, "|").match(/[A-Za-z][A-Za-z&’']+/g) ?? []).map((q) => [q, `${where}: ${w}`]))))].filter(([w]) => !own.split(" ").includes(w) && !/^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec)$/.test(w));
+
+test("the page says in Chinese what it says in English, with the same numbers", async (t) => {
+  const en = await driven(t, { chinese }), cn = await driven(t, { chinese, language: "zh" }), n = compared(en, cn);
   // a word that stands alone gets past english(): what is left has to be a stamp, a month, a currency, a market, or a word of the files above
-  const own = new Set("ALIVE DEAD AUD USD EUR THB Profit PnL P&L commission ES YM NQ CL GC SI ZB ZN mine one same wins lost baht rare two strong rose basket stretches grown marked own faded undated eight euro risked".split(" ")), left = new Map(cn.flatMap(([where, list]) => list.flatMap((w) => (w.replace(NAMES, "|").replace(HOME, "|").match(/[A-Za-z][A-Za-z&’']+/g) ?? []).map((q) => [q, `${where}: ${w}`]))));
-  assert.deepEqual([...left].filter(([w]) => !own.has(w) && !/^(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)$/.test(w)), []);
+  assert.deepEqual(latin(cn, "ALIVE DEAD AUD USD EUR THB Profit PnL P&L commission ES YM NQ CL GC SI ZB ZN mine one same wins lost baht rare two strong rose basket stretches grown marked own faded undated eight euro risked"), []);
   assert.ok(n > 10000, `${n} texts were compared`);
   const all = cn.flatMap(([, list]) => list).join("\n"); for (const w of ["ALIVE（活着）", "IN DOUBT（存疑）", "DEAD（死了）", "ALIVE?（活着？）", "已越线", "落后", "实盘？", "表头不是英文。", "替我杀死它"]) assert.ok(all.includes(w), w);
+});
+
+test("the page over a file of returns or equity says in Chinese what it says in English, with the same numbers", async (t) => {
+  const en = await driven(t, { chinese }, tourOfMonths), cn = await driven(t, { chinese, language: "zh" }, tourOfMonths), n = compared(en, cn);
+  // the columns and the files above keep their names, on a button too
+  assert.deepEqual(latin(cn, "ALIVE DEAD AUD USD Close Strategy Benchmark SPY close QQQ note date equity return returns again often itself short half booked rare lost young weeks months days monthly paid doubles paid_weeks strategies names momentum carry live Share own cum"), []);
+  assert.ok(n > 10000, `${n} texts were compared`);
+  const at = (where, list = cn) => list.find(([w]) => w === where)[1].join("\n"), says = (where, ...what) => { for (const w of what) assert.ok(at(where).includes(w), `${where}: ${w}`); };
+  says("returns", "IN DOUBT（存疑）", "这个文件是收益率，不是交易清单。一天不等于一笔交易，所以这张表按月来数。", "请加上它所做品种的价格", "添加它的价格"); says("prices, not counted", "ALIVE?（活着？）", "换一份价格"); says("prices", "“prices.csv”里的“Close”这一列"); says("prices in the same file", "同一个文件里的“Benchmark”这一列"); says("from the command line", "价格文件里的");
+  says("lost", "DEAD（死了）"); says("months", "这里以月为单位。"); says("weeks", "一周不等于一笔交易"); says("strategies called like our own words", "“Share, 动量”", "\nShare\n动量"); says("several strategies", "文件里有 3 个策略：“momentum, live, 没有列名”。请选一个。", "\nmomentum\nlive\n没有列名"); says("prices refused: hole.csv", "这一段没有价格。请提供覆盖整段时间的价格。"); assert.match(at("another market's prices"), /这些价格能解释它每日涨跌的 \d+%，而至少要 40%。/); assert.match(at("a list of trades after it"), /168 笔交易。/);
 });
 
 /* ---------- 4: the switch, the picture, the copied text ---------- */
@@ -262,12 +391,37 @@ test("the switch: the browser's choice, one press each way, and nothing changes 
   }
 });
 
+test("the switch while a curve is on the page: its chart, its boxes and what is read aloud turn too, and back again letter for letter", async (t) => {
+  for (const [name, given] of [["an_edge", true], ["half", false]]) {
+    const p = browser(t, { language: "en", chinese }), { $, press, type } = hands(p, () => {}), [cn, en] = p.root.querySelector(".ks-tongue").querySelectorAll("button"), wait = async () => { await new Promise((r) => setTimeout(r, 160)); await tick(); };
+    await p.settled(); await p.open(csv.returns(MONTHS[name]), "returns.csv"); if (given) { const i = p.root.querySelectorAll("input[type=file]")[2]; i.files = [{ name: "prices.csv", size: 10, arrayBuffer: async () => new TextEncoder().encode(csv.prices(MONTHS[name])).buffer }]; i.fire("change"); await p.until(() => p.seen.events.includes("prices"), "prices"); }
+    type("#ks-months-tries", 12); await wait(); type("#ks-months-most", 5); p.root.querySelectorAll("details").forEach((d) => { d.open = true; }); await wait();
+    const stage = p.root.querySelectorAll(".ks-stage")[1], drawn = () => { const list = texts({ root: stage }); assert.ok(list.length > 5); return list; }, first = texts(p), label = drawn(); assert.ok(label.some((w) => /^The account at the end of each of 116 months: /.test(w))); assert.ok(label.includes("This backtest, at each month's end"));
+    cn.click(); await wait(); const there = texts(p); there.forEach((w) => assert.equal(english(w), null, w)); assert.deepEqual(latin([["there", there]], "ALIVE DEAD USD Close returns"), []); assert.equal(drawn().length, label.length); assert.ok(drawn().some((w) => /^116 个月里，每个月末的账户：/.test(w))); assert.ok(drawn().includes("这个回测，每个月末")); assert.equal(drawn().includes("它做的品种"), given);
+    // what is pressed and typed in Chinese is told in Chinese, once, and never kept as the English
+    type("#ks-months-tries", 40); await wait(); const told = p.root.querySelectorAll("p").find((n) => n.className === "ks-sr" && n.getAttribute("aria-live")).textContent; assert.match(told, given ? /^ALIVE（活着）|^IN DOUBT（存疑）|^DEAD（死了）/ : /^IN DOUBT（存疑）/); assert.equal(english(told), null); type("#ks-months-tries", 12); await wait();
+    en.click(); await wait(); assert.deepEqual(drawn(), label); const back = texts(p); back.forEach((w) => assert.doesNotMatch(w, /[\u4e00-\u9fff]/, w)); assert.deepEqual(back, first);
+    p.app.destroy();
+  }
+});
+
+test("the list of trades that was open before a curve stays away: through the switch, a new width and a late file of live trades", async (t) => {
+  const p = browser(t, { language: "en", chinese }), [cn, en] = p.root.querySelector(".ks-tongue").querySelectorAll("button"), live = p.root.querySelectorAll("input[type=file]")[1], share = p.root.querySelector(".ks-share"), theirs = [".ks-todo", ".ks-grid", ".ks-kills", ".ks-panels"].map((k) => p.root.querySelector(k)), wait = () => new Promise((r) => setTimeout(r, 160)), pins = [];
+  await p.settled(); p.button(/^Show the next five years$/).click(); await p.settled(); await p.open(csv.returns(MONTHS.half), "returns.csv"); await wait();
+  const away = (when) => theirs.forEach((n) => assert.ok(n.hidden, `${n.className} is back: ${when}`)); away("opened"); for (const b of [cn, en, cn, en]) { b.click(); await wait(); away(b.textContent); } // it had its next years on the chart, and they are gone
+  p.root.style.setProperty = (k, v) => pins.push(k); for (const f of p.seen.sized) f(); assert.deepEqual(pins, ["--pin"], "only the chart that is seen says how high it is");
+  const box = share.parentNode, told = p.seen.events.length; assert.ok(live.hidden); live.files = [{ name: "live.csv", size: 10, arrayBuffer: async () => new TextEncoder().encode(NEXT).buffer }]; live.fire("change"); await wait(); away("live trades"); assert.equal(share.parentNode, box); assert.equal(p.seen.events.length, told);
+  await p.open(EX, "mine.csv"); await p.settled(); theirs.forEach((n) => assert.ok(!n.hidden, n.className)); assert.ok(!live.hidden); assert.match(p.words(".ks-todo"), /^What now\? First count your versions/);
+});
+
 test("the picture in Chinese: its own fonts, no text over its room, and the English one stays as it was", () => {
   const s = killSheet(parseTrades(EX), { tries: 100 }), q = liveOf(s, parseTrades(NEXT)), late = { ...q, lead: "The next 68, never seen before", how: "never seen before" }, about = { name: EXAMPLE.name, home: "github.com/srarr/proea-indicators" }, card = { say: zh, lang: "zh-CN" };
+  const curves = Object.entries(MONTHS).flatMap(([name, { c, prices }]) => [[false, 1, true], [true, 100, true], [true, 1, false], [true, 9999, true]].map(([given, tries, counted]) => { const q = curveSheet(c, { ...(given ? { prices } : {}), tries, ideas: Math.min(tries, 7), paths: 200 }); return [q, { counted, name: `${name}.csv`, curve: curveCard(q, { counted }) }]; }));
   const HAN = /[\u2e80-\u9fff\uff01-\uff60]/, width = (w, size) => [...w].reduce((t, ch) => t + (HAN.test(ch) ? 1 : /[A-Z0-9%@]/.test(ch) ? 0.7 : /[ .,:·/]/.test(ch) ? 0.35 : 0.6), 0) * size;
-  for (const [sheet, more] of [[s, {}], [s, { reveal: late }], [s, { live: q }], [s, { live: { ...q, ask: "size" } }], [s, { counted: false }], [s, { cost: 3, market: 5000 }], [killSheet(parseTrades(EX)), { counted: false, name: "黄金四小时突破策略".repeat(9) }], [judged(s, { tries: 9999, ideas: 800 }), { reveal: late }], [killSheet(parseTrades(rows(60, (i) => (i % 2 ? 5 : -7)))), {}], [{ ...s, tries: null, luck: { ...s.luck, p: null, why: "flat" } }, {}]]) for (const dark of [true, false]) {
+  for (const [sheet, more] of [[s, {}], [s, { reveal: late }], [s, { live: q }], [s, { live: { ...q, ask: "size" } }], [s, { counted: false }], [s, { cost: 3, market: 5000 }], [killSheet(parseTrades(EX)), { counted: false, name: "黄金四小时突破策略".repeat(9) }], [judged(s, { tries: 9999, ideas: 800 }), { reveal: late }], [killSheet(parseTrades(rows(60, (i) => (i % 2 ? 5 : -7)))), {}], [{ ...s, tries: null, luck: { ...s.luck, p: null, why: "flat" } }, {}], ...curves]) for (const dark of [true, false]) {
     const en = cardSvg(sheet, { ...about, ...more, dark }), cn = cardSvg(sheet, { ...about, ...more, dark, ...card }), all = [...cn.matchAll(/<text x="([\d.]+)" y="([\d.]+)" font-size="([\d.]+)"([^>]*)>([^<]*)</g)];
     assert.equal(cardSvg(sheet, { ...about, ...more, dark, say: (w) => w }), en); assert.doesNotMatch(en, /PingFang|lang=/); assert.match(cn, /lang="zh-CN" font-family="[^"]*'PingFang SC'[^"]*'Microsoft YaHei'[^"]*'Noto Sans CJK SC'/);
+    if (more.curve) { for (const [, , , , , words] of all) assert.equal(english(words.replace(/&amp;/g, "&").replace(about.home, "|")), null, words); assert.ok(all.some(([, , , , , words]) => /个月/.test(words))); assert.ok(!all.some(([, , , , , words]) => /笔/.test(words)), more.name); }
     const stampLeft = Number(/<rect x="([\d.]+)" y="34"/.exec(cn)[1]);
     for (const [, x, y, size, rest, words] of all) { const w = width(words, +size) + (/letter-spacing="2"/.test(rest) ? 2 * words.length : 0), left = /"end"/.test(rest) ? x - w : /"middle"/.test(rest) ? x - w / 2 : +x, right = left + w; assert.ok(left >= 8 && right <= 1196, `${words}: ${left.toFixed()} to ${right.toFixed()}`); if (/"middle"/.test(rest)) assert.ok(left > stampLeft && right < 1152, `the stamp: ${words}`); if (y === "62") assert.ok(right < stampLeft, `the name runs into the stamp: ${words}`); }
   }
@@ -283,6 +437,11 @@ test("the copied text stays one post with its link, whatever the file is called"
     const words = share(shareText(q, { name, home, ...o }), name), body = words.slice(0, -home.length - 2); assert.ok(postLength(body) + 2 + 23 <= 280, `${postLength(body)}: ${words}`); assert.ok(words.endsWith(`\n\n${home}`) && words.startsWith("Kill Sheet")); assert.equal(english(body), null, words); assert.doesNotMatch(body, /undefined|\n\n|：…/); seen.add(body.split("\n")[0] === "Kill Sheet" && name ? "no name" : "name");
   }
   assert.equal(seen.has("name"), true);
+  for (const [kind, { c, prices }] of Object.entries(MONTHS)) for (const given of [true, false]) for (const [tries, ideas] of [[1, 1], [100, 3], [99999, 877]]) for (const counted of [true, false]) { const q = curveSheet(c, { ...(given ? { prices } : {}), tries, ideas, paths: 200 }); for (const name of ["", "returns.csv", "x".repeat(300), "黄金策略".repeat(60)]) {
+    const words = share(curveShare(q, { name, home, counted }), name), body = words.slice(0, -home.length - 2); assert.ok(postLength(body) + 2 + 23 <= 280, `${kind}: ${postLength(body)}: ${words}`); assert.ok(words.endsWith(`\n\n${home}`) && words.startsWith("Kill Sheet")); assert.equal(english(body), null, words); assert.doesNotMatch(body, /undefined|\n\n|：…|笔/); assert.match(body, /个月/);
+  } }
+  // no post over months came near that length, so one is made too long: what to expect goes, and the months stay
+  const long = share(`Kill Sheet\nIN DOUBT. ${"The market rose 774% in that time, and this is the market itself. ".repeat(5).trim()}\nExpect about 0.51% of the account a month, not 1.94% of the account. Give or take 0.37% of the account.\n116 months, +826%.`); assert.doesNotMatch(long, /预期|上下浮动/); assert.match(long, /\n116 个月，\+826%。$/);
   const three = killSheet(parseTrades(EX), { tries: 3 }), gone = liveOf(three, { trades: Array.from({ length: 40 }, () => ({ pnl: -4000, exit: null })) }, three.line, { size: 1 }); assert.ok(gone.crossed);
   const tight = shareText({ ...three, trades: 123456789, net: -1e12 }, { live: { ...gone, trades: 123456, net: -123456789012, crossed: 123456 } }); assert.match(tight, /It crossed the kill line\./); checked(tight, "a post with no room to spare");
 });
@@ -318,8 +477,8 @@ test("no row turns a number round, loses its not, or says more than the English"
     // "{n} times in {n2}" is 每 {n2} 次有 {n} 次: the whole stands before the part
     for (const [, part, more, all] of en.matchAll(/\{(n\d*)\}(?: to \{(n\d*)\})?(?: times?| healthy strategy)? in \{(n\d*)\}/g)) { n++; const at = [`{${all}} `, `{${part}}`, more && `{${more}}`].filter(Boolean).map((q) => cn.indexOf(q)); assert.ok(at[0] >= 0 && at.every((q, i) => !i || q > at[i - 1]), `turned round: ${en}\n  ${cn}`); assert.match(cn.slice(0, at[0]), /每 $|一个 $/, `${en}\n  ${cn}`); }
     if (/\b(?:no|not|never|nothing|none|hardly|without)\b|n't\b/i.test(en) && !/^Without its \{n\} best trade\(s\) it made/.test(en)) assert.match(cn, /[不没无未别]/, `its not is lost: ${en}\n  ${cn}`);
-    // it works only where the English says "works", and nothing is proved, safe or advised
-    assert.equal(/有效/.test(cn), /\bworks?\b/.test(en), `${en}\n  ${cn}`); assert.doesNotMatch(cn, /证明|可靠|安全|推荐|值得|能赚钱|用不到/, `${en}\n  ${cn}`); if (/保证/.test(cn)) assert.match(cn, /不是保证/);
+    // it works only where the English says that it works or worked, and nothing is proved, safe or advised
+    assert.equal(/有效/.test(cn), /\bwork(?:s|ed)?\b/.test(en), `${en}\n  ${cn}`); assert.doesNotMatch(cn, /证明|可靠|安全|推荐|值得|能赚钱|用不到/, `${en}\n  ${cn}`); if (/保证/.test(cn)) assert.match(cn, /不是保证/);
   }
   assert.ok(n > 12, `${n} odds`);
   // one word for one thing, on the page and on the front page in Chinese

@@ -22,6 +22,8 @@ Sem conta, sem chave de API, e suas operações não saem do seu computador. A f
 - **No seu app de IA:** `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`, e depois peça: *“Julgue o trades.csv. Testei umas 100 versões.”* [Codex, Cursor, Gemini CLI e outros](../../mcp/README.md).
 - **Sem internet:** baixe o [`kill-sheet.html`](../../kill-sheet/kill-sheet.html) (**Download raw file**). É a página inteira em um só arquivo, sem nenhum código que envie algo.
 
+**Só tem retornos diários ou uma curva de capital?** Junte os preços do mercado em que ela operou: `npx github:srarr/proea-indicators equity.csv --prices spy.csv --tries 100`, ou abra os dois arquivos na página. Aí ele conta por meses, porque um dia não é uma operação, e desconta o movimento do próprio mercado. Sem esses preços, ou com uma só linha por mês, ele nunca diz ALIVE.
+
 ## O que ele diz
 
 - **Foi sorte?** ALIVE (vivo), IN DOUBT (em dúvida) ou DEAD (morto), depois de contar toda a sua busca. O mercado ter subido não conta como habilidade. ALIVE não é promessa: significa que este arquivo não o matou.

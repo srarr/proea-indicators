@@ -22,6 +22,8 @@
 - **AI 앱:** `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`를 실행한 뒤 *“trades.csv를 판정해 줘. 약 100가지 버전을 시험했어.”* 라고 물어보세요. [Codex, Cursor, Gemini CLI 등](../../mcp/README.md).
 - **오프라인:** [`kill-sheet.html`](../../kill-sheet/kill-sheet.html)을 내려받으세요(**Download raw file**). 페이지 전체가 파일 하나이고, 무언가를 전송하는 코드가 없습니다.
 
+**일별 수익률이나 자산 곡선만 있다면** 거래한 시장의 가격도 함께 주세요: `npx github:srarr/proea-indicators equity.csv --prices spy.csv --tries 100`. 페이지에서 두 파일을 모두 열어도 됩니다. 하루는 거래 한 번이 아니므로 월 단위로 세고, 시장 자체의 움직임은 뺍니다. 가격이 없거나 한 달에 한 줄뿐이면 절대 ALIVE라고 하지 않습니다.
+
 ## 무엇을 알려 주나
 
 - **운이었을까?** 시험한 횟수를 모두 계산에 넣고 ALIVE(생존), IN DOUBT(의심), DEAD(사망) 중 하나를 보여 줍니다. 시장이 그냥 오른 것은 실력으로 치지 않습니다. ALIVE는 보장이 아니라, 이 파일로는 죽이지 못했다는 뜻입니다.

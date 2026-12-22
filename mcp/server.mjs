@@ -27,7 +27,8 @@ const INSTRUCTIONS = `Checks a trading backtest for luck, on this computer. When
 
 const text = (description) => ({ type: "string", description }), whole = (description) => ({ type: "integer", minimum: 1, description }), amount = (description) => ({ type: "number", exclusiveMinimum: 0, description });
 const TRADES = {
-  file: text("Path of the list of trades: TradingView's List of trades (CSV or XLSX), a MetaTrader report (HTML or XLSX), a NinjaTrader export, or any table with a profit column and one row for each closed trade."),
+  file: text("Path of the list of trades: TradingView's List of trades (CSV or XLSX), a MetaTrader report (HTML or XLSX), a NinjaTrader export, or any table with a profit column and one row for each closed trade. Daily returns or an equity curve work too: a date and a number in each row."),
+  prices: text("Only for returns or an equity curve: the prices of the market it traded, a date and a close in each row, by the day. Without them, or with one row a month, it is never ALIVE."),
   trades: text("Instead of a file: the CSV as text, or one profit a line."),
   example: { type: "boolean", description: "Instead of a file: true shows our own example, for a human who has no file yet." },
   tries: whole("Every version that was looked at before this one was kept, the dropped ones too. An optimizer's run counts as every combination it ran. Leave it out when nobody knows: the answer then says NOT COUNTED."),
@@ -124,9 +125,9 @@ async function sheet(a, more = []) {
   let folder = null, file = a.example ? "example" : a.file === undefined ? null : table(a.file, "file");
   const live = a.live_file === undefined ? null : table(a.live_file, "live_file"), from = a.tries_from === undefined ? null : table(a.tries_from, "tries_from");
   if (file === null) { folder = mkdtempSync(join(tmpdir(), "kill-sheet-")); file = join(folder, "trades.csv"); writeFileSync(file, a.trades); }
-  const args = [file, ...more], counted = countFile();
+  const prices = a.prices === undefined ? null : table(a.prices, "prices"), args = [file, ...more], counted = countFile();
   const add = (flag, v) => { if (v !== undefined) args.push(flag, String(v)); };
-  add("--tries", a.tries); add("--ideas", a.ideas); add("--capital", a.capital); add("--symbol", a.symbol); add("--live-symbol", a.live_symbol); add("--live-size", a.live_size); add("--live-capital", a.live_capital); add("--max-loss", a.max_loss); add("--live", live ?? undefined);
+  add("--tries", a.tries); add("--ideas", a.ideas); add("--capital", a.capital); add("--symbol", a.symbol); add("--live-symbol", a.live_symbol); add("--live-size", a.live_size); add("--live-capital", a.live_capital); add("--max-loss", a.max_loss); add("--live", live ?? undefined); add("--prices", prices ?? undefined);
   if (a.unseen) args.push("--unseen");
   if (from !== null) args.push("--tries-from", from); else if (a.tries === undefined && !a.unseen && !a.example && existsSync(counted)) args.push("--tries-from", counted);
   try { return await run("../kill-sheet/cli.mjs", args); } finally { if (folder) rmSync(folder, { recursive: true, force: true }); }

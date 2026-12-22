@@ -194,6 +194,15 @@ test("only tables are opened, and an error repeats nothing of a file that is not
   assert.ok(!readdirSync(cwd).includes("p.html"));
 });
 
+test("daily returns are counted in months, and the prices of the market come in a file of their own", async (t) => {
+  const cwd = folder(t), iso = (i) => new Date(Date.UTC(2012, 0, 1 + i)).toISOString().slice(0, 10), rows = Array.from({ length: 1500 }, (_, i) => 0.0008 + 0.012 * ((Math.sin(12.9898 * (i + 1)) * 43758.5453) % 1)); let p = 100;
+  const returns = join(cwd, "returns.csv"), prices = join(cwd, "spy.csv"), ask = async (args) => { const { result } = await answer({ jsonrpc: "2.0", id: 1, ...use(1, "kill_sheet", args) }); return { bad: result.isError, words: result.content[0].text }; };
+  writeFileSync(returns, `date,return\n${rows.map((v, i) => `${iso(i)},${Math.floor(i / 11) % 2 ? v : 0}`).join("\n")}\n`); writeFileSync(prices, `Date,Close\n2011-12-31,100\n${rows.map((v, i) => `${iso(i)},${(p *= 1 + v)}`).join("\n")}\n`);
+  const bare = await ask({ file: returns, tries: 1 }); assert.equal(bare.bad, false); assert.match(bare.words, /counted in months/); assert.match(bare.words, /IN DOUBT .*Add the prices of the market it traded/); assert.match(bare.words, /The argument for them is prices\./);
+  const full = JSON.parse((await ask({ file: returns, prices, tries: 1, json: true })).words); assert.equal(full.unit, "month"); assert.ok(full.market.explainsDays > 0.9 && full.market.p !== null); assert.doesNotMatch(JSON.stringify(full).replace(/first live trade|Don't trade/g, ""), /\btrades?\b/);
+  assert.ok((await ask({ file: returns, prices: join(cwd, "no.csv") })).bad); assert.match((await ask({ file: BACKTEST, prices })).words, /^--prices belongs to a file of returns/);
+});
+
 test("the list of tools stays small, because every session pays for it", () => {
   assert.ok(JSON.stringify(TOOLS).length < 7000, `${JSON.stringify(TOOLS).length} characters`);
   // the report leaves the words to kill_sheet, and takes the same arguments

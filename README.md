@@ -28,6 +28,8 @@ No account, no API key, and your trades stay on your computer.
 
 It reads TradingView's **List of trades** in any language, MetaTrader reports, broker statements, exports from Python backtesters, or one number a line. [What it reads](kill-sheet/README.md). Strategies in a repository? [A GitHub Action](docs/action.md) writes the sheet on every change.
 
+**Only daily returns or an equity curve?** Add the prices of the market it traded: `npx github:srarr/proea-indicators equity.csv --prices spy.csv --tries 100`, or open both files on the page. The sheet counts in months, because a day is not a trade, and takes the market's own move out. Without those prices, or with one row a month, it never says ALIVE.
+
 [What it says](#what-it-says) · [AI strategies](#did-an-ai-find-your-strategy-keep-the-count) · [Duplicate finder](#are-your-indicators-copies-of-each-other) · [19 indicators](#indicators) · [7 strategies](#strategies) · [Install](#install-in-60-seconds) · [Ask your AI](#ask-your-ai) · [Free or paid](#free-or-paid) · [FAQ](#faq)
 
 ## What it says
@@ -46,6 +48,7 @@ No score. If it kills one before your money is in it, a star on this repo helps 
 - **What it condemns.** A real edge that took 100 unrelated tries to find still reads ALIVE 16.1% of the time, and DEAD 54.5%. Found on the first try: 70.2% and 1%. Searching is what costs you.
 - **A rising market.** When a coin says when to buy stocks that rise 9% a year, 4.4% of the backtests are called ALIVE. The trades alone would pass 36.9%, and until version 2.5.0 that was all we looked at.
 - **Real markets that rose.** On ten US industries since 1930, 45.4% of the best-of-many backtests that only buy passed on their trades alone. With the market's own rise taken out, 17.2% are ALIVE, most of them from before 1975. Since then it is 14 of 240, which luck gives too, and those did worse than the market's own move. [The plan was committed before the run](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/industries.md).
+- **Daily returns.** On made-up days, at most 4.1% of the strategies without an edge came out ALIVE, over 30 kinds. The price: many real edges end IN DOUBT. One that holds half of the time and has a Sharpe ratio of 0.8 from its edge alone was ALIVE 44.2% of the time after ten years. [Both tables](kill-sheet/README.md#daily-returns-and-equity-curves).
 - **When to stop.** Stopping at the backtest's worst fall switches off 64.2% of the strategies that passed the test and are fine. The kill line stops 4.6%.
 
 <p>
@@ -299,7 +302,7 @@ Two of them are here, under MIT. An earlier release of a third, Drift Desk 1.3.0
 
 ## Research and data
 
-- **Run every Kill Sheet number again**, with Node and nothing to install: `node kill-sheet/study.mjs` (made-up strategies whose truth is known), `settings.mjs` (coin-flipped prices), `markets.mjs` (rising markets) and `real-prices.mjs` (dollar rates from the Federal Reserve). With `--check` the first and the third take seconds, and GitHub runs both on every change.
+- **Run every Kill Sheet number again**, with Node and nothing to install: `node kill-sheet/study.mjs` (made-up strategies whose truth is known), `settings.mjs` (coin-flipped prices), `markets.mjs` (rising markets), `curves.mjs` (daily returns), `real-prices.mjs` (dollar rates from the Federal Reserve) and `industries.mjs` (US industries that rose). With `--check` GitHub runs all but the second and the fifth on every change.
 - [CISD on random prices](research/cisd-on-random-prices/README.md): setups with a CISD reached the target 50% of the time, those without one 34%. Both made nothing. A higher hit rate alone proves nothing. More in [research/](research/README.md).
 - [Fractal Model backtest][fm-study]: 108 versions on seven markets, 2018–2026. Nothing passed.
 - [Do order blocks work?][smc-study] 1,729 gold-futures zones: our zone score failed a shuffle test.

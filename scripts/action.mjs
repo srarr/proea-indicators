@@ -14,6 +14,7 @@ import { basename, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { killSheet, vitals } from "../kill-sheet/kill-sheet.mjs";
 import { readBytes } from "../kill-sheet/reader.mjs";
+import { asCurve } from "../kill-sheet/returns.mjs";
 import { TRIES_FILE } from "../kill-sheet/tries.mjs";
 import { catchWords, day, expectWords, killLines, lineWords, moneyWords, nowWords, paceWords, plural, versionsWords } from "../kill-sheet/words.mjs";
 
@@ -62,10 +63,19 @@ function refuse(file) {
   return TABLE.test(file) && TABLE.test(realpathSync(file)) ? null : `${file} is not opened: only .csv, .tsv, .txt, .htm, .html and .xlsx files are.`;
 }
 
+/** Whether a file holds returns, an equity, prices or a profit for each day, and not a list of trades. A curve needs its market's prices beside it and is counted in months: the command line and the page do that, and this sheet's words are for trades. */
+async function curved(bytes) {
+  let is = false; const ask = (q) => { try { is ||= !!asCurve(q)?.curve; } catch { is = true; } return null; };
+  try { await readBytes(bytes, ask); } catch {} // what else is wrong with the file, the command line says
+  return is;
+}
+const CURVE = "This looks like returns, a profit for each day, an equity curve or prices, not a list of closed trades, and the action judges only those. The page and the command line read returns and equity curves too.";
+
 const folder = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), "kill-sheet-"));
 async function judge(file, i) {
   const no = refuse(file);
   if (no) return { file, error: no };
+  if (await curved(readFileSync(file))) return { file, error: CURVE };
   const to = (end) => join(folder, `${i + 1}-${basename(file).replace(TABLE, "").replace(/[^\p{L}\p{N}_-]+/gu, "-").slice(0, 60)}.${end}`), more = { ...(card ? { card: to("svg") } : {}), ...(report ? { report: to("html") } : {}) };
   const args = [CLI, safe(file), "--json", ...(counts ? ["--tries-from", safe(counts)] : tries ? ["--tries", tries] : []), ...(most ? ["--max-loss", most] : []), ...(card ? ["--card", more.card] : []), ...(report ? ["--html", more.report] : [])];
   // KILL_SHEET_AGENT: an error then repeats no line of the file
@@ -73,7 +83,7 @@ async function judge(file, i) {
   if (run.status !== 0) return { file, error: !run.stderr || /\n\s+at /.test(run.stderr) ? "This could not be read. Is it a list of closed trades with a profit column?" : asInput(run.stderr.split("\n")[0]) };
   // `alive` in the engine's numbers means that it made a profit. Beside a state of DEAD that would only be read wrong
   const { alive, ...said } = JSON.parse(run.stdout), asked = { tries: said.asked.tries, ideas: said.asked.ideas };
-  const s = killSheet(await readBytes(readFileSync(file)), asked), state = said.counted || said.state !== "alive" ? said.state : "not-counted";
+  const s = killSheet(await readBytes(readFileSync(file), asCurve), asked), state = said.counted || said.state !== "alive" ? said.state : "not-counted";
   return { ...said, file, state, countedIn: counts, ...more, words: sheet(s, said, state, asked) };
 }
 

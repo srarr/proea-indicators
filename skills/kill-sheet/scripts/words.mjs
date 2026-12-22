@@ -12,7 +12,7 @@ export const day = (ms) => new Date(ms).toLocaleDateString("en-GB", { day: "nume
 export function moneyWords(v, currency = null, plus = false, short = false) {
   const a = Math.abs(v), sign = v < 0 ? "−" : plus && v > 0 ? "+" : "", mark = SIGN[currency] ?? "";
   const digits = short && a >= 1e6 ? `${(a / 1e6).toFixed(a >= 1e7 ? 0 : 1)}M` : short && a >= 1e4 ? `${(a / 1e3).toFixed(a >= 1e5 ? 0 : 1)}K` : a >= 50 || a === 0 ? whole(a) : a >= 1 ? a.toFixed(2) : String(Number(a.toPrecision(2)));
-  return `${sign}${mark}${digits}${currency && !mark && !short ? ` ${currency}` : ""}`;
+  return `${sign}${mark}${digits}${currency === "%" ? "%" : currency && !mark && !short ? ` ${currency}` : ""}`;
 }
 
 /** "1 time in 50", "9 times in 10", "almost every time". */
@@ -131,7 +131,7 @@ export const revealWords = (s, late) => `${plural(s.trades, "trade")}: ${moneyWo
 export const postLength = (words) => [...words].reduce((n, c) => n + (c.codePointAt(0) > 4351 ? 2 : 1), 0);
 /** The start of a name that is too long for where it stands. */
 export function clip(words, fits) { if (fits(words)) return words; const c = [...words]; do c.pop(); while (c.length > 1 && !fits(`${c.join("").trimEnd()}…`)); return `${c.join("").trimEnd()}…`; }
-const POST = 280 - 2 - 23; // a post, less an empty line and the link, which counts as 23 whatever its length
+export const POST = 280 - 2 - 23; // a post, less an empty line and the link, which counts as 23 whatever its length
 /** What people paste: the state, the odds, what to expect and what came after. It fits in one post with its link. */
 export function shareText(s, { name = "", home = "", cost = 0, best = 0, market = 0, counted = true, live = null, reveal = null } = {}) {
   const { tries, ideas } = s.asked, q = stampOf(s, { counted, live }), { v, open } = q, net = moneyWords(s.net, s.currency, true);

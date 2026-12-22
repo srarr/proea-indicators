@@ -27,6 +27,10 @@ is before them, or when the file is from TopstepX or QuantConnect, which write i
 **In a repository.** A [GitHub Action](../docs/action.md) writes this sheet into the summary of each run. It reads the list you
 commit and doesn't run your strategy. In a public repository everyone can read it.
 
+**Only daily returns or an equity curve?** Many Python backtests save that and no trades: a date and a return, or a date and the account, in each
+row. The sheet reads it, by the hour, day, week or month, and counts in months, because a day is not a trade. Add a second file with the prices
+of the market it traded, a date and a close in each row. Without them, or with only one row a month, such a file is never ALIVE. [What that is worth](#daily-returns-and-equity-curves).
+
 **Test yourself.** With 90 trades or more, press **Hide my last third**. It judges the first two thirds, asks whether you
 would trade them, and then shows the rest. It is a fair test only when those trades had no part in choosing the strategy. If you picked it on
 the whole file, they were picked too: the best of 10 versions with no edge at all still made money in its last third 85% of the time.
@@ -52,6 +56,8 @@ node kill-sheet/cli.mjs trades.csv --unseen                         # only the t
 node kill-sheet/cli.mjs trades.csv --tries 100 --max-loss 5000      # the size that fits the most you can lose (20% when the size grows with the account)
 node kill-sheet/cli.mjs trades.csv --tries 100 --html report.html   # the page above, with your trades in it
 node kill-sheet/cli.mjs trades.csv --card card.svg --json           # the picture, and every number
+node kill-sheet/cli.mjs equity.csv --prices spy.csv --tries 100     # daily returns or an equity curve, and the market it traded
+node kill-sheet/cli.mjs returns.csv --column "RSI"                  # one strategy of a file that holds several
 ```
 
 ## What it says
@@ -262,6 +268,97 @@ only buys was ALIVE 4% to 4.8% of the time, and its trades alone passed 46.9% to
 4.74%). It is old, too: 71 of the 85 start before 1975, when nobody could buy a whole industry for the 0.1% we charge. From 1975 on 14 of 240 picks were ALIVE, which luck
 gives too, and those 14 lost 2.22% a year against the market's own move.
 
+### Daily returns and equity curves
+
+A plain test on daily returns calls a coin that buys in a rising market an edge about 4 times in 10. So a file of returns gets the same two passes as a list
+of trades: luck on its results as they stand, and luck with the market's own move taken out. For the second one you give the market's prices.
+A coin says when to hold here too, on made-up days, 1,000 histories of each kind:
+
+| The coin knows nothing | A plain test on its days passes | ALIVE, with the prices |
+|---|--:|--:|
+| A market that goes nowhere | 5.6% | 1% |
+| Rises 9% a year, like a stock index | 36.4% | 4.1% |
+| The same, holding five days in six | 52.8% | 2.8% |
+| Rises 50% a year, like bitcoin | 33.6% | 2% |
+| Rises 9% a year, long and short | 4.9% | 2.4% |
+| Rises 9% a year, always in, with a random size | 49.9% | 3.2% |
+| Rises 9% a year, with wild and calm spells | 38.3% | 2.6% |
+| Rises 50% a year, with wild and calm spells | 29% | 2.3% |
+| Good and bad years, holding for months | 41.4% | 2.9% |
+| Gets in and out in the middle of a day | 30.2% | 1% |
+| The file has one row a week | 37.5% | 0.1% |
+| Buys once and holds | 60.6% | 0% |
+| With the prices of another market | 38.1% | 0% |
+| Holds five days in six, with prices that are only 70% like it | 52.9% | 0% |
+
+Other strategies follow a rule and still know nothing about tomorrow. Most of them look better than the coin:
+
+| The rule knows nothing | A plain test on its days passes | ALIVE, with the prices |
+|---|--:|--:|
+| Holds more while the market is calm | 73.8% | 0.9% |
+| Holds while the last 200 days rose | 46.3% | 2.5% |
+| Holds more the deeper the market fell | 57.7% | 0.5% |
+| Doubles up after a loss | 30.2% | 0% |
+| Sells puts at a fair price, and the crash is not in the file | 71.5% | 0% |
+| Its dividends are missing in the prices | 70.6% | 3.7% |
+| Its idle money earns 3% a year | 55.1% | 3.4% |
+| Holds 60% of this market and 40% of another | 77.2% | 0% |
+
+[`curves.json`](curves.json) has 30 such kinds. The highest of them was 4.1%. The rule was set on other random numbers than these.
+
+**What it costs: many real edges end IN DOUBT.** These have one, over ten years in a market that rises 9% a year. The strength is what the edge
+alone makes in a year, over its swings (a Sharpe ratio):
+
+| ALIVE, with the prices | 0.5 | 0.8 | 1.2 |
+|---|--:|--:|--:|
+| Long and short | 39.8% | 68.4% | 96.8% |
+| Holds one day in five | 29.8% | 63.2% | 94.2% |
+| Holds half of the time | 20.5% | 44.2% | 78.5% |
+| Always in, the size changes | 15.6% | 28.6% | 51.6% |
+| Gets in and out in the middle of a day, holding a week | 6.8% | 21.7% | 45.6% |
+| Holds half of the time, and the file has one row a week | 2.9% | 6.6% | 17.6% |
+
+A strategy that is always in the market leaves little to compare with, so even a strong edge often doesn't show. One row a week hides most of them, and
+with one row a month the sheet never says ALIVE: there, good timing looks the same as interest or a second market. So give a row for each day. If you have
+the list of trades, give that: it says more.
+
+**How the market is taken out.** In each stretch of 20 rows the sheet measures how much the strategy moved with its market. The average of those stretches
+is its exposure, and that much of the market's move comes off each month. Then it looks at the rows in which the market stood still. A strategy that
+only gets in and out of this market makes nothing in them. What yours made there comes off too, because interest, dividends, a second market or
+insurance that it sold can have paid it. What is left has to pass the luck test by months and by the file's own rows. And it is never ALIVE when the prices
+explain less than 40% of its days, or when it holds more than 1.5 times as much after 20 days that lost as after 20 that gained.
+
+**Why so many steps.** Each one stops something that the one before lets through, and the second one lets late prices in until the last one stops them. This is how often a strategy that knows nothing passes:
+
+| | One slope through all months | Stretch by stretch | And by days too | ALIVE |
+|---|--:|--:|--:|--:|
+| Buys at random | 5.6% | 4.8% | 4.7% | 4.1% |
+| Holds more while the market is calm | 24.5% | 1.5% | 1% | 0.9% |
+| Each day is spread over five | 11.5% | 44.2% | 26.5% | 0% |
+| Doubles up after a loss | 17.9% | 12.8% | 8% | 0% |
+| Its idle money earns 3% a year | 13.8% | 13.8% | 13% | 3.4% |
+| Sells puts, and the crash is not in the file | 42.1% | 39% | 38.3% | 0% |
+| The account moves only when a trade closes | 29.9% | 36.5% | 36.5% | 0% |
+
+**The kill line** is a fall in percent, counted at month ends, over as many months again. In these tests it stopped 2 to 6 in 100 strategies that still worked.
+It counts the kinds that were ALIVE 100 times or more.
+When the edge was gone and the market stood still, it caught 30 to 95 in 100. When the market rose on, that hid some of it: 27 to 76 in 100.
+
+**Where it stops.** It can't tell skill in picking between markets from a second market that rose, so such a strategy mostly stays IN DOUBT. One that gets in
+and out within the day hardly moves with closing prices, so it mostly stays there too. So does an account that is written down only when a trade closes, and
+one whose day ends hours before or after the day of the prices. Money put into the account looks like a gain. The sheet warns when the account jumps, and small sums slip through.
+A cost for each trade and the best trades aren't in such a file, so the sheet doesn't speak of them. Fewer than 30 months can't be ALIVE. And [the traps
+below](#where-it-stops) hold here too: a script that looks ahead passes, and a big loss that hasn't happened yet can still hide. The checks above stop the ways
+to hide one that we made up, and there are others.
+
+**Files it can misread.** A date and a profit for every working day is a profit for each day, so the sheet asks for the trades or the equity instead. When days are missing,
+or when there is one row a week or a month, such a file can be a list of trades too. Then it is read as trades, and the sheet warns that its test is worth nothing if they aren't. A
+list of small numbers without dates gets the same warning. Numbers that stand for percent but are very small, such as 0.04 for 0.04%, are read as 4%. The sheet says how it read
+them: write a % sign, or give the equity. Log returns in a column that doesn't say `log` are read as plain returns, without a warning, and the total comes out too low.
+
+The prices and the strategies are made up. The reader was checked on files that pandas, backtesting.py and bt wrote here, and on files made here in the shapes that
+exchanges and brokers use, on made-up prices too, and on no stranger's file yet. `node kill-sheet/curves.mjs` makes the tables again in some minutes.
+
 ## How it counts
 
 - **Luck.** A one-sided test on the average trade: Student's t, corrected for skew (Hall, 1992) because a few large
@@ -349,7 +446,8 @@ and has a Pine block. Use pypbo when you kept the results of every version: it c
 | `kill-sheet.mjs` | The engine: `killSheet(parseTrades(text), { tries: 100 })`. No dependencies, no Node imports |
 | `cli.mjs` | The command line |
 | `zh.mjs` | The Chinese for each sentence of the page. A page of your own gets it with `mount(root, { language: null, chinese })`; without the two options it stays English |
-| `study.mjs`, `settings.mjs`, `real-prices.mjs`, `markets.mjs`, `industries.mjs` | The five studies, and their numbers in `.json`. The last one downloads its prices, and `industries.md` has its design |
+| `study.mjs`, `settings.mjs`, `real-prices.mjs`, `markets.mjs`, `curves.mjs`, `industries.mjs` | The six studies, and their numbers in `.json`. The last one downloads its prices, and `industries.md` has its design |
+| `returns.mjs`, `returns-page.mjs` | The same for daily returns and equity curves: the reader, the months, the market taken out, and their part of the page |
 | `example/` | The picture's trades, and the five years after. `node kill-sheet/demo.mjs` writes them |
 | `test.mjs`, `zh.test.mjs` | `node kill-sheet/test.mjs` checks all of it, this page's numbers too. `node kill-sheet/zh.test.mjs` checks that no sentence is left in English and that both languages show the same numbers |
 

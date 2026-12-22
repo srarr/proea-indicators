@@ -871,10 +871,12 @@ export function sample(set, seen = false, capital = null) {
 
 /* ---------- files ---------- */
 
-/** The bytes of a file: UTF-8 or UTF-16 text, or an Excel workbook (.xlsx). */
-export async function readBytes(bytes) {
+/** What another reader of tables needs from this one (returns.mjs). */
+export const cells = { split, amount, tidy, rank };
+/** The bytes of a file: UTF-8 or UTF-16 text, or an Excel workbook (.xlsx). `other` looks at each table first, and takes the ones that are no list of trades. */
+export async function readBytes(bytes, other = null) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
-  if (b[0] === 0x50 && b[1] === 0x4b) return workbook(b);
+  if (b[0] === 0x50 && b[1] === 0x4b) return workbook(b, other);
   if (b[0] === 0xd0 && b[1] === 0xcf) fail("This is an old Excel file (.xls). Save it as .xlsx or CSV.");
   let text;
   // Excel's plain CSV on Windows is not UTF-8, and says so by breaking
@@ -883,10 +885,10 @@ export async function readBytes(bytes) {
   if (/^[\s\uFEFF]*<\?xml/i.test(text) && !/<html/i.test(text.slice(0, 2000))) fail("This is an XML file, not a list of trades. Save the list as CSV or XLSX.");
   if (/^[\s\uFEFF]*<(?:!|\?xml|(?:html|head|body|meta|title|link|style|script|table|t[rdh]|div|center|p|span|font|h[1-6]|section|main)[\s>])/i.test(text)) return page(text);
   if (text.slice(0, 2000).includes("\0")) fail("This is not a text file. Save the list of trades as CSV or XLSX.");
-  return parseTrades(text);
+  return other?.(text) ?? parseTrades(text);
 }
 
-async function workbook(b) {
+async function workbook(b, other) {
   const files = await unzip(b), xml = (f) => files.get(f)?.() ?? null, tag = (name) => new RegExp(`<(?:\\w+:)?${name}(?=[\\s>/])([^>]*?)(?:/>|>([\\s\\S]*?)</(?:\\w+:)?${name}>)`, "g");
   const plain = (s) => s.replace(/<[^>]+>/g, "").replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&#x([\da-f]+);/gi, (_, d) => String.fromCodePoint(parseInt(d, 16))).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
   const attr = (s, name) => new RegExp(`(?:^|\\s)(?:\\w+:)?${name}="([^"]*)"`).exec(s)?.[1] ?? null;
@@ -919,6 +921,7 @@ async function workbook(b) {
   if (abroad) return parseTrades({ rows: abroad.rows });
   // the sheet with the trades: TradingView's by its name, else the one with dates and the most rows
   const found = sheets.map((s) => { const far = foreignAt(s.rows), t = far ?? tables(s.rows)[0]; return t && { ...s, t, head: s.rows[t.h].map(tidy).join("|"), n: t.end - t.h - 1, day: !!far || s.rows[t.h].some((x, i) => /time|date|open|clos/.test(tidy(x)) && s.rows.slice(t.h + 1, t.end).some((r) => when(r[i], true) !== null || when(r[i], false) !== null)) }; }).filter((s) => s?.n > 0);
+  if (other && (!found.length || sheets.length === 1)) for (const s of sheets) { const q = other({ rows: s.rows }); if (q) return q; } // beside a list of trades, an equity is not what counts
   if (!found.length) fail(`No sheet with a profit and loss column. The workbook has: ${sheets.map((s) => s.name).join(", ").slice(0, 160)}.`);
   const tv = found.find((s) => /list of trades/i.test(s.name)), main = tv ?? [...found].sort((a, c) => c.day - a.day || /trade|deal|position|history|log/i.test(c.name) - /trade|deal|position|history|log/i.test(a.name) || c.n - a.n)[0];
   // a sheet for each month: the same columns. One that repeats another's rows is a copy.

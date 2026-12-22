@@ -5,9 +5,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { frames, play } from "../cli/demo.mjs";
 
@@ -50,6 +50,12 @@ test("the packed files alone run every command from an empty folder", (t) => {
   }
   assert.match(run("example", "--max-loss", "5000").stdout, /^\nOur example, not your file: [\s\S]*With 100 versions[\s\S]*^SIZE {2}The most you can lose: \$5,000\.[\s\S]*^LIVE {2}68 trades since/m);
   if (process.platform !== "win32") { const r = spawnSync("sh", ["-c", `"$0" "$1" | true`, process.execPath, main], { cwd: empty, encoding: "utf8" }); assert.equal(r.stderr, ""); } // a reader that has seen enough is no error
+  // no packed file asks for one that was left out
+  const asks = files.map((f) => f.path).filter((f) => f.endsWith(".mjs")).flatMap((f) => [...readFileSync(join(box, "package", f), "utf8").matchAll(/^import .* from "(\.[^"]+)";/gm)].map(([, to]) => [f, to])); assert.ok(asks.length > 25);
+  for (const [f, to] of asks) assert.ok(existsSync(join(box, "package", dirname(f), to)), `${f} needs ${to}`);
+  // daily returns with the market beside them, and the page they make
+  const days = join(box, "days.csv"), page = join(box, "days.html"), r = (i) => ((i * 7919) % 97) / 5000 - 0.009; writeFileSync(days, `date,Strategy,Benchmark\n${Array.from({ length: 1500 }, (_, i) => `${new Date(Date.UTC(2015, 0, 1 + i)).toISOString().slice(0, 10)},${i % 3 ? r(i) : 0},${r(i)}`).join("\n")}\n`);
+  assert.match(run(days, "--tries", "20", "--html", page).stdout, /^49 months, .*counted in months\.$/m); assert.match(readFileSync(page, "utf8"), /"bench":\{/);
   assert.match(run("overlap", "ema 20", "macd").stderr, /^"macd" can be one of these\.[\s\S]*^Usage: kill-sheet overlap rsi/m);
   assert.match(run("overlap", "rsi", "--csv", "none.csv").stderr, /^There is no file none\.csv\./);
   const list = spawnSync(process.execPath, [main, "mcp"], { cwd: empty, encoding: "utf8", input: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' });

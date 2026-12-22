@@ -10,7 +10,7 @@ const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8"), EX = read
 
 /** Enough of a document for app.mjs: elements, attributes, text, events and the few selectors it uses. It lays nothing out. `options` go to mount(). */
 export function browser(t, options = {}, languages = ["en-US"]) {
-  const camel = (k) => `data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, seen = { copied: [], pictures: [], downloads: 0, shared: [], busy: [], events: [] };
+  const camel = (k) => `data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, seen = { copied: [], pictures: [], downloads: 0, shared: [], busy: [], events: [], sized: [] };
   // what a MutationObserver is told: in one go, when the code that changed the page is done
   const watchers = new Set(), told = (target, record) => { for (const w of watchers) for (let n = target; n; n = n.parentNode) if (n === w.root) { if (!w.list.length) queueMicrotask(() => { if (w.list.length) w.then(w.takeRecords()); }); w.list.push({ target, ...record }); break; } };
   class Observer { list = []; constructor(then) { this.then = then; } observe(root) { this.root = root; watchers.add(this); } disconnect() { watchers.delete(this); this.list = []; } takeRecords() { return this.list.splice(0); } }
@@ -37,7 +37,7 @@ export function browser(t, options = {}, languages = ["en-US"]) {
     getContext() { return { drawImage() {} }; } toBlob(then) { then(new Blob(["png"], { type: "image/png" })); }
   }
   const body = new El("body"), document = { createElement: (tag) => new El(tag), createElementNS: (_, tag) => new El(tag), activeElement: null, execCommand: () => true }, still = class { observe() {} disconnect() {} };
-  const fakes = { document, MutationObserver: Observer, ResizeObserver: still, IntersectionObserver: still, matchMedia: () => ({ matches: true }), innerHeight: 844, requestAnimationFrame: (f) => setTimeout(() => f(performance.now())), cancelAnimationFrame: clearTimeout, getComputedStyle: () => ({ getPropertyValue: () => "#fff" }),
+  const fakes = { document, MutationObserver: Observer, ResizeObserver: class extends still { constructor(then) { super(); seen.sized.push(then); } }, IntersectionObserver: still, matchMedia: () => ({ matches: true }), innerHeight: 844, requestAnimationFrame: (f) => setTimeout(() => f(performance.now())), cancelAnimationFrame: clearTimeout, getComputedStyle: () => ({ getPropertyValue: () => "#fff" }),
     navigator: { languages, language: languages[0], clipboard: { writeText: async (w) => { seen.copied.push(w); } }, canShare: (d) => d.files?.[0]?.type === "image/png", share: async (d) => { seen.shared.push(d); } }, Image: class { set src(v) { seen.pictures.push(decodeURIComponent(v)); setTimeout(() => this.onload()); } } };
   const was = Object.fromEntries(Object.keys(fakes).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   for (const [k, value] of Object.entries(fakes)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
