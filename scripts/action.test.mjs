@@ -64,6 +64,8 @@ test("without a count it never says ALIVE, it asks, and fail-on: doubt stops it"
 test("what the sheet expects: no word that the count or the file takes back", () => {
   const strong = act({ "s.csv": profits(400, (i) => 100 + (i % 5)  - (i % 40 ? 0 : 150)) }, { FILE: "s.csv", TRIES: 2 }).summary;
   assert.match(strong, /as in the backtest: your search takes almost nothing off\./); assert.doesNotMatch(strong, /one version/);
+  const gross = act({ "g.csv": profits(40, (i) => `${i % 3 ? 50 : -40},2.5`, "Profit,Commission") }, { FILE: "g.csv", TRIES: 1 }).summary;
+  assert.match(gross, /before the commission in the file, give a file with the net result\./); assert.doesNotMatch(gross, /slider/); // a job summary has none
   // the market did the work: a rise of 1 a day, always long, and one trade in four outside the search
   const at = (d) => new Date(Date.UTC(2020, 0, 1 + d)).toISOString().slice(0, 10), rise = act({ "r.csv": profits(60, (i) => `${at(3 * i)},${at(3 * i + 2)},Long,1,${100 + 3 * i},${102 + 3 * i + (i % 3) - 1},${2 + (i % 3) - 1},${i < 45 ? "In" : "Out of"} sample`, "Open time,Close time,Type,Size,Open price,Close price,Profit,Sample type") }, { FILE: "r.csv", TRIES: 1 }).summary;
   assert.match(rise, /now\.\*\* .* \+\d+ of the result is the market's own move\./); assert.match(rise, /The file marks 15 trades as out of sample\. This sheet judges all of its trades together\./);

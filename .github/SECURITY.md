@@ -32,10 +32,6 @@ is a page of a website: the site counts that it was used, and sends nothing from
 
 - **A report holds your trades.** The page that `--html` writes has the whole list in it, and the picture shows the name
   of your file. Look before you share one.
-- **The GitHub Action shows its result to everybody who can see the repository.** `action.yml` starts `scripts/action.mjs`
-  on GitHub's computer. It reads the tables you name, and `kill-sheet-tries.csv` when you give no count. It writes the job's
-  summary, and a folder in the runner's temporary folder with the numbers, and with the picture and the page when you ask for
-  them. It sends nothing and asks for no permission. [Its page](../docs/action.md) says how to pin it to a commit.
 - **The MCP server has the rights of the app that starts it.** It is no sandbox. It opens whatever file your agent names,
   if your user may read it, and an error can quote the first row of that file. The answer goes to your agent, and so to the
   company behind it. Read what your agent asks for before you allow it.
@@ -52,3 +48,7 @@ is a page of a website: the site counts that it was used, and sends nothing from
   Pine skills. What those two skills send there leaves your computer. The Kill Sheet and the duplicate finder never use it.
 - **A webhook alert can move real money.** Anybody who has your receiver's address and token can send it an order. Keep
   both out of screenshots, issues and published scripts.
+- **The GitHub Action shows its result to everybody who can see the repository.** `action.yml` starts `scripts/action.mjs`
+  on GitHub's computer. It reads the tables you name, and `kill-sheet-tries.csv` when you give no count. It writes the job's
+  summary, and a folder in the runner's temporary folder with the numbers, and with the picture and the page when you ask for
+  them. It sends nothing and asks for no permission. [Its page](../docs/action.md) says how to pin it to a commit.
