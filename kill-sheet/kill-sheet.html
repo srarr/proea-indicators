@@ -36,7 +36,7 @@ const AROUND = new RegExp(`^(?:${CODES}|Rs\\.?|kr\\.?|zł|R\\$)|(?:${CODES}|kr\\
 
 /** The digits of a money cell, with its sign: "(1,234.50)" gives { sign: -1, digits: "1,234.50" }. Null for words. */
 function bare(raw) {
-  let s = String(raw ?? "").replace(/[\s\u00a0\u202f\u2009]/g, "").replace(/[−\u2012\u2013]/g, "-"), sign = 1;
+  let s = String(raw ?? "").replace(/[\s\u00a0\u202f\u2009]/g, "").replace(/[−\u2010-\u2015\ufe63\uff0d]/g, "-"), sign = 1;
   for (let i = 0; i < 4; i++) {
     if (/^-?\(.*\)$/.test(s)) { sign = -1; s = s.replace(/[()-]/g, ""); }
     s = s.replace(/^\p{Sc}|\p{Sc}$|%$/gu, "").replace(AROUND, "");
@@ -47,52 +47,68 @@ function bare(raw) {
   return /^[\d.,]*\d[\d.,]*$/.test(s) ? { sign, digits: s } : null;
 }
 
-/** How a column writes its numbers: { comma: 1.234,56 rather than 1,234.56, sure: whether the column shows it }. */
+/** The decimal mark a money cell shows by itself: "," or ".", "" when it has none, null when 1,250 could be either. */
+function mark(s) {
+  const c = s.lastIndexOf(","), d = s.lastIndexOf("."), at = Math.max(c, d), of = c > d ? "," : ".";
+  if (at < 0) return "";
+  if (c >= 0 && d >= 0) return of;
+  if (s.split(of).length > 2) return of === "," ? "." : ","; // 1,234,567 can only be thousands
+  return s.length - at - 1 !== 3 || at > 3 || /^0?[.,]/.test(s) ? of : null;
+}
+/** How a column writes its numbers: { comma: 1.234,56 rather than 1,234.56, sure: whether the column shows it, mixed }. */
 function style(values, sep) {
   let comma = 0, dot = 0, three = 0, big = false, of = "";
   for (const v of values) {
-    const s = bare(v)?.digits;
+    const s = typeof v === "number" ? null : bare(v)?.digits;
     if (!s) continue;
-    const c = s.lastIndexOf(","), d = s.lastIndexOf("."), at = Math.max(c, d);
-    if (at < 0) { if (Number(s) >= 1000) big = true; continue; }
-    if (c >= 0 && d >= 0) { if (c > d) comma++; else dot++; continue; }
-    const mark = c >= 0 ? "," : ".", many = s.split(mark).length > 2;
-    if (many) { if (mark === ",") dot++; else comma++; } // 1,234,567 can only be thousands
-    else if (s.length - at - 1 !== 3 || /^0?[.,]/.test(s)) { if (mark === ",") comma++; else dot++; } else { three++; of = mark; }
+    const m = mark(s);
+    if (m === "") big ||= Number(s) >= 1000; else if (m === null) { three++; of = s.includes(",") ? "," : "."; } else if (m === ",") comma++; else dot++;
   }
-  if (comma || dot) return { comma: comma > dot, sure: true };
+  if (comma || dot) return { comma: comma > dot, sure: true, mixed: comma > 0 && dot > 0 };
   // every mark has three digits after it: thousands, when no plain number reaches 1,000 and there is more than one
   if (three > 1 && !big) return { comma: of === ".", sure: false };
   return { comma: three ? of === "," && sep === ";" : sep === ";", sure: !three };
 }
 
-const amount = (raw, comma) => {
+/** The number in a cell. Thousands stand in groups, also the Indian way: 12,34,567. Anything else is not a number. */
+const amount = (raw, comma = false) => {
+  if (typeof raw === "number") return raw;
   const b = bare(raw);
   if (!b) return null;
-  const s = comma ? b.digits.replace(/\./g, "").replace(",", ".") : b.digits.replace(/,/g, "");
-  return /^(\d+\.?\d*|\.\d+)$/.test(s) ? b.sign * Number(s) : null;
+  const point = mark(b.digits) ?? (comma ? "," : "."), [whole, part = "", more] = point ? b.digits.split(point) : [b.digits], other = point === "," ? "." : ",";
+  if (more !== undefined || part.includes(other) || (whole.includes(other) && !/^\d{1,3}(?:[.,]\d{2,3})*[.,]\d{3}$/.test(whole))) return null;
+  return b.sign * Number(`${whole.replaceAll(other, "") || 0}.${part || 0}`);
 };
-/** One number and nothing else, with its thousands in threes. "2,-50" is two cells and not a number. */
-const single = (line) => { const b = bare(line); return !!b && /^(?:\d+(?:[.,]\d*)?|[.,]\d+|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d{1,3}(?:\.\d{3})+(?:,\d+)?)$/.test(b.digits); };
+const readAs = (raw, comma) => `${String(raw).trim()} was read as ${amount(raw, comma)}`;
+/** One number and nothing else. "2,-50" and "2 80.25" are two cells and not a number. */
+const single = (line) => !/\d\s+(?!\d{3}(?!\d))\S*\d|\t/.test(line.trim()) && amount(line) !== null;
 
 const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
-/** A time on the file's own clock, as milliseconds, or null. No time zone is applied. */
+const DAY = 86400000;
+/** A time of day, as milliseconds: "9:35", "1:05:30 p.m.", or Excel's part of a day. */
+function clock(raw) {
+  if (typeof raw === "number") return raw >= 0 && raw < 1 ? Math.round(raw * 86400) * 1000 : null;
+  const t = /(?:^|\D)(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*([ap]\.?m\b)?/i.exec(raw ?? "") ?? /^\s*(\d{2})(\d{2})(\d{2})\s*$/.exec(raw ?? "");
+  if (!t) return null;
+  let h = +t[1];
+  if (t[4]) h = (h % 12) + (/p/i.test(t[4]) ? 12 : 0);
+  return ((h * 60 + +t[2]) * 60 + (t[3] ? +t[3] : 0)) * 1000;
+}
+/** A time on the file's own clock, as milliseconds, or null. No time zone is applied. `dayFirst` is true, false or "year". */
 function when(raw, dayFirst) {
   const s = String(raw ?? "").trim();
   if (/^\d{5}(?:\.\d+)?$/.test(s) && +s > 20000 && +s < 80000) return Math.round((+s - 25569) * 86400) * 1000; // Excel's day count
   if (/^1\d{9}$/.test(s)) return +s * 1000;
   if (/^1\d{12}$/.test(s)) return +s;
   let m, y, mo, d;
-  if ((m = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(.*)$/.exec(s))) [y, mo, d] = [+m[1], +m[2], +m[3]];
+  if ((m = /^((?:19|20)\d{2})(\d{2})(\d{2})(?:[ ;T](.*))?$/.exec(s))) [y, mo, d] = [+m[1], +m[2], +m[3]]; else if (dayFirst === "year" && (m = /^(\d{2})[-./](\d{1,2})[-./](\d{1,2})(?!\d)(.*)$/.exec(s))) [y, mo, d] = [+m[1], +m[2], +m[3]];
+  else if ((m = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(.*)$/.exec(s))) [y, mo, d] = [+m[1], +m[2], +m[3]];
   else if ((m = /^(\d{1,2})[-./](\d{1,2})[-./](\d{4}|\d{2})(?!\d)(.*)$/.exec(s))) { [mo, d] = dayFirst ? [+m[2], +m[1]] : [+m[1], +m[2]]; y = +m[3]; } else if ((m = /^(?:[a-z]{3,9},? )?([a-z]{3})[a-z]*\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})(.*)$/i.exec(s))) [mo, d, y] = [MONTHS.indexOf(m[1].toLowerCase()) + 1, +m[2], +m[3]];
   else if ((m = /^(?:[a-z]{3,9},? )?(\d{1,2})[ -]([a-z]{3})[a-z]*\.?[ -](\d{4}|\d{2})(?!\d)(.*)$/i.exec(s))) [d, mo, y] = [+m[1], MONTHS.indexOf(m[2].toLowerCase()) + 1, +m[3]];
   else return null;
   if (y < 100) y += 2000;
-  const t = /(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*([ap]m)?/i.exec(m[4]);
-  let h = t ? +t[1] : 0;
-  if (t?.[4]) h = (h % 12) + (/p/i.test(t[4]) ? 12 : 0);
-  const ms = Date.UTC(y, mo - 1, d, h, t ? +t[2] : 0, t?.[3] ? +t[3] : 0);
-  return mo >= 1 && new Date(ms).getUTCMonth() === mo - 1 && y > 1900 && y < 2200 ? ms : null;
+  const ms = Date.UTC(y, mo - 1, d);
+  return mo >= 1 && new Date(ms).getUTCMonth() === mo - 1 && y > 1900 && y < 2200 ? ms + (clock(m[4]) ?? 0) : null;
 }
 
 /* ---------- the table ---------- */
@@ -109,31 +125,65 @@ function split(text, sep, loose = false) {
   }
   if (quoted && !loose) fail(`A quote mark opened in row ${(rows.length + 1).toLocaleString("en-US")} is never closed.`);
   if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
-  return rows.filter((r) => r.some((x) => x.trim() !== ""));
+  return full(rows);
+}
+const empty = (x) => x === null || x === undefined || String(x).trim() === "";
+/** The rows that hold something. One that follows an empty row has `gap`. */
+const full = (rows) => rows.filter((r, i) => { const some = r.some((x) => !empty(x)); if (some && i && rows[i - 1].every(empty)) r.gap = true; return some; });
+
+// "Net P&L (USD)", "net_pnl" and "NetPnL" are one name
+const tidy = (h) => String(h ?? "").replace(/^\uFEFF/, "").replace(/_/g, " ").replace(/P([nN])L/g, " P$1l").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/[()[\]]/g, " ").replace(/\s+/g, " ").trim();
+// The P&L column, best name first. What is still open, what adds up, and what is only a part of it never counts.
+const NOT = /%|percent|\bpct\b|\bcum|factor|\btake\b|target|unreali[sz]ed|floating|\bopen\b|\bmax|running|total|balance|run-?up|drawdown|\bmfe\b|\bmae\b|\bper\b|average|\bavg\b|equity|ratio|excursion|report/;
+const NET = new RegExp(`^net (?:${CODES})$`, "i"); // cTrader's "Net USD"
+const RANK = [/^net (?:p ?& ?l|pnl|p\/l|profit(?:\/loss)?|result|gain)\b|\bnet$|after (?:fees?|costs?|commissions?)|^pnlcomm$/, /reali[sz]ed|^closed? /, /p ?& ?l|\bpnl\b|p\/l|profit(?:\/| and | or )loss/, /profit/, /^(?:result|gain|gain\/loss|net|return|amount won)$|result/];
+const PNL = /p ?& ?l|\bpnl(?:comm)?\b|p\/l|profit|\bresult\b|\bgain\b|^net$/, UNIT = /\b(?:pips?|points?|pts|ticks?|r-?multiple)\b|(?:p ?& ?l|pnl|profit|gain|result|p\/l) (?:in )?r$|^price pnl/;
+const rank = (h) => { if (NET.test(h)) return 0; if (!PNL.test(h) || NOT.test(h)) return 99; const i = RANK.findIndex((re) => re.test(h)); return (i < 0 ? 5 : i) + (/gross/.test(h) ? 10 : 0) + (UNIT.test(h) ? 20 : 0); };
+// A header names the P&L and holds no number. "Gross Profit: 2,300" is a line of a report.
+const isHead = (r, least = 2) => r.filter((x) => !empty(x)).length >= least && !r.some((h) => bare(h)) && r.some((h) => rank(tidy(h)) < 99 && !/:\s*$/.test(String(h)));
+const headerAt = (rows) => { const i = rows.findIndex((r) => isHead(r)); return i >= 0 ? i : rows.length && isHead(rows[0], 1) ? 0 : -1; };
+/** A report holds several tables under each other. One ends at the next table's name or header. */
+const TITLE = /^(?:(?:open |closed |working |pending )?(?:orders|deals|positions|trades|transactions)|results|summary|statistics|account summary)\s*:?$/i, KNOWN = /^(?:time|date|symbol|type|volume|price|order|deal|ticket|item|size|state|comment|qty|quantity|side|direction|s \/ l|t \/ p)$/;
+function tables(rows) {
+  const out = [];
+  for (let from = 0; from < rows.length;) {
+    const at = headerAt(rows.slice(from));
+    if (at < 0) break;
+    const h = from + at, names = rows[h].map(tidy), same = (r) => names.every((x, i) => tidy(r[i]) === x);
+    let end = h + 1;
+    for (; end < rows.length; end++) {
+      const r = rows[end], cells = r.filter((x) => !empty(x));
+      if (cells.length === 1 ? TITLE.test(String(cells[0]).trim()) : !same(r) && (isHead(r) || (cells.filter((x) => KNOWN.test(tidy(x))).length >= 3 && !cells.some((x) => bare(x))))) break;
+    }
+    const above = h ? rows[h - 1].filter((x) => !empty(x)) : [];
+    out.push({ h, end, name: above.length === 1 && TITLE.test(String(above[0]).trim()) ? String(above[0]).trim().replace(/:$/, "") : null });
+    from = end;
+  }
+  return out;
 }
 
-const tidy = (h) => String(h ?? "").replace(/^\uFEFF/, "").trim().toLowerCase().replace(/\s+/g, " ").replace(/[()[\]]/g, " ").replace(/\s+/g, " ").trim();
-// The P&L column, best name first. What is still open, what adds up, and what is only a part of it never counts.
-const NOT = /%|percent|\bpct\b|\bcum|factor|\btake\b|target|unreali[sz]ed|floating|\bopen\b|\bmax|running|total|balance|run-?up|drawdown|\bmfe\b|\bmae\b|\bper\b|average|\bavg\b|equity|ratio|excursion/;
-const RANK = [/^net (?:p ?& ?l|pnl|p\/l|profit(?:\/loss)?|result|gain)\b|\bnet$/, /reali[sz]ed|^closed? /, /p ?& ?l|\bpnl\b|p\/l|profit(?:\/| and | or )loss/, /profit/, /^(?:result|gain|gain\/loss|net|return|amount won)$|result/];
-const PNL = /p ?& ?l|\bpnl\b|p\/l|profit|\bresult\b|\bgain\b|^net$/;
-const rank = (h) => (!PNL.test(h) || NOT.test(h) ? 99 : RANK.findIndex((re) => re.test(h)) + (/gross/.test(h) ? 10 : 0));
-const headerAt = (rows) => rows.findIndex((r, i) => i < 60 && r.some((h) => rank(tidy(h)) < 99 && !bare(h)) && (r.length > 1 || i === 0));
-
 function table(text) {
-  const clean = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/^sep=.\n/i, ""), top = clean.split("\n").slice(0, 80).join("\n");
-  const at = [",", ";", "\t", "|"].map((sep) => { const rows = split(top, sep, true), h = headerAt(rows); return { sep, h, wide: h < 0 ? 0 : rows[h].length }; }).filter((q) => q.h >= 0).sort((a, b) => b.wide - a.wide)[0];
+  const clean = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/^sep=.\n/i, ""), top = clean.split("\n").slice(0, 200).join("\n");
+  const look = (part) => [",", ";", "\t", "|"].map((sep) => { const rows = split(part, sep, true), h = headerAt(rows); return { sep, wide: h < 0 ? 0 : rows[h].length }; }).filter((q) => q.wide).sort((a, b) => b.wide - a.wide)[0];
+  const at = look(top) ?? look(clean);
   if (!at) noColumn(split(clean, ",", true)[0]);
   return { sep: at.sep, rows: split(clean, at.sep) };
 }
+const percent = () => fail("The file only has the profit as a percent. Kill Sheet needs a column with the profit in money, named Net P&L, Profit or PnL.");
 function noColumn(first = []) {
   const names = first.map((h) => String(h).trim()).filter(Boolean).slice(0, 12);
-  if (names.some((h) => PNL.test(tidy(h)) && /%|percent|pct/i.test(h))) fail("The file only has the profit as a percent. Kill Sheet needs a column with the profit in money, named Net P&L, Profit or PnL.");
+  if (names.some((h) => PNL.test(tidy(h)) && /%|percent|pct/i.test(h))) percent();
   fail(`No profit and loss column found. It should be named Net P&L, Profit or PnL.${names.length ? ` The first row says: ${names.join(", ").slice(0, 160)}.` : ""}`);
 }
 
 /* ---------- trades ---------- */
 
+/** Interactive Brokers' statement puts every section in one file, and its name in the first cell of each row. */
+function ibkr(rows) {
+  if (!rows.some((r) => r[0] === "Trades" && r[1] === "Header")) return rows;
+  const list = rows.filter((r) => r[0] === "Trades" && (r[1] === "Header" || (r[1] === "Data" && /^(?:order|trade)$/i.test(r[2] ?? ""))));
+  return list.length > 1 ? list : rows;
+}
 /** "a,b" over "1,2" is a table with two columns, not a list of 1.2s. */
 const twoColumns = (lines, good) => !good[0] && [",", ";", "\t"].some((c) => lines.every((l) => l.split(c).length === 2));
 /** The text of a CSV or a list of numbers, or { rows } from a spreadsheet. */
@@ -144,9 +194,11 @@ function parseTrades(input) {
     if (!lines.length) fail("The file is empty.");
     const n = good.filter(Boolean).length, rest = lines.filter((_, i) => !good[i] && i > 0);
     const sums = rest.filter((l) => /^\W*(?:grand |sub)?(?:total|sum|net|balance)\b/i.test(l));
-    if (n && (n >= 0.8 * lines.length || rest.length === sums.length) && !lines.some((l, i) => !good[i] && l.split(/[,;\t]/).length > 2) && !twoColumns(lines, good)) {
+    if (n && lines.filter((l) => /\d\s*%\s*$/.test(l)).length > n / 2) percent();
+    const counted = n > 2 && lines.filter((_, i) => good[i]).every((l, i) => new RegExp(`^\\s*${i + 1}\\s+\\S`).test(l)); // "1 120.50", "2 180.25": a number and a profit
+    if (n && !counted && (n >= 0.8 * lines.length || rest.length === sums.length) && !lines.some((l, i) => !good[i] && l.split(/[,;\t]/).length > 2) && !twoColumns(lines, good)) {
       const keep = lines.filter((_, i) => good[i]), { comma, sure } = style(keep, /^[^.]*$/.test(keep.join("")) && keep.some((l) => /,\d{1,2}$/.test(l)) ? ";" : ",");
-      if (!sure) warnings.push(`Numbers like ${keep.find((l) => /[.,]/.test(l)).trim()} were read as thousands.`);
+      if (!sure) warnings.push(`${readAs(keep.find((l) => /[.,]/.test(l)), comma)}.`);
       if (comma && keep.every((l) => l.includes(","))) warnings.push(`Numbers like ${keep[0].trim()} were read with a comma as the decimal mark.`);
       if (sums.length) warnings.push(`${count(sums.length, "total")} left out: ${sums[0].trim().slice(0, 40)}.`);
       const lost = rest.filter((l) => !sums.includes(l));
@@ -156,60 +208,98 @@ function parseTrades(input) {
   }
   const { sep, rows } = sheet ? { sep: ",", rows: input.rows } : table(String(input));
   if (!rows.length) fail("The file is empty.");
-  const h = headerAt(rows);
-  if (h < 0) noColumn(rows[0]);
-  const head = rows[h].map(tidy), same = (r) => r.length >= head.length && head.every((x, i) => tidy(r[i]) === x);
-  let body = rows.slice(h + 1);
-  const col = (i) => body.map((r) => String(r[i] ?? ""));
+  const all = tables(ibkr(rows)).map((t) => ({ ...t, rows: ibkr(rows) })), hasMoney = ({ rows: q, h, end }) => q[h].some((x, i) => rank(tidy(x)) < 99 && q.slice(h + 1, end).some((r) => bare(r[i])));
+  if (!all.length) noColumn(rows[0]);
+  const { rows: list, h, end, name } = all.find(hasMoney) ?? all[0];
+  if (name && all.filter(hasMoney).length > 1) warnings.push(`The file holds several tables. The one named ${name} was read.`);
+  const head = list[h].map(tidy), same = (r) => r.length >= head.length && head.every((x, i) => tidy(r[i]) === x);
+  if (head.some((x) => /\b(?:shares|ctrs|contracts|units)\b.*(?:profit|pnl|p ?& ?l)/.test(x))) fail("This list puts the size and the profit in one column, as TradeStation does. Make a file with one column, Net profit, and one row for each trade.");
+  let body = list.slice(h + 1, end);
+  const col = (i) => body.map((r) => String(r[i] ?? "")), raw = (i) => body.map((r) => r[i]);
   const find = (...res) => { for (const re of res) { const i = head.findIndex((x) => re.test(x)); if (i >= 0) return i; } return -1; };
 
-  // a table may be followed by others (an MT5 report): it ends where a row no longer looks like it
-  const wide = body.findIndex((r) => r.slice(head.length).some((x) => String(x ?? "").trim() !== ""));
-  if (wide >= 0) fail(`Row ${(h + wide + 2).toLocaleString("en-US")} has ${count(body[wide].length, "cell")} and the header has ${head.length}. Is a number written with a comma and no quotes?`);
+  // more cells than the header: a comma inside a number moved everything after it one place to the right
+  if (!sheet) {
+    const wide = body.findIndex((r) => r.length > head.length && (r.slice(head.length).some((x) => !empty(x)) || (sep === "," && body.some((q) => q.length === head.length))));
+    if (wide >= 0) fail(`A row has ${count(body[wide].length, "cell")} and the header has ${head.length}: ${body[wide].join(sep).slice(0, 60)}. Is a number written with a comma and no quotes?`);
+  }
 
-  const names = head.map((x, i) => [rank(x), i]).filter(([r]) => r < 99).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  const share = (i) => { const v = col(i).filter((x) => x.trim() !== ""); return v.length ? v.filter((x) => bare(x)).length / v.length : 0; };
-  const pick = names.find(([, i]) => share(i) >= 0.5) ?? names[0], P = pick[1];
+  const names = head.map((x, i) => [rank(x) - (new RegExp(` (?:${CODES}|\\$|€|£)$`, "i").test(x) ? 0.5 : 0), i]).filter(([r]) => r < 90).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const share = (i, test) => { const v = raw(i).filter((x) => !empty(x)); return v.length ? v.filter(test).length / v.length : 0; };
+  const money = names.filter(([, i]) => share(i, (x) => /%\s*$/.test(String(x))) < 0.5);
+  if (!money.length) percent();
+  const pick = money.find(([, i]) => share(i, (x) => bare(x)) >= 0.5) ?? money[0], P = pick[1];
   const at = {
-    pnl: P, id: find(/^trade ?(?:#|number|no\.?|num\.?|id)?$/, /^(?:#|id|no\.?|n°|nr\.?|position|deal)$/, /^(?:n°|nr\.?|no\.?|#).*trade|trade.*(?:#|n°|id)$/), type: find(/^type$/, /^side$/, /^(?:buy|long)\/(?:sell|short)$/, /^market pos/, /^direction$/), signal: find(/^signal$/),
-    way: find(/^direction$/, /^entry$/), qty: find(/^(?:(?:position )?size(?: qty)?|contracts|quantity|qty\.?|volume|lots?|shares|units)$/), cum: find(/^cum.*(?:p ?& ?l|pnl|profit)(?!.*%)/), cumPct: find(/^cum.*(?:p ?& ?l|pnl|profit).*%/),
+    pnl: P, id: find(/^trade ?(?:#|number|no\.?|num\.?|id)?$/, /^(?:#|id|no\.?|n°|nr\.?|position|deal)$/, /^(?:n°|nr\.?|no\.?|#).*trade|trade.*(?:#|n°|id)$/), type: find(/^type$/, /^side$/, /^(?:buy|long)\/(?:sell|short)$/, /^market pos/, /^direction$/, /^action$/), signal: find(/^signal$/),
+    way: find(/^direction$/, /^entry$/), qty: find(/^(?:(?:position )?size(?: qty)?|contracts|quantity|qty\.?|volume|lots?|shares|units)$/), cum: find(/^cum.*(?:p ?& ?l|pnl|profit)(?!.*%)/), cumPct: find(/^cum.*(?:p ?& ?l|pnl|profit).*%/), status: find(/^(?:status|state)$/),
   };
-  // two columns of the same name (MT5's Time and Price) are the entry and the exit
-  const twins = (re) => head.map((x, i) => (re.test(x) ? i : -1)).filter((i) => i >= 0);
-  const times = twins(/^(?:date|time|date ?[/&] ?time|date and time)(?: .+)?$/), prices = twins(new RegExp(`^price(?: (?:${CODES}))?$`, "i"));
-  at.out = find(/(?:exit|close|sell|sold).*(?:time|date|timestamp)|(?:time|date).*(?:exit|close)/); at.in = find(/(?:entry|open|buy|bought).*(?:time|date|timestamp)|(?:time|date).*(?:entry|open)/);
-  if (at.out < 0) at.out = times.length ? times.at(-1) : find(/time|date/); if (at.in < 0 && times.length > 1) at.in = times[0];
+  const twins = (re) => head.map((x, i) => (re.test(x) ? i : -1)).filter((i) => i >= 0), prices = twins(new RegExp(`^price(?: (?:${CODES}))?$`, "i"));
   at.priceIn = find(/^(?:entry|open|buy) ?price|^avg\.? entry/); at.priceOut = find(/^(?:exit|close|sell) ?price|^avg\.? exit/);
   if (at.priceIn < 0 && prices.length > 1) { at.priceIn = prices[0]; at.priceOut = prices.at(-1); }
   at.price = prices.length === 1 ? prices[0] : -1;
 
-  const styles = {}, num = (r, i) => { if (i < 0) return null; const q = (styles[i] ??= sheet ? { comma: false, sure: true } : style(col(i), sep)); return amount(r[i], q.comma); };
-  // totals at the foot, and headers repeated by joined files
-  const first = (r) => String(r.find((x) => String(x ?? "").trim() !== "") ?? "").trim(), dated = at.out >= 0;
-  const isSum = (r, i) => /^(?:grand |sub-?)?(?:total|totals|sum|summary)\b/i.test(first(r)) || (dated && i === body.length - 1 && body.length > 5 && !String(r[at.out] ?? "").trim() && body.slice(0, -1).every((q) => String(q[at.out] ?? "").trim()));
-  const sums = body.filter(isSum).length;
-  if (sums) warnings.push(`${count(sums, "total row")} left out.`);
+  /* The day and the time of the entry and the exit: [the column with the date, the column with the time when it stands apart] */
+  const isDate = (i) => share(i, (x) => when(x, false) !== null || when(x, true) !== null || when(x, "year") !== null) >= 0.5, isClock = (i) => share(i, (x) => (typeof x === "number" ? x >= 0 && x < 1 : /^\s*\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?\s*(?:[ap]\.?m\.?)?\s*$/i.test(x))) >= 0.5;
+  const OUT = [/(?:exit|clos(?:e|ed|ing)|sell|sold).*(?:time|date|stamp)|(?:time|date) ?(?:of )?(?:exit|clos)/, /^(?:exit(?:ed)?|closed?)(?: at| on)?$/], IN = [/(?:entry|entered|open(?:ed|ing)?|buy|bought).*(?:time|date|stamp)|(?:time|date) ?(?:of )?(?:entry|open)/, /^(?:entry|entered|open(?:ed)?)(?: at| on)?$/];
+  const pickOf = (list, test) => { for (const re of list) { const i = head.findIndex((x, k) => re.test(x) && test(k)); if (i >= 0) return i; } return -1; };
+  const plain = twins(/time|date|^day$/).filter((i) => ![...OUT, ...IN].some((re) => re.test(head[i]))), days = plain.filter(isDate), pair = days.filter((i) => head[i] === head[days[0]]);
+  let out = pickOf(OUT, isDate), into = pickOf(IN, isDate);
+  const named = out >= 0, joined = !named && days.length ? pickOf(IN, isClock) : -1;
+  if (out < 0 && days.length) { out = pair.at(-1); if (into < 0 && pair.length > 1) into = pair[0]; }
+  const late = out < 0 && into >= 0;
+  if (late) out = into;
+  const bareDay = (i) => i >= 0 && share(i, (x) => (typeof x === "number" ? x % 1 !== 0 : /\d:\d{2}|[ ;T]\d{6}$/.test(x))) < 0.5, spare = plain.find(isClock) ?? -1;
+  at.out = [out, bareDay(out) ? (pickOf(OUT, isClock) >= 0 ? pickOf(OUT, isClock) : spare) : -1];
+  at.in = joined >= 0 ? [out, joined] : [into, bareDay(into) ? pickOf(IN, isClock) : -1];
+  const dated = out >= 0;
+
+  if (!sheet && head[P + 1] === "" && body.some((r) => /^\W*\d{1,3}$/.test(String(r[P]).trim()) && /^\d{3}(?:\.\d+)?\)?$/.test(String(r[P + 1] ?? "").trim()))) fail(`A number in the column ${String(list[h][P]).trim()} is written with a comma and no quotes, so it stands in two cells.`);
+  const styles = {}, num = (r, i) => (i < 0 ? null : amount(r[i], (styles[i] ??= style(raw(i), sep)).comma));
+  // headers repeated by joined files
   let file = 0;
-  body = body.filter((r, i) => !isSum(r, i)).map((r) => { if (same(r)) { file++; return null; } r.file = file; return r; }).filter(Boolean);
+  body = body.filter((r) => { if (same(r)) { file++; return false; } r.file = file; return true; });
+  const kinds = at.type >= 0 ? col(at.type) : [], tv = at.id >= 0 && kinds.some((v) => /^exit/i.test(v.trim()));
+  // totals, and the figures that stand under a list
+  const first = (r) => String(r.find((x) => !empty(x)) ?? "").trim(), hasDay = (r) => dated && /\d/.test(String(r[out] ?? "")), days1 = body.filter(hasDay).length, lastDay = body.findLastIndex(hasDay) + 1;
+  const adds = (r) => { const v = body.filter((q) => q !== r).reduce((t, q) => t + (num(q, P) ?? 0), 0); return Math.abs(v - (num(r, P) ?? NaN)) < 0.01 + 1e-6 * Math.abs(v); };
+  // SUM and TOTAL are also tickers: a row with a date, or a short name in capitals, is a total only when it adds up
+  const isSum = (r) => (r.slice(0, 4).some((x) => /^(?:grand |sub-? ?)?totals?\b/i.test(String(x ?? "").trim())) || /^(?:sum|summary)\b/i.test(first(r))) && (dated ? !hasDay(r) : !/^(?:SUM|TOTAL)$/.test(first(r))) || (/^(?:sum|totals?)$/i.test(first(r)) && adds(r));
+  const STAT = /^(?:net|gross|average|avg\.?|win ?(?:rate|%|ning)|winners?|losers?|wins|losses|profit(?: factor)?|expectancy|max(?:imum)?|min(?:imum)?|best|worst|largest|median|sharpe|number of|no\. of|# of|count|trades|commissions?|fees)\b/i, ticker = (x) => /^[A-Z.]{1,6}$/.test(x);
+  let foot = body.length;
+  if (!tv && days1 > 1 && days1 >= 0.6 * lastDay) foot = lastDay;
+  else if (!tv && !dated) { const gap = body.findLastIndex((r) => r.gap); while (foot && STAT.test(first(body[foot - 1])) && !ticker(first(body[foot - 1]))) foot--; if (gap > 0 && body.slice(gap).filter((r) => STAT.test(first(r)) || isSum(r)).length >= 0.5 * (body.length - gap)) foot = Math.min(foot, gap); }
+  // under the last closing date, a row that has an opening date is a trade that is still open
+  const stillOpen = (r) => named && into >= 0 && into !== out && /\d/.test(String(r[into] ?? "")), tail = body.slice(foot).filter((r) => !isSum(r)), under = tail.filter((r) => !stillOpen(r)), sums = body.filter(isSum).length;
+  body = body.slice(0, foot).filter((r) => !isSum(r));
+  const mostly = days1 > 1 && days1 >= 0.8 * body.length;
+  if (sums) warnings.push(`${count(sums, "total row")} left out.`);
+  if (tail.length > under.length) warnings.push(`${count(tail.length - under.length, "open trade")} left out.`);
+  if (under.length) warnings.push(`${count(under.length, "row")} under the list left out${first(under[0]) ? `: ${under.slice(0, 3).map(first).join(", ").slice(0, 60)}` : ""}.`);
   if (!body.length) fail("The file has a header and no trades.");
 
-  const slashes = [at.out, at.in].filter((i) => i >= 0).flatMap((i) => col(i).map((v) => /^(\d{1,2})[-./](\d{1,2})[-./](?:\d{4}|\d{2})(?!\d)/.exec(v.trim())).filter(Boolean)), dayFirst = slashes.some((m) => +m[1] > 12);
-  if (slashes.length && !dayFirst && !slashes.some((m) => +m[2] > 12)) warnings.push("Dates like 03/04 could be read either way. They were read month first.");
-  const time = (r, i) => (i >= 0 ? when(r[i], dayFirst) : null);
-  const label = String(rows[h][P]).trim(), code = new RegExp(`(?:^|[\\s(])(${CODES})\\)?$`, "i").exec(label)?.[1]?.toUpperCase() ?? null;
+  const parts = [out, into].filter((i) => i >= 0).flatMap((i) => col(i).map((v) => /^(\d{1,2})[-./](\d{1,2})[-./](\d{4}|\d{2})(?!\d)/.exec(v.trim())).filter(Boolean)), kindsOf = (k) => new Set(parts.map((m) => m[k])).size;
+  // 24-01-16: the year stands first when the first number hardly changes and the last one does
+  const yearFirst = parts.length > 1 && parts.every((m) => m[3].length === 2 && +m[1] > 12 && +m[2] <= 12) && kindsOf(1) < kindsOf(3), dayFirst = yearFirst ? "year" : parts.some((m) => +m[1] > 12);
+  if (parts.length && !dayFirst && !parts.some((m) => +m[2] > 12)) warnings.push("Dates like 03/04 could be read either way. They were read month first.");
+  const time = (r, [i, j]) => { const day = i >= 0 ? when(r[i], dayFirst) : null; return day === null || j < 0 ? day : day + (clock(r[j]) ?? 0); };
+  const label = String(list[h][P]).trim(), code = new RegExp(`(?:^|[\\s(])(${CODES})\\)?$`, "i").exec(label)?.[1]?.toUpperCase() ?? null;
   const currency = code ?? (/\$/.test(label) || col(P).some((v) => /^[-+−(]*\$/.test(v.trim())) ? "USD" : null);
   num(body[0], P);
-  if (!styles[P].sure) warnings.push(`Numbers like ${col(P).find((v) => /[.,]/.test(v))?.trim()} were read as thousands.`);
+  if (!styles[P].sure) warnings.push(`${readAs(raw(P).find((v) => typeof v === "string" && /[.,]/.test(v)), styles[P].comma)}. If that is wrong, write the numbers with two decimals.`);
+  if (styles[P].mixed) warnings.push(`The column ${label} uses a comma as the decimal mark in some rows and a dot in others. Each number was read by its own mark.`);
+  if (pick[0] >= 20) warnings.push(`The only profit column is ${label}, so every amount here is in that unit and not in money.`);
+  if (late) warnings.push("The file has no close time. The open time was used to put the trades in order.");
   const set = { currency, capital: null, warnings };
   const long = (r, i) => { const t = i < 0 ? "" : String(r[i]).toLowerCase(); return /short|sell/.test(t) ? -1 : /long|buy/.test(t) ? 1 : null; };
 
   /* TradingView's list: an entry row and an exit row for each trade */
-  const kind = at.type >= 0 ? col(at.type) : [], isExit = (r) => /^exit/i.test(String(r[at.type]).trim()), isEntry = (r) => /^entry/i.test(String(r[at.type]).trim());
-  if (at.id >= 0 && kind.some((v) => /^exit/i.test(v.trim()))) {
+  const isExit = (r) => /^exit/i.test(String(r[at.type]).trim()), isEntry = (r) => /^entry/i.test(String(r[at.type]).trim());
+  if (tv) {
     // rows of one trade stand together; an entry and an exit that stand apart meet by their number
     const groups = [], waiting = new Map();
+    let id = "";
     for (const r of body) {
-      const id = String(r[at.id] ?? "").trim();
+      id = String(r[at.id] ?? "").trim() || id;
       if (!id || !(isExit(r) || isEntry(r))) continue;
       const last = groups.at(-1), part = isExit(r) ? "exits" : "entries";
       let g = last?.id === id && last.file === r.file && !(part === "entries" && last.entries.length) ? last : waiting.get(id);
@@ -224,7 +314,8 @@ function parseTrades(input) {
       const e = g.entries[0];
       if (!g.exits.length) { open++; continue; }
       for (const x of g.exits) {
-        const pnl = num(x, P), cum = num(x, at.cum), pct = num(x, at.cumPct);
+        const paid = num(x, P) === null && e && g.exits.length === 1 ? e : x; // MultiCharts writes the profit on the entry
+        const pnl = num(paid, P), cum = num(paid, at.cum), pct = num(paid, at.cumPct);
         if (pnl === null) { bad++; continue; }
         // Cumulative P&L over cumulative % is the account the test started with. The % is rounded, so use the large ones.
         if (cum !== null && pct !== null && Math.abs(pct) >= 1) caps.push([Math.abs(pct), (cum / pct) * 100]);
@@ -244,29 +335,48 @@ function parseTrades(input) {
 
   /* MetaTrader's deals: the money sits on the rows that close */
   const ways = at.way >= 0 ? col(at.way).map((v) => v.trim().toLowerCase()) : [], deals = ways.some((v) => v === "out") && ways.some((v) => v === "in");
-  const cash = /^(?:balance|credit|deposit|withdrawal|correction|bonus|charge|commission|interest|dividend)/i, idle = at.type >= 0 ? body.filter((r) => cash.test(String(r[at.type]).trim())).length : 0;
-  if (idle) { body = body.filter((r) => !cash.test(String(r[at.type]).trim())); warnings.push(`${count(idle, "row")} left out: deposits, withdrawals and other bookings.`); }
+  const cash = /^(?:balance|credit|deposit|withdrawal|correction|bonus|charge|commission|interest|dividend|transfer|funding)/i, words = twins(/^(?:type|side|direction|action|kind|operation|transaction(?: type)?)$/);
+  const drop = (test, say) => { const n = body.length; body = body.filter((r) => !test(r)); if (body.length < n) warnings.push(say(n - body.length)); };
+  drop((r) => words.some((i) => cash.test(String(r[i] ?? "").trim())), (n) => `${count(n, "row")} left out: deposits, withdrawals and other bookings.`);
+  // still running: the file says so, or the exit has no date where every other trade has one
+  drop((r) => (at.status >= 0 && /^(?:open|running|active)$/i.test(String(r[at.status] ?? "").trim())) || r.some((x) => /^open (?:long|short)$/i.test(String(x ?? "").trim())) || (named && mostly && !hasDay(r) && into >= 0 && !empty(r[into])), (n) => `${count(n, "open trade")} left out.`);
+  // a list of fills books the profit on the fill that closes, and a zero on the one that opens
+  if (!deals && (at.qty >= 0 || at.type >= 0) && !named && at.in[0] < 0) { const none = (r) => num(r, P) === 0; if (body.filter(none).length >= 0.3 * body.length) drop(none, (n) => `${count(n, "row")} with a profit of exactly 0 left out, as the fills that open a trade.`); }
 
   /* a trade on two rows whose words are in another language: the same number and the same P&L twice */
-  const twice = !deals && body.length >= 10 && body.length % 2 === 0 && body.every((r, i) => i % 2 || (num(r, P) !== null && num(r, P) === num(body[i + 1], P) && (at.id < 0 || r[at.id] === body[i + 1][at.id])));
-  if (twice) {
-    body = body.map((r, i) => (i % 2 ? null : (time(r, at.out) ?? 0) >= (time(body[i + 1], at.out) ?? 0) ? r : body[i + 1])).filter(Boolean);
-    warnings.push("Each trade stands on two rows in this file. One of them was read.");
+  if (!deals && at.id >= 0 && at.type >= 0 && body.length >= 10) {
+    const groups = [];
+    for (const r of body) { const g = groups.at(-1); if (g && g[0][at.id] === r[at.id] && g.length < 2 && g[0][at.type] !== r[at.type]) g.push(r); else groups.push([r]); }
+    const pairs = groups.filter((g) => g.length === 2 && num(g[0], P) === num(g[1], P));
+    if (pairs.length >= 0.8 * groups.length) {
+      const alone = groups.length - pairs.length;
+      body = pairs.map(([a, b]) => ((time(a, at.out) ?? 0) >= (time(b, at.out) ?? 0) ? a : b));
+      warnings.push("Each trade stands on two rows in this file. One of them was read.");
+      if (alone) warnings.push(`${count(alone, "open trade")} left out.`);
+    }
   }
 
   /* costs that stand in their own columns */
   const costs = head.map((x, i) => (/^(?:commissions?|swap|fees?|taxes|comm\.?)(?: |$)/.test(x) ? i : -1)).filter((i) => i >= 0 && i !== P && col(i).some((v) => amount(v, false)));
-  const mt = costs.length > 0 && head.some((x) => x === "swap") && head[P] === "profit", net = /\bnet\b/.test(head[P]);
-  if (mt) warnings.push("Commission and swap were added to the profit.");
-  else if (costs.length && !net) warnings.push(`The P&L column was read as it stands. If it is before the ${rows[h][costs[0]].trim().toLowerCase()} in the file, take that off with the cost slider.`);
-  if (pick[0] >= 10) warnings.push(`Only a gross column was found (${label}), so costs are missing.`); else if (names.length > 1 && pick[0] > 0) warnings.push(`The P&L was read from the column ${label}.`);
+  const mt = costs.length > 0 && head.some((x) => x === "swap") && head[P] === "profit" && !head.includes("units/lots"), net = /\bnet\b|after|comm$/.test(head[P]);
+  // a cost written without a minus sign comes off all the same; a swap can go either way
+  const sign = Object.fromEntries(costs.map((i) => [i, head[i] !== "swap" && !raw(i).some((v) => amount(v) < 0) ? -1 : 1]));
+  if (mt) warnings.push("Commission and swap were taken into the profit.");
+  else if (costs.length && !net) warnings.push(`The P&L column was read as it stands. If it is before the ${String(list[h][costs[0]]).trim().toLowerCase()} in the file, take that off with the cost slider.`);
+  if (pick[0] >= 9 && pick[0] < 19) warnings.push(`Only a gross column was found (${label}), so costs are missing.`); else if (names.length > 1 && pick[0] > 0 && pick[0] < 20) warnings.push(`The P&L was read from the column ${label}.`);
 
+  // a journal with the wins in one column and the losses in another
+  const lossAt = /^(?:profit|win|gain)s?(?: [a-z$€£]{1,4})?$/.test(head[P]) ? find(/^loss(?:es)?(?: [a-z$€£]{1,4})?$/) : -1;
+  if (lossAt >= 0) {
+    if (body.some((r) => num(r, P) && num(r, lossAt))) fail(`The columns ${label} and ${String(list[h][lossAt]).trim()} are both filled in one row. Make one column with the result of each trade, named PnL.`);
+    warnings.push(`The losses were read from the column ${String(list[h][lossAt]).trim()}.`);
+  }
   let bad = 0, owed = 0, sample = "";
   const trades = [];
   for (const r of body) {
-    const fee = mt ? costs.reduce((s, i) => s + (num(r, i) ?? 0), 0) : 0, way = deals ? String(r[at.way]).trim().toLowerCase() : "out";
+    const fee = mt ? costs.reduce((s, i) => s + sign[i] * (num(r, i) ?? 0), 0) : 0, way = deals ? String(r[at.way]).trim().toLowerCase() : "out";
     if (deals && !way.includes("out")) { owed += fee; continue; }
-    const pnl = num(r, P);
+    const loss = lossAt >= 0 ? num(r, lossAt) : null, pnl = loss ? -Math.abs(loss) : num(r, P) ?? loss;
     if (pnl === null) { bad++; sample ||= String(r[P] ?? "").trim(); continue; }
     const side = long(r, at.type), qty = num(r, at.qty);
     let [a, b] = [time(r, at.in), time(r, at.out)], [p, q] = [num(r, at.priceIn), num(r, at.priceOut)], dir = deals && side ? -side : side;
@@ -287,6 +397,7 @@ function done(set) {
   if (trades.length > MAX_TRADES) fail(`The file holds ${count(trades.length, "trade")}. The limit is ${MAX_TRADES.toLocaleString("en-US")}.`);
   const dated = trades.filter((t) => t.exit != null), falling = dated.length > 1 && dated.filter((t, i) => i && t.exit < dated[i - 1].exit).length > dated.filter((t, i) => i && t.exit > dated[i - 1].exit).length;
   if (falling) trades = [...trades].reverse(); // a newest-first list, also inside one day
+  if (!dated.length && set.source !== "numbers") set.warnings.push("No close time was read. The trades are taken in the file's order, first row first.");
   if (dated.length === trades.length) trades = trades.map((t, i) => [t, i]).sort((a, b) => a[0].exit - b[0].exit || a[1] - b[1]).map(([t]) => t);
   else if (dated.length) set.warnings.push(`${count(trades.length - dated.length, "date")} can't be read, so the trades stay in the file's own order${falling ? ", turned around" : ""}.`);
   // the account before the first trade in the file: a list that was cut knows it from its running total
@@ -303,7 +414,10 @@ async function readBytes(bytes) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (b[0] === 0x50 && b[1] === 0x4b) return workbook(b);
   if (b[0] === 0xd0 && b[1] === 0xcf) fail("This is an old Excel file (.xls). Save it as .xlsx or CSV.");
-  const text = new TextDecoder(b[0] === 0xff && b[1] === 0xfe ? "utf-16le" : b[0] === 0xfe && b[1] === 0xff ? "utf-16be" : "utf-8").decode(b);
+  let text;
+  // Excel's plain CSV on Windows is not UTF-8, and says so by breaking
+  if (b[0] === 0xff && b[1] === 0xfe) text = new TextDecoder("utf-16le").decode(b); else if (b[0] === 0xfe && b[1] === 0xff) text = new TextDecoder("utf-16be").decode(b);
+  else try { text = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { text = new TextDecoder("windows-1252").decode(b); }
   if (/^\s*<(?:!doctype|html)/i.test(text)) fail("This is a web page. Save the list of trades as CSV or XLSX.");
   if (text.slice(0, 2000).includes("\0")) fail("This is not a text file. Save the list of trades as CSV or XLSX.");
   return parseTrades(text);
@@ -322,25 +436,39 @@ async function workbook(b) {
   for (const m of book.matchAll(tag("sheet"))) {
     const to = where[/\sr:id="([^"]*)"/.exec(m[1])?.[1] ?? attr(m[1], "id")], text = to && (await xml(to.startsWith("/") ? to.slice(1) : `xl/${to}`));
     if (!text) continue;
-    const rows = [...text.matchAll(tag("row"))].map((r) => {
-      const out = [];
+    let line = 0;
+    const rows = full([...text.matchAll(tag("row"))].flatMap((r) => {
+      const out = [], n = Number(attr(r[1], "r")) || line + 1, skipped = n > line + 1;
+      line = n;
       let next = 0;
       for (const c of (r[2] ?? "").matchAll(tag("c"))) {
         const i = attr(c[1], "r") ? place(attr(c[1], "r")) : next, t = attr(c[1], "t"), v = [...(c[2] ?? "").matchAll(tag("v"))][0]?.[2] ?? null;
         next = i + 1;
         if (i > 200) continue;
         while (out.length < i) out.push("");
-        out[i] = t === "s" ? words[+v] ?? "" : t === "inlineStr" ? [...(c[2] ?? "").matchAll(tag("t"))].map((q) => plain(q[2] ?? "")).join("") : t === null || t === "n" ? (v === null ? "" : /e/i.test(v) ? String(Number(Number(v).toFixed(12))) : v) : plain(v ?? "");
+        out[i] = t === "s" ? words[+v] ?? "" : t === "inlineStr" ? [...(c[2] ?? "").matchAll(tag("t"))].map((q) => plain(q[2] ?? "")).join("") : t === null || t === "n" ? (v === null ? "" : /e/i.test(v) ? Number(Number(v).toFixed(12)) : Number(v)) : plain(v ?? "");
       }
-      return out;
-    }).filter((r) => r.some((x) => x.trim() !== ""));
+      return skipped ? [[""], out] : [out];
+    }));
     sheets.push({ name: plain(attr(m[1], "name") ?? ""), rows });
   }
-  const list = sheets.filter((s) => s.rows.length > 1 && headerAt(s.rows) >= 0).sort((a, c) => /list of trades/i.test(c.name) - /list of trades/i.test(a.name) || /trade|deal|position|history/i.test(c.name) - /trade|deal|position|history/i.test(a.name))[0];
-  if (!list) fail(`No sheet with a profit and loss column. The workbook has: ${sheets.map((s) => s.name).join(", ").slice(0, 160)}.`);
-  const width = Math.max(...list.rows.map((r) => r.length));
-  const set = parseTrades({ rows: list.rows.map((r) => [...r, ...Array(Math.max(0, Math.min(width, list.rows[headerAt(list.rows)].length) - r.length)).fill("")]) });
-  if (!set.capital) for (const r of sheets.flatMap((s) => s.rows)) if (/^initial capital/i.test(r[0] ?? "")) { const v = amount(r[1], false) ?? amount(r[2], false); if (v > 0) { set.capital = v; set.start ??= v; break; } }
+  // the sheet with the trades: TradingView's by its name, else the one with dates and the most rows
+  const found = sheets.map((s) => { const t = tables(s.rows)[0]; return t && { ...s, t, head: s.rows[t.h].map(tidy).join("|"), n: t.end - t.h - 1, day: s.rows[t.h].some((x, i) => /time|date|open|clos/.test(tidy(x)) && s.rows.slice(t.h + 1, t.end).some((r) => when(r[i], true) !== null || when(r[i], false) !== null)) }; }).filter((s) => s?.n > 0);
+  if (!found.length) fail(`No sheet with a profit and loss column. The workbook has: ${sheets.map((s) => s.name).join(", ").slice(0, 160)}.`);
+  const tv = found.find((s) => /list of trades/i.test(s.name)), main = tv ?? [...found].sort((a, c) => c.day - a.day || /trade|deal|position|history|log/i.test(c.name) - /trade|deal|position|history|log/i.test(a.name) || c.n - a.n)[0];
+  // a sheet for each month: the same columns. One that repeats another's rows is a copy.
+  const key = (r) => r.map((x) => String(x).trim()).join("|"), seen = new Set(), use = [];
+  for (const s of tv ? [tv] : [main, ...found.filter((q) => q !== main && q.head === main.head).sort((a, c) => c.n - a.n)]) {
+    const keys = s.rows.slice(s.t.h + 1, s.t.end).map(key);
+    if (use.length && keys.filter((k) => seen.has(k)).length > 0.5 * keys.length) continue;
+    keys.forEach((k) => seen.add(k)); use.push(s);
+  }
+  use.sort((a, c) => found.indexOf(a) - found.indexOf(c));
+  const rows = use.length > 1 ? use.flatMap((s) => s.rows.slice(s.t.h, s.t.end)) : main.rows, width = Math.max(...rows.map((r) => r.length));
+  const set = parseTrades({ rows: rows.map((r) => Object.assign([...r, ...Array(width - r.length).fill("")], { gap: r.gap })) }), left = tv ? [] : found.filter((s) => !use.includes(s));
+  if (use.length > 1) set.warnings.unshift(`${count(use.length, "sheet")} with the same columns were read as one list: ${use.map((s) => s.name).join(", ").slice(0, 120)}.`);
+  if (left.length) set.warnings.unshift(`The trades were read from the sheet ${use.map((s) => s.name).join(", ").slice(0, 60)}. Not read: ${left.map((s) => s.name).join(", ").slice(0, 120)}.`);
+  if (!set.capital) for (const r of sheets.flatMap((s) => s.rows)) if (/^initial capital/i.test(r[0] ?? "")) { const v = amount(r[1]) ?? amount(r[2]); if (v > 0) { set.capital = v; set.start ??= v; break; } }
   return set;
 }
 
@@ -378,15 +506,17 @@ Object.assign(M,{MAX_TRADES,KillSheetError,when,parseTrades,readBytes});}
 //   const sheet = killSheet(parseTrades(csvText), { tries: 100 });
 
 // `line` is the point of the redraws that a healthy strategy passes about 1 time in 20 over as many trades again, and
-// `watch` the softer one, passed about 1 time in 5. They are not the plain 95% and 80% points, because a backtest is
-// itself a sample; study.mjs has the rates. `climb` is the share of the pace that the line climbs with.
+// `watch` the softer one, passed about 1 time in 5. Both are set on the sheets that say ALIVE, because those are the ones
+// people trade: a backtest that got through a test was a little lucky, so the plain 95% and 80% points stop too many of
+// them. study.mjs has the rates. `climb` is the share of the pace that the line climbs with.
 // `streak` caps the lag-1 correlation that luck() corrects for.
-const LIMITS = { minTrades: 30, minWins: 5, minLosses: 5, level: 0.05, line: 0.974, watch: 0.85, climb: 0.5, streak: 0.95, paths: 2000 };
+const LIMITS = { minTrades: 30, minWins: 5, minLosses: 5, level: 0.05, line: 0.99, watch: 0.915, climb: 0.5, pace: 0.02, streak: 0.95, paths: 2000 };
 
 /**
- * How many separate tries a search was worth. A hundred settings of one idea are not a hundred ideas: their results move
- * together. On six dollar pairs the best of N settings of a textbook rule was as lucky as the best of about √N unrelated
- * ones (settings.mjs has the measurement). More ideas count for more, up to one try each.
+ * How many separate tries a search was worth. A hundred settings of one rule on one market are not a hundred ideas: their
+ * results move together. On six dollar pairs the best of N of them was about as lucky as the best of √N unrelated ones
+ * (settings.mjs has the measurement, and where it is off). Another market, filter or entry is another idea: up to one try
+ * each.
  */
 const separate = (tries = 1, ideas = 1) => { const n = Math.max(1, tries), k = Math.min(n, Math.max(1, ideas)); return Math.sqrt(n * k); };
 /** The number of versions, from this many ideas, that is worth `count` separate tries. */
@@ -484,9 +614,10 @@ function quiet(x) {
 /**
  * How far a running total is behind its own pace: 0 at a high, and `pace` more with every trade that adds nothing. With a
  * pace of 0 it is the fall from the high. This is Page's CUSUM (1954), the classic way to notice that a process has
- * changed; a flat stop only sees falls, and this also sees a strategy that stands still. The kill line uses half of the
- * pace, the textbook choice between a strategy that still works and one that makes nothing: at the full pace it catches a
- * few more weak edges and sits far too deep under a strong one.
+ * changed. In a trader's words it is a fall from any earlier point, plus the pace for each trade the fall has lasted, so a
+ * long fall counts for more than a quick one. The kill line uses half of the pace, the textbook choice between a strategy
+ * that still works and one that makes nothing: at the full pace it catches a few more weak edges and sits far too deep
+ * under a strong one.
  */
 function behind(x, pace) {
   const at = new Float64Array(x.length);
@@ -498,26 +629,31 @@ function behind(x, pace) {
 /**
  * The same number of trades again, drawn with replacement in short blocks so that streaks survive. Each path first
  * redraws the backtest itself, because the backtest's own average is a guess too. `shift` comes off every trade first:
- * the part of the average that the search for the best version added. Returns sorted samples.
+ * the part of the average that the search for the best version added. `gone` and `turned` are the same trades with that
+ * redraw's own average taken out, and then with `expect` taken out once more: an edge that ended on the first live trade,
+ * and one that turned against you by as much. Returns sorted samples.
  */
-function replays(x, { paths = LIMITS.paths, seed = 20261222, length = x.length, shift = 0, pace = 0 } = {}) {
+function replays(x, { paths = LIMITS.paths, seed = 20261222, length = x.length, shift = 0, pace = 0, expect = 0 } = {}) {
   const n = x.length, R = random(seed), block = Math.max(1, Math.round(Math.cbrt(n))), go = 1 / block;
-  const deep = new Float64Array(paths), slow = new Float64Array(paths), end = new Float64Array(paths), still = new Float64Array(paths);
+  const deep = new Float64Array(paths), slow = new Float64Array(paths), end = new Float64Array(paths), still = new Float64Array(paths), gone = new Float64Array(paths), turned = new Float64Array(paths);
   const own = new Float64Array(n), path = new Float64Array(length);
   const fill = (from, to, off) => { let i = 0; for (let k = 0; k < to.length; k++) { i = k === 0 || R() < go ? Math.floor(R() * n) : (i + 1) % n; to[k] = from[i] - off; } };
   for (let b = 0; b < paths; b++) {
     fill(x, own, shift); fill(own, path, 0);
-    let total = 0, fall = 0, worst = 0, late = 0, latest = 0;
+    const own1 = sum(own) / n;
+    let total = 0, fall = 0, worst = 0, late = 0, latest = 0, g = 0, gs = 0, t = 0, ts = 0;
     for (let k = 0; k < length; k++) {
       const v = path[k];
       total += v;
       fall = Math.max(0, fall - v); if (fall > worst) worst = fall;
       late = Math.max(0, late + pace - v); if (late > latest) latest = late;
+      g = Math.max(0, g + pace - v + own1); if (g > gs) gs = g;
+      t = Math.max(0, t + pace - v + own1 + expect); if (t > ts) ts = t;
     }
-    deep[b] = worst; slow[b] = latest; end[b] = total; still[b] = quiet(path);
+    deep[b] = worst; slow[b] = latest; end[b] = total; still[b] = quiet(path); gone[b] = gs; turned[b] = ts;
   }
   deep.sort(); slow.sort(); end.sort(); still.sort();
-  return { deep, slow, end, still, block, paths };
+  return { deep, slow, end, still, gone, turned, block, paths };
 }
 
 /**
@@ -529,8 +665,8 @@ function killLine(x, test, { count = 1, paths = LIMITS.paths, seed = 20261222, l
   if (test.p === null || !(test.mean > 0)) return null;
   const pace = test.mean - (count > 1 ? luckyMean(test, count) : 0);
   if (!(pace > 0)) return null;
-  const climb = LIMITS.climb * pace, r = replays(x, { paths, seed, length, shift: test.mean - pace, pace: climb }), share = (a, keep) => a.filter(keep).length / a.length, was = drawdown(x).worst;
-  return { pace, climb, line: quantile(r.slow, LIMITS.line), watch: quantile(r.slow, LIMITS.watch), usual: quantile(r.deep, 0.5), past: share(r.deep, (v) => v > was), loses: share(r.end, (v) => v <= 0), still: r.still };
+  const climb = LIMITS.climb * pace, r = replays(x, { paths, seed, length, shift: test.mean - pace, pace: climb, expect: pace }), share = (a, keep) => a.filter(keep).length / a.length, was = drawdown(x).worst, line = quantile(r.slow, LIMITS.line);
+  return { pace, climb, line, spread: test.sd * Math.sqrt((1 + test.rho) / (1 - test.rho)), catches: { gone: share(r.gone, (v) => v > line), turned: share(r.turned, (v) => v > line) }, watch: quantile(r.slow, LIMITS.watch), usual: quantile(r.deep, 0.5), past: share(r.deep, (v) => v > was), loses: share(r.end, (v) => v <= 0), still: r.still };
 }
 
 /** The running total of a strategy without an edge: this one's own trades, less their average, redrawn in blocks. */
@@ -552,6 +688,28 @@ function shuffles(x, { paths = LIMITS.paths, seed = 20261222 } = {}) {
 }
 
 /* ---------- the sheet ---------- */
+
+/**
+ * Entries that were added to one position and closed at the same moment are one trade: ten of them hold one opinion, not
+ * ten. Read apart, they make a test see ten times the evidence. Only TradingView's list, which has the minute.
+ */
+function together(set) {
+  if (set.source !== "tradingview") return set;
+  const out = [];
+  for (const t of set.trades) {
+    const q = out.at(-1);
+    if (!q || t.exit === null || q.exit !== t.exit || q.dir !== t.dir) { out.push({ ...t }); continue; }
+    const size = q.qty + t.qty;
+    if (q.in > 0 && t.in > 0 && size > 0) q.in = (q.in * q.qty + t.in * t.qty) / size;
+    q.pnl += t.pnl; q.qty = q.qty === null || t.qty === null ? null : size; q.entry = q.entry === null || t.entry === null ? null : Math.min(q.entry, t.entry);
+  }
+  return out.length === set.trades.length ? set : { ...set, trades: out, rows: set.trades.length };
+}
+/** Whether the size goes up after a loss, as a martingale's does: the typical size after a loss over the one after a win. */
+function chases(base) {
+  const size = base.value ?? base.pnl.map(Math.abs), after = (keep) => { const v = size.filter((_, i) => i && keep(base.pnl[i - 1])).sort((a, b) => a - b); return v.length >= 10 ? sum(v) / v.length : null; }, lost = after((p) => p < 0), won = after((p) => p > 0);
+  return base.value && base.size !== "steady" && lost && won ? lost / won > 1.5 : false;
+}
 
 /** How the trade sizes follow the account: the slope of log(size) on log(account), 1 when it risks a fixed share of it. */
 function follows(value, account) {
@@ -657,14 +815,16 @@ function turns(sheet, what, knobs = {}) {
 
 /** Everything on the sheet, judged as the pick of `tries` versions from `ideas` different ideas. */
 function killSheet(set, { tries = 1, ideas = 1, paths = LIMITS.paths, seed = 20261222, capital = null, size = "auto" } = {}) {
-  const input = capital ? { ...set, capital, start: capital } : set, warnings = [...set.warnings];
+  const joined = together(set), input = capital ? { ...joined, capital, start: capital } : joined, warnings = [...set.warnings];
+  if (joined !== set) warnings.push(`Entries that closed at the same moment were joined into one trade: ${joined.rows.toLocaleString("en-US")} in the file, ${joined.trades.length.toLocaleString("en-US")} here.`);
   const base = scale(input, size), x = series(base), n = x.length;
   if (size === "account" && !base.compounding) warnings.push(input.capital ? "The losses are larger than the account given, so it is judged in money." : "To judge it by share of the account, the sheet needs the account it started with.");
   else if (!base.compounding && n >= LIMITS.minTrades && base.size === "unknown") warnings.push("The file has no trade sizes, so it is judged in money. If the size grew with the account, the kill line is too tight.");
   else if (!base.compounding && !base.account && base.size === "changes") warnings.push("The trade sizes change. If they follow the account, give the account it started with.");
+  if (chases(base)) warnings.push("The size goes up after a loss. The luck test is too kind to a strategy like that, and the kill line stops healthy ones far more often than 1 time in 20.");
   const net = sum(base.pnl), test = luck(x), kept = sum(x), alive = net > 0 && kept > 0, dd = drawdown(x);
   const show = (v) => (base.compounding ? -Math.expm1(-v) : v); // log fall to a share of the account
-  const sheet = { source: set.source, currency: set.currency, warnings, capital: input.capital ?? null, start: base.account?.[0] ?? input.capital ?? null, compounding: base.compounding, size: base.size, trades: n, net, wins: test.wins, losses: test.losses, first: set.trades[0].entry ?? set.trades[0].exit ?? null, last: set.trades.at(-1).exit ?? null, alive, luck: test, x: Array.from(x), base };
+  const sheet = { source: set.source, currency: set.currency, warnings, capital: input.capital ?? null, start: base.account?.[0] ?? input.capital ?? null, compounding: base.compounding, size: base.size, trades: n, net, wins: test.wins, losses: test.losses, first: input.trades[0].entry ?? input.trades[0].exit ?? null, last: input.trades.at(-1).exit ?? null, alive, luck: test, x: Array.from(x), base };
   sheet.market = market(input, base);
   const last = quiet(x), q = alive && test.p !== null, gone = alive ? (base.compounding ? solve((c) => sum(series(base, c)), 0, (net / n) * 20) : net / n) : null;
   Object.assign(sheet, {
@@ -675,7 +835,7 @@ function killSheet(set, { tries = 1, ideas = 1, paths = LIMITS.paths, seed = 202
     halves: [sum(base.pnl.slice(0, Math.floor(n / 2))), sum(base.pnl.slice(Math.floor(n / 2)))],
     need: test.sharpe > 0 ? Math.ceil(((1.645 + 0.8416) / test.sharpe) ** 2 * ((1 + (test.rho ?? 0)) / (1 - (test.rho ?? 0)))) : null,
     drawdown: { backtest: show(dd.worst), from: dd.from, to: dd.to, flat: dd.flat, flatFrom: dd.flatFrom, flatTo: dd.flatTo, share: base.compounding },
-    quiet: { trades: last, share: last / n, since: last ? (set.trades[n - last].exit ?? null) : null },
+    quiet: { trades: last, share: last / n, since: last ? (input.trades[n - last].exit ?? null) : null },
   });
   return judged(sheet, { tries, ideas, paths, seed });
 }
@@ -695,25 +855,39 @@ function lineOf(sheet, { tries = 1, ideas = 1, cost = 0, market: out = false, pa
   const k = killLine(x, test, { count: separate(tries, ideas), paths, seed });
   if (!k) return null;
   const show = (v) => (sheet.compounding ? -Math.expm1(-v) : v);
-  return { pace: sheet.compounding ? Math.expm1(k.pace) : k.pace, climb: sheet.compounding ? Math.expm1(k.climb) : k.climb, was: sheet.compounding ? Math.expm1(test.mean) : test.mean, line: show(k.line), watch: show(k.watch), usual: show(k.usual), past: k.past, loses: k.loses, still: k.still, share: sheet.compounding, raw: { climb: k.climb, line: k.line, watch: k.watch } };
+  const give = k.spread / Math.sqrt(x.length);
+  return { pace: sheet.compounding ? Math.expm1(k.pace) : k.pace, give: sheet.compounding ? Math.expm1(give) : give, climb: sheet.compounding ? Math.expm1(k.climb) : k.climb, was: sheet.compounding ? Math.expm1(test.mean) : test.mean, line: show(k.line), watch: show(k.watch), usual: show(k.usual), past: k.past, loses: k.loses, still: k.still, catches: k.catches, share: sheet.compounding, raw: { pace: k.pace, climb: k.climb, line: k.line, watch: k.watch, spread: k.spread } };
 }
 
 /**
- * The trades since it went live, held to the sheet's kill line. `now` is how far behind half its pace it is, `room` the
- * share of the way to the line that is still there, `crossed` and `warned` the trade at which it passed the line and the
- * watch line. `x` and `floor` are for the chart: the live result and the line under it, on the sheet's own scale.
+ * The size that makes the kill line cost no more than `most` (money, or a share of the account when the size follows it):
+ * a share of the size in the file, and never more than all of it.
  */
-function liveOf(sheet, set, line = sheet.line, cost = 0) {
-  const pnl = set.trades.map((t) => t.pnl - cost);
-  let e = set.start > 0 ? set.start : (sheet.start ?? 0) + sheet.net;
+function sizeFor(sheet, line, most) {
+  if (!line || !(most > 0)) return null;
+  const by = sheet.compounding ? Math.log1p(-Math.min(0.99, most)) / Math.log1p(-line.line) : most / line.line;
+  return Math.min(1, by);
+}
+
+/**
+ * The trades since it went live, held to the sheet's kill line. A list that also holds the backtest's own trades, as
+ * TradingView exports it, is cut at the backtest's last exit: `left` says how many went. `now` is how much of the line is
+ * used up, `room` the share that is still there, `crossed` and `warned` the trade at which it passed the line and the
+ * watch line, `like` how often a strategy that still works does this badly over as many trades. `x` and `floor` are for
+ * the chart: the live result and the line under it, on the sheet's own scale.
+ */
+function liveOf(sheet, list, line = sheet.line) {
+  const set = together(list), since = sheet.last === null ? set.trades : set.trades.filter((t) => t.exit == null || t.exit > sheet.last), left = set.trades.length - since.length, pnl = since.map((t) => t.pnl);
+  if (!pnl.length) return { trades: 0, left, net: 0, pace: null, line: line?.line ?? null, x: new Float64Array(0), crossed: null, warned: null, floor: null, now: null, room: null, like: null };
+  let e = set.start > 0 && !left ? set.start : (sheet.start ?? 0) + sheet.net;
   const x = Float64Array.from(pnl, (p) => { const v = sheet.compounding ? Math.log(Math.max(1e-9, 1 + p / e)) : p; e += p; return v; });
-  const mean = sum(x) / x.length, out = { trades: x.length, net: sum(pnl), pace: sheet.compounding ? Math.expm1(mean) : mean, line: line?.line ?? null, x, crossed: null, warned: null, floor: null, now: null, room: null };
+  const mean = sum(x) / x.length, out = { trades: x.length, left, net: sum(pnl), pace: sheet.compounding ? Math.expm1(mean) : mean, line: line?.line ?? null, x, crossed: null, warned: null, floor: null, now: null, room: null, like: null };
   if (!line) return out;
   const { at, now } = behind(x, line.raw.climb), show = (v) => (sheet.compounding ? -Math.expm1(-v) : v), first = (v) => { const i = at.findIndex((q) => q > v); return i < 0 ? null : i + 1; };
   let run = 0;
-  return { ...out, crossed: first(line.raw.line), warned: first(line.raw.watch), now: show(now), room: 1 - now / line.raw.line, floor: Float64Array.from(x, (v, i) => (run += v) + at[i] - line.raw.line) };
+  return { ...out, crossed: first(line.raw.line), warned: first(line.raw.watch), now: show(now), room: 1 - now / line.raw.line, like: x.length < 10 ? null : tail((line.raw.pace - mean) / (line.raw.spread * Math.sqrt(1 / x.length + 1 / sheet.trades))), floor: Float64Array.from(x, (v, i) => (run += v) + at[i] - line.raw.line) };
 }
-Object.assign(M,{LIMITS,separate,versionsFor,random,tail,quantile,luck,chanceOf,luckyMean,bestOf,triesTo,drawdown,quiet,behind,replays,killLine,noEdge,shuffles,series,bestTrades,vitals,turns,killSheet,judged,lineOf,liveOf});}
+Object.assign(M,{LIMITS,separate,versionsFor,random,tail,quantile,luck,chanceOf,luckyMean,bestOf,triesTo,drawdown,quiet,behind,replays,killLine,noEdge,shuffles,together,series,bestTrades,vitals,turns,killSheet,judged,lineOf,sizeFor,liveOf});}
 {const M=globalThis.KS??={};
 // The sheet's words: money, odds and dates, and the lines people paste. Shared by the page, the card and the command line.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
@@ -743,8 +917,15 @@ const n0 = (n) => (n > 10000 ? "over 10,000" : n.toLocaleString("en-US"));
 const fallWords = (s, v) => (s.drawdown.share ? `${(100 * v).toFixed(1)}%` : moneyWords(v, s.currency));
 /** What a trade is worth: money, or a share of the account when the size follows it. */
 const paceWords = (s, v) => (s.compounding ? `${v < 0 ? "−" : ""}${Math.abs(100 * v).toFixed(Math.abs(v) < 0.001 ? 3 : 2)}% of the account` : moneyWords(v, s.currency));
+/** The kill line as a fall: "$50,389, less $35.51 for each trade it lasts". */
+const limitWords = (s, line) => `${fallWords(s, line.line)}, less ${paceWords(s, line.climb)} for each trade it lasts`;
+/** "2 times in 100": how often the line would catch this strategy with its edge gone, as whole times in a hundred. */
+const inHundred = (p) => { const n = Math.round(100 * p); return n < 1 ? "less than 1 time in 100" : `${n} ${n === 1 ? "time" : "times"} in 100`; };
+/** What the line is worth on this file, and what to do when that is little. */
+const catchWords = (s, line) => `If the edge were gone today, this line would catch it ${inHundred(line.catches.gone)} within the next ${plural(s.trades, "trade")}.${line.catches.gone < 0.2 ? " Don't count on it here: the backtest is too thin for a sharp line. Go by the pace, or trade smaller." : ""}`;
+
 /** "100 versions", "256 versions of 3 ideas". */
-const versionsWords = (tries, ideas = 1) => `${plural(tries, "version")}${ideas > 1 ? ` of ${ideas.toLocaleString("en-US")} ideas` : ""}`;
+const versionsWords = (tries, ideas = 1) => { const k = Math.min(tries, ideas); return `${plural(tries, "version")}${k > 1 ? ` of ${k.toLocaleString("en-US")} ideas` : ""}`; };
 /** Why the state is what it is, in one sentence. `v` comes from vitals(). */
 function whyWords(s, v, { tries = 1, ideas = 1, cost = 0, best = 0 } = {}) {
   const need = { trades: ["trades", s.trades, 30], losses: ["losing trades", s.losses, 5], wins: ["winning trades", s.wins, 5] }[v.test.why ?? s.luck.why];
@@ -753,17 +934,17 @@ function whyWords(s, v, { tries = 1, ideas = 1, cost = 0, best = 0 } = {}) {
   if (v.why === "untested") return need ? `Too few ${need[0]} to tell from luck: ${need[1]}, and the test needs ${need[2]}.` : "Every trade is the same, so there is nothing to test.";
   const many = tries > 1 ? `With ${versionsWords(tries, ideas)}, luck` : "Luck alone";
   const luck = `${many} ${v.why === "luck" ? "usually does" : "does"} this well${v.why === "luck" ? ": " : " "}${chanceWords(v.chance)}.`;
-  return best > 0 ? `Without its ${plural(best, "best trade", "best trades")} it made ${moneyWords(v.net, s.currency)}. (Luck is judged on every trade.)` : luck;
+  return best > 0 ? `${luck} Without its ${plural(best, "best trade", "best trades")} it made ${moneyWords(v.net, s.currency)}.` : luck;
 }
 /** What to expect after the search, or null when one version was tried or nothing is left. `line` comes from lineOf(). */
-const expectWords = (s, line) => (line && line.pace < 0.995 * line.was ? `Expect ${paceWords(s, line.pace)} a trade, not ${paceWords(s, line.was)}.` : null);
+const expectWords = (s, line) => (line && line.pace < 0.995 * line.was ? `Expect about ${paceWords(s, line.pace)} a trade, not ${paceWords(s, line.was)}. Give or take ${paceWords(s, line.give)}.` : null);
 
 /** What kills it, as short lines: what, and at what point. */
 function killLines(s) {
   if (!s.alive) return ["Dead on arrival: it made no profit"];
   const cash = (v) => moneyWords(v, s.currency), t = s.tries, { tries, ideas } = s.asked;
   return [
-    t ? `${n0(t.settings.dead)} settings of one idea, or ${n0(t.ideas.dead)} unrelated ideas, and luck usually does as well` : whyWords(s, { why: "untested", test: s.luck }).replace(/\.$/, ""),
+    t ? `${n0(t.ideas.dead)} unrelated ideas, or about ${n0(t.settings.dead)} settings of one, and luck usually does as well` : whyWords(s, { why: "untested", test: s.luck }).replace(/\.$/, ""),
     `${cash(s.cost.profit)} more cost a trade, and the profit is gone${tries > 1 && s.cost.dead > 0 ? ` (after your ${versionsWords(tries, ideas)}, luck catches it at ${cash(s.cost.dead)})` : ""}`,
     `Without its ${plural(s.best.count, "best trade", "best trades")} of ${s.trades.toLocaleString("en-US")}, it made nothing`,
   ];
@@ -772,30 +953,34 @@ function killLines(s) {
 function lineWords(s, line = s.line) {
   if (!s.alive) return "No kill line: it made no profit, so there is nothing to keep running.";
   if (!line) return s.luck.p === null ? "No kill line: too few trades, wins or losses to draw one." : "No kill line: after this many versions no edge is left to hold it to. Don't start it.";
-  return `Kill line: ${fallWords(s, line.line)} behind half its own pace, for the next ${plural(s.trades, "trade")}. Half its pace is ${paceWords(s, line.climb)} a trade, so standing still brings the line closer.`;
+  return `Kill line: switch it off after a fall of ${limitWords(s, line)}. It holds for the next ${plural(s.trades, "trade")}.`;
 }
 
-function shareText(s, { name = "", home = "", cost = 0, best = 0 } = {}) {
-  const { tries, ideas, chance } = s.asked, changed = [cost > 0 ? `${moneyWords(cost, s.currency, true)} a trade` : null, best > 0 ? `without its ${plural(best, "best trade", "best trades")}` : null].filter(Boolean).join(" and ");
+function shareText(s, { name = "", home = "", cost = 0, best = 0, market = 0 } = {}) {
+  const { tries, ideas, chance } = s.asked, changed = [cost > 0 ? `${moneyWords(cost, s.currency, true)} a trade` : null, best > 0 ? `without its ${plural(best, "best trade", "best trades")}` : null, market ? "market" : null].filter(Boolean).join(" and ");
   return [
     `KILL SHEET${name ? `: ${name}` : ""}`,
-    `${plural(s.trades, "trade")}, ${moneyWords(s.net, s.currency, true)}${changed ? " as tested" : ""}`, "",
+    `${plural(s.trades, "trade")}, ${moneyWords(s.net, s.currency, true)}${changed ? " as tested" : ""}${market ? `, with the market's own move (${moneyWords(market, s.currency, true)}) in it` : ""}`, "",
     s.luck.p !== null && s.alive ? `One version: luck does this well ${chanceWords(s.luck.p)}.${tries > 1 ? ` After ${versionsWords(tries, ideas)}: ${chanceWords(chance)}.` : ""}` : null,
     s.alive && expectWords(s, s.line), s.alive ? "\nIt dies at:" : null, ...killLines(s).map((l) => `✕ ${l}`),
-    s.alive ? `\n${lineWords(s)}` : null,
+    s.alive ? `\n${lineWords(s)}${s.line ? ` ${catchWords(s, s.line)}` : ""}` : null,
     home ? `\n${home}` : null,
   ].filter(Boolean).join("\n").replace(/\n{3,}/g, "\n\n");
 }
 
-/** Where the live trades stand. `live` comes from liveOf(). */
-function liveWords(s, live) {
-  const head = `${plural(live.trades, "trade")} since: ${moneyWords(live.net, s.currency, true)}, or ${paceWords(s, live.pace)} a trade.`;
+/** Where the live trades stand. `live` comes from liveOf(), `line` is the line it was held to. */
+function liveWords(s, live, line = s.line) {
+  const both = live.left ? `${live.left === 1 ? "1 of these trades is" : `${live.left.toLocaleString("en-US")} of these trades are`} already in the backtest, so ${live.left === 1 ? "it was" : "they were"} left out. ` : "";
+  if (!live.trades) return `${both}No trade is left. Give a file with trades that closed after the backtest.`;
+  const head = `${both}${plural(live.trades, "trade")} since: ${moneyWords(live.net, s.currency, true)}, or ${paceWords(s, live.pace)} a trade.`;
   if (!live.line) return head;
   if (live.crossed) return `${head} It crossed the kill line at trade ${live.crossed.toLocaleString("en-US")}. Switch it off.`;
   const more = live.trades > s.trades ? " It has now traded longer than its backtest: draw a new sheet with all the trades." : "";
-  return `${head} It is ${fallWords(s, live.now)} behind half its pace, and the kill line is at ${fallWords(s, live.line)}. ${Math.max(0, Math.floor(100 * live.room))}% of the room is left.${live.warned ? ` It passed the watch line at trade ${live.warned.toLocaleString("en-US")}: 1 healthy strategy in 5 gets there.` : ""}${more}`;
+  const like = live.like === null ? "" : live.like >= 0.5 ? ` That is at or above the ${paceWords(s, line.pace)} to expect.` : ` A strategy that still makes ${paceWords(s, line.pace)} a trade does this badly ${chanceWords(live.like).replace(/^1 time/, "about 1 time")}.`;
+  const stop = live.like !== null && live.like < 0.02 ? " That is rarer than 1 time in 50. Stop, and find out why before you go on." : "";
+  return `${head}${like}${stop} It has used up ${Math.min(100, Math.ceil(100 * (1 - live.room)))}% of the kill line.${live.warned ? ` It passed the watch line at trade ${live.warned.toLocaleString("en-US")}: 1 healthy strategy in 5 gets there.` : ""}${more}`;
 }
-Object.assign(M,{whole,plural,day,moneyWords,chanceWords,fallWords,paceWords,versionsWords,whyWords,expectWords,killLines,lineWords,shareText,liveWords});}
+Object.assign(M,{whole,plural,day,moneyWords,chanceWords,fallWords,paceWords,limitWords,inHundred,catchWords,versionsWords,whyWords,expectWords,killLines,lineWords,shareText,liveWords});}
 {const M=globalThis.KS??={};
 // The picture people post: 1200 × 630, plain SVG text, light or dark.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
@@ -815,7 +1000,7 @@ const wide = (words, size) => { let w = 0; for (const ch of String(words)) w += 
 const cut = (words, size, room) => { let t = String(words); if (wide(t, size) <= room) return t; while (t.length > 1 && wide(`${t}…`, size) > room) t = t.slice(0, -1); return `${t.trimEnd()}…`; };
 
 /** The sheet as a picture, as tested: `cost` and `best` say in words what else was dragged. */
-function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best = 0 } = {}) {
+function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best = 0, market = 0 } = {}) {
   const c = LOOK[dark ? "dark" : "light"], out = [], W = 1200, H = 630, { tries, ideas, count } = s.asked, knobs = { tries, ideas };
   const text = (x, y, size, fill, words, more = "", room = Infinity) => { const w = wide(words, size) * (/font-weight="7|font-weight="8/.test(more) ? 1.06 : 1), fit = Math.min(size, (size * room) / w); out.push(`<text x="${x}" y="${y}" font-size="${Number(fit.toFixed(1))}" fill="${fill}"${more}>${esc(words)}</text>`); return Math.min(w, room); };
   const cash = (v, plus, small) => moneyWords(v, s.currency, plus, small), bold = ' font-weight="750"', v = vitals(s, knobs), state = { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }[v.state], w = state.length * 21 + 48;
@@ -837,15 +1022,15 @@ function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best = 0 } = 
   if (luck) text(x1 + 12, b, 21, c.soft, tries > 1 ? "luck's best" : "luck");
   out.push(`<rect x="${W - 48 - w}" y="34" width="${w}" height="58" rx="10" fill="none" stroke="${c[v.state]}" stroke-width="4"/>`);
   text(W - 48 - w / 2, 75, 34, c[v.state], state, ' font-weight="800" letter-spacing="2" text-anchor="middle"');
-  text(W - 48, 122, 21, c.soft, v.chance !== null && s.alive ? `${tries > 1 ? `${versionsWords(tries, ideas)}: luck` : "Luck alone"} does this well ${chanceWords(v.chance)}` : whyWords(s, v, knobs), ' text-anchor="end"', 490);
+  text(W - 48, 122, 21, c.soft, v.chance !== null && s.alive ? `${versionsWords(tries, ideas)}: luck does this well ${chanceWords(v.chance)}` : whyWords(s, v, knobs), ' text-anchor="end"', 490);
   const expect = s.alive ? expectWords(s, s.line) : null;
   if (expect) text(W - 48, 152, 23, c.ink, expect, ' text-anchor="end" font-weight="700"', 560);
   // what kills it, in three columns that never touch
   const big = (n) => (n > 10000 ? "10,000+" : n.toLocaleString("en-US"));
-  const kills = !s.alive ? [["0", "versions: dead on arrival"]] : [s.tries ? [big(s.tries.settings.dead), `settings of one idea, or ${big(s.tries.ideas.dead)} ideas`] : ["?", whyWords(s, { why: "untested", test: s.luck })], [cash(s.cost.profit, false, true), "more cost a trade"], [big(s.best.count), `best ${s.best.count === 1 ? "trade" : "trades"} of ${s.trades.toLocaleString("en-US")} missed`]];
+  const kills = !s.alive ? [["0", "versions: dead on arrival"]] : [s.tries ? [big(s.tries.ideas.dead), `ideas, or about ${big(s.tries.settings.dead)} settings`] : ["?", { trades: "too few trades to test", wins: "too few wins to test", losses: "too few losses to test" }[s.luck.why] ?? "nothing to test"], [cash(s.cost.profit, false, true), "more cost a trade"], [big(s.best.count), `best ${s.best.count === 1 ? "trade" : "trades"} of ${s.trades.toLocaleString("en-US")} missed`]];
   text(48, 458, 24, c.dead, s.alive ? "It dies at" : "There is no profit to kill", ' font-weight="700"');
   kills.forEach(([n, words], i) => { const x = 48 + i * 372; text(x, 524, 58, c.ink, n, bold, 340); text(x, 558, 23, c.soft, words, "", 345); });
-  text(48, 606, 21, c.soft, home); text(W - 48, 606, 21, c.soft, cost > 0 || best > 0 ? "Shown as tested." : s.line ? `Kill line: ${s.drawdown.share ? `${(100 * s.line.line).toFixed(1)}%` : cash(s.line.line)} behind half its own pace` : "No score. Just what kills it.", ' text-anchor="end"');
+  text(48, 606, 21, c.soft, home); text(W - 48, 606, 21, c.soft, cost > 0 || best > 0 || market ? `Shown as tested${market ? ", with the market's own move in it" : ""}.` : s.line ? `Kill line: a fall of ${s.drawdown.share ? `${(100 * s.line.line).toFixed(1)}%` : cash(s.line.line)}` : "No score. Just what kills it.", ' text-anchor="end"');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" font-family="${FONT}"><title>${esc(`Kill Sheet: ${name}`)}</title><rect width="${W}" height="${H}" fill="${c.bg}"/>${out.join("")}</svg>`;
 }
 Object.assign(M,{cardSvg});}
@@ -856,10 +1041,10 @@ Object.assign(M,{cardSvg});}
 //
 // mount(root, options) draws the whole tool inside `root`. build.mjs packs it with the engine and the example into one
 // file, kill-sheet.html; cli.mjs --html does the same with your own trades.
-const { LIMITS, chanceOf, judged, killSheet, lineOf, liveOf, luckyMean, noEdge, turns, versionsFor, vitals }=M;
+const { chanceOf, judged, killSheet, lineOf, liveOf, luckyMean, noEdge, sizeFor, turns, versionsFor, vitals }=M;
 const { cardSvg }=M;
 const { parseTrades, readBytes }=M;
-const { chanceWords, day, expectWords, fallWords, lineWords, liveWords, moneyWords, paceWords, plural, shareText, versionsWords, whole, whyWords }=M;
+const { catchWords, chanceWords, day, expectWords, fallWords, inHundred, lineWords, liveWords, moneyWords, paceWords, plural, shareText, versionsWords, whole, whyWords }=M;
 
 const CSS = `
 .ks{--bg:#fff;--panel:#f6f8fa;--line:#d8dee4;--ink:#191919;--soft:#57606a;--you:#257de0;--luck:#e8590c;--ghost:#818b98;--dead:#cf222e;--doubt:#9a6700;--alive:#1a7f37;--deadbg:#ffebe9;--doubtbg:#fff8c5;--alivebg:#dafbe1;
@@ -896,6 +1081,7 @@ color:var(--ink);background:var(--bg);font:16px/1.5 system-ui,-apple-system,"Seg
 .ks-ideas{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 10px;font-size:14px}.ks-ideas .ks-num{width:64px}
 .ks-track{position:relative;padding:12px 0 20px}.ks-track[data-two]{padding-bottom:36px}
 .ks-track input{width:100%;margin:0;height:28px;accent-color:var(--you);cursor:pointer;touch-action:pan-y}
+.ks-knob:has(input[type=range]:focus-visible){outline:3px solid var(--you);outline-offset:2px}.ks .ks-track input:focus-visible{outline:none}
 .ks-tick{position:absolute;top:36px;font-size:12px;line-height:1.2;font-weight:650;white-space:nowrap;transform:translateX(-50%)}
 .ks-tick::before{content:"";position:absolute;left:50%;top:-9px;width:2px;height:8px;background:currentColor}
 .ks-tick[data-end=left]{transform:none}.ks-tick[data-end=left]::before{left:0}.ks-tick[data-end=right]{transform:translateX(-100%)}.ks-tick[data-end=right]::before{left:auto;right:0}
@@ -913,10 +1099,10 @@ color:var(--ink);background:var(--bg);font:16px/1.5 system-ui,-apple-system,"Seg
 .ks details{margin-top:20px;border-top:1px solid var(--line);padding-top:12px}.ks summary{font-weight:650;cursor:pointer;min-height:32px}
 .ks table{border-collapse:collapse;width:100%;font-size:15px;margin-top:8px}.ks td{border-top:1px solid var(--line);padding:7px 8px 7px 0;vertical-align:top}.ks td:last-child{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.ks td:first-child{min-width:42%}
 .ks ul{margin:8px 0 0;padding-left:20px;font-size:15px}.ks a{color:var(--you)}.ks a.ks-btn{color:var(--ink)}.ks a.ks-main{color:var(--bg)}
-.ks-note{font-size:13px;color:var(--soft);margin-top:8px}.ks-err{color:var(--dead);font-weight:600;margin-top:10px}
+.ks-note{font-size:13px;color:var(--soft);margin-top:8px}.ks-err{color:var(--dead);font-weight:600;margin-top:10px}.ks-after .ks-err{margin:0;flex-basis:100%}
 .ks-drop{outline:3px dashed var(--you);outline-offset:-6px}
 .ks-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media (max-width:900px){.ks-knobs input{scroll-margin-top:min(60vh,360px)}.ks-grid{grid-template-columns:minmax(0,1fr);gap:12px}.ks-left{display:contents}.ks-after{order:3;margin:0}.ks-knobs{order:2}.ks-stage{position:sticky;top:0;z-index:2;padding:8px;border-radius:0 0 12px 12px}.ks-state{min-height:62px;padding:8px 12px;margin-bottom:6px}.ks-state b{font-size:18px}.ks-state span{font-size:14px}.ks-kills{grid-template-columns:repeat(2,minmax(0,1fr))}.ks-panels{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.ks-knobs input,.ks-after button{scroll-margin-top:calc(var(--pin,360px) + 12px)}.ks-grid{grid-template-columns:minmax(0,1fr);gap:12px}.ks-left{display:contents}.ks-after{order:3;margin:0}.ks-knobs{order:2}.ks-stage{position:sticky;top:0;z-index:2;padding:8px;border-radius:0 0 12px 12px}.ks-state{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;height:104px;min-height:0;padding:6px 12px;margin-bottom:6px;overflow:hidden}.ks-state b{font-size:17px}.ks-state span{font-size:14px;line-height:1.3}.ks-key{height:40px;overflow:hidden}.ks-kills{grid-template-columns:repeat(2,minmax(0,1fr))}.ks-panels{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px) and (max-height:640px){.ks-stage{position:relative}}
 @media (prefers-reduced-motion:reduce){.ks *{transition:none!important}}
 `;
@@ -948,15 +1134,16 @@ const TOP = 10000, triesAt = (v) => Math.round(10 ** (v / 250)), placeOf = (n) =
 const FILES = ".csv,.txt,.tsv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 function mount(root, options = {}) {
-  const { example = null, home = "github.com/srarr/proea-indicators", offer = null, onEvent = () => {}, theme = null } = options;
+  const { example = null, home = "github.com/srarr/proea-indicators", offer = null, onEvent = () => {}, theme = null, heading = "h1" } = options;
   // `knobs` is what the person set. `view` stands in for it while something moves by itself, and is thrown away after.
-  let set, sheet, knobs, view = null, file, after = null, shown = false, lucky = [], line = null, stop = () => {}, later = 0;
+  // `counted` is false until somebody says how many versions there were: a file alone can't earn a green stamp.
+  let set, sheet, knobs, counted = true, most = null, view = null, file, after = null, shown = false, lucky = [], line = null, heldTo = null, whole1 = null, stop = () => {}, later = 0;
   root.classList.add("ks");
   if (theme) root.dataset.theme = theme;
 
   const picker = (label, then) => { const i = el("input", { type: "file", accept: FILES, class: "ks-sr", tabindex: -1, "aria-label": label }); i.addEventListener("change", () => { then(i.files?.[0]); i.value = ""; }); return i; };
   const input = picker("Your list of trades", (f) => read(f)), inputLive = picker("The trades since it went live", (f) => read(f, true));
-  const name = el("p", { class: "ks-name" }), big = el("h1", { class: "ks-big" }), lede = el("p", { class: "ks-lede" }), err = el("p", { class: "ks-err", role: "alert", hidden: true });
+  const name = el("p", { class: "ks-name" }), big = el(heading, { class: "ks-big" }), lede = el("p", { class: "ks-lede" }), err = el("p", { class: "ks-err", role: "alert", hidden: true });
   const stateWord = el("b"), stateWhy = el("span"), state = el("div", { class: "ks-state" }, stateWord, stateWhy), live = el("p", { class: "ks-sr", "aria-live": "polite" });
   const key = el("div", { class: "ks-key" }), chart = svg("svg", { role: "img" }), stage = el("div", { class: "ks-stage" }, state, chart, key);
   const panel = el("div", { class: "ks-knobs" }), next = el("div", { class: "ks-after", hidden: true }), kills = el("div", { class: "ks-kills" }), panels = el("div", { class: "ks-panels" }), more = el("div");
@@ -967,17 +1154,17 @@ function mount(root, options = {}) {
   root.addEventListener("dragover", (e) => { e.preventDefault(); root.classList.add("ks-drop"); });
   root.addEventListener("dragleave", (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove("ks-drop"); });
   root.addEventListener("drop", (e) => { e.preventDefault(); root.classList.remove("ks-drop"); read(e.dataTransfer?.files?.[0]); });
-  const resize = new ResizeObserver(() => sheet && draw());
+  const resize = new ResizeObserver(() => { if (!sheet) return; root.style.setProperty("--pin", `${stage.offsetHeight}px`); draw(); });
   resize.observe(stage);
 
   async function read(f, isLive = false) {
     if (!f) return;
     try {
       const trades = await readBytes(new Uint8Array(await f.arrayBuffer()));
-      if (isLive) { after = trades; shown = true; err.hidden = true; writeNext(); draw(); say(next.textContent); onEvent("live", { trades: trades.trades.length }); return; }
-      load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx)$/i, "") });
+      if (isLive) { after = trades; shown = true; if (whole1) file = { ...file, ask: null }; writeNext(); draw(); if (sheet.alive) say(liveWords(sheet, liveOf(sheet, after, heldTo), heldTo)); next.querySelector("button")?.focus({ preventScroll: true }); onEvent("live", { trades: trades.trades.length }); return; }
+      whole1 = null; load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx)$/i, "") });
       onEvent("file", { trades: sheet.trades, state: vitals(sheet).state });
-    } catch (e) { err.textContent = e.message; err.hidden = false; onEvent("error", {}); }
+    } catch (e) { if (isLive) { next.querySelector(".ks-err")?.remove(); next.append(el("p", { class: "ks-err", role: "alert" }, e.message)); } else { err.textContent = e.message; err.hidden = false; } onEvent("error", {}); }
   }
 
   function load(trades, about) {
@@ -987,7 +1174,8 @@ function mount(root, options = {}) {
     after = about.after ?? null;
     sheet = killSheet(set, { tries: about.tries, ideas: about.ideas, capital: about.capital ?? null, size: about.size ?? "auto" });
     knobs = { tries: about.tries ?? 1, ideas: about.ideas ?? 1, cost: 0, best: 0, market: false };
-    line = sheet.line;
+    counted = about.tries != null; most = null;
+    line = heldTo = sheet.line;
     lucky = []; // strategies without an edge, sorted by where they end
     if (sheet.luck.p !== null) for (let i = 0; i < 300; i++) lucky.push(noEdge(sheet.x, 77 + i));
     lucky.sort((a, b) => a[a.length - 1] - b[b.length - 1]);
@@ -999,13 +1187,15 @@ function mount(root, options = {}) {
   /** From the test's scale (money, or a log share of the account) to what the chart shows. */
   const shownAs = (v) => (sheet.compounding ? sheet.start * Math.expm1(v) : v);
   const say = (words) => { live.textContent = words; };
-  const stateText = () => `${stateWord.textContent.slice(2)}. ${stateWhy.textContent}`;
+  const stateText = () => `${stateWord.textContent.slice(2)}. ${[...stateWhy.childNodes].map((n) => n.textContent.trim()).filter(Boolean).join(" ")}`.replaceAll("\u2060", "");
+  /** A minus sign stays with its number at the end of a line. */
+  const tied = (words) => words.replace(/−(?=\S)/g, "−\u2060");
 
   function write() {
     const s = sheet, span = s.first && s.last ? `, ${day(s.first)} to ${day(s.last)}` : "";
     name.replaceChildren(el("b", {}, "Kill Sheet"), ` · ${file.name} · ${plural(s.trades, "trade")}${span}`);
     big.textContent = s.alive ? `${plural(s.trades, "trade")}. ${whole((100 * s.wins) / s.trades)}% winners. ${cash(s.net, true)}.` : `${plural(s.trades, "trade")}, ${cash(s.net, true)}. Dead on arrival.`;
-    lede.textContent = !s.alive ? "It made no profit, so there is nothing to kill." : file.lede ?? "Now drag it until it dies. Every backtest does. What matters is how hard you had to pull.";
+    lede.textContent = !s.alive ? "It made no profit, so there is nothing to kill." : file.lede ?? "Say how many versions you tried. Then drag it until it dies, and ask whether your real costs are past that point.";
     kill.hidden = !s.alive;
     writeNext(); writePanels(); writeMore();
   }
@@ -1015,25 +1205,36 @@ function mount(root, options = {}) {
     next.hidden = !sheet.alive;
     if (next.hidden) return;
     const add = (words) => button(words, "", () => inputLive.click());
-    if (!after) { next.replaceChildren(el("p", {}, "Already trading it? Add the trades since it went live, and see how far it is from its kill line."), add("Add live trades")); return; }
+    if (!after) { next.replaceChildren(el("p", {}, "Already trading it? Add the trades since it went live, and see how much of its kill line is used up. The whole list is fine: trades from the backtest are left out."), el("div", { class: "ks-row" }, add("Add live trades"), sheet.trades >= 90 && !whole1 ? button("Hide my last third", "", hide) : "")); return; }
     if (!shown && file.ask) {
       next.replaceChildren(el("p", {}, file.ask), button(file.button, "ks-main", () => { shown = true; writeNext(); draw(); const p = next.querySelector("p"); p.tabIndex = -1; p.focus(); onEvent("reveal", {}); }));
       return;
     }
     shown = true;
-    const k = knobs, q = liveOf(sheet, after, line, k.cost);
-    next.replaceChildren(el("p", {}, el("b", {}, file.ask ? `${file.span}: ${cash(q.net, true)}, or ${paceWords(sheet, q.pace)} a trade.` : liveWords(sheet, q)), file.ask ? ` ${file.reveal}` : ""), ...(file.ask ? [] : [add("Change the live file")]));
+    const q = liveOf(sheet, after, heldTo), own = whole1 && file.ask;
+    next.replaceChildren(el("p", {}, el("b", {}, tied(file.ask && !own ? `${file.span}: ${cash(q.net, true)}, or ${paceWords(sheet, q.pace)} a trade.` : liveWords(sheet, q, heldTo))), file.ask ? ` ${tied(file.reveal)}` : ""), ...(own ? [button("Back to all the trades", "", () => { const { set: all, about } = whole1; whole1 = null; load(all, about); open.focus({ preventScroll: true }); })] : file.ask ? [] : [add("Change the live file")]));
+  }
+  /** Judges the first two thirds of the person's own file, and keeps the rest behind a button. */
+  function hide() {
+    const n = set.trades.length; let cut = Math.ceil((2 * n) / 3);
+    while (cut < n - 1 && set.trades[cut].exit !== null && set.trades[cut].exit === set.trades[cut - 1].exit) cut++;
+    const told = counted ? { tries: knobs.tries, ideas: knobs.ideas } : { tries: undefined, ideas: undefined }, rest = plural(n - cut, "trade");
+    whole1 = { set, about: { ...file, ...told } };
+    load({ ...set, trades: set.trades.slice(0, cut) }, { ...file, ...told, after: { ...set, capital: null, start: null, trades: set.trades.slice(cut) }, lede: `The last ${rest} are hidden. Judge the rest as if today were ${set.trades[cut - 1].exit !== null ? day(set.trades[cut - 1].exit) : "the day after them"}.`, ask: `We hid your last ${rest}. Would you trade what is left?`, button: `Show the last ${rest}`, reveal: "It is only a fair test when those trades had no part in choosing the strategy." });
+    next.querySelector("button")?.focus({ preventScroll: true });
+    onEvent("hide", { trades: n });
   }
 
   function writeKills() {
     const s = sheet, k = now(), n0 = (n) => (n > TOP ? `${TOP.toLocaleString("en-US")}+` : n.toLocaleString("en-US"));
     if (!s.alive) { kills.replaceChildren(); return; }
-    const t = s.tries;
+    // the same knobs as the marks under the sliders, so one question has one answer on the page
+    const t = { settings: turns(s, "tries", { ...k, ideas: 1 }), ideas: turns(s, "tries", { ...k, ideas: Infinity }) }, dead = turns(s, "cost", k).dead, gone = k.market ? Math.max(0, s.market.rest / s.trades) : s.cost.profit, best = turns(s, "best", k).dead;
     kills.replaceChildren(...[
-      t ? [n0(t.settings.dead), `settings of one idea, or ${n0(t.ideas.dead)} unrelated ideas, and luck usually does as well. In doubt from ${n0(t.settings.doubt ?? 1)}, or ${n0(t.ideas.doubt ?? 1)}.`] : ["?", whyWords(s, { why: "untested", test: s.luck })],
-      [cash(s.cost.profit), `more cost a trade${s.cost.percent ? ` (${(100 * s.cost.percent).toFixed(s.cost.percent < 0.001 ? 3 : 2)}% of its size)` : ""}, and the profit is gone.`],
-      [`${s.best.count}`, `best ${s.best.count === 1 ? "trade" : "trades"} of ${s.trades.toLocaleString("en-US")} carry the whole profit.`],
-      line && pace(vitals(s, k)) ? [fall(line.line), "behind half its own pace: switch it off there."] : ["No line", s.luck.p === null ? "Too few trades, wins or losses to draw one." : "No edge is left to hold it to. Don't start it."],
+      !s.tries ? ["?", whyWords(s, { why: "untested", test: s.luck })] : t.ideas.dead === null ? ["0", "Nothing is left to test."] : [n0(t.ideas.dead), `unrelated ${t.ideas.dead === 1 ? "idea" : "ideas"}, or about ${n0(t.settings.dead)} settings of one, and luck usually does as well. In doubt from ${n0(t.ideas.doubt ?? 1)}${t.ideas.doubt === t.settings.doubt ? "" : `, or ${n0(t.settings.doubt ?? 1)}`}.`],
+      s.tries && dead > 0 && dead < 0.9 * gone ? [cash(dead), `more cost a trade, and luck does as well. At ${cash(gone)} the profit is gone.`] : [cash(gone), `more cost a trade${s.cost.percent && !k.market ? ` (${(100 * s.cost.percent).toFixed(s.cost.percent < 0.001 ? 3 : 2)}% of its size)` : ""}, and the profit is gone.`],
+      [`${best}`, best ? `best ${best === 1 ? "trade" : "trades"} of ${s.trades.toLocaleString("en-US")} carry the whole profit.` : "Nothing is left to carry."],
+      line && pace(vitals(s, k)) ? [fall(line.line), `deep, less ${paceWords(s, line.climb)} for each trade it lasts: switch it off after a fall like that.`] : ["No line", s.luck.p === null ? "Too few trades, wins or losses to draw one." : "No edge is left to hold it to. Don't start it."],
     ].map(([n, words]) => el("div", { class: "ks-kill" }, el("b", {}, n), el("span", {}, words))));
   }
 
@@ -1047,12 +1248,12 @@ function mount(root, options = {}) {
     const knob = ({ id, title, hint, max, of, put, words, turn, extra = null, field = null }) => {
       const out = field ?? el("output", { for: `ks-${id}` }), range = el("input", { type: "range", id: `ks-${id}`, min: 0, max, step: 1, value: 0 }), track = el("div", { class: "ks-track" }, range);
       const show = () => { const k = now(); if (field) { if (document.activeElement !== field) field.value = k[id]; } else out.textContent = words(k); range.value = of(k); range.setAttribute("aria-valuetext", words(k)); };
-      const change = (v) => { stop(); knobs[id] = v; show(); draw(); settle(true); };
+      const change = (v) => { stop(); knobs[id] = v; if (id === "tries") counted = true; show(); draw(); settle(true); };
       range.addEventListener("input", () => change(put(Number(range.value))));
       range.addEventListener("change", () => onEvent("drag", { knob: id }));
       if (field) {
         field.addEventListener("input", () => { const v = Math.round(Number(field.value)); if (v >= 1 && v <= 1e6) change(v); });
-        field.addEventListener("blur", show);
+        field.addEventListener("blur", show); field.addEventListener("focus", () => { if (view) { stop(); show(); } });
         // the arrows count versions, not steps of the slider
         range.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!d) return; e.preventDefault(); change(Math.max(1, knobs[id] + d * Math.max(1, Math.round(knobs[id] * 0.05)))); });
       }
@@ -1074,9 +1275,12 @@ function mount(root, options = {}) {
     if (s.tries) {
       const number = (id, label, min) => el("input", { type: "number", class: "ks-num", id, min, step: 1, inputmode: "numeric", "aria-label": label }), ideas = number("ks-ideas", "Different ideas among them", 1), field = number("ks-tries-n", "Versions tried", 1);
       ideas.value = knobs.ideas;
-      ideas.addEventListener("input", () => { const v = Math.round(Number(ideas.value)); if (v >= 1) { stop(); knobs.ideas = v; draw(); settle(true); } });
-      panel.tries = knob({ id: "tries", title: "How many versions did you try?", hint: "Count every setting, filter, market and timeframe; an optimizer run counts them all. A hundred settings of one idea are alike, so they count for about ten.", max: 1000, of: (k) => placeOf(k.tries), put: triesAt, words: (k) => k.tries.toLocaleString("en-US"), field, turn: (k) => { const t = turns(s, "tries", k); return { doubt: t.doubt === null ? null : Math.min(t.doubt, TOP + 1), dead: t.dead }; },
-        extra: el("label", { class: "ks-ideas" }, "How many different ideas were they?", ideas) });
+      const only = button("It was my only version", "", () => { counted = true; only.remove(); draw(); settle(true); field.focus(); });
+      only.style.marginBottom = "10px"; panel.only = only;
+      ideas.addEventListener("input", () => { const v = Math.round(Number(ideas.value)); if (v >= 1 && v <= 1e6) { stop(); knobs.ideas = v; counted = true; draw(); settle(true); } });
+      ideas.addEventListener("blur", () => { ideas.value = knobs.ideas; });
+      panel.tries = knob({ id: "tries", title: "How many versions did you try?", hint: "Count every run, also the ones you threw away. A new number in the same rule is a setting. Another market, filter or reason to enter is another idea: 20 settings on 5 markets are 100 versions of 5 ideas. If a builder wrote the rules, type the same number in both boxes.", max: 1000, of: (k) => placeOf(k.tries), put: triesAt, words: (k) => k.tries.toLocaleString("en-US"), field, turn: (k) => { const t = turns(s, "tries", k); return { doubt: t.doubt === null ? null : Math.min(t.doubt, TOP + 1), dead: t.dead }; },
+        extra: el("div", {}, el("label", { class: "ks-ideas" }, "How many different ideas were they?", ideas), ...(counted ? [] : [only])) });
     }
     const top = s.cost.profit * 1.3, all = Math.min(s.trades, Math.max(s.best.count + 1, Math.ceil(s.best.count * 1.3)));
     panel.cost = knob({ id: "cost", title: "What if each trade cost more?", hint: "Slippage, spread, fees, a late fill. Added to what the backtest already charged.", max: 1000, of: (k) => (k.cost / top) * 1000, put: (v) => (v / 1000) * top, words: (k) => `+${cash(k.cost)}`, turn: (k) => turns(s, "cost", k) });
@@ -1094,8 +1298,9 @@ function mount(root, options = {}) {
     later = setTimeout(() => {
       const { tries, ideas, cost, market } = knobs;
       line = sheet.alive ? lineOf(sheet, { tries, ideas, cost, market }) : null;
+      heldTo = sheet.alive && (cost || market) ? lineOf(sheet, { tries, ideas }) : line; // live trades have paid their real costs already
       if (!view) for (const k of [panel.tries, panel.cost, panel.best]) k?.marks();
-      writePanels(); writeKills(); if (shown) writeNext();
+      writePanels(); writeKills(); numbers(); if (shown && !next.contains(document.activeElement)) writeNext();
       draw();
       if (speak) say(stateText());
     }, 90);
@@ -1105,11 +1310,18 @@ function mount(root, options = {}) {
     const k = now(), v = vitals(sheet, k), s = sheet, words = { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }, left = pace(v);
     for (const p of [panel.tries, panel.cost, panel.best]) p?.show();
     state.dataset.s = stage.dataset.s = v.state; stateWord.textContent = `${{ alive: "●", doubt: "▲", dead: "✕" }[v.state]} ${words[v.state]}`;
-    const real = sheet.compounding ? Math.expm1 : (q) => q, hope = left !== null && k.best === 0 ? expectWords(s, { pace: real(left), was: real(s.luck.mean) }) : null;
-    stateWhy.replaceChildren(whyWords(s, v, k), ...(hope ? [el("strong", {}, hope)] : []));
+    const ask = !counted && !view && v.state === "alive" && k.tries === 1 && s.tries;
+    if (ask) { state.dataset.s = stage.dataset.s = "doubt"; stateWord.textContent = "▲ ALIVE?"; }
+    if (counted) panel.only?.remove();
+    const q0 = shown && after && !view ? liveOf(s, after, heldTo) : null;
+    if (q0?.crossed) { state.dataset.s = stage.dataset.s = "dead"; stateWord.textContent = "✕ CROSSED"; }
+    const real = sheet.compounding ? Math.expm1 : (q) => q, hope = left !== null && k.best === 0 ? expectWords(s, { pace: real(left), was: real(s.luck.mean), give: real((v.test.sd * Math.sqrt((1 + v.test.rho) / (1 - v.test.rho))) / Math.sqrt(s.trades)) }) : null;
+    if (q0?.crossed) stateWhy.replaceChildren(el("strong", {}, `At live trade ${q0.crossed.toLocaleString("en-US")} it passed its kill line. Switch it off.`), `The backtest alone: ${words[v.state].toLowerCase()}. ${tied(whyWords(s, v, k))}`);
+    else if (ask) stateWhy.replaceChildren(el("strong", {}, "How many versions did you try?"), `If this was the only one, luck does this well ${chanceWords(v.chance)}. ${s.tries.settings.dead <= TOP ? `At ${s.tries.settings.dead.toLocaleString("en-US")}, luck usually does as well.` : ""}`);
+    else stateWhy.replaceChildren(tied(whyWords(s, v, k)), " ", ...(hope ? [el("strong", {}, tied(hope))] : []));
 
     const W = Math.max(280, chart.clientWidth || stage.clientWidth - 26), small = W < 560, H = small ? 210 : 400, L = 4, R = small ? 58 : 74, T = 12, B = 24;
-    const mine = running(v.x), was = running(s.x), held = line && left !== null ? { ...line, raw: { ...line.raw, climb: LIMITS.climb * left } } : null, run = shown && after ? liveOf(s, after, held, k.cost) : null;
+    const mine = running(v.x), was = running(s.x), held = heldTo && left !== null ? heldTo : null, live = shown && after ? liveOf(s, after, held) : null, run = live?.trades ? live : null;
     const n = s.trades + (run ? run.trades : 0), touched = k.cost > 0 || k.best > 0 || k.market;
     // luck's line: one strategy without an edge, moved to the end that the best of this search reaches half the time
     let luck = null;
@@ -1129,7 +1341,7 @@ function mount(root, options = {}) {
     const at = (q) => Math.min(H - B, Math.max(T + 6, Y(q)));
     const text = (x, y, words, fill = "var(--soft)", more = {}) => { const t = svg("text", { x, y, fill, "font-size": small ? 12 : 13, ...more }); t.textContent = words; return t; };
     chart.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    chart.setAttribute("aria-label", `The running profit of ${plural(s.trades, "trade")}${luck ? `, beside what the best of this search makes by luck` : ""}. ${words[v.state]}: ${stateWhy.textContent}`);
+    chart.setAttribute("aria-label", `The running profit of ${plural(s.trades, "trade")}${luck ? `, beside what the best of this search makes by luck` : ""}. ${stateText()}`);
     const marks = [svg("line", { x1: L, x2: W - R, y1: Y(0), y2: Y(0), stroke: "var(--line)", "stroke-width": 1 })];
     if (touched) marks.push(svg("path", { d: path(G, X, Y, px), fill: "none", stroke: "var(--ghost)", "stroke-width": 1.5, "stroke-dasharray": "3 3" }));
     if (U) marks.push(svg("path", { d: path(U, X, Y, px), fill: "none", stroke: "var(--luck)", "stroke-width": 2, "stroke-linejoin": "round" }));
@@ -1149,7 +1361,7 @@ function mount(root, options = {}) {
     for (const [y, words, fill, weight] of ends) marks.push(text(W - R + 6, y, words, fill, { "font-weight": weight }));
     chart.replaceChildren(...marks);
     const mark = (colour, words) => el("span", {}, el("i", { style: `background:${colour}` }), words);
-    key.replaceChildren(mark("var(--you)", touched ? "This backtest now" : "This backtest"), U ? mark("var(--luck)", k.tries === 1 ? "One strategy with no edge" : `The usual best of ${versionsWords(k.tries, k.ideas)} with no edge`) : "", touched ? mark("var(--ghost)", "As tested") : "", K ? mark("var(--dead)", "Kill line") : "");
+    key.replaceChildren(mark("var(--you)", touched ? "This backtest now" : "This backtest"), U ? mark("var(--luck)", k.tries === 1 ? "One strategy with no edge" : small ? `The best of ${k.tries.toLocaleString("en-US")} with no edge` : `The usual best of ${versionsWords(k.tries, k.ideas)} with no edge`) : "", touched ? mark("var(--ghost)", "As tested") : "", K ? mark("var(--dead)", "Kill line") : "");
     drawLuck(v, k); if (view) writeKills();
   }
 
@@ -1171,38 +1383,64 @@ function mount(root, options = {}) {
     luckChart.say.textContent = v.chance === null ? "" : `${versionsWords(k.tries, k.ideas)}: luck does this well ${chanceWords(v.chance)}.${separateWords} ${k.tries === 1 ? "Drag the versions and watch the hill move." : "The solid part is luck beating it."}`;
   }
 
+  /** "The most I can lose" turned into a size. */
+  function sizer() {
+    const s = sheet, box = el("input", { type: "number", class: "ks-num", id: "ks-most", min: 0, step: "any", inputmode: "decimal", value: most, style: "width:110px" }), out = el("p", { "aria-live": "polite", style: "margin-top:8px" });
+    const show = () => {
+      const f = sizeFor(s, line, most === null ? 0 : s.compounding ? most / 100 : most);
+      out.textContent = f === null ? "" : f >= 1 ? "The size in this file already fits." : `Trade ${f < 0.01 ? "less than 1%" : `${whole(100 * f)}%`} of the size in this file. Then expect about ${paceWords(s, f * line.pace)} a trade, not ${paceWords(s, line.pace)}.`;
+    };
+    box.addEventListener("input", () => { most = Number(box.value) > 0 ? Number(box.value) : null; show(); });
+    show();
+    return el("div", { class: "ks-set", style: "display:block" }, el("label", { for: "ks-most" }, `The most you can lose${s.compounding ? ", in % of the account" : cur() ? `, in ${cur()}` : ""} `), box, out);
+  }
+
   function writePanels() {
+    const typing = document.activeElement?.id === "ks-most";
     const s = sheet, list = [], d = s.drawdown;
     if (s.luck.p !== null && s.alive) {
       if (!luckChart || !luckChart.isConnected) { luckChart = svg("svg", { role: "img" }); luckChart.say = el("p"); }
       list.push(el("div", { class: "ks-panel" }, el("h2", {}, "The best of many versions is a lucky one"), el("p", {}, "What the best of your search makes when none of it has an edge, with these same trades."), luckChart, luckChart.say));
     } else luckChart = null;
     if (line) {
-      const rows = [["The backtest's worst fall", d.backtest, "var(--you)"], [`Usual worst fall of the next ${plural(s.trades, "trade")}, while it still works`, line.usual, "var(--ghost)"], ["The kill line, counted from half its own pace", line.line, "var(--dead)"]], max = Math.max(...rows.map((r) => r[1]));
-      list.push(el("div", { class: "ks-panel" }, el("h2", {}, `When to switch it off: ${fall(line.line)} behind half its pace`), el("p", {}, `Many people stop at the backtest's worst fall. A strategy that still makes ${paceWords(s, line.pace)} a trade falls past it ${whole(100 * line.past)} times in 100 over as many trades again.`),
+      const rows = [["The backtest's worst fall", d.backtest, "var(--you)"], [`Usual worst fall of the next ${plural(s.trades, "trade")}, while it still works`, line.usual, "var(--ghost)"], ["The kill line", line.line, "var(--dead)"]], max = Math.max(...rows.map((r) => r[1]));
+      list.push(el("div", { class: "ks-panel" }, el("h2", {}, `When to switch it off: after a fall of ${fall(line.line)}`), el("p", {}, `Many people stop at the backtest's worst fall. A strategy that still makes ${paceWords(s, line.pace)} a trade falls past it ${whole(100 * line.past)} times in 100 over as many trades again.`),
         ...rows.map(([words, v, c]) => el("div", { class: "ks-bar" }, words, el("div", {}, el("i", { style: `background:${c};width:${((v / max) * 72).toFixed(1)}%` }), fall(v)))),
-        el("p", { style: "margin-top:12px" }, `The line climbs ${paceWords(s, line.climb)} with every trade, half of what a trade should make, so a strategy that stands still runs into it. Healthy ones cross it about 1 time in 20. If ${fall(line.line)} is more than you can lose, trade smaller.`), offer?.line ? offer.line(el) : null));
+        el("p", { style: "margin-top:12px" }, `The limit gets ${paceWords(s, line.climb)} smaller for each trade the fall lasts: half of what a trade should make. A strategy that still works gets there about 1 time in 20 over the next ${plural(s.trades, "trade")}, and much more often when it doubles up after a loss or runs in long spells.`),
+        el("p", { style: "margin-top:12px", "data-catch": true }, el("b", { style: "color:var(--ink)" }, catchWords(s, line)), !s.compounding && line.line > s.net ? ` The limit is more than the whole backtest made.` : "", ` If it turned against you by as much, ${inHundred(line.catches.turned)}.`), sizer(), offer?.line ? offer.line(el) : null));
     } else if (s.alive) list.push(el("div", { class: "ks-panel" }, el("h2", {}, "When to switch it off"), el("p", {}, lineWords(s, null))));
     panels.replaceChildren(...list);
+    if (typing) panels.querySelector("#ks-most")?.focus();
     if (luckChart) drawLuck(vitals(s, now()), now());
   }
 
+  let numbers = () => {};
   function writeMore() {
     const s = sheet, d = s.drawdown, n0 = (n) => (n > TOP ? "over 10,000" : n.toLocaleString("en-US")), opened = more.querySelector("details")?.open;
-    const rows = [["Net result", cash(s.net, true)], ["Trades, winners, losers", `${s.trades}, ${s.wins}, ${s.losses}`], ["First half, second half", `${cash(s.halves[0], true)}, ${cash(s.halves[1], true)}`],
+    const rows = () => [["Net result", cash(s.net, true)], ["Trades, winners, losers", `${s.trades}, ${s.wins}, ${s.losses}`], ["First half, second half", `${cash(s.halves[0], true)}, ${cash(s.halves[1], true)}`],
       s.luck.p !== null ? ["Luck does this well, one version", `p = ${s.luck.p < 0.0001 ? s.luck.p.toExponential(1) : s.luck.p.toFixed(4)}`] : ["Luck", "not tested"], s.luck.sharpe !== null ? ["Sharpe per trade", s.luck.sharpe.toFixed(3)] : null,
       s.luck.rho ? ["Streaks: correlation with the trade before", s.luck.rho.toFixed(2)] : null, s.tries ? ["Settings of one idea until doubt, until dead", `${n0(s.tries.settings.doubt ?? 1)}, ${n0(s.tries.settings.dead)}`] : null, s.tries ? ["Unrelated ideas until doubt, until dead", `${n0(s.tries.ideas.doubt ?? 1)}, ${n0(s.tries.ideas.dead)}`] : null,
       s.need ? ["Trades an edge this size needs to show itself", s.need.toLocaleString("en-US")] : null, s.market ? ["From the market's own move", cash(s.market.gift, true)] : null,
-      s.market?.test.p != null ? ["Luck, with the market's move taken out", `p = ${s.market.test.p.toFixed(4)}`] : null, ["Worst fall in the backtest", fall(d.backtest)], s.line ? ["Kill line, and the watch line that 1 healthy strategy in 5 passes", `${fall(s.line.line)}, ${fall(s.line.watch)}`] : null, ["Longest stretch without a new high", plural(d.flat, "trade")],
-      ["Last trades that made nothing together", s.quiet.trades ? `${s.quiet.trades}${s.quiet.usual === null ? "" : ` (${whole(100 * s.quiet.usual)} in 100 replays: at least as many)`}` : "none"],
-      s.line ? ["Replays that lose, if the average trade is worth what the sheet expects", `${whole(100 * s.line.loses)} in 100`] : null, ["Judged in", s.compounding ? "% of the account, because the size follows it" : `money${{ steady: " (its size is steady)", unknown: " (no sizes in the file)", changes: "" }[s.size] ?? ""}`]].filter(Boolean);
+      s.market?.test.p != null ? ["Luck, with the market's move taken out", `p = ${s.market.test.p.toFixed(4)}`] : null, ["Worst fall in the backtest", fall(d.backtest)], line ? ["What a trade should still make, give or take", `${paceWords(s, line.pace)}, ${paceWords(s, line.give)}`] : null, line ? ["Kill line, and the watch line that 1 healthy strategy in 5 passes", `${fall(line.line)}, ${fall(line.watch)}`] : null, line ? ["The kill line catches an edge that is gone, one that turned", `${inHundred(line.catches.gone)}, ${inHundred(line.catches.turned)}`] : null, ["Longest stretch without a new high", plural(d.flat, "trade")],
+      ["Trades at the end that made nothing in total", s.quiet.trades ? `${s.quiet.trades}${line ? `. A healthy one has a stretch like this ${whole((100 * line.still.filter((x) => x >= s.quiet.trades).length) / line.still.length)} times in 100` : ""}` : "none"],
+      line ? ["Replays that lose, if the average trade is worth what the sheet expects", `${whole(100 * line.loses)} in 100`] : null, ["Judged in", s.compounding ? "% of the account, because the size follows it" : `money${{ steady: " (its size is steady)", unknown: " (no sizes in the file)", changes: "" }[s.size] ?? ""}`]].filter(Boolean);
     const account = el("input", { type: "number", class: "ks-num", min: 1, step: "any", inputmode: "decimal", value: s.start ? Math.round(s.start) : null }), size = el("select", {}, ...[["auto", "let the sheet decide"], ["money", "in money"], ["account", "as a share of the account"]].map(([v, w]) => el("option", { value: v, selected: v === (file.size ?? "auto") }, w)));
-    const again = () => { const { tries, ideas } = knobs, was = shown; load(set, { ...file, after, tries, ideas, capital: Number(account.value) > 0 ? Number(account.value) : null, size: size.value }); shown = was; more.querySelector("details").open = true; };
-    account.addEventListener("change", again); size.addEventListener("change", again);
+    const body = el("tbody");
+    numbers = () => body.replaceChildren(...rows().map(([a, b]) => el("tr", {}, el("td", {}, a), el("td", {}, b))));
+    numbers();
+    const again = (at) => {
+      const { cost, best, market, ...told } = knobs, was = shown, one = counted;
+      load(set, { ...file, after, ...told, tries: one ? told.tries : undefined, capital: Number(account.value) > 0 ? Number(account.value) : null, size: size.value });
+      Object.assign(knobs, { cost: Math.min(cost, sheet.cost.profit * 1.3 || 0), best: Math.min(best, sheet.trades), market: market && !!sheet.market }); shown = was;
+      const box = panel.querySelector("input[type=checkbox]"); if (box) box.checked = knobs.market;
+      draw(); settle(); if (shown) writeNext();
+      more.querySelector("details").open = true; more.querySelector(at)?.focus({ preventScroll: true });
+    };
+    account.addEventListener("change", () => again(".ks-set input")); size.addEventListener("change", () => again(".ks-set select"));
     more.replaceChildren(
       ...(s.warnings.length ? [el("p", { class: "ks-note" }, `About the file: ${s.warnings.join(" ")}`)] : []),
-      el("details", { open: !!opened }, el("summary", {}, "Every number"), el("table", {}, el("tbody", {}, ...rows.map(([a, b]) => el("tr", {}, el("td", {}, a), el("td", {}, b))))), el("div", { class: "ks-set" }, el("label", {}, "Account it started with ", account), el("label", {}, "Judge the falls ", size))),
-      el("details", {}, el("summary", {}, "What this sheet can't see"), el("ul", {}, ...["A script that repaints or looks ahead. Its trades never happened, and the sheet believes them.", "How many versions you really tried, and how alike they were. The rule it uses, the square root for settings of one idea, was measured on three textbook rules and six dollar pairs.", "A market that changes. Every number assumes tomorrow's trades come from the same drawer as yesterday's.", "The fall inside an open trade. Only closed trades are counted.", "Doubling up after a loss, and long good and bad spells. With those, luck passes for an edge 12 to 15 times in 100 instead of 5.", "Whether it will make money. Alive only means these ways of dying need a harder pull."].map((w) => el("li", {}, w)))),
+      el("details", { open: !!opened }, el("summary", {}, "Every number"), el("table", {}, body), el("div", { class: "ks-set" }, el("label", {}, "Account it started with ", account), el("label", {}, "Judge the falls ", size))),
+      el("details", {}, el("summary", {}, "What this sheet can't see"), el("ul", {}, ...["A script that repaints or looks ahead. Its trades never happened, and the sheet believes them.", "How many versions you really tried, and how alike they were. The square root for settings of one rule on one market was measured on three textbook rules and six dollar pairs, up to 100 settings of each. For one of the three it was too kind.", "A market that changes. Every number assumes tomorrow's trades come from the same drawer as yesterday's.", "The fall inside an open trade. Only closed trades are counted.", "Doubling up after a loss, and long good and bad spells. With those, luck passes for an edge 12 to 15 times in 100 instead of 5.", "Your account. On our real prices the strategies that said IN DOUBT lost money on average in the next five years, and the ALIVE ones made about a third of what they had shown.", "Whether it will make money. ALIVE means this file did not kill it, and nothing more."].map((w) => el("li", {}, w)))),
       el("p", { class: "ks-note" }, "Your trades stay on this page: it has no code that sends anything. Not financial advice."));
   }
 
@@ -1227,7 +1465,7 @@ function mount(root, options = {}) {
   }
 
   /** What is copied and saved is the backtest as tested, judged with the versions that were set. */
-  const result = () => ({ name: file.name, home, cost: knobs.cost, best: knobs.best });
+  const result = () => ({ name: file.name, home, cost: knobs.cost, best: knobs.best, market: knobs.market ? sheet.market.gift : 0 });
   let copied = 0;
   async function copyResult(b) {
     const words = shareText(judged(sheet, knobs), result());
@@ -1260,11 +1498,11 @@ function mount(root, options = {}) {
 
   const setOf = (q) => (typeof q === "string" ? parseTrades(q) : q);
   if (example) { load(setOf(example.set ?? example.csv), { ...example, after: example.after ? setOf(example.after) : null }); intro(knobs.tries); }
-  return { load: (text, about = {}) => load(setOf(text), { name: "", ...about }), play, set: (id, v) => { stop(); knobs[id] = v; draw(); settle(); }, get: () => ({ ...knobs, state: vitals(sheet, knobs).state }), destroy: () => { stop(); clearTimeout(later); resize.disconnect(); root.replaceChildren(); } };
+  return { load: (text, about = {}) => load(setOf(text), { name: "", ...about }), play, set: (id, v) => { stop(); knobs[id] = v; if (id === "tries" || id === "ideas") counted = true; draw(); settle(); }, get: () => ({ ...knobs, state: vitals(sheet, knobs).state }), destroy: () => { stop(); clearTimeout(later); resize.disconnect(); root.replaceChildren(); } };
 }
 Object.assign(M,{CSS,path,mount});}
 {const style=document.createElement("style");style.textContent=KS.CSS;document.head.append(style);
-globalThis.killSheetApp=KS.mount(document.getElementById("kill-sheet"),{"example":{"name":"AUD/USD, Bollinger reversion, 1990 to 1999","tries":100,"lede":"Real prices, $100,000 in each trade, interest not counted. We tried 100 settings on ten years and kept the best one.","ask":"Then we ran it on the five years it had never seen.","button":"Show the next five years","span":"The next five years","reveal":"The backtest said $249 a trade and the sheet said to expect $71. This is one example, and we chose it because it fools people. Of our 115 picks on real prices, 56 made money in their next five years.","csv":"Trade #,Type,Date and time,Signal,Price USD,Position size (qty),Net P&L USD,Net P&L %,Cumulative P&L USD,Cumulative P&L %\n1,Exit short,1990-01-03 12:00,Average,0.7818,127307,441.04,0.44,441.04,0.44\n1,Entry short,1990-01-02 12:00,Above band,0.7855,127307,441.04,0.44,441.04,0.44\n2,Exit short,1990-01-24 12:00,Average,0.7622,129016,1634.30,1.63,2075.34,2.08\n2,Entry short,1990-01-23 12:00,Above band,0.7751,129016,1634.30,1.63,2075.34,2.08\n3,Exit long,1990-02-21 12:00,Average,0.7586,131199,-502.32,-0.50,1573.02,1.57\n3,Entry long,1990-01-24 12:00,Below band,0.7622,131199,-502.32,-0.50,1573.02,1.57\n4,Exit long,1990-04-02 12:00,Average,0.7561,132696,301.74,0.30,1874.76,1.87\n4,Entry long,1990-03-16 12:00,Below band,0.7536,132696,301.74,0.30,1874.76,1.87\n5,Exit short,1990-04-24 12:00,Average,0.7663,130719,-199.93,-0.20,1674.83,1.67\n5,Entry short,1990-04-05 12:00,Above band,0.7650,130719,-199.93,-0.20,1674.83,1.67\n6,Exit long,1990-05-11 12:00,Average,0.7600,133280,1262.82,1.26,2937.65,2.94\n6,Entry long,1990-04-27 12:00,Below band,0.7503,133280,1262.82,1.26,2937.65,2.94\n7,Exit short,1990-07-13 12:00,Average,0.7804,130804,-2109.79,-2.11,827.86,0.83\n7,Entry short,1990-05-15 12:00,Above band,0.7645,130804,-2109.79,-2.11,827.86,0.83\n8,Exit long,1990-07-30 12:00,Average,0.7916,127959,1262.39,1.26,2090.25,2.09\n8,Entry long,1990-07-16 12:00,Below band,0.7815,127959,1262.39,1.26,2090.25,2.09\n9,Exit short,1990-09-04 12:00,Average,0.8147,125125,-1969.44,-1.97,120.81,0.12\n9,Entry short,1990-08-09 12:00,Above band,0.7992,125125,-1969.44,-1.97,120.81,0.12\n10,Exit short,1990-10-01 12:00,Average,0.8311,120613,-271.23,-0.27,-150.42,-0.15\n10,Entry short,1990-09-19 12:00,Above band,0.8291,120613,-271.23,-0.27,-150.42,-0.15\n11,Exit short,1990-10-11 12:00,Average,0.8140,119947,2332.96,2.33,2182.54,2.18\n11,Entry short,1990-10-09 12:00,Above band,0.8337,119947,2332.96,2.33,2182.54,2.18\n12,Exit long,1990-11-06 12:00,Average,0.7870,122205,-3855.00,-3.86,-1672.46,-1.67\n12,Entry long,1990-10-12 12:00,Below band,0.8183,122205,-3855.00,-3.86,-1672.46,-1.67\n13,Exit long,1990-11-30 12:00,Average,0.7740,129752,398.18,0.40,-1274.28,-1.27\n13,Entry long,1990-11-14 12:00,Below band,0.7707,129752,398.18,0.40,-1274.28,-1.27\n14,Exit short,1990-12-06 12:00,Average,0.7700,128650,909.15,0.91,-365.13,-0.37\n14,Entry short,1990-12-04 12:00,Above band,0.7773,128650,909.15,0.91,-365.13,-0.37\n15,Exit long,1990-12-19 12:00,Average,0.7710,130293,426.03,0.43,60.90,0.06\n15,Entry long,1990-12-14 12:00,Below band,0.7675,130293,426.03,0.43,60.90,0.06\n16,Exit short,1991-01-10 12:00,Average,0.7733,128320,739.92,0.74,800.82,0.80\n16,Entry short,1991-01-04 12:00,Above band,0.7793,128320,739.92,0.74,800.82,0.80\n17,Exit short,1991-01-25 12:00,Average,0.7760,126759,1605.19,1.61,2406.01,2.41\n17,Entry short,1991-01-16 12:00,Above band,0.7889,126759,1605.19,1.61,2406.01,2.41\n18,Exit long,1991-02-08 12:00,Average,0.7796,128419,85.58,0.09,2491.59,2.49\n18,Entry long,1991-02-06 12:00,Below band,0.7787,128419,85.58,0.09,2491.59,2.49\n19,Exit short,1991-02-26 12:00,Average,0.7840,127081,338.53,0.34,2830.12,2.83\n19,Entry short,1991-02-14 12:00,Above band,0.7869,127081,338.53,0.34,2830.12,2.83\n20,Exit long,1991-03-22 12:00,Average,0.7730,129416,8.82,0.01,2838.94,2.84\n20,Entry long,1991-03-05 12:00,Below band,0.7727,129416,8.82,0.01,2838.94,2.84\n21,Exit short,1991-04-17 12:00,Average,0.7790,129032,-546.13,-0.55,2292.81,2.29\n21,Entry short,1991-03-28 12:00,Above band,0.7750,129032,-546.13,-0.55,2292.81,2.29\n22,Exit long,1991-04-29 12:00,Average,0.7792,129820,1125.39,1.13,3418.20,3.42\n22,Entry long,1991-04-22 12:00,Below band,0.7703,129820,1125.39,1.13,3418.20,3.42\n23,Exit short,1991-05-14 12:00,Average,0.7788,127714,506.40,0.51,3924.60,3.92\n23,Entry short,1991-05-09 12:00,Above band,0.7830,127714,506.40,0.51,3924.60,3.92\n24,Exit long,1991-06-18 12:00,Average,0.7630,129618,-1131.75,-1.13,2792.85,2.79\n24,Entry long,1991-05-22 12:00,Below band,0.7715,129618,-1131.75,-1.13,2792.85,2.79\n25,Exit short,1991-07-10 12:00,Average,0.7664,131044,-462.45,-0.46,2330.40,2.33\n25,Entry short,1991-06-19 12:00,Above band,0.7631,131044,-462.45,-0.46,2330.40,2.33\n26,Exit short,1991-07-26 12:00,Average,0.7758,129232,-288.46,-0.29,2041.94,2.04\n26,Entry short,1991-07-15 12:00,Above band,0.7738,129232,-288.46,-0.29,2041.94,2.04\n27,Exit short,1991-08-16 12:00,Average,0.7776,127845,558.08,0.56,2600.02,2.60\n27,Entry short,1991-08-06 12:00,Above band,0.7822,127845,558.08,0.56,2600.02,2.60\n28,Exit short,1991-09-04 12:00,Average,0.7848,127307,59.12,0.06,2659.14,2.66\n28,Entry short,1991-08-23 12:00,Above band,0.7855,127307,59.12,0.06,2659.14,2.66\n29,Exit long,1991-09-05 12:00,Average,0.7856,127421,71.94,0.07,2731.08,2.73\n29,Entry long,1991-09-04 12:00,Below band,0.7848,127421,71.94,0.07,2731.08,2.73\n30,Exit short,1991-09-27 12:00,Average,0.7965,126936,-1134.34,-1.13,1596.74,1.60\n30,Entry short,1991-09-10 12:00,Above band,0.7878,126936,-1134.34,-1.13,1596.74,1.60\n31,Exit long,1991-10-15 12:00,Average,0.8000,125628,472.51,0.47,2069.25,2.07\n31,Entry long,1991-10-07 12:00,Below band,0.7960,125628,472.51,0.47,2069.25,2.07\n32,Exit long,1991-11-13 12:00,Average,0.7860,127324,46.39,0.05,2115.64,2.12\n32,Entry long,1991-10-24 12:00,Below band,0.7854,127324,46.39,0.05,2115.64,2.12\n33,Exit short,1991-11-29 12:00,Average,0.7844,126743,553.02,0.55,2668.66,2.67\n33,Entry short,1991-11-20 12:00,Above band,0.7890,126743,553.02,0.55,2668.66,2.67\n34,Exit long,1992-01-22 12:00,Average,0.7513,128469,-3511.50,-3.51,-842.84,-0.84\n34,Entry long,1991-12-06 12:00,Below band,0.7784,128469,-3511.50,-3.51,-842.84,-0.84\n35,Exit short,1992-02-06 12:00,Average,0.7480,132908,554.80,0.55,-288.04,-0.29\n35,Entry short,1992-02-03 12:00,Above band,0.7524,132908,554.80,0.55,-288.04,-0.29\n36,Exit short,1992-02-25 12:00,Average,0.7525,132310,406.62,0.41,118.58,0.12\n36,Entry short,1992-02-20 12:00,Above band,0.7558,132310,406.62,0.41,118.58,0.12\n37,Exit short,1992-04-07 12:00,Average,0.7628,131596,-411.63,-0.41,-293.05,-0.29\n37,Entry short,1992-03-19 12:00,Above band,0.7599,131596,-411.63,-0.41,-293.05,-0.29\n38,Exit long,1992-05-15 12:00,Average,0.7574,132626,420.93,0.42,127.88,0.13\n38,Entry long,1992-04-24 12:00,Below band,0.7540,132626,420.93,0.42,127.88,0.13\n39,Exit short,1992-06-15 12:00,Average,0.7535,131079,1202.14,1.20,1330.02,1.33\n39,Entry short,1992-06-04 12:00,Above band,0.7629,131079,1202.14,1.20,1330.02,1.33\n40,Exit long,1992-07-15 12:00,Average,0.7441,132732,-1264.40,-1.26,65.62,0.07\n40,Entry long,1992-06-16 12:00,Below band,0.7534,132732,-1264.40,-1.26,65.62,0.07\n41,Exit short,1992-07-28 12:00,Average,0.7438,133672,544.79,0.54,610.41,0.61\n41,Entry short,1992-07-23 12:00,Above band,0.7481,133672,544.79,0.54,610.41,0.61\n42,Exit long,1992-09-04 12:00,Average,0.7200,135814,-2243.77,-2.24,-1633.36,-1.63\n42,Entry long,1992-08-05 12:00,Below band,0.7363,135814,-2243.77,-2.24,-1633.36,-1.63\n43,Exit short,1992-09-23 12:00,Average,0.7220,137855,438.71,0.44,-1194.65,-1.19\n43,Entry short,1992-09-11 12:00,Above band,0.7254,137855,438.71,0.44,-1194.65,-1.19\n44,Exit long,1992-10-09 12:00,Average,0.7176,140076,488.28,0.49,-706.37,-0.71\n44,Entry long,1992-09-30 12:00,Below band,0.7139,140076,488.28,0.49,-706.37,-0.71\n45,Exit long,1992-12-04 12:00,Average,0.6916,141945,-1861.09,-1.86,-2567.46,-2.57\n45,Entry long,1992-10-27 12:00,Below band,0.7045,141945,-1861.09,-1.86,-2567.46,-2.57\n46,Exit short,1992-12-15 12:00,Average,0.6881,144217,734.35,0.73,-1833.11,-1.83\n46,Entry short,1992-12-08 12:00,Above band,0.6934,144217,734.35,0.73,-1833.11,-1.83\n47,Exit long,1993-01-26 12:00,Average,0.6750,148478,192.72,0.19,-1640.39,-1.64\n47,Entry long,1993-01-05 12:00,Below band,0.6735,148478,192.72,0.19,-1640.39,-1.64\n48,Exit short,1993-02-09 12:00,Average,0.6700,147210,1339.06,1.34,-301.33,-0.30\n48,Entry short,1993-01-29 12:00,Above band,0.6793,147210,1339.06,1.34,-301.33,-0.30\n49,Exit short,1993-03-16 12:00,Average,0.7051,145688,-2754.36,-2.75,-3055.69,-3.06\n49,Entry short,1993-02-17 12:00,Above band,0.6864,145688,-2754.36,-2.75,-3055.69,-3.06\n50,Exit short,1993-03-24 12:00,Average,0.7052,139723,1437.10,1.44,-1618.59,-1.62\n50,Entry short,1993-03-19 12:00,Above band,0.7157,139723,1437.10,1.44,-1618.59,-1.62\n51,Exit long,1993-04-09 12:00,Average,0.7085,143472,1619.93,1.62,1.34,0.00\n51,Entry long,1993-04-02 12:00,Below band,0.6970,143472,1619.93,1.62,1.34,0.00\n52,Exit short,1993-04-29 12:00,Average,0.7133,138639,1079.11,1.08,1080.45,1.08\n52,Entry short,1993-04-14 12:00,Above band,0.7213,138639,1079.11,1.08,1080.45,1.08\n53,Exit long,1993-05-26 12:00,Average,0.6984,141623,-1120.50,-1.12,-40.05,-0.04\n53,Entry long,1993-05-03 12:00,Below band,0.7061,141623,-1120.50,-1.12,-40.05,-0.04\n54,Exit long,1993-06-21 12:00,Average,0.6850,147710,1151.68,1.15,1111.63,1.11\n54,Entry long,1993-06-01 12:00,Below band,0.6770,147710,1151.68,1.15,1111.63,1.11\n55,Exit short,1993-06-24 12:00,Average,0.6698,146242,2017.38,2.02,3129.01,3.13\n55,Entry short,1993-06-22 12:00,Above band,0.6838,146242,2017.38,2.02,3129.01,3.13\n56,Exit long,1993-07-07 12:00,Average,0.6792,149365,1418.84,1.42,4547.85,4.55\n56,Entry long,1993-06-29 12:00,Below band,0.6695,149365,1418.84,1.42,4547.85,4.55\n57,Exit short,1993-07-23 12:00,Average,0.6780,146542,614.78,0.61,5162.63,5.16\n57,Entry short,1993-07-09 12:00,Above band,0.6824,146542,614.78,0.61,5162.63,5.16\n58,Exit short,1993-08-09 12:00,Average,0.6805,145033,1275.29,1.28,6437.92,6.44\n58,Entry short,1993-08-02 12:00,Above band,0.6895,145033,1275.29,1.28,6437.92,6.44\n59,Exit long,1993-09-22 12:00,Average,0.6550,148214,-2949.82,-2.95,3488.10,3.49\n59,Entry long,1993-08-18 12:00,Below band,0.6747,148214,-2949.82,-2.95,3488.10,3.49\n60,Exit long,1993-10-07 12:00,Average,0.6550,155039,1520.39,1.52,5008.49,5.01\n60,Entry long,1993-09-30 12:00,Below band,0.6450,155039,1520.39,1.52,5008.49,5.01\n61,Exit short,1993-11-10 12:00,Average,0.6625,151745,-561.11,-0.56,4447.38,4.45\n61,Entry short,1993-10-12 12:00,Above band,0.6590,151745,-561.11,-0.56,4447.38,4.45\n62,Exit long,1993-11-26 12:00,Average,0.6620,151906,532.05,0.53,4979.43,4.98\n62,Entry long,1993-11-12 12:00,Below band,0.6583,151906,532.05,0.53,4979.43,4.98\n63,Exit short,1993-12-30 12:00,Average,0.6762,149477,-1106.23,-1.11,3873.20,3.87\n63,Entry short,1993-12-03 12:00,Above band,0.6690,149477,-1106.23,-1.11,3873.20,3.87\n64,Exit short,1994-02-15 12:00,Average,0.7085,146092,-3536.21,-3.54,336.99,0.34\n64,Entry short,1994-01-04 12:00,Above band,0.6845,146092,-3536.21,-3.54,336.99,0.34\n65,Exit short,1994-03-01 12:00,Average,0.7147,138026,1322.66,1.32,1659.65,1.66\n65,Entry short,1994-02-23 12:00,Above band,0.7245,138026,1322.66,1.32,1659.65,1.66\n66,Exit long,1994-03-08 12:00,Average,0.7170,141643,1528.07,1.53,3187.72,3.19\n66,Entry long,1994-03-03 12:00,Below band,0.7060,141643,1528.07,1.53,3187.72,3.19\n67,Exit long,1994-04-08 12:00,Average,0.7240,143062,3546.54,3.55,6734.26,6.73\n67,Entry long,1994-03-30 12:00,Below band,0.6990,143062,3546.54,3.55,6734.26,6.73\n68,Exit short,1994-04-22 12:00,Average,0.7185,138370,551.15,0.55,7285.41,7.29\n68,Entry short,1994-04-11 12:00,Above band,0.7227,138370,551.15,0.55,7285.41,7.29\n69,Exit long,1994-05-09 12:00,Average,0.7190,140154,740.85,0.74,8026.26,8.03\n69,Entry long,1994-04-29 12:00,Below band,0.7135,140154,740.85,0.74,8026.26,8.03\n70,Exit short,1994-06-08 12:00,Average,0.7338,138485,-1650.27,-1.65,6375.99,6.38\n70,Entry short,1994-05-11 12:00,Above band,0.7221,138485,-1650.27,-1.65,6375.99,6.38\n71,Exit long,1994-06-21 12:00,Average,0.7438,136761,1693.19,1.69,8069.18,8.07\n71,Entry long,1994-06-15 12:00,Below band,0.7312,136761,1693.19,1.69,8069.18,8.07\n72,Exit short,1994-06-24 12:00,Average,0.7278,135318,1485.56,1.49,9554.74,9.55\n72,Entry short,1994-06-22 12:00,Above band,0.7390,135318,1485.56,1.49,9554.74,9.55\n73,Exit long,1994-07-12 12:00,Average,0.7348,138696,1884.01,1.88,11438.75,11.44\n73,Entry long,1994-06-27 12:00,Below band,0.7210,138696,1884.01,1.88,11438.75,11.44\n74,Exit short,1994-08-03 12:00,Average,0.7325,136184,215.13,0.22,11653.88,11.65\n74,Entry short,1994-07-14 12:00,Above band,0.7343,136184,215.13,0.22,11653.88,11.65\n75,Exit short,1994-08-22 12:00,Average,0.7352,134862,819.63,0.82,12473.51,12.47\n75,Entry short,1994-08-12 12:00,Above band,0.7415,134862,819.63,0.82,12473.51,12.47\n76,Exit short,1994-09-23 12:00,Average,0.7393,135925,-519.33,-0.52,11954.18,11.95\n76,Entry short,1994-09-22 12:00,Above band,0.7357,135925,-519.33,-0.52,11954.18,11.95\n77,Exit long,1994-10-27 12:00,Average,0.7433,135263,511.05,0.51,12465.23,12.47\n77,Entry long,1994-09-23 12:00,Below band,0.7393,135263,511.05,0.51,12465.23,12.47\n78,Exit short,1995-01-03 12:00,Average,0.7703,134535,-3662.45,-3.66,8802.78,8.80\n78,Entry short,1994-10-27 12:00,Above band,0.7433,134535,-3662.45,-3.66,8802.78,8.80\n79,Exit long,1995-01-23 12:00,Average,0.7673,130073,-225.11,-0.23,8577.67,8.58\n79,Entry long,1995-01-04 12:00,Below band,0.7688,130073,-225.11,-0.23,8577.67,8.58\n80,Exit long,1995-03-10 12:00,Average,0.7445,133138,-908.71,-0.91,7668.96,7.67\n80,Entry long,1995-02-06 12:00,Below band,0.7511,133138,-908.71,-0.91,7668.96,7.67\n81,Exit short,1995-03-20 12:00,Average,0.7238,134012,2971.88,2.97,10640.84,10.64\n81,Entry short,1995-03-13 12:00,Above band,0.7462,134012,2971.88,2.97,10640.84,10.64\n82,Exit long,1995-04-03 12:00,Average,0.7327,138160,1199.62,1.20,11840.46,11.84\n82,Entry long,1995-03-20 12:00,Below band,0.7238,138160,1199.62,1.20,11840.46,11.84\n83,Exit short,1995-04-20 12:00,Average,0.7345,135099,740.06,0.74,12580.52,12.58\n83,Entry short,1995-04-06 12:00,Above band,0.7402,135099,740.06,0.74,12580.52,12.58\n84,Exit long,1995-05-04 12:00,Average,0.7405,137024,1436.16,1.44,14016.68,14.02\n84,Entry long,1995-04-24 12:00,Below band,0.7298,137024,1436.16,1.44,14016.68,14.02\n85,Exit short,1995-05-10 12:00,Average,0.7286,135410,1310.56,1.31,15327.24,15.33\n85,Entry short,1995-05-08 12:00,Above band,0.7385,135410,1310.56,1.31,15327.24,15.33\n86,Exit short,1995-05-17 12:00,Average,0.7305,136370,351.84,0.35,15679.08,15.68\n86,Entry short,1995-05-15 12:00,Above band,0.7333,136370,351.84,0.35,15679.08,15.68\n87,Exit long,1995-06-08 12:00,Average,0.7227,139860,1046.92,1.05,16726.00,16.73\n87,Entry long,1995-05-19 12:00,Below band,0.7150,139860,1046.92,1.05,16726.00,16.73\n88,Exit short,1995-06-13 12:00,Average,0.7193,138889,67.22,0.07,16793.22,16.79\n88,Entry short,1995-06-09 12:00,Above band,0.7200,138889,67.22,0.07,16793.22,16.79\n89,Exit short,1995-06-23 12:00,Average,0.7208,137344,972.61,0.97,17765.83,17.77\n89,Entry short,1995-06-16 12:00,Above band,0.7281,137344,972.61,0.97,17765.83,17.77\n90,Exit long,1995-07-12 12:00,Average,0.7215,140017,992.12,0.99,18757.95,18.76\n90,Entry long,1995-06-28 12:00,Below band,0.7142,140017,992.12,0.99,18757.95,18.76\n91,Exit short,1995-08-16 12:00,Average,0.7320,136930,-262.78,-0.26,18495.17,18.50\n91,Entry short,1995-07-14 12:00,Above band,0.7303,136930,-262.78,-0.26,18495.17,18.50\n92,Exit long,1995-08-23 12:00,Average,0.7405,136612,1131.20,1.13,19626.37,19.63\n92,Entry long,1995-08-16 12:00,Below band,0.7320,136612,1131.20,1.13,19626.37,19.63\n93,Exit short,1995-09-22 12:00,Average,0.7455,132521,1175.94,1.18,20802.31,20.80\n93,Entry short,1995-08-30 12:00,Above band,0.7546,132521,1175.94,1.18,20802.31,20.80\n94,Exit long,1995-10-02 12:00,Average,0.7620,133458,1664.92,1.66,22467.23,22.47\n94,Entry long,1995-09-25 12:00,Below band,0.7493,133458,1664.92,1.66,22467.23,22.47\n95,Exit short,1995-10-17 12:00,Average,0.7570,131044,769.37,0.77,23236.60,23.24\n95,Entry short,1995-10-04 12:00,Above band,0.7631,131044,769.37,0.77,23236.60,23.24\n96,Exit long,1995-10-27 12:00,Average,0.7540,133387,543.56,0.54,23780.16,23.78\n96,Entry long,1995-10-20 12:00,Below band,0.7497,133387,543.56,0.54,23780.16,23.78\n97,Exit long,1995-11-29 12:00,Average,0.7485,135538,1420.26,1.42,25200.42,25.20\n97,Entry long,1995-11-10 12:00,Below band,0.7378,135538,1420.26,1.42,25200.42,25.20\n98,Exit short,1995-12-04 12:00,Average,0.7396,133601,1159.04,1.16,26359.46,26.36\n98,Entry short,1995-11-29 12:00,Above band,0.7485,133601,1159.04,1.16,26359.46,26.36\n99,Exit short,1996-01-16 12:00,Average,0.7431,134228,225.03,0.23,26584.49,26.58\n99,Entry short,1995-12-28 12:00,Above band,0.7450,134228,225.03,0.23,26584.49,26.58\n100,Exit long,1996-01-31 12:00,Average,0.7443,135336,700.82,0.70,27285.31,27.29\n100,Entry long,1996-01-18 12:00,Below band,0.7389,135336,700.82,0.70,27285.31,27.29\n101,Exit short,1996-02-22 12:00,Average,0.7545,132328,128.79,0.13,27414.10,27.41\n101,Entry short,1996-02-02 12:00,Above band,0.7557,132328,128.79,0.13,27414.10,27.41\n102,Exit short,1996-04-19 12:00,Average,0.7815,130941,-2360.76,-2.36,25053.34,25.05\n102,Entry short,1996-02-28 12:00,Above band,0.7637,130941,-2360.76,-2.36,25053.34,25.05\n103,Exit short,1996-05-21 12:00,Average,0.7928,125707,309.41,0.31,25362.75,25.36\n103,Entry short,1996-05-03 12:00,Above band,0.7955,125707,309.41,0.31,25362.75,25.36\n104,Exit long,1996-05-30 12:00,Average,0.7957,125865,121.04,0.12,25483.79,25.48\n104,Entry long,1996-05-28 12:00,Below band,0.7945,125865,121.04,0.12,25483.79,25.48\n105,Exit long,1996-06-26 12:00,Average,0.7911,126358,-67.91,-0.07,25415.88,25.42\n105,Entry long,1996-06-07 12:00,Below band,0.7914,126358,-67.91,-0.07,25415.88,25.42\n106,Exit long,1996-07-08 12:00,Average,0.7934,127033,757.60,0.76,26173.48,26.17\n106,Entry long,1996-07-01 12:00,Below band,0.7872,127033,757.60,0.76,26173.48,26.17\n107,Exit short,1996-07-17 12:00,Average,0.7875,126040,713.63,0.71,26887.11,26.89\n107,Entry short,1996-07-08 12:00,Above band,0.7934,126040,713.63,0.71,26887.11,26.89\n108,Exit long,1996-08-15 12:00,Average,0.7827,127016,-614.28,-0.61,26272.83,26.27\n108,Entry long,1996-07-26 12:00,Below band,0.7873,127016,-614.28,-0.61,26272.83,26.27\n109,Exit short,1996-09-16 12:00,Average,0.7870,127194,-131.76,-0.13,26141.07,26.14\n109,Entry short,1996-08-20 12:00,Above band,0.7862,127194,-131.76,-0.13,26141.07,26.14\n110,Exit short,1996-10-04 12:00,Average,0.7895,126582,33.29,0.03,26174.36,26.17\n110,Entry short,1996-10-03 12:00,Above band,0.7900,126582,33.29,0.03,26174.36,26.17\n111,Exit long,1996-10-15 12:00,Average,0.7907,126743,185.46,0.19,26359.82,26.36\n111,Entry long,1996-10-08 12:00,Below band,0.7890,126743,185.46,0.19,26359.82,26.36\n112,Exit short,1996-10-29 12:00,Average,0.7909,125518,698.00,0.70,27057.82,27.06\n112,Entry short,1996-10-21 12:00,Above band,0.7967,125518,698.00,0.70,27057.82,27.06\n113,Exit long,1996-11-07 12:00,Average,0.7830,127065,-538.26,-0.54,26519.56,26.52\n113,Entry long,1996-11-05 12:00,Below band,0.7870,127065,-538.26,-0.54,26519.56,26.52\n114,Exit long,1996-11-15 12:00,Average,0.7900,126823,160.23,0.16,26679.79,26.68\n114,Entry long,1996-11-08 12:00,Below band,0.7885,126823,160.23,0.16,26679.79,26.68\n115,Exit short,1996-12-04 12:00,Average,0.7980,125078,157.62,0.16,26837.41,26.84\n115,Entry short,1996-11-20 12:00,Above band,0.7995,125078,157.62,0.16,26837.41,26.84\n116,Exit long,1996-12-24 12:00,Average,0.7960,126183,411.64,0.41,27249.05,27.25\n116,Entry long,1996-12-12 12:00,Below band,0.7925,126183,411.64,0.41,27249.05,27.25\n117,Exit long,1997-02-14 12:00,Average,0.7655,126358,-3302.68,-3.30,23946.37,23.95\n117,Entry long,1997-01-03 12:00,Below band,0.7914,126358,-3302.68,-3.30,23946.37,23.95\n118,Exit short,1997-03-19 12:00,Average,0.7860,128700,-1188.30,-1.19,22758.07,22.76\n118,Entry short,1997-02-21 12:00,Above band,0.7770,128700,-1188.30,-1.19,22758.07,22.76\n119,Exit long,1997-04-02 12:00,Average,0.7845,127714,161.57,0.16,22919.64,22.92\n119,Entry long,1997-03-26 12:00,Below band,0.7830,127714,161.57,0.16,22919.64,22.92\n120,Exit long,1997-04-10 12:00,Average,0.7814,128833,639.93,0.64,23559.57,23.56\n120,Entry long,1997-04-07 12:00,Below band,0.7762,128833,639.93,0.64,23559.57,23.56\n121,Exit long,1997-04-29 12:00,Average,0.7804,129601,1110.49,1.11,24670.06,24.67\n121,Entry long,1997-04-16 12:00,Below band,0.7716,129601,1110.49,1.11,24670.06,24.67\n122,Exit short,1997-05-07 12:00,Average,0.7764,127551,939.39,0.94,25609.45,25.61\n122,Entry short,1997-05-02 12:00,Above band,0.7840,127551,939.39,0.94,25609.45,25.61\n123,Exit long,1997-05-22 12:00,Average,0.7795,129149,641.57,0.64,26251.02,26.25\n123,Entry long,1997-05-19 12:00,Below band,0.7743,129149,641.57,0.64,26251.02,26.25\n124,Exit short,1997-05-27 12:00,Average,0.7640,128287,1958.45,1.96,28209.47,28.21\n124,Entry short,1997-05-22 12:00,Above band,0.7795,128287,1958.45,1.96,28209.47,28.21\n125,Exit long,1997-07-01 12:00,Average,0.7529,130890,-1482.88,-1.48,26726.59,26.73\n125,Entry long,1997-05-27 12:00,Below band,0.7640,130890,-1482.88,-1.48,26726.59,26.73\n126,Exit long,1997-07-30 12:00,Average,0.7447,133869,-337.90,-0.34,26388.69,26.39\n126,Entry long,1997-07-08 12:00,Below band,0.7470,133869,-337.90,-0.34,26388.69,26.39\n127,Exit short,1997-08-05 12:00,Average,0.7392,134282,708.55,0.71,27097.24,27.10\n127,Entry short,1997-07-30 12:00,Above band,0.7447,134282,708.55,0.71,27097.24,27.10\n128,Exit long,1997-08-14 12:00,Average,0.7427,136295,1196.66,1.20,28293.90,28.29\n128,Entry long,1997-08-08 12:00,Below band,0.7337,136295,1196.66,1.20,28293.90,28.29\n129,Exit short,1997-08-28 12:00,Average,0.7365,133654,1533.75,1.53,29827.65,29.83\n129,Entry short,1997-08-22 12:00,Above band,0.7482,133654,1533.75,1.53,29827.65,29.83\n130,Exit long,1997-09-26 12:00,Average,0.7227,137646,-553.06,-0.55,29274.59,29.27\n130,Entry long,1997-09-02 12:00,Below band,0.7265,137646,-553.06,-0.55,29274.59,29.27\n131,Exit short,1997-10-21 12:00,Average,0.7230,137306,697.72,0.70,29972.31,29.97\n131,Entry short,1997-10-02 12:00,Above band,0.7283,137306,697.72,0.70,29972.31,29.97\n132,Exit long,1997-11-24 12:00,Average,0.6938,142552,-1127.65,-1.13,28844.66,28.84\n132,Entry long,1997-10-23 12:00,Below band,0.7015,142552,-1127.65,-1.13,28844.66,28.84\n133,Exit long,1998-01-16 12:00,Average,0.6614,146306,-3263.36,-3.26,25581.30,25.58\n133,Entry long,1997-11-26 12:00,Below band,0.6835,146306,-3263.36,-3.26,25581.30,25.58\n134,Exit short,1998-02-09 12:00,Average,0.6725,150218,-1051.48,-1.05,24529.82,24.53\n134,Entry short,1998-01-20 12:00,Above band,0.6657,150218,-1051.48,-1.05,24529.82,24.53\n135,Exit long,1998-03-02 12:00,Average,0.6825,149209,1805.27,1.81,26335.09,26.34\n135,Entry long,1998-02-18 12:00,Below band,0.6702,149209,1805.27,1.81,26335.09,26.34\n136,Exit short,1998-03-06 12:00,Average,0.6675,147145,1750.46,1.75,28085.55,28.09\n136,Entry short,1998-03-03 12:00,Above band,0.6796,147145,1750.46,1.75,28085.55,28.09\n137,Exit long,1998-03-25 12:00,Average,0.6700,150921,1086.81,1.09,29172.36,29.17\n137,Entry long,1998-03-19 12:00,Below band,0.6626,150921,1086.81,1.09,29172.36,29.17\n138,Exit short,1998-03-31 12:00,Average,0.6613,148368,1854.27,1.85,31026.63,31.03\n138,Entry short,1998-03-27 12:00,Above band,0.6740,148368,1854.27,1.85,31026.63,31.03\n139,Exit long,1998-04-24 12:00,Average,0.6507,151745,-1289.48,-1.29,29737.15,29.74\n139,Entry long,1998-04-01 12:00,Below band,0.6590,151745,-1289.48,-1.29,29737.15,29.74\n140,Exit long,1998-05-01 12:00,Average,0.6520,154202,509.71,0.51,30246.86,30.25\n140,Entry long,1998-04-29 12:00,Below band,0.6485,154202,509.71,0.51,30246.86,30.25\n141,Exit long,1998-06-18 12:00,Average,0.6067,156986,-4786.67,-4.79,25460.19,25.46\n141,Entry long,1998-05-06 12:00,Below band,0.6370,156986,-4786.67,-4.79,25460.19,25.46\n142,Exit short,1998-07-10 12:00,Average,0.6140,163666,-521.00,-0.52,24939.19,24.94\n142,Entry short,1998-06-22 12:00,Above band,0.6110,163666,-521.00,-0.52,24939.19,24.94\n143,Exit short,1998-07-24 12:00,Average,0.6196,160411,579.56,0.58,25518.75,25.52\n143,Entry short,1998-07-15 12:00,Above band,0.6234,160411,579.56,0.58,25518.75,25.52\n144,Exit long,1998-09-03 12:00,Average,0.5810,163532,-5017.74,-5.02,20501.01,20.50\n144,Entry long,1998-07-28 12:00,Below band,0.6115,163532,-5017.74,-5.02,20501.01,20.50\n145,Exit short,1998-09-22 12:00,Average,0.5855,166389,2549.03,2.55,23050.04,23.05\n145,Entry short,1998-09-11 12:00,Above band,0.6010,166389,2549.03,2.55,23050.04,23.05\n146,Exit long,1998-09-28 12:00,Average,0.5863,171350,432.65,0.43,23482.69,23.48\n146,Entry long,1998-09-24 12:00,Below band,0.5836,171350,432.65,0.43,23482.69,23.48\n147,Exit short,1998-10-26 12:00,Average,0.6165,161734,261.12,0.26,23743.81,23.74\n147,Entry short,1998-10-08 12:00,Above band,0.6183,161734,261.12,0.26,23743.81,23.74\n148,Exit short,1998-11-12 12:00,Average,0.6320,157530,411.08,0.41,24154.89,24.15\n148,Entry short,1998-11-09 12:00,Above band,0.6348,157530,411.08,0.41,24154.89,24.15\n149,Exit short,1998-11-30 12:00,Average,0.6280,156617,1614.48,1.61,25769.37,25.77\n149,Entry short,1998-11-16 12:00,Above band,0.6385,156617,1614.48,1.61,25769.37,25.77\n150,Exit long,1998-12-18 12:00,Average,0.6211,161943,553.00,0.55,26322.37,26.32\n150,Entry long,1998-12-04 12:00,Below band,0.6175,161943,553.00,0.55,26322.37,26.32\n151,Exit long,1999-01-05 12:00,Average,0.6217,163666,1721.23,1.72,28043.60,28.04\n151,Entry long,1998-12-24 12:00,Below band,0.6110,163666,1721.23,1.72,28043.60,28.04\n152,Exit short,1999-01-26 12:00,Average,0.6305,157729,522.05,0.52,28565.65,28.57\n152,Entry short,1999-01-07 12:00,Above band,0.6340,157729,522.05,0.52,28565.65,28.57\n153,Exit long,1999-02-03 12:00,Average,0.6415,159795,2478.79,2.48,31044.44,31.04\n153,Entry long,1999-01-28 12:00,Below band,0.6258,159795,2478.79,2.48,31044.44,31.04\n154,Exit short,1999-02-17 12:00,Average,0.6336,154083,2342.88,2.34,33387.32,33.39\n154,Entry short,1999-02-04 12:00,Above band,0.6490,154083,2342.88,2.34,33387.32,33.39\n155,Exit long,1999-03-09 12:00,Average,0.6357,159439,1325.23,1.33,34712.55,34.71\n155,Entry long,1999-02-25 12:00,Below band,0.6272,159439,1325.23,1.33,34712.55,34.71\n156,Exit short,1999-03-30 12:00,Average,0.6270,156397,1909.32,1.91,36621.87,36.62\n156,Entry short,1999-03-24 12:00,Above band,0.6394,156397,1909.32,1.91,36621.87,36.62\n157,Exit long,1999-04-13 12:00,Average,0.6365,160154,1907.86,1.91,38529.73,38.53\n157,Entry long,1999-04-08 12:00,Below band,0.6244,160154,1907.86,1.91,38529.73,38.53\n158,Exit short,1999-05-20 12:00,Average,0.6610,153421,-1441.48,-1.44,37088.25,37.09\n158,Entry short,1999-04-19 12:00,Above band,0.6518,153421,-1441.48,-1.44,37088.25,37.09\n159,Exit long,1999-06-08 12:00,Average,0.6586,151630,-166.47,-0.17,36921.78,36.92\n159,Entry long,1999-05-24 12:00,Below band,0.6595,151630,-166.47,-0.17,36921.78,36.92\n160,Exit short,1999-07-14 12:00,Average,0.6592,149187,1625.97,1.63,38547.75,38.55\n160,Entry short,1999-07-02 12:00,Above band,0.6703,149187,1625.97,1.63,38547.75,38.55\n161,Exit long,1999-08-02 12:00,Average,0.6500,154250,232.22,0.23,38779.97,38.78\n161,Entry long,1999-07-20 12:00,Below band,0.6483,154250,232.22,0.23,38779.97,38.78\n162,Exit long,1999-09-03 12:00,Average,0.6467,157109,1572.51,1.57,40352.48,40.35\n162,Entry long,1999-08-19 12:00,Below band,0.6365,157109,1572.51,1.57,40352.48,40.35\n163,Exit short,1999-09-21 12:00,Average,0.6470,153374,736.87,0.74,41089.35,41.09\n163,Entry short,1999-09-09 12:00,Above band,0.6520,153374,736.87,0.74,41089.35,41.09\n164,Exit short,1999-10-14 12:00,Average,0.6500,150761,1975.13,1.98,43064.48,43.06\n164,Entry short,1999-10-05 12:00,Above band,0.6633,150761,1975.13,1.98,43064.48,43.06\n165,Exit long,1999-11-15 12:00,Average,0.6467,155280,389.25,0.39,43453.73,43.45\n165,Entry long,1999-10-18 12:00,Below band,0.6440,155280,389.25,0.39,43453.73,43.45\n166,Exit long,1999-12-09 12:00,Average,0.6396,157604,773.78,0.77,44227.51,44.23\n166,Entry long,1999-11-26 12:00,Below band,0.6345,157604,773.78,0.77,44227.51,44.23\n167,Exit short,1999-12-14 12:00,Average,0.6352,157109,174.24,0.17,44401.75,44.40\n167,Entry short,1999-12-10 12:00,Above band,0.6365,157109,174.24,0.17,44401.75,44.40\n168,Exit short,2000-01-03 12:00,Average,0.6591,155618,-2597.69,-2.60,41804.06,41.80\n168,Entry short,1999-12-17 12:00,Above band,0.6426,155618,-2597.69,-2.60,41804.06,41.80\n","after":"Trade #,Type,Date and time,Signal,Price USD,Position size (qty),Net P&L USD,Net P&L %,Cumulative P&L USD,Cumulative P&L %\n1,Exit short,2000-01-25 12:00,Average,0.6542,151722,713.44,0.71,713.44,0.71\n1,Entry short,2000-01-03 12:00,Above band,0.6591,151722,713.44,0.71,713.44,0.71\n2,Exit long,2000-03-10 12:00,Average,0.6136,152672,-6350.61,-6.35,-5637.17,-5.64\n2,Entry long,2000-01-27 12:00,Below band,0.6550,152672,-6350.61,-6.35,-5637.17,-5.64\n3,Exit long,2000-05-05 12:00,Average,0.5935,165207,-1979.45,-1.98,-7616.62,-7.62\n3,Entry long,2000-04-05 12:00,Below band,0.6053,165207,-1979.45,-1.98,-7616.62,-7.62\n4,Exit long,2000-05-31 12:00,Average,0.5708,172117,-1785.59,-1.79,-9402.21,-9.40\n4,Entry long,2000-05-12 12:00,Below band,0.5810,172117,-1785.59,-1.79,-9402.21,-9.40\n5,Exit short,2000-06-27 12:00,Average,0.6012,172058,-3471.16,-3.47,-12873.37,-12.87\n5,Entry short,2000-06-05 12:00,Above band,0.5812,172058,-3471.16,-3.47,-12873.37,-12.87\n6,Exit long,2000-07-27 12:00,Average,0.5891,169233,-334.62,-0.33,-13207.99,-13.21\n6,Entry long,2000-07-06 12:00,Below band,0.5909,169233,-334.62,-0.33,-13207.99,-13.21\n7,Exit long,2000-08-04 12:00,Average,0.5832,172265,435.12,0.44,-12772.87,-12.77\n7,Entry long,2000-08-01 12:00,Below band,0.5805,172265,435.12,0.44,-12772.87,-12.77\n8,Exit long,2000-08-17 12:00,Average,0.5935,171880,1981.00,1.98,-10791.87,-10.79\n8,Entry long,2000-08-10 12:00,Below band,0.5818,171880,1981.00,1.98,-10791.87,-10.79\n9,Exit short,2000-08-23 12:00,Average,0.5708,168492,3794.77,3.79,-6997.10,-7.00\n9,Entry short,2000-08-17 12:00,Above band,0.5935,168492,3794.77,3.79,-6997.10,-7.00\n10,Exit long,2000-09-27 12:00,Average,0.5510,174672,-3785.46,-3.79,-10782.56,-10.78\n10,Entry long,2000-08-24 12:00,Below band,0.5725,174672,-3785.46,-3.79,-10782.56,-10.78\n11,Exit long,2000-11-06 12:00,Average,0.5280,186916,-1338.41,-1.34,-12120.97,-12.12\n11,Entry long,2000-10-05 12:00,Below band,0.5350,186916,-1338.41,-1.34,-12120.97,-12.12\n12,Exit short,2000-11-13 12:00,Average,0.5205,189394,1390.45,1.39,-10730.52,-10.73\n12,Entry short,2000-11-07 12:00,Above band,0.5280,189394,1390.45,1.39,-10730.52,-10.73\n13,Exit long,2000-11-27 12:00,Average,0.5261,195618,2884.71,2.88,-7845.81,-7.85\n13,Entry long,2000-11-21 12:00,Below band,0.5112,195618,2884.71,2.88,-7845.81,-7.85\n14,Exit short,2001-01-11 12:00,Average,0.5595,184128,-3049.70,-3.05,-10895.51,-10.90\n14,Entry short,2000-12-04 12:00,Above band,0.5431,184128,-3049.70,-3.05,-10895.51,-10.90\n15,Exit long,2001-02-02 12:00,Average,0.5521,179791,-767.14,-0.77,-11662.65,-11.66\n15,Entry long,2001-01-18 12:00,Below band,0.5562,179791,-767.14,-0.77,-11662.65,-11.66\n16,Exit long,2001-03-05 12:00,Average,0.5218,186324,-2806.23,-2.81,-14468.88,-14.47\n16,Entry long,2001-02-09 12:00,Below band,0.5367,186324,-2806.23,-2.81,-14468.88,-14.47\n17,Exit long,2001-04-09 12:00,Average,0.4948,196464,-2819.78,-2.82,-17288.66,-17.29\n17,Entry long,2001-03-07 12:00,Below band,0.5090,196464,-2819.78,-2.82,-17288.66,-17.29\n18,Exit short,2001-05-24 12:00,Average,0.5175,196773,-1859.99,-1.86,-19148.65,-19.15\n18,Entry short,2001-04-12 12:00,Above band,0.5082,196773,-1859.99,-1.86,-19148.65,-19.15\n19,Exit long,2001-06-08 12:00,Average,0.5243,197316,3423.04,3.42,-15725.61,-15.73\n19,Entry long,2001-05-31 12:00,Below band,0.5068,197316,3423.04,3.42,-15725.61,-15.73\n20,Exit short,2001-06-21 12:00,Average,0.5178,190078,1547.65,1.55,-14177.96,-14.18\n20,Entry short,2001-06-14 12:00,Above band,0.5261,190078,1547.65,1.55,-14177.96,-14.18\n21,Exit long,2001-07-19 12:00,Average,0.5126,196078,479.80,0.48,-13698.16,-13.70\n21,Entry long,2001-06-29 12:00,Below band,0.5100,196078,479.80,0.48,-13698.16,-13.70\n22,Exit short,2001-08-10 12:00,Average,0.5130,192678,1126.07,1.13,-12572.09,-12.57\n22,Entry short,2001-08-02 12:00,Above band,0.5190,192678,1126.07,1.13,-12572.09,-12.57\n23,Exit short,2001-09-04 12:00,Average,0.5212,189609,1145.58,1.15,-11426.51,-11.43\n23,Entry short,2001-08-16 12:00,Above band,0.5274,189609,1145.58,1.15,-11426.51,-11.43\n24,Exit long,2001-10-04 12:00,Average,0.4975,192382,-4320.11,-4.32,-15746.62,-15.75\n24,Entry long,2001-09-05 12:00,Below band,0.5198,192382,-4320.11,-4.32,-15746.62,-15.75\n25,Exit short,2001-10-26 12:00,Average,0.5017,199641,-189.71,-0.19,-15936.33,-15.94\n25,Entry short,2001-10-09 12:00,Above band,0.5009,199641,-189.71,-0.19,-15936.33,-15.94\n26,Exit short,2001-11-30 12:00,Average,0.5203,194099,-1019.91,-1.02,-16956.24,-16.96\n26,Entry short,2001-11-07 12:00,Above band,0.5152,194099,-1019.91,-1.02,-16956.24,-16.96\n27,Exit long,2001-12-13 12:00,Average,0.5179,193424,144.08,0.14,-16812.16,-16.81\n27,Entry long,2001-12-05 12:00,Below band,0.5170,193424,144.08,0.14,-16812.16,-16.81\n28,Exit long,2002-01-03 12:00,Average,0.5146,198138,1931.56,1.93,-14880.60,-14.88\n28,Entry long,2001-12-20 12:00,Below band,0.5047,198138,1931.56,1.93,-14880.60,-14.88\n29,Exit short,2002-01-17 12:00,Average,0.5135,190949,1917.68,1.92,-12962.92,-12.96\n29,Entry short,2002-01-09 12:00,Above band,0.5237,190949,1917.68,1.92,-12962.92,-12.96\n30,Exit long,2002-02-12 12:00,Average,0.5087,197161,265.74,0.27,-12697.18,-12.70\n30,Entry long,2002-01-31 12:00,Below band,0.5072,197161,265.74,0.27,-12697.18,-12.70\n31,Exit short,2002-04-08 12:00,Average,0.5270,193536,-2023.42,-2.02,-14720.60,-14.72\n31,Entry short,2002-02-15 12:00,Above band,0.5167,193536,-2023.42,-2.02,-14720.60,-14.72\n32,Exit short,2002-05-01 12:00,Average,0.5387,185632,-30.00,-0.03,-14750.60,-14.75\n32,Entry short,2002-04-18 12:00,Above band,0.5387,185632,-30.00,-0.03,-14750.60,-14.75\n33,Exit short,2002-06-17 12:00,Average,0.5583,183150,-2282.75,-2.28,-17033.35,-17.03\n33,Entry short,2002-05-13 12:00,Above band,0.5460,183150,-2282.75,-2.28,-17033.35,-17.03\n34,Exit long,2002-06-21 12:00,Average,0.5743,177999,2194.99,2.19,-14838.36,-14.84\n34,Entry long,2002-06-18 12:00,Below band,0.5618,177999,2194.99,2.19,-14838.36,-14.84\n35,Exit long,2002-08-13 12:00,Average,0.5381,181159,-2548.12,-2.55,-17386.48,-17.39\n35,Entry long,2002-07-18 12:00,Below band,0.5520,181159,-2548.12,-2.55,-17386.48,-17.39\n36,Exit short,2002-09-05 12:00,Average,0.5419,183688,429.22,0.43,-16957.26,-16.96\n36,Entry short,2002-08-21 12:00,Above band,0.5444,183688,429.22,0.43,-16957.26,-16.96\n37,Exit long,2002-10-04 12:00,Average,0.5461,183756,319.14,0.32,-16638.12,-16.64\n37,Entry long,2002-10-02 12:00,Below band,0.5442,183756,319.14,0.32,-16638.12,-16.64\n38,Exit short,2002-11-20 12:00,Average,0.5595,182815,-2315.19,-2.32,-18953.31,-18.95\n38,Entry short,2002-10-08 12:00,Above band,0.5470,182815,-2315.19,-2.32,-18953.31,-18.95\n39,Exit long,2002-12-06 12:00,Average,0.5603,178540,5.71,0.01,-18947.60,-18.95\n39,Entry long,2002-11-29 12:00,Below band,0.5601,178540,5.71,0.01,-18947.60,-18.95\n40,Exit short,2002-12-23 12:00,Average,0.5613,177117,554.48,0.55,-18393.12,-18.39\n40,Entry short,2002-12-13 12:00,Above band,0.5646,177117,554.48,0.55,-18393.12,-18.39\n41,Exit short,2003-02-03 12:00,Average,0.5843,173822,-1594.40,-1.59,-19987.52,-19.99\n41,Entry short,2003-01-07 12:00,Above band,0.5753,173822,-1594.40,-1.59,-19987.52,-19.99\n42,Exit short,2003-03-12 12:00,Average,0.5959,168890,-671.78,-0.67,-20659.30,-20.66\n42,Entry short,2003-02-14 12:00,Above band,0.5921,168890,-671.78,-0.67,-20659.30,-20.66\n43,Exit long,2003-03-28 12:00,Average,0.6003,168322,1013.60,1.01,-19645.70,-19.65\n43,Entry long,2003-03-13 12:00,Below band,0.5941,168322,1013.60,1.01,-19645.70,-19.65\n44,Exit short,2003-04-08 12:00,Average,0.6004,165426,648.25,0.65,-18997.45,-19.00\n44,Entry short,2003-04-01 12:00,Above band,0.6045,165426,648.25,0.65,-18997.45,-19.00\n45,Exit short,2003-05-29 12:00,Average,0.6477,165371,-7140.96,-7.14,-26138.41,-26.14\n45,Entry short,2003-04-11 12:00,Above band,0.6047,165371,-7140.96,-7.14,-26138.41,-26.14\n46,Exit short,2003-06-11 12:00,Average,0.6642,149835,449.47,0.45,-25688.94,-25.69\n46,Entry short,2003-06-05 12:00,Above band,0.6674,149835,449.47,0.45,-25688.94,-25.69\n47,Exit short,2003-06-24 12:00,Average,0.6622,148610,1560.13,1.56,-24128.81,-24.13\n47,Entry short,2003-06-18 12:00,Above band,0.6729,148610,1560.13,1.56,-24128.81,-24.13\n48,Exit short,2003-07-09 12:00,Average,0.6545,146864,3847.22,3.85,-20281.59,-20.28\n48,Entry short,2003-07-02 12:00,Above band,0.6809,146864,3847.22,3.85,-20281.59,-20.28\n49,Exit long,2003-07-25 12:00,Average,0.6642,152788,1452.05,1.45,-18829.54,-18.83\n49,Entry long,2003-07-09 12:00,Below band,0.6545,152788,1452.05,1.45,-18829.54,-18.83\n50,Exit long,2003-09-09 12:00,Average,0.6580,156104,2686.20,2.69,-16143.34,-16.14\n50,Entry long,2003-08-27 12:00,Below band,0.6406,156104,2686.20,2.69,-16143.34,-16.14\n51,Exit short,2003-11-04 12:00,Average,0.7017,150648,-5739.55,-5.74,-21882.89,-21.88\n51,Entry short,2003-09-12 12:00,Above band,0.6638,150648,-5739.55,-5.74,-21882.89,-21.88\n52,Exit short,2003-12-22 12:00,Average,0.7340,139276,-2258.41,-2.26,-24141.30,-24.14\n52,Entry short,2003-11-12 12:00,Above band,0.7180,139276,-2258.41,-2.26,-24141.30,-24.14\n53,Exit short,2004-01-26 12:00,Average,0.7730,132979,-2822.55,-2.82,-26963.85,-26.96\n53,Entry short,2003-12-31 12:00,Above band,0.7520,132979,-2822.55,-2.82,-26963.85,-26.96\n54,Exit short,2004-01-30 12:00,Average,0.7625,128403,2062.96,2.06,-24900.89,-24.90\n54,Entry short,2004-01-28 12:00,Above band,0.7788,128403,2062.96,2.06,-24900.89,-24.90\n55,Exit long,2004-02-10 12:00,Average,0.7814,131148,2448.69,2.45,-22452.20,-22.45\n55,Entry long,2004-01-30 12:00,Below band,0.7625,131148,2448.69,2.45,-22452.20,-22.45\n56,Exit short,2004-02-23 12:00,Average,0.7743,126791,1795.79,1.80,-20656.41,-20.66\n56,Entry short,2004-02-12 12:00,Above band,0.7887,126791,1795.79,1.80,-20656.41,-20.66\n57,Exit long,2004-03-19 12:00,Average,0.7475,134698,656.96,0.66,-19999.45,-20.00\n57,Entry long,2004-03-03 12:00,Below band,0.7424,134698,656.96,0.66,-19999.45,-20.00\n58,Exit short,2004-04-14 12:00,Average,0.7339,130361,4297.99,4.30,-15701.46,-15.70\n58,Entry short,2004-04-01 12:00,Above band,0.7671,130361,4297.99,4.30,-15701.46,-15.70\n59,Exit long,2004-05-06 12:00,Average,0.7238,135520,-1940.83,-1.94,-17642.29,-17.64\n59,Entry long,2004-04-15 12:00,Below band,0.7379,135520,-1940.83,-1.94,-17642.29,-17.64\n60,Exit long,2004-05-26 12:00,Average,0.7059,144718,2126.30,2.13,-15515.99,-15.52\n60,Entry long,2004-05-10 12:00,Below band,0.6910,144718,2126.30,2.13,-15515.99,-15.52\n61,Exit short,2004-06-03 12:00,Average,0.6849,140095,4018.75,4.02,-11497.24,-11.50\n61,Entry short,2004-05-28 12:00,Above band,0.7138,140095,4018.75,4.02,-11497.24,-11.50\n62,Exit short,2004-07-22 12:00,Average,0.7152,140351,-408.95,-0.41,-11906.19,-11.91\n62,Entry short,2004-07-02 12:00,Above band,0.7125,140351,-408.95,-0.41,-11906.19,-11.91\n63,Exit long,2004-08-09 12:00,Average,0.7172,141044,1126.56,1.13,-10779.63,-10.78\n63,Entry long,2004-07-26 12:00,Below band,0.7090,141044,1126.56,1.13,-10779.63,-10.78\n64,Exit short,2004-08-25 12:00,Average,0.7061,138160,2415.43,2.42,-8364.20,-8.36\n64,Entry short,2004-08-20 12:00,Above band,0.7238,138160,2415.43,2.42,-8364.20,-8.36\n65,Exit long,2004-09-15 12:00,Average,0.6945,142653,-957.25,-0.96,-9321.45,-9.32\n65,Entry long,2004-08-26 12:00,Below band,0.7010,142653,-957.25,-0.96,-9321.45,-9.32\n66,Exit short,2004-12-01 12:00,Average,0.7754,140076,-8644.65,-8.64,-17966.10,-17.97\n66,Entry short,2004-09-23 12:00,Above band,0.7139,140076,-8644.65,-8.64,-17966.10,-17.97\n67,Exit long,2004-12-22 12:00,Average,0.7656,132767,1616.31,1.62,-16349.79,-16.35\n67,Entry long,2004-12-09 12:00,Below band,0.7532,132767,1616.31,1.62,-16349.79,-16.35\n68,Exit short,2005-01-03 12:00,Average,0.7790,128419,-68.53,-0.07,-16418.32,-16.42\n68,Entry short,2004-12-28 12:00,Above band,0.7787,128419,-68.53,-0.07,-16418.32,-16.42\n"}});}
+globalThis.killSheetApp=KS.mount(document.getElementById("kill-sheet"),{"example":{"name":"AUD/USD, Bollinger reversion, 1990 to 1999","tries":100,"lede":"Real prices, $100,000 in each trade, interest not counted. We tried 100 settings on ten years and kept the best one.","ask":"Then we ran it on the five years it had never seen.","button":"Show the next five years","span":"The next five years","reveal":"The backtest said $249 a trade and for 100 versions the sheet said to expect about $71. This is one example, and we chose it because it fools people. Of our 115 picks on real prices, 56 made money in their next five years.","csv":"Trade #,Type,Date and time,Signal,Price USD,Position size (qty),Net P&L USD,Net P&L %,Cumulative P&L USD,Cumulative P&L %\n1,Exit short,1990-01-03 12:00,Average,0.7818,127307,441.04,0.44,441.04,0.44\n1,Entry short,1990-01-02 12:00,Above band,0.7855,127307,441.04,0.44,441.04,0.44\n2,Exit short,1990-01-24 12:00,Average,0.7622,129016,1634.30,1.63,2075.34,2.08\n2,Entry short,1990-01-23 12:00,Above band,0.7751,129016,1634.30,1.63,2075.34,2.08\n3,Exit long,1990-02-21 12:00,Average,0.7586,131199,-502.32,-0.50,1573.02,1.57\n3,Entry long,1990-01-24 12:00,Below band,0.7622,131199,-502.32,-0.50,1573.02,1.57\n4,Exit long,1990-04-02 12:00,Average,0.7561,132696,301.74,0.30,1874.76,1.87\n4,Entry long,1990-03-16 12:00,Below band,0.7536,132696,301.74,0.30,1874.76,1.87\n5,Exit short,1990-04-24 12:00,Average,0.7663,130719,-199.93,-0.20,1674.83,1.67\n5,Entry short,1990-04-05 12:00,Above band,0.7650,130719,-199.93,-0.20,1674.83,1.67\n6,Exit long,1990-05-11 12:00,Average,0.7600,133280,1262.82,1.26,2937.65,2.94\n6,Entry long,1990-04-27 12:00,Below band,0.7503,133280,1262.82,1.26,2937.65,2.94\n7,Exit short,1990-07-13 12:00,Average,0.7804,130804,-2109.79,-2.11,827.86,0.83\n7,Entry short,1990-05-15 12:00,Above band,0.7645,130804,-2109.79,-2.11,827.86,0.83\n8,Exit long,1990-07-30 12:00,Average,0.7916,127959,1262.39,1.26,2090.25,2.09\n8,Entry long,1990-07-16 12:00,Below band,0.7815,127959,1262.39,1.26,2090.25,2.09\n9,Exit short,1990-09-04 12:00,Average,0.8147,125125,-1969.44,-1.97,120.81,0.12\n9,Entry short,1990-08-09 12:00,Above band,0.7992,125125,-1969.44,-1.97,120.81,0.12\n10,Exit short,1990-10-01 12:00,Average,0.8311,120613,-271.23,-0.27,-150.42,-0.15\n10,Entry short,1990-09-19 12:00,Above band,0.8291,120613,-271.23,-0.27,-150.42,-0.15\n11,Exit short,1990-10-11 12:00,Average,0.8140,119947,2332.96,2.33,2182.54,2.18\n11,Entry short,1990-10-09 12:00,Above band,0.8337,119947,2332.96,2.33,2182.54,2.18\n12,Exit long,1990-11-06 12:00,Average,0.7870,122205,-3855.00,-3.86,-1672.46,-1.67\n12,Entry long,1990-10-12 12:00,Below band,0.8183,122205,-3855.00,-3.86,-1672.46,-1.67\n13,Exit long,1990-11-30 12:00,Average,0.7740,129752,398.18,0.40,-1274.28,-1.27\n13,Entry long,1990-11-14 12:00,Below band,0.7707,129752,398.18,0.40,-1274.28,-1.27\n14,Exit short,1990-12-06 12:00,Average,0.7700,128650,909.15,0.91,-365.13,-0.37\n14,Entry short,1990-12-04 12:00,Above band,0.7773,128650,909.15,0.91,-365.13,-0.37\n15,Exit long,1990-12-19 12:00,Average,0.7710,130293,426.03,0.43,60.90,0.06\n15,Entry long,1990-12-14 12:00,Below band,0.7675,130293,426.03,0.43,60.90,0.06\n16,Exit short,1991-01-10 12:00,Average,0.7733,128320,739.92,0.74,800.82,0.80\n16,Entry short,1991-01-04 12:00,Above band,0.7793,128320,739.92,0.74,800.82,0.80\n17,Exit short,1991-01-25 12:00,Average,0.7760,126759,1605.19,1.61,2406.01,2.41\n17,Entry short,1991-01-16 12:00,Above band,0.7889,126759,1605.19,1.61,2406.01,2.41\n18,Exit long,1991-02-08 12:00,Average,0.7796,128419,85.58,0.09,2491.59,2.49\n18,Entry long,1991-02-06 12:00,Below band,0.7787,128419,85.58,0.09,2491.59,2.49\n19,Exit short,1991-02-26 12:00,Average,0.7840,127081,338.53,0.34,2830.12,2.83\n19,Entry short,1991-02-14 12:00,Above band,0.7869,127081,338.53,0.34,2830.12,2.83\n20,Exit long,1991-03-22 12:00,Average,0.7730,129416,8.82,0.01,2838.94,2.84\n20,Entry long,1991-03-05 12:00,Below band,0.7727,129416,8.82,0.01,2838.94,2.84\n21,Exit short,1991-04-17 12:00,Average,0.7790,129032,-546.13,-0.55,2292.81,2.29\n21,Entry short,1991-03-28 12:00,Above band,0.7750,129032,-546.13,-0.55,2292.81,2.29\n22,Exit long,1991-04-29 12:00,Average,0.7792,129820,1125.39,1.13,3418.20,3.42\n22,Entry long,1991-04-22 12:00,Below band,0.7703,129820,1125.39,1.13,3418.20,3.42\n23,Exit short,1991-05-14 12:00,Average,0.7788,127714,506.40,0.51,3924.60,3.92\n23,Entry short,1991-05-09 12:00,Above band,0.7830,127714,506.40,0.51,3924.60,3.92\n24,Exit long,1991-06-18 12:00,Average,0.7630,129618,-1131.75,-1.13,2792.85,2.79\n24,Entry long,1991-05-22 12:00,Below band,0.7715,129618,-1131.75,-1.13,2792.85,2.79\n25,Exit short,1991-07-10 12:00,Average,0.7664,131044,-462.45,-0.46,2330.40,2.33\n25,Entry short,1991-06-19 12:00,Above band,0.7631,131044,-462.45,-0.46,2330.40,2.33\n26,Exit short,1991-07-26 12:00,Average,0.7758,129232,-288.46,-0.29,2041.94,2.04\n26,Entry short,1991-07-15 12:00,Above band,0.7738,129232,-288.46,-0.29,2041.94,2.04\n27,Exit short,1991-08-16 12:00,Average,0.7776,127845,558.08,0.56,2600.02,2.60\n27,Entry short,1991-08-06 12:00,Above band,0.7822,127845,558.08,0.56,2600.02,2.60\n28,Exit short,1991-09-04 12:00,Average,0.7848,127307,59.12,0.06,2659.14,2.66\n28,Entry short,1991-08-23 12:00,Above band,0.7855,127307,59.12,0.06,2659.14,2.66\n29,Exit long,1991-09-05 12:00,Average,0.7856,127421,71.94,0.07,2731.08,2.73\n29,Entry long,1991-09-04 12:00,Below band,0.7848,127421,71.94,0.07,2731.08,2.73\n30,Exit short,1991-09-27 12:00,Average,0.7965,126936,-1134.34,-1.13,1596.74,1.60\n30,Entry short,1991-09-10 12:00,Above band,0.7878,126936,-1134.34,-1.13,1596.74,1.60\n31,Exit long,1991-10-15 12:00,Average,0.8000,125628,472.51,0.47,2069.25,2.07\n31,Entry long,1991-10-07 12:00,Below band,0.7960,125628,472.51,0.47,2069.25,2.07\n32,Exit long,1991-11-13 12:00,Average,0.7860,127324,46.39,0.05,2115.64,2.12\n32,Entry long,1991-10-24 12:00,Below band,0.7854,127324,46.39,0.05,2115.64,2.12\n33,Exit short,1991-11-29 12:00,Average,0.7844,126743,553.02,0.55,2668.66,2.67\n33,Entry short,1991-11-20 12:00,Above band,0.7890,126743,553.02,0.55,2668.66,2.67\n34,Exit long,1992-01-22 12:00,Average,0.7513,128469,-3511.50,-3.51,-842.84,-0.84\n34,Entry long,1991-12-06 12:00,Below band,0.7784,128469,-3511.50,-3.51,-842.84,-0.84\n35,Exit short,1992-02-06 12:00,Average,0.7480,132908,554.80,0.55,-288.04,-0.29\n35,Entry short,1992-02-03 12:00,Above band,0.7524,132908,554.80,0.55,-288.04,-0.29\n36,Exit short,1992-02-25 12:00,Average,0.7525,132310,406.62,0.41,118.58,0.12\n36,Entry short,1992-02-20 12:00,Above band,0.7558,132310,406.62,0.41,118.58,0.12\n37,Exit short,1992-04-07 12:00,Average,0.7628,131596,-411.63,-0.41,-293.05,-0.29\n37,Entry short,1992-03-19 12:00,Above band,0.7599,131596,-411.63,-0.41,-293.05,-0.29\n38,Exit long,1992-05-15 12:00,Average,0.7574,132626,420.93,0.42,127.88,0.13\n38,Entry long,1992-04-24 12:00,Below band,0.7540,132626,420.93,0.42,127.88,0.13\n39,Exit short,1992-06-15 12:00,Average,0.7535,131079,1202.14,1.20,1330.02,1.33\n39,Entry short,1992-06-04 12:00,Above band,0.7629,131079,1202.14,1.20,1330.02,1.33\n40,Exit long,1992-07-15 12:00,Average,0.7441,132732,-1264.40,-1.26,65.62,0.07\n40,Entry long,1992-06-16 12:00,Below band,0.7534,132732,-1264.40,-1.26,65.62,0.07\n41,Exit short,1992-07-28 12:00,Average,0.7438,133672,544.79,0.54,610.41,0.61\n41,Entry short,1992-07-23 12:00,Above band,0.7481,133672,544.79,0.54,610.41,0.61\n42,Exit long,1992-09-04 12:00,Average,0.7200,135814,-2243.77,-2.24,-1633.36,-1.63\n42,Entry long,1992-08-05 12:00,Below band,0.7363,135814,-2243.77,-2.24,-1633.36,-1.63\n43,Exit short,1992-09-23 12:00,Average,0.7220,137855,438.71,0.44,-1194.65,-1.19\n43,Entry short,1992-09-11 12:00,Above band,0.7254,137855,438.71,0.44,-1194.65,-1.19\n44,Exit long,1992-10-09 12:00,Average,0.7176,140076,488.28,0.49,-706.37,-0.71\n44,Entry long,1992-09-30 12:00,Below band,0.7139,140076,488.28,0.49,-706.37,-0.71\n45,Exit long,1992-12-04 12:00,Average,0.6916,141945,-1861.09,-1.86,-2567.46,-2.57\n45,Entry long,1992-10-27 12:00,Below band,0.7045,141945,-1861.09,-1.86,-2567.46,-2.57\n46,Exit short,1992-12-15 12:00,Average,0.6881,144217,734.35,0.73,-1833.11,-1.83\n46,Entry short,1992-12-08 12:00,Above band,0.6934,144217,734.35,0.73,-1833.11,-1.83\n47,Exit long,1993-01-26 12:00,Average,0.6750,148478,192.72,0.19,-1640.39,-1.64\n47,Entry long,1993-01-05 12:00,Below band,0.6735,148478,192.72,0.19,-1640.39,-1.64\n48,Exit short,1993-02-09 12:00,Average,0.6700,147210,1339.06,1.34,-301.33,-0.30\n48,Entry short,1993-01-29 12:00,Above band,0.6793,147210,1339.06,1.34,-301.33,-0.30\n49,Exit short,1993-03-16 12:00,Average,0.7051,145688,-2754.36,-2.75,-3055.69,-3.06\n49,Entry short,1993-02-17 12:00,Above band,0.6864,145688,-2754.36,-2.75,-3055.69,-3.06\n50,Exit short,1993-03-24 12:00,Average,0.7052,139723,1437.10,1.44,-1618.59,-1.62\n50,Entry short,1993-03-19 12:00,Above band,0.7157,139723,1437.10,1.44,-1618.59,-1.62\n51,Exit long,1993-04-09 12:00,Average,0.7085,143472,1619.93,1.62,1.34,0.00\n51,Entry long,1993-04-02 12:00,Below band,0.6970,143472,1619.93,1.62,1.34,0.00\n52,Exit short,1993-04-29 12:00,Average,0.7133,138639,1079.11,1.08,1080.45,1.08\n52,Entry short,1993-04-14 12:00,Above band,0.7213,138639,1079.11,1.08,1080.45,1.08\n53,Exit long,1993-05-26 12:00,Average,0.6984,141623,-1120.50,-1.12,-40.05,-0.04\n53,Entry long,1993-05-03 12:00,Below band,0.7061,141623,-1120.50,-1.12,-40.05,-0.04\n54,Exit long,1993-06-21 12:00,Average,0.6850,147710,1151.68,1.15,1111.63,1.11\n54,Entry long,1993-06-01 12:00,Below band,0.6770,147710,1151.68,1.15,1111.63,1.11\n55,Exit short,1993-06-24 12:00,Average,0.6698,146242,2017.38,2.02,3129.01,3.13\n55,Entry short,1993-06-22 12:00,Above band,0.6838,146242,2017.38,2.02,3129.01,3.13\n56,Exit long,1993-07-07 12:00,Average,0.6792,149365,1418.84,1.42,4547.85,4.55\n56,Entry long,1993-06-29 12:00,Below band,0.6695,149365,1418.84,1.42,4547.85,4.55\n57,Exit short,1993-07-23 12:00,Average,0.6780,146542,614.78,0.61,5162.63,5.16\n57,Entry short,1993-07-09 12:00,Above band,0.6824,146542,614.78,0.61,5162.63,5.16\n58,Exit short,1993-08-09 12:00,Average,0.6805,145033,1275.29,1.28,6437.92,6.44\n58,Entry short,1993-08-02 12:00,Above band,0.6895,145033,1275.29,1.28,6437.92,6.44\n59,Exit long,1993-09-22 12:00,Average,0.6550,148214,-2949.82,-2.95,3488.10,3.49\n59,Entry long,1993-08-18 12:00,Below band,0.6747,148214,-2949.82,-2.95,3488.10,3.49\n60,Exit long,1993-10-07 12:00,Average,0.6550,155039,1520.39,1.52,5008.49,5.01\n60,Entry long,1993-09-30 12:00,Below band,0.6450,155039,1520.39,1.52,5008.49,5.01\n61,Exit short,1993-11-10 12:00,Average,0.6625,151745,-561.11,-0.56,4447.38,4.45\n61,Entry short,1993-10-12 12:00,Above band,0.6590,151745,-561.11,-0.56,4447.38,4.45\n62,Exit long,1993-11-26 12:00,Average,0.6620,151906,532.05,0.53,4979.43,4.98\n62,Entry long,1993-11-12 12:00,Below band,0.6583,151906,532.05,0.53,4979.43,4.98\n63,Exit short,1993-12-30 12:00,Average,0.6762,149477,-1106.23,-1.11,3873.20,3.87\n63,Entry short,1993-12-03 12:00,Above band,0.6690,149477,-1106.23,-1.11,3873.20,3.87\n64,Exit short,1994-02-15 12:00,Average,0.7085,146092,-3536.21,-3.54,336.99,0.34\n64,Entry short,1994-01-04 12:00,Above band,0.6845,146092,-3536.21,-3.54,336.99,0.34\n65,Exit short,1994-03-01 12:00,Average,0.7147,138026,1322.66,1.32,1659.65,1.66\n65,Entry short,1994-02-23 12:00,Above band,0.7245,138026,1322.66,1.32,1659.65,1.66\n66,Exit long,1994-03-08 12:00,Average,0.7170,141643,1528.07,1.53,3187.72,3.19\n66,Entry long,1994-03-03 12:00,Below band,0.7060,141643,1528.07,1.53,3187.72,3.19\n67,Exit long,1994-04-08 12:00,Average,0.7240,143062,3546.54,3.55,6734.26,6.73\n67,Entry long,1994-03-30 12:00,Below band,0.6990,143062,3546.54,3.55,6734.26,6.73\n68,Exit short,1994-04-22 12:00,Average,0.7185,138370,551.15,0.55,7285.41,7.29\n68,Entry short,1994-04-11 12:00,Above band,0.7227,138370,551.15,0.55,7285.41,7.29\n69,Exit long,1994-05-09 12:00,Average,0.7190,140154,740.85,0.74,8026.26,8.03\n69,Entry long,1994-04-29 12:00,Below band,0.7135,140154,740.85,0.74,8026.26,8.03\n70,Exit short,1994-06-08 12:00,Average,0.7338,138485,-1650.27,-1.65,6375.99,6.38\n70,Entry short,1994-05-11 12:00,Above band,0.7221,138485,-1650.27,-1.65,6375.99,6.38\n71,Exit long,1994-06-21 12:00,Average,0.7438,136761,1693.19,1.69,8069.18,8.07\n71,Entry long,1994-06-15 12:00,Below band,0.7312,136761,1693.19,1.69,8069.18,8.07\n72,Exit short,1994-06-24 12:00,Average,0.7278,135318,1485.56,1.49,9554.74,9.55\n72,Entry short,1994-06-22 12:00,Above band,0.7390,135318,1485.56,1.49,9554.74,9.55\n73,Exit long,1994-07-12 12:00,Average,0.7348,138696,1884.01,1.88,11438.75,11.44\n73,Entry long,1994-06-27 12:00,Below band,0.7210,138696,1884.01,1.88,11438.75,11.44\n74,Exit short,1994-08-03 12:00,Average,0.7325,136184,215.13,0.22,11653.88,11.65\n74,Entry short,1994-07-14 12:00,Above band,0.7343,136184,215.13,0.22,11653.88,11.65\n75,Exit short,1994-08-22 12:00,Average,0.7352,134862,819.63,0.82,12473.51,12.47\n75,Entry short,1994-08-12 12:00,Above band,0.7415,134862,819.63,0.82,12473.51,12.47\n76,Exit short,1994-09-23 12:00,Average,0.7393,135925,-519.33,-0.52,11954.18,11.95\n76,Entry short,1994-09-22 12:00,Above band,0.7357,135925,-519.33,-0.52,11954.18,11.95\n77,Exit long,1994-10-27 12:00,Average,0.7433,135263,511.05,0.51,12465.23,12.47\n77,Entry long,1994-09-23 12:00,Below band,0.7393,135263,511.05,0.51,12465.23,12.47\n78,Exit short,1995-01-03 12:00,Average,0.7703,134535,-3662.45,-3.66,8802.78,8.80\n78,Entry short,1994-10-27 12:00,Above band,0.7433,134535,-3662.45,-3.66,8802.78,8.80\n79,Exit long,1995-01-23 12:00,Average,0.7673,130073,-225.11,-0.23,8577.67,8.58\n79,Entry long,1995-01-04 12:00,Below band,0.7688,130073,-225.11,-0.23,8577.67,8.58\n80,Exit long,1995-03-10 12:00,Average,0.7445,133138,-908.71,-0.91,7668.96,7.67\n80,Entry long,1995-02-06 12:00,Below band,0.7511,133138,-908.71,-0.91,7668.96,7.67\n81,Exit short,1995-03-20 12:00,Average,0.7238,134012,2971.88,2.97,10640.84,10.64\n81,Entry short,1995-03-13 12:00,Above band,0.7462,134012,2971.88,2.97,10640.84,10.64\n82,Exit long,1995-04-03 12:00,Average,0.7327,138160,1199.62,1.20,11840.46,11.84\n82,Entry long,1995-03-20 12:00,Below band,0.7238,138160,1199.62,1.20,11840.46,11.84\n83,Exit short,1995-04-20 12:00,Average,0.7345,135099,740.06,0.74,12580.52,12.58\n83,Entry short,1995-04-06 12:00,Above band,0.7402,135099,740.06,0.74,12580.52,12.58\n84,Exit long,1995-05-04 12:00,Average,0.7405,137024,1436.16,1.44,14016.68,14.02\n84,Entry long,1995-04-24 12:00,Below band,0.7298,137024,1436.16,1.44,14016.68,14.02\n85,Exit short,1995-05-10 12:00,Average,0.7286,135410,1310.56,1.31,15327.24,15.33\n85,Entry short,1995-05-08 12:00,Above band,0.7385,135410,1310.56,1.31,15327.24,15.33\n86,Exit short,1995-05-17 12:00,Average,0.7305,136370,351.84,0.35,15679.08,15.68\n86,Entry short,1995-05-15 12:00,Above band,0.7333,136370,351.84,0.35,15679.08,15.68\n87,Exit long,1995-06-08 12:00,Average,0.7227,139860,1046.92,1.05,16726.00,16.73\n87,Entry long,1995-05-19 12:00,Below band,0.7150,139860,1046.92,1.05,16726.00,16.73\n88,Exit short,1995-06-13 12:00,Average,0.7193,138889,67.22,0.07,16793.22,16.79\n88,Entry short,1995-06-09 12:00,Above band,0.7200,138889,67.22,0.07,16793.22,16.79\n89,Exit short,1995-06-23 12:00,Average,0.7208,137344,972.61,0.97,17765.83,17.77\n89,Entry short,1995-06-16 12:00,Above band,0.7281,137344,972.61,0.97,17765.83,17.77\n90,Exit long,1995-07-12 12:00,Average,0.7215,140017,992.12,0.99,18757.95,18.76\n90,Entry long,1995-06-28 12:00,Below band,0.7142,140017,992.12,0.99,18757.95,18.76\n91,Exit short,1995-08-16 12:00,Average,0.7320,136930,-262.78,-0.26,18495.17,18.50\n91,Entry short,1995-07-14 12:00,Above band,0.7303,136930,-262.78,-0.26,18495.17,18.50\n92,Exit long,1995-08-23 12:00,Average,0.7405,136612,1131.20,1.13,19626.37,19.63\n92,Entry long,1995-08-16 12:00,Below band,0.7320,136612,1131.20,1.13,19626.37,19.63\n93,Exit short,1995-09-22 12:00,Average,0.7455,132521,1175.94,1.18,20802.31,20.80\n93,Entry short,1995-08-30 12:00,Above band,0.7546,132521,1175.94,1.18,20802.31,20.80\n94,Exit long,1995-10-02 12:00,Average,0.7620,133458,1664.92,1.66,22467.23,22.47\n94,Entry long,1995-09-25 12:00,Below band,0.7493,133458,1664.92,1.66,22467.23,22.47\n95,Exit short,1995-10-17 12:00,Average,0.7570,131044,769.37,0.77,23236.60,23.24\n95,Entry short,1995-10-04 12:00,Above band,0.7631,131044,769.37,0.77,23236.60,23.24\n96,Exit long,1995-10-27 12:00,Average,0.7540,133387,543.56,0.54,23780.16,23.78\n96,Entry long,1995-10-20 12:00,Below band,0.7497,133387,543.56,0.54,23780.16,23.78\n97,Exit long,1995-11-29 12:00,Average,0.7485,135538,1420.26,1.42,25200.42,25.20\n97,Entry long,1995-11-10 12:00,Below band,0.7378,135538,1420.26,1.42,25200.42,25.20\n98,Exit short,1995-12-04 12:00,Average,0.7396,133601,1159.04,1.16,26359.46,26.36\n98,Entry short,1995-11-29 12:00,Above band,0.7485,133601,1159.04,1.16,26359.46,26.36\n99,Exit short,1996-01-16 12:00,Average,0.7431,134228,225.03,0.23,26584.49,26.58\n99,Entry short,1995-12-28 12:00,Above band,0.7450,134228,225.03,0.23,26584.49,26.58\n100,Exit long,1996-01-31 12:00,Average,0.7443,135336,700.82,0.70,27285.31,27.29\n100,Entry long,1996-01-18 12:00,Below band,0.7389,135336,700.82,0.70,27285.31,27.29\n101,Exit short,1996-02-22 12:00,Average,0.7545,132328,128.79,0.13,27414.10,27.41\n101,Entry short,1996-02-02 12:00,Above band,0.7557,132328,128.79,0.13,27414.10,27.41\n102,Exit short,1996-04-19 12:00,Average,0.7815,130941,-2360.76,-2.36,25053.34,25.05\n102,Entry short,1996-02-28 12:00,Above band,0.7637,130941,-2360.76,-2.36,25053.34,25.05\n103,Exit short,1996-05-21 12:00,Average,0.7928,125707,309.41,0.31,25362.75,25.36\n103,Entry short,1996-05-03 12:00,Above band,0.7955,125707,309.41,0.31,25362.75,25.36\n104,Exit long,1996-05-30 12:00,Average,0.7957,125865,121.04,0.12,25483.79,25.48\n104,Entry long,1996-05-28 12:00,Below band,0.7945,125865,121.04,0.12,25483.79,25.48\n105,Exit long,1996-06-26 12:00,Average,0.7911,126358,-67.91,-0.07,25415.88,25.42\n105,Entry long,1996-06-07 12:00,Below band,0.7914,126358,-67.91,-0.07,25415.88,25.42\n106,Exit long,1996-07-08 12:00,Average,0.7934,127033,757.60,0.76,26173.48,26.17\n106,Entry long,1996-07-01 12:00,Below band,0.7872,127033,757.60,0.76,26173.48,26.17\n107,Exit short,1996-07-17 12:00,Average,0.7875,126040,713.63,0.71,26887.11,26.89\n107,Entry short,1996-07-08 12:00,Above band,0.7934,126040,713.63,0.71,26887.11,26.89\n108,Exit long,1996-08-15 12:00,Average,0.7827,127016,-614.28,-0.61,26272.83,26.27\n108,Entry long,1996-07-26 12:00,Below band,0.7873,127016,-614.28,-0.61,26272.83,26.27\n109,Exit short,1996-09-16 12:00,Average,0.7870,127194,-131.76,-0.13,26141.07,26.14\n109,Entry short,1996-08-20 12:00,Above band,0.7862,127194,-131.76,-0.13,26141.07,26.14\n110,Exit short,1996-10-04 12:00,Average,0.7895,126582,33.29,0.03,26174.36,26.17\n110,Entry short,1996-10-03 12:00,Above band,0.7900,126582,33.29,0.03,26174.36,26.17\n111,Exit long,1996-10-15 12:00,Average,0.7907,126743,185.46,0.19,26359.82,26.36\n111,Entry long,1996-10-08 12:00,Below band,0.7890,126743,185.46,0.19,26359.82,26.36\n112,Exit short,1996-10-29 12:00,Average,0.7909,125518,698.00,0.70,27057.82,27.06\n112,Entry short,1996-10-21 12:00,Above band,0.7967,125518,698.00,0.70,27057.82,27.06\n113,Exit long,1996-11-07 12:00,Average,0.7830,127065,-538.26,-0.54,26519.56,26.52\n113,Entry long,1996-11-05 12:00,Below band,0.7870,127065,-538.26,-0.54,26519.56,26.52\n114,Exit long,1996-11-15 12:00,Average,0.7900,126823,160.23,0.16,26679.79,26.68\n114,Entry long,1996-11-08 12:00,Below band,0.7885,126823,160.23,0.16,26679.79,26.68\n115,Exit short,1996-12-04 12:00,Average,0.7980,125078,157.62,0.16,26837.41,26.84\n115,Entry short,1996-11-20 12:00,Above band,0.7995,125078,157.62,0.16,26837.41,26.84\n116,Exit long,1996-12-24 12:00,Average,0.7960,126183,411.64,0.41,27249.05,27.25\n116,Entry long,1996-12-12 12:00,Below band,0.7925,126183,411.64,0.41,27249.05,27.25\n117,Exit long,1997-02-14 12:00,Average,0.7655,126358,-3302.68,-3.30,23946.37,23.95\n117,Entry long,1997-01-03 12:00,Below band,0.7914,126358,-3302.68,-3.30,23946.37,23.95\n118,Exit short,1997-03-19 12:00,Average,0.7860,128700,-1188.30,-1.19,22758.07,22.76\n118,Entry short,1997-02-21 12:00,Above band,0.7770,128700,-1188.30,-1.19,22758.07,22.76\n119,Exit long,1997-04-02 12:00,Average,0.7845,127714,161.57,0.16,22919.64,22.92\n119,Entry long,1997-03-26 12:00,Below band,0.7830,127714,161.57,0.16,22919.64,22.92\n120,Exit long,1997-04-10 12:00,Average,0.7814,128833,639.93,0.64,23559.57,23.56\n120,Entry long,1997-04-07 12:00,Below band,0.7762,128833,639.93,0.64,23559.57,23.56\n121,Exit long,1997-04-29 12:00,Average,0.7804,129601,1110.49,1.11,24670.06,24.67\n121,Entry long,1997-04-16 12:00,Below band,0.7716,129601,1110.49,1.11,24670.06,24.67\n122,Exit short,1997-05-07 12:00,Average,0.7764,127551,939.39,0.94,25609.45,25.61\n122,Entry short,1997-05-02 12:00,Above band,0.7840,127551,939.39,0.94,25609.45,25.61\n123,Exit long,1997-05-22 12:00,Average,0.7795,129149,641.57,0.64,26251.02,26.25\n123,Entry long,1997-05-19 12:00,Below band,0.7743,129149,641.57,0.64,26251.02,26.25\n124,Exit short,1997-05-27 12:00,Average,0.7640,128287,1958.45,1.96,28209.47,28.21\n124,Entry short,1997-05-22 12:00,Above band,0.7795,128287,1958.45,1.96,28209.47,28.21\n125,Exit long,1997-07-01 12:00,Average,0.7529,130890,-1482.88,-1.48,26726.59,26.73\n125,Entry long,1997-05-27 12:00,Below band,0.7640,130890,-1482.88,-1.48,26726.59,26.73\n126,Exit long,1997-07-30 12:00,Average,0.7447,133869,-337.90,-0.34,26388.69,26.39\n126,Entry long,1997-07-08 12:00,Below band,0.7470,133869,-337.90,-0.34,26388.69,26.39\n127,Exit short,1997-08-05 12:00,Average,0.7392,134282,708.55,0.71,27097.24,27.10\n127,Entry short,1997-07-30 12:00,Above band,0.7447,134282,708.55,0.71,27097.24,27.10\n128,Exit long,1997-08-14 12:00,Average,0.7427,136295,1196.66,1.20,28293.90,28.29\n128,Entry long,1997-08-08 12:00,Below band,0.7337,136295,1196.66,1.20,28293.90,28.29\n129,Exit short,1997-08-28 12:00,Average,0.7365,133654,1533.75,1.53,29827.65,29.83\n129,Entry short,1997-08-22 12:00,Above band,0.7482,133654,1533.75,1.53,29827.65,29.83\n130,Exit long,1997-09-26 12:00,Average,0.7227,137646,-553.06,-0.55,29274.59,29.27\n130,Entry long,1997-09-02 12:00,Below band,0.7265,137646,-553.06,-0.55,29274.59,29.27\n131,Exit short,1997-10-21 12:00,Average,0.7230,137306,697.72,0.70,29972.31,29.97\n131,Entry short,1997-10-02 12:00,Above band,0.7283,137306,697.72,0.70,29972.31,29.97\n132,Exit long,1997-11-24 12:00,Average,0.6938,142552,-1127.65,-1.13,28844.66,28.84\n132,Entry long,1997-10-23 12:00,Below band,0.7015,142552,-1127.65,-1.13,28844.66,28.84\n133,Exit long,1998-01-16 12:00,Average,0.6614,146306,-3263.36,-3.26,25581.30,25.58\n133,Entry long,1997-11-26 12:00,Below band,0.6835,146306,-3263.36,-3.26,25581.30,25.58\n134,Exit short,1998-02-09 12:00,Average,0.6725,150218,-1051.48,-1.05,24529.82,24.53\n134,Entry short,1998-01-20 12:00,Above band,0.6657,150218,-1051.48,-1.05,24529.82,24.53\n135,Exit long,1998-03-02 12:00,Average,0.6825,149209,1805.27,1.81,26335.09,26.34\n135,Entry long,1998-02-18 12:00,Below band,0.6702,149209,1805.27,1.81,26335.09,26.34\n136,Exit short,1998-03-06 12:00,Average,0.6675,147145,1750.46,1.75,28085.55,28.09\n136,Entry short,1998-03-03 12:00,Above band,0.6796,147145,1750.46,1.75,28085.55,28.09\n137,Exit long,1998-03-25 12:00,Average,0.6700,150921,1086.81,1.09,29172.36,29.17\n137,Entry long,1998-03-19 12:00,Below band,0.6626,150921,1086.81,1.09,29172.36,29.17\n138,Exit short,1998-03-31 12:00,Average,0.6613,148368,1854.27,1.85,31026.63,31.03\n138,Entry short,1998-03-27 12:00,Above band,0.6740,148368,1854.27,1.85,31026.63,31.03\n139,Exit long,1998-04-24 12:00,Average,0.6507,151745,-1289.48,-1.29,29737.15,29.74\n139,Entry long,1998-04-01 12:00,Below band,0.6590,151745,-1289.48,-1.29,29737.15,29.74\n140,Exit long,1998-05-01 12:00,Average,0.6520,154202,509.71,0.51,30246.86,30.25\n140,Entry long,1998-04-29 12:00,Below band,0.6485,154202,509.71,0.51,30246.86,30.25\n141,Exit long,1998-06-18 12:00,Average,0.6067,156986,-4786.67,-4.79,25460.19,25.46\n141,Entry long,1998-05-06 12:00,Below band,0.6370,156986,-4786.67,-4.79,25460.19,25.46\n142,Exit short,1998-07-10 12:00,Average,0.6140,163666,-521.00,-0.52,24939.19,24.94\n142,Entry short,1998-06-22 12:00,Above band,0.6110,163666,-521.00,-0.52,24939.19,24.94\n143,Exit short,1998-07-24 12:00,Average,0.6196,160411,579.56,0.58,25518.75,25.52\n143,Entry short,1998-07-15 12:00,Above band,0.6234,160411,579.56,0.58,25518.75,25.52\n144,Exit long,1998-09-03 12:00,Average,0.5810,163532,-5017.74,-5.02,20501.01,20.50\n144,Entry long,1998-07-28 12:00,Below band,0.6115,163532,-5017.74,-5.02,20501.01,20.50\n145,Exit short,1998-09-22 12:00,Average,0.5855,166389,2549.03,2.55,23050.04,23.05\n145,Entry short,1998-09-11 12:00,Above band,0.6010,166389,2549.03,2.55,23050.04,23.05\n146,Exit long,1998-09-28 12:00,Average,0.5863,171350,432.65,0.43,23482.69,23.48\n146,Entry long,1998-09-24 12:00,Below band,0.5836,171350,432.65,0.43,23482.69,23.48\n147,Exit short,1998-10-26 12:00,Average,0.6165,161734,261.12,0.26,23743.81,23.74\n147,Entry short,1998-10-08 12:00,Above band,0.6183,161734,261.12,0.26,23743.81,23.74\n148,Exit short,1998-11-12 12:00,Average,0.6320,157530,411.08,0.41,24154.89,24.15\n148,Entry short,1998-11-09 12:00,Above band,0.6348,157530,411.08,0.41,24154.89,24.15\n149,Exit short,1998-11-30 12:00,Average,0.6280,156617,1614.48,1.61,25769.37,25.77\n149,Entry short,1998-11-16 12:00,Above band,0.6385,156617,1614.48,1.61,25769.37,25.77\n150,Exit long,1998-12-18 12:00,Average,0.6211,161943,553.00,0.55,26322.37,26.32\n150,Entry long,1998-12-04 12:00,Below band,0.6175,161943,553.00,0.55,26322.37,26.32\n151,Exit long,1999-01-05 12:00,Average,0.6217,163666,1721.23,1.72,28043.60,28.04\n151,Entry long,1998-12-24 12:00,Below band,0.6110,163666,1721.23,1.72,28043.60,28.04\n152,Exit short,1999-01-26 12:00,Average,0.6305,157729,522.05,0.52,28565.65,28.57\n152,Entry short,1999-01-07 12:00,Above band,0.6340,157729,522.05,0.52,28565.65,28.57\n153,Exit long,1999-02-03 12:00,Average,0.6415,159795,2478.79,2.48,31044.44,31.04\n153,Entry long,1999-01-28 12:00,Below band,0.6258,159795,2478.79,2.48,31044.44,31.04\n154,Exit short,1999-02-17 12:00,Average,0.6336,154083,2342.88,2.34,33387.32,33.39\n154,Entry short,1999-02-04 12:00,Above band,0.6490,154083,2342.88,2.34,33387.32,33.39\n155,Exit long,1999-03-09 12:00,Average,0.6357,159439,1325.23,1.33,34712.55,34.71\n155,Entry long,1999-02-25 12:00,Below band,0.6272,159439,1325.23,1.33,34712.55,34.71\n156,Exit short,1999-03-30 12:00,Average,0.6270,156397,1909.32,1.91,36621.87,36.62\n156,Entry short,1999-03-24 12:00,Above band,0.6394,156397,1909.32,1.91,36621.87,36.62\n157,Exit long,1999-04-13 12:00,Average,0.6365,160154,1907.86,1.91,38529.73,38.53\n157,Entry long,1999-04-08 12:00,Below band,0.6244,160154,1907.86,1.91,38529.73,38.53\n158,Exit short,1999-05-20 12:00,Average,0.6610,153421,-1441.48,-1.44,37088.25,37.09\n158,Entry short,1999-04-19 12:00,Above band,0.6518,153421,-1441.48,-1.44,37088.25,37.09\n159,Exit long,1999-06-08 12:00,Average,0.6586,151630,-166.47,-0.17,36921.78,36.92\n159,Entry long,1999-05-24 12:00,Below band,0.6595,151630,-166.47,-0.17,36921.78,36.92\n160,Exit short,1999-07-14 12:00,Average,0.6592,149187,1625.97,1.63,38547.75,38.55\n160,Entry short,1999-07-02 12:00,Above band,0.6703,149187,1625.97,1.63,38547.75,38.55\n161,Exit long,1999-08-02 12:00,Average,0.6500,154250,232.22,0.23,38779.97,38.78\n161,Entry long,1999-07-20 12:00,Below band,0.6483,154250,232.22,0.23,38779.97,38.78\n162,Exit long,1999-09-03 12:00,Average,0.6467,157109,1572.51,1.57,40352.48,40.35\n162,Entry long,1999-08-19 12:00,Below band,0.6365,157109,1572.51,1.57,40352.48,40.35\n163,Exit short,1999-09-21 12:00,Average,0.6470,153374,736.87,0.74,41089.35,41.09\n163,Entry short,1999-09-09 12:00,Above band,0.6520,153374,736.87,0.74,41089.35,41.09\n164,Exit short,1999-10-14 12:00,Average,0.6500,150761,1975.13,1.98,43064.48,43.06\n164,Entry short,1999-10-05 12:00,Above band,0.6633,150761,1975.13,1.98,43064.48,43.06\n165,Exit long,1999-11-15 12:00,Average,0.6467,155280,389.25,0.39,43453.73,43.45\n165,Entry long,1999-10-18 12:00,Below band,0.6440,155280,389.25,0.39,43453.73,43.45\n166,Exit long,1999-12-09 12:00,Average,0.6396,157604,773.78,0.77,44227.51,44.23\n166,Entry long,1999-11-26 12:00,Below band,0.6345,157604,773.78,0.77,44227.51,44.23\n167,Exit short,1999-12-14 12:00,Average,0.6352,157109,174.24,0.17,44401.75,44.40\n167,Entry short,1999-12-10 12:00,Above band,0.6365,157109,174.24,0.17,44401.75,44.40\n168,Exit short,2000-01-03 12:00,Average,0.6591,155618,-2597.69,-2.60,41804.06,41.80\n168,Entry short,1999-12-17 12:00,Above band,0.6426,155618,-2597.69,-2.60,41804.06,41.80\n","after":"Trade #,Type,Date and time,Signal,Price USD,Position size (qty),Net P&L USD,Net P&L %,Cumulative P&L USD,Cumulative P&L %\n1,Exit short,2000-01-25 12:00,Average,0.6542,151722,713.44,0.71,713.44,0.71\n1,Entry short,2000-01-03 12:00,Above band,0.6591,151722,713.44,0.71,713.44,0.71\n2,Exit long,2000-03-10 12:00,Average,0.6136,152672,-6350.61,-6.35,-5637.17,-5.64\n2,Entry long,2000-01-27 12:00,Below band,0.6550,152672,-6350.61,-6.35,-5637.17,-5.64\n3,Exit long,2000-05-05 12:00,Average,0.5935,165207,-1979.45,-1.98,-7616.62,-7.62\n3,Entry long,2000-04-05 12:00,Below band,0.6053,165207,-1979.45,-1.98,-7616.62,-7.62\n4,Exit long,2000-05-31 12:00,Average,0.5708,172117,-1785.59,-1.79,-9402.21,-9.40\n4,Entry long,2000-05-12 12:00,Below band,0.5810,172117,-1785.59,-1.79,-9402.21,-9.40\n5,Exit short,2000-06-27 12:00,Average,0.6012,172058,-3471.16,-3.47,-12873.37,-12.87\n5,Entry short,2000-06-05 12:00,Above band,0.5812,172058,-3471.16,-3.47,-12873.37,-12.87\n6,Exit long,2000-07-27 12:00,Average,0.5891,169233,-334.62,-0.33,-13207.99,-13.21\n6,Entry long,2000-07-06 12:00,Below band,0.5909,169233,-334.62,-0.33,-13207.99,-13.21\n7,Exit long,2000-08-04 12:00,Average,0.5832,172265,435.12,0.44,-12772.87,-12.77\n7,Entry long,2000-08-01 12:00,Below band,0.5805,172265,435.12,0.44,-12772.87,-12.77\n8,Exit long,2000-08-17 12:00,Average,0.5935,171880,1981.00,1.98,-10791.87,-10.79\n8,Entry long,2000-08-10 12:00,Below band,0.5818,171880,1981.00,1.98,-10791.87,-10.79\n9,Exit short,2000-08-23 12:00,Average,0.5708,168492,3794.77,3.79,-6997.10,-7.00\n9,Entry short,2000-08-17 12:00,Above band,0.5935,168492,3794.77,3.79,-6997.10,-7.00\n10,Exit long,2000-09-27 12:00,Average,0.5510,174672,-3785.46,-3.79,-10782.56,-10.78\n10,Entry long,2000-08-24 12:00,Below band,0.5725,174672,-3785.46,-3.79,-10782.56,-10.78\n11,Exit long,2000-11-06 12:00,Average,0.5280,186916,-1338.41,-1.34,-12120.97,-12.12\n11,Entry long,2000-10-05 12:00,Below band,0.5350,186916,-1338.41,-1.34,-12120.97,-12.12\n12,Exit short,2000-11-13 12:00,Average,0.5205,189394,1390.45,1.39,-10730.52,-10.73\n12,Entry short,2000-11-07 12:00,Above band,0.5280,189394,1390.45,1.39,-10730.52,-10.73\n13,Exit long,2000-11-27 12:00,Average,0.5261,195618,2884.71,2.88,-7845.81,-7.85\n13,Entry long,2000-11-21 12:00,Below band,0.5112,195618,2884.71,2.88,-7845.81,-7.85\n14,Exit short,2001-01-11 12:00,Average,0.5595,184128,-3049.70,-3.05,-10895.51,-10.90\n14,Entry short,2000-12-04 12:00,Above band,0.5431,184128,-3049.70,-3.05,-10895.51,-10.90\n15,Exit long,2001-02-02 12:00,Average,0.5521,179791,-767.14,-0.77,-11662.65,-11.66\n15,Entry long,2001-01-18 12:00,Below band,0.5562,179791,-767.14,-0.77,-11662.65,-11.66\n16,Exit long,2001-03-05 12:00,Average,0.5218,186324,-2806.23,-2.81,-14468.88,-14.47\n16,Entry long,2001-02-09 12:00,Below band,0.5367,186324,-2806.23,-2.81,-14468.88,-14.47\n17,Exit long,2001-04-09 12:00,Average,0.4948,196464,-2819.78,-2.82,-17288.66,-17.29\n17,Entry long,2001-03-07 12:00,Below band,0.5090,196464,-2819.78,-2.82,-17288.66,-17.29\n18,Exit short,2001-05-24 12:00,Average,0.5175,196773,-1859.99,-1.86,-19148.65,-19.15\n18,Entry short,2001-04-12 12:00,Above band,0.5082,196773,-1859.99,-1.86,-19148.65,-19.15\n19,Exit long,2001-06-08 12:00,Average,0.5243,197316,3423.04,3.42,-15725.61,-15.73\n19,Entry long,2001-05-31 12:00,Below band,0.5068,197316,3423.04,3.42,-15725.61,-15.73\n20,Exit short,2001-06-21 12:00,Average,0.5178,190078,1547.65,1.55,-14177.96,-14.18\n20,Entry short,2001-06-14 12:00,Above band,0.5261,190078,1547.65,1.55,-14177.96,-14.18\n21,Exit long,2001-07-19 12:00,Average,0.5126,196078,479.80,0.48,-13698.16,-13.70\n21,Entry long,2001-06-29 12:00,Below band,0.5100,196078,479.80,0.48,-13698.16,-13.70\n22,Exit short,2001-08-10 12:00,Average,0.5130,192678,1126.07,1.13,-12572.09,-12.57\n22,Entry short,2001-08-02 12:00,Above band,0.5190,192678,1126.07,1.13,-12572.09,-12.57\n23,Exit short,2001-09-04 12:00,Average,0.5212,189609,1145.58,1.15,-11426.51,-11.43\n23,Entry short,2001-08-16 12:00,Above band,0.5274,189609,1145.58,1.15,-11426.51,-11.43\n24,Exit long,2001-10-04 12:00,Average,0.4975,192382,-4320.11,-4.32,-15746.62,-15.75\n24,Entry long,2001-09-05 12:00,Below band,0.5198,192382,-4320.11,-4.32,-15746.62,-15.75\n25,Exit short,2001-10-26 12:00,Average,0.5017,199641,-189.71,-0.19,-15936.33,-15.94\n25,Entry short,2001-10-09 12:00,Above band,0.5009,199641,-189.71,-0.19,-15936.33,-15.94\n26,Exit short,2001-11-30 12:00,Average,0.5203,194099,-1019.91,-1.02,-16956.24,-16.96\n26,Entry short,2001-11-07 12:00,Above band,0.5152,194099,-1019.91,-1.02,-16956.24,-16.96\n27,Exit long,2001-12-13 12:00,Average,0.5179,193424,144.08,0.14,-16812.16,-16.81\n27,Entry long,2001-12-05 12:00,Below band,0.5170,193424,144.08,0.14,-16812.16,-16.81\n28,Exit long,2002-01-03 12:00,Average,0.5146,198138,1931.56,1.93,-14880.60,-14.88\n28,Entry long,2001-12-20 12:00,Below band,0.5047,198138,1931.56,1.93,-14880.60,-14.88\n29,Exit short,2002-01-17 12:00,Average,0.5135,190949,1917.68,1.92,-12962.92,-12.96\n29,Entry short,2002-01-09 12:00,Above band,0.5237,190949,1917.68,1.92,-12962.92,-12.96\n30,Exit long,2002-02-12 12:00,Average,0.5087,197161,265.74,0.27,-12697.18,-12.70\n30,Entry long,2002-01-31 12:00,Below band,0.5072,197161,265.74,0.27,-12697.18,-12.70\n31,Exit short,2002-04-08 12:00,Average,0.5270,193536,-2023.42,-2.02,-14720.60,-14.72\n31,Entry short,2002-02-15 12:00,Above band,0.5167,193536,-2023.42,-2.02,-14720.60,-14.72\n32,Exit short,2002-05-01 12:00,Average,0.5387,185632,-30.00,-0.03,-14750.60,-14.75\n32,Entry short,2002-04-18 12:00,Above band,0.5387,185632,-30.00,-0.03,-14750.60,-14.75\n33,Exit short,2002-06-17 12:00,Average,0.5583,183150,-2282.75,-2.28,-17033.35,-17.03\n33,Entry short,2002-05-13 12:00,Above band,0.5460,183150,-2282.75,-2.28,-17033.35,-17.03\n34,Exit long,2002-06-21 12:00,Average,0.5743,177999,2194.99,2.19,-14838.36,-14.84\n34,Entry long,2002-06-18 12:00,Below band,0.5618,177999,2194.99,2.19,-14838.36,-14.84\n35,Exit long,2002-08-13 12:00,Average,0.5381,181159,-2548.12,-2.55,-17386.48,-17.39\n35,Entry long,2002-07-18 12:00,Below band,0.5520,181159,-2548.12,-2.55,-17386.48,-17.39\n36,Exit short,2002-09-05 12:00,Average,0.5419,183688,429.22,0.43,-16957.26,-16.96\n36,Entry short,2002-08-21 12:00,Above band,0.5444,183688,429.22,0.43,-16957.26,-16.96\n37,Exit long,2002-10-04 12:00,Average,0.5461,183756,319.14,0.32,-16638.12,-16.64\n37,Entry long,2002-10-02 12:00,Below band,0.5442,183756,319.14,0.32,-16638.12,-16.64\n38,Exit short,2002-11-20 12:00,Average,0.5595,182815,-2315.19,-2.32,-18953.31,-18.95\n38,Entry short,2002-10-08 12:00,Above band,0.5470,182815,-2315.19,-2.32,-18953.31,-18.95\n39,Exit long,2002-12-06 12:00,Average,0.5603,178540,5.71,0.01,-18947.60,-18.95\n39,Entry long,2002-11-29 12:00,Below band,0.5601,178540,5.71,0.01,-18947.60,-18.95\n40,Exit short,2002-12-23 12:00,Average,0.5613,177117,554.48,0.55,-18393.12,-18.39\n40,Entry short,2002-12-13 12:00,Above band,0.5646,177117,554.48,0.55,-18393.12,-18.39\n41,Exit short,2003-02-03 12:00,Average,0.5843,173822,-1594.40,-1.59,-19987.52,-19.99\n41,Entry short,2003-01-07 12:00,Above band,0.5753,173822,-1594.40,-1.59,-19987.52,-19.99\n42,Exit short,2003-03-12 12:00,Average,0.5959,168890,-671.78,-0.67,-20659.30,-20.66\n42,Entry short,2003-02-14 12:00,Above band,0.5921,168890,-671.78,-0.67,-20659.30,-20.66\n43,Exit long,2003-03-28 12:00,Average,0.6003,168322,1013.60,1.01,-19645.70,-19.65\n43,Entry long,2003-03-13 12:00,Below band,0.5941,168322,1013.60,1.01,-19645.70,-19.65\n44,Exit short,2003-04-08 12:00,Average,0.6004,165426,648.25,0.65,-18997.45,-19.00\n44,Entry short,2003-04-01 12:00,Above band,0.6045,165426,648.25,0.65,-18997.45,-19.00\n45,Exit short,2003-05-29 12:00,Average,0.6477,165371,-7140.96,-7.14,-26138.41,-26.14\n45,Entry short,2003-04-11 12:00,Above band,0.6047,165371,-7140.96,-7.14,-26138.41,-26.14\n46,Exit short,2003-06-11 12:00,Average,0.6642,149835,449.47,0.45,-25688.94,-25.69\n46,Entry short,2003-06-05 12:00,Above band,0.6674,149835,449.47,0.45,-25688.94,-25.69\n47,Exit short,2003-06-24 12:00,Average,0.6622,148610,1560.13,1.56,-24128.81,-24.13\n47,Entry short,2003-06-18 12:00,Above band,0.6729,148610,1560.13,1.56,-24128.81,-24.13\n48,Exit short,2003-07-09 12:00,Average,0.6545,146864,3847.22,3.85,-20281.59,-20.28\n48,Entry short,2003-07-02 12:00,Above band,0.6809,146864,3847.22,3.85,-20281.59,-20.28\n49,Exit long,2003-07-25 12:00,Average,0.6642,152788,1452.05,1.45,-18829.54,-18.83\n49,Entry long,2003-07-09 12:00,Below band,0.6545,152788,1452.05,1.45,-18829.54,-18.83\n50,Exit long,2003-09-09 12:00,Average,0.6580,156104,2686.20,2.69,-16143.34,-16.14\n50,Entry long,2003-08-27 12:00,Below band,0.6406,156104,2686.20,2.69,-16143.34,-16.14\n51,Exit short,2003-11-04 12:00,Average,0.7017,150648,-5739.55,-5.74,-21882.89,-21.88\n51,Entry short,2003-09-12 12:00,Above band,0.6638,150648,-5739.55,-5.74,-21882.89,-21.88\n52,Exit short,2003-12-22 12:00,Average,0.7340,139276,-2258.41,-2.26,-24141.30,-24.14\n52,Entry short,2003-11-12 12:00,Above band,0.7180,139276,-2258.41,-2.26,-24141.30,-24.14\n53,Exit short,2004-01-26 12:00,Average,0.7730,132979,-2822.55,-2.82,-26963.85,-26.96\n53,Entry short,2003-12-31 12:00,Above band,0.7520,132979,-2822.55,-2.82,-26963.85,-26.96\n54,Exit short,2004-01-30 12:00,Average,0.7625,128403,2062.96,2.06,-24900.89,-24.90\n54,Entry short,2004-01-28 12:00,Above band,0.7788,128403,2062.96,2.06,-24900.89,-24.90\n55,Exit long,2004-02-10 12:00,Average,0.7814,131148,2448.69,2.45,-22452.20,-22.45\n55,Entry long,2004-01-30 12:00,Below band,0.7625,131148,2448.69,2.45,-22452.20,-22.45\n56,Exit short,2004-02-23 12:00,Average,0.7743,126791,1795.79,1.80,-20656.41,-20.66\n56,Entry short,2004-02-12 12:00,Above band,0.7887,126791,1795.79,1.80,-20656.41,-20.66\n57,Exit long,2004-03-19 12:00,Average,0.7475,134698,656.96,0.66,-19999.45,-20.00\n57,Entry long,2004-03-03 12:00,Below band,0.7424,134698,656.96,0.66,-19999.45,-20.00\n58,Exit short,2004-04-14 12:00,Average,0.7339,130361,4297.99,4.30,-15701.46,-15.70\n58,Entry short,2004-04-01 12:00,Above band,0.7671,130361,4297.99,4.30,-15701.46,-15.70\n59,Exit long,2004-05-06 12:00,Average,0.7238,135520,-1940.83,-1.94,-17642.29,-17.64\n59,Entry long,2004-04-15 12:00,Below band,0.7379,135520,-1940.83,-1.94,-17642.29,-17.64\n60,Exit long,2004-05-26 12:00,Average,0.7059,144718,2126.30,2.13,-15515.99,-15.52\n60,Entry long,2004-05-10 12:00,Below band,0.6910,144718,2126.30,2.13,-15515.99,-15.52\n61,Exit short,2004-06-03 12:00,Average,0.6849,140095,4018.75,4.02,-11497.24,-11.50\n61,Entry short,2004-05-28 12:00,Above band,0.7138,140095,4018.75,4.02,-11497.24,-11.50\n62,Exit short,2004-07-22 12:00,Average,0.7152,140351,-408.95,-0.41,-11906.19,-11.91\n62,Entry short,2004-07-02 12:00,Above band,0.7125,140351,-408.95,-0.41,-11906.19,-11.91\n63,Exit long,2004-08-09 12:00,Average,0.7172,141044,1126.56,1.13,-10779.63,-10.78\n63,Entry long,2004-07-26 12:00,Below band,0.7090,141044,1126.56,1.13,-10779.63,-10.78\n64,Exit short,2004-08-25 12:00,Average,0.7061,138160,2415.43,2.42,-8364.20,-8.36\n64,Entry short,2004-08-20 12:00,Above band,0.7238,138160,2415.43,2.42,-8364.20,-8.36\n65,Exit long,2004-09-15 12:00,Average,0.6945,142653,-957.25,-0.96,-9321.45,-9.32\n65,Entry long,2004-08-26 12:00,Below band,0.7010,142653,-957.25,-0.96,-9321.45,-9.32\n66,Exit short,2004-12-01 12:00,Average,0.7754,140076,-8644.65,-8.64,-17966.10,-17.97\n66,Entry short,2004-09-23 12:00,Above band,0.7139,140076,-8644.65,-8.64,-17966.10,-17.97\n67,Exit long,2004-12-22 12:00,Average,0.7656,132767,1616.31,1.62,-16349.79,-16.35\n67,Entry long,2004-12-09 12:00,Below band,0.7532,132767,1616.31,1.62,-16349.79,-16.35\n68,Exit short,2005-01-03 12:00,Average,0.7790,128419,-68.53,-0.07,-16418.32,-16.42\n68,Entry short,2004-12-28 12:00,Above band,0.7787,128419,-68.53,-0.07,-16418.32,-16.42\n"}});}
 </script>
 </body>
 </html>

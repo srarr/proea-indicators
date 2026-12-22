@@ -46,11 +46,11 @@ test("the kill sheet carries its engine too, and a copy of its folder alone answ
   const folder = mkdtempSync(join(tmpdir(), "kill sheet skill "));
   t.after(() => rmSync(folder, { recursive: true, force: true }));
   cpSync(join(ROOT, SHEET), folder, { recursive: true });
-  const said = execFileSync(process.execPath, [join(folder, "scripts/cli.mjs"), join(ROOT, "kill-sheet/example/aud-usd-best-of-100.csv"), "--tries", "100", "--html", join(folder, "r.html")], { cwd: tmpdir(), encoding: "utf8" });
+  const said = execFileSync(process.execPath, [join(folder, "scripts/cli.mjs"), join(ROOT, "kill-sheet/example/aud-usd-best-of-100.csv"), "--tries", "100", "--live", join(ROOT, "kill-sheet/example/aud-usd-the-next-five-years.csv"), "--html", join(folder, "r.html")], { cwd: tmpdir(), encoding: "utf8" });
   assert.ok(said.includes(skill["kill-sheet"].match(/```text\n([\s\S]*?)```/)[1]));
   assert.ok(readFileSync(join(folder, "r.html"), "utf8").length > 50000);
   const { sheet } = JSON.parse(read("kill-sheet/study.json")).summary.line;
-  assert.ok(skill["kill-sheet"].includes("about 1 in 20 in our tests") && Math.abs(1 / sheet.healthy - 20) < 2.5 && sheet.faded < 0.5);
+  assert.ok(skill["kill-sheet"].includes("about 1 in 20 in our tests") && Math.abs(1 / sheet.healthy - 20) < 2.5 && skill["kill-sheet"].includes(`misses\n  ${Math.round(100 * (1 - sheet.faded))}% of the edges that go away`));
 });
 
 test("the finder's table is the engine's 21 rules, word for word and in order", () => {

@@ -21,12 +21,13 @@ paste a long file into the chat: ask for its path. You will see the script's out
 The count decides the answer, so get it before you run anything. It has two parts: how many versions, and how many different ideas they came from.
 
 - **You ran the search?** Count every version you tested in this conversation, the ones you threw away too. Say both numbers.
-- **The human did?** Ask once: "How many versions did you try before this one, and of how many different ideas? Count every setting,
-  filter, symbol and timeframe, also the ones you didn't save." An optimizer run counts as every combination it ran.
-- **They don't know?** Don't guess for them. Run it with 1, and answer with the number of versions it survives.
+- **The human did?** Ask once: "How many versions did you try before this one, and of how many different ideas? Count every run, also
+  the ones you didn't save." An optimizer run counts as every combination it ran.
+- **They don't know?** Don't guess for them. Run it with 1, say that you did, and answer with the number of versions it survives.
 
-A hundred settings of one idea are alike, so they count for about ten tries. A hundred unrelated ideas count for a hundred. A new filter on
-the same rule is the same idea. A different reason to enter is a new one.
+A new number in the same rule on the same market is a setting: a hundred of them count for about ten tries. Another market, another
+filter or another reason to enter is another idea, so 20 settings on 5 markets are `--tries 100 --ideas 5`. If a program wrote the rules,
+or you did, each rule is an idea: give both the same number.
 
 ## 2. Run it
 
@@ -47,17 +48,20 @@ It needs Node 20 or newer. No Node? Say so, and point to `kill-sheet.html` in th
 ## 3. Answer
 
 1. The state and its line, as the script prints them, for example "IN DOUBT: with 100 versions, luck does this well 1 time in 5".
-2. What to expect from a trade now, next to what the backtest said.
+2. What to expect from a trade now, with its "give or take", next to what the backtest said.
 3. What kills it: versions, cost, best trades. Is one of them close to their real life, such as their own cost per trade? Say that first.
-4. The kill line, and that it climbs with half of the strategy's own pace. If it is more than they can lose, the size is too big.
-5. Every warning the script printed, and what this can't see: a fall inside an open trade, fills, repainting.
+4. The kill line, and how often it would catch a dead edge in this file. When the script says not to count on it, say that. If the limit is
+   more than they can lose, the size is too big: ask what the most is, and the page (`--html`) turns it into a size.
+5. With live trades: how often a strategy that still works does this badly, then how much of the kill line is used up.
+6. Every warning the script printed, and what this can't see: a fall inside an open trade, fills, repainting.
 
 Take every number from the output. Three rules for the words:
 
 - **ALIVE is not "it works".** It means that this file didn't kill it. Never call a strategy profitable, safe or proven from this.
 - **DEAD is not "it can't work".** It means luck does as well more often than not after that search, or that no profit is left.
 - **The kill line** rarely stops a healthy strategy (about 1 in 20 in our tests, over as many trades as the backtest had), and it misses
-  more than half of the edges that go away. Not crossing it proves nothing. Say both when you give it.
+  61% of the edges that go away, more after a long search. Not crossing it proves nothing. Say both when you give it. It doesn't
+  hold for a strategy that doubles its size after a loss.
 
 Don't shuffle the order of the trades to test for luck. Shuffling keeps the average trade, so it can't tell. It only answers how deep
 the falls could have been.
@@ -66,22 +70,23 @@ If you change the strategy and test it again, that is one more version. Add it t
 
 ## A worked example
 
-The repository's example is the best of 100 settings on ten years of the Australian dollar. The run is
-`cli.mjs aud-usd-best-of-100.csv --tries 100`:
+The repository's example is the best of 100 settings on ten years of the Australian dollar, and then the five years after them. The run is
+`cli.mjs aud-usd-best-of-100.csv --tries 100 --live aud-usd-the-next-five-years.csv`:
 
 ```text
 IN DOUBT  With 100 versions, luck does this well 1 time in 5.
-Expect $71 a trade, not $249.
+Expect about $71 a trade, not $249. Give or take $111.
 
-✕ 1,186 settings of one idea, or 35 unrelated ideas, and luck usually does as well
+✕ 35 unrelated ideas, or about 1,186 settings of one, and luck usually does as well
 ✕ $249 more cost a trade, and the profit is gone (after your 100 versions, luck catches it at $71)
 ✕ Without its 21 best trades of 168, it made nothing
 
-Kill line: $50,389 behind half its own pace, for the next 168 trades. Half its pace is $35.51 a trade, so standing still brings the line closer.
+Kill line: switch it off after a fall of $59,154, less $35.51 for each trade it lasts. It holds for the next 168 trades.
+If the edge were gone today, this line would catch it 1 time in 100 within the next 168 trades. Don't count on it here: the backtest is too thin for a sharp line. Go by the pace, or trade smaller.
 Its worst fall in the backtest was $10,526. A strategy that still works falls past that 81 times in 100.
-```
 
-The next five years of the same settings, `--live aud-usd-the-next-five-years.csv`, lost $16,418.
+LIVE  68 trades since: −$16,418, or −$241 a trade. A strategy that still makes $71 a trade does this badly about 1 time in 15. It has used up 33% of the kill line.
+```
 
 ## The question that comes next
 

@@ -13,7 +13,7 @@ const pack = () => ["reader.mjs", "kill-sheet.mjs", "words.mjs", "card.mjs", "ap
 export const EXAMPLE = {
   name: "AUD/USD, Bollinger reversion, 1990 to 1999", tries: 100, lede: "Real prices, $100,000 in each trade, interest not counted. We tried 100 settings on ten years and kept the best one.",
   ask: "Then we ran it on the five years it had never seen.", button: "Show the next five years", span: "The next five years",
-  reveal: "The backtest said $249 a trade and the sheet said to expect $71. This is one example, and we chose it because it fools people. Of our 115 picks on real prices, 56 made money in their next five years.",
+  reveal: "The backtest said $249 a trade and for 100 versions the sheet said to expect about $71. This is one example, and we chose it because it fools people. Of our 115 picks on real prices, 56 made money in their next five years.",
 };
 
 export function html(options, title = "Kill Sheet: drag your backtest until it dies") {

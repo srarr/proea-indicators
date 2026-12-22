@@ -17,9 +17,9 @@ import { EXAMPLE, html } from "./build.mjs";
 import { cardSvg } from "./card.mjs";
 import { csv } from "./demo.mjs";
 import { heroWords } from "./hero.mjs";
-import { LIMITS, behind, bestOf, chanceOf, drawdown, judged, killLine, killSheet, lineOf, liveOf, luck, luckyMean, quiet, random, replays, separate, shuffles, tail, triesTo, turns, versionsFor, vitals } from "./kill-sheet.mjs";
+import { LIMITS, behind, bestOf, chanceOf, drawdown, judged, killLine, killSheet, lineOf, liveOf, luck, luckyMean, quiet, random, replays, separate, shuffles, sizeFor, tail, together, triesTo, turns, versionsFor, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, MAX_TRADES, parseTrades, readBytes } from "./reader.mjs";
-import { chanceWords, expectWords, killLines, lineWords, liveWords, moneyWords, shareText, whyWords } from "./words.mjs";
+import { catchWords, chanceWords, expectWords, killLines, lineWords, liveWords, moneyWords, shareText, versionsWords, whyWords } from "./words.mjs";
 
 const at = (f) => fileURLToPath(new URL(f, import.meta.url)), read = (f) => readFileSync(at(f), "utf8");
 const EX = read("example/aud-usd-best-of-100.csv"), README = read("README.md");
@@ -70,7 +70,7 @@ test("a file with a hole in it is an error or a warning, never a quiet wrong num
   assert.throws(() => parseTrades("Date,Note,P&L\n2024-01-01,a,1,250.00\n2024-01-02,b,-3"), /more|cells/);
   assert.match(warned("Date,P&L\n2024-01-01,5\n2024-01-02,??\n2024-01-03,-3"), /1 row left out/);
   const total = "Date,P&L\n2024-01-01,5\n2024-01-02,-3\nTotal,2\n"; assert.deepEqual(pnl(total), [5, -3]); assert.match(warned(total), /total/);
-  const euro = "Datum;P&L\n01.02.2024;1.250\n02.02.2024;-3.100\n03.02.2024;2.400"; assert.deepEqual(pnl(euro), [1250, -3100, 2400]); assert.match(warned(euro), /thousands/);
+  const euro = "Datum;P&L\n01.02.2024;1.250\n02.02.2024;-3.100\n03.02.2024;2.400"; assert.deepEqual(pnl(euro), [1250, -3100, 2400]); assert.match(warned(euro), /1\.250 was read as 1250/);
   assert.deepEqual(pnl("Date,Note,P&L\n2024-01-01,6\" ruler,5\n2024-01-02,b,-3"), [5, -3]);
   assert.equal(parseTrades("Date,P&L THX\n2024-01-01,5\n2024-01-02,-3").currency ?? null, null);
 });
@@ -108,6 +108,35 @@ function workbook(csvText) {
   const end = Buffer.alloc(22), size = dir.reduce((t, b) => t + b.length, 0); end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(files.length, 8); end.writeUInt16LE(files.length, 10); end.writeUInt32LE(size, 12); end.writeUInt32LE(at, 16);
   return Buffer.concat([...parts, ...dir, end]);
 }
+
+/* ---------- whole reports, as the platforms write them ---------- */
+
+const POSITIONS = [["2024.01.02 10:00:00", "100001", "EURUSD", "buy", "1", "1.10000", "", "", "2024.01.02 15:00:00", "1.10500", "-7.00", "-1.20", "500.00"], ["2024.01.03 10:00:00", "100002", "EURUSD", "sell", "1", "1.10500", "", "", "2024.01.03 15:00:00", "1.10800", "-7.00", "0.00", "-300.00"], ["2024.01.04 10:00:00", "100003", "XAUUSD", "buy", "1", "2050.10", "", "", "2024.01.04 15:00:00", "2062.41", "-7.40", "0.00", "1 231.00"]];
+const DEALS = [["2024.01.01 00:00:00", "1", "", "balance", "", "", "", "", "0.00", "0.00", "0.00", "10 000.00", "10 000.00", ""], ...POSITIONS.flatMap(([t, id, sym, side, vol, open, , , t2, close, com, swap, profit], i) => [[t, String(2 * i + 2), sym, side, "in", vol, open, id, com, "0.00", "0.00", "0.00", "0", ""], [t2, String(2 * i + 3), sym, side === "buy" ? "sell" : "buy", "out", vol, close, `9${id}`, "0.00", "0.00", swap, profit, "0", "tp"]])];
+const HISTORY = [["Trade History Report"], ["Name:", "", "", "Test"], ["Account:", "", "", "1 (USD, Demo)"], ["Positions"], ["Time", "Position", "Symbol", "Type", "Volume", "Price", "S / L", "T / P", "Time", "Price", "Commission", "Swap", "Profit"], ...POSITIONS, ["Orders"], ["Open Time", "Order", "Symbol", "Type", "Volume", "Price", "S / L", "T / P", "Time", "State", "", "Comment"], ...POSITIONS.map((p) => [p[0], p[1], p[2], p[3], "1 / 1", "market", "", "", p[0], "filled", "", ""]), ["Deals"], ["Time", "Deal", "Symbol", "Type", "Direction", "Volume", "Price", "Order", "Commission", "Fee", "Swap", "Profit", "Balance", "Comment"], ...DEALS, ["Balance:", "", "", "11 408.40"], ["Total Net Profit:", "", "", "1 408.40", "", "Gross Profit:", "", "", "1 715.40"]].map((r) => r.join("\t")).join("\r\n");
+
+test("a whole MetaTrader 5 history: one of its three lists is the trades, and the costs are taken off", () => {
+  const q = parseTrades(HISTORY); assert.deepEqual(q.trades.map((t) => Math.round(100 * t.pnl) / 100), [491.8, -307, 1223.6]); assert.match(q.warnings.join(" "), /Commission and swap/);
+});
+
+test("a whole Interactive Brokers statement: the closing fills only, with their realized result", () => {
+  const head = "Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,Quantity,T. Price,C. Price,Proceeds,Comm/Fee,Basis,Realized P/L,MTM P/L,Code", fill = (sym, at, qty, price, real, code) => `Trades,Data,Order,Stocks,USD,${sym},"${at}",${qty},${price},${price},0,-1,0,${real},0,${code}`;
+  const text = ["Statement,Header,Field Name,Field Value", "Statement,Data,BrokerName,Interactive Brokers", "Account Information,Header,Field Name,Field Value", "Account Information,Data,Base Currency,USD", head, fill("AAPL", "2024-01-16, 09:35:00", 100, 185, 0, "O"), fill("AAPL", "2024-01-16, 15:35:00", -100, 187, 198, "C"), fill("MSFT", "2024-01-17, 09:35:00", 50, 385, 0, "O"), fill("MSFT", "2024-01-17, 15:35:00", -50, 383, -102, "C"), "Trades,SubTotal,,Stocks,USD,AAPL,,0,,,0,-2,0,198,0,", "Trades,Total,,Stocks,USD,,,,,,0,-4,0,96,0,"].join("\n");
+  assert.deepEqual(pnl(text), [198, -102]);
+});
+
+test("each number is read by its own marks, and a guess is said", () => {
+  assert.deepEqual(pnl('Date,P&L\n2024-01-01,"1,234.50"\n2024-01-02,"1,234"\n2024-01-03,-0.5'), [1234.5, 1234, -0.5]);
+  assert.deepEqual(pnl('Date,P&L\n2024-01-01,"1,23,456.50"\n2024-01-02,-500'), [123456.5, -500]);
+  assert.match(warned("Datum;P&L\n01.02.2024;300\n02.02.2024;1,250"), /1,250 was read as 1\.25/);
+  assert.throws(() => parseTrades("Date,Symbol,P&L\n2024-01-16,ES,300\n2024-01-17,ES,1,250.00"), /comma and no quotes/);
+});
+
+test("money before points, clocks beside dates, open trades and totals left out", () => {
+  assert.deepEqual(pnl("Date,Pips,Profit\n2024-01-01,12,120\n2024-01-02,-5,-50"), [120, -50]);
+  assert.deepEqual(pnl("Exit Date,Exit Time,P&L\n20240103,3:00 p.m.,3\n20240103,9:00 a.m.,2\n20240102,1:00 p.m.,1"), [1, 2, 3]);
+  const open = parseTrades("Entry Date,Exit Date,P&L\n2024-01-01,2024-01-02,5\n2024-01-03,2024-01-04,-3\n2024-01-05,,9"); assert.deepEqual(open.trades.map((t) => t.pnl), [5, -3]); assert.match(open.warnings.join(" "), /open/);
+});
 
 /* ---------- the numbers ---------- */
 
@@ -197,7 +226,31 @@ test("a strategy that sizes from its account is judged by its share of the accou
   assert.equal(grown.compounding, true); assert.equal(steady.compounding, false);
   near(Math.log(grown.luck.p) / Math.log(steady.luck.p), 1, 0.15);
   assert.ok(grown.drawdown.share && grown.line.line < 1); assert.equal(steady.drawdown.share, false);
-  assert.match(lineWords(grown), /% behind half its own pace/); assert.equal(killSheet(parseTrades(rows.join("\n")), { size: "money" }).compounding, false);
+  assert.match(lineWords(grown), /after a fall of [\d.]+%, less [\d.]+% of the account for each trade it lasts/); assert.equal(killSheet(parseTrades(rows.join("\n")), { size: "money" }).compounding, false);
+});
+
+test("entries that closed together are one trade, and a size that chases its losses is named", () => {
+  const rows = ["Trade #,Type,Date and time,Signal,Price USD,Position size (qty),Net P&L USD"], R = random(3); let id = 0, size = 1;
+  const add = (at, pnl, qty) => { id++; rows.push(`${id},Exit long,${at} 15:00,X,${100 + pnl / qty},${qty},${pnl}`, `${id},Entry long,${at} 10:00,L,100,${qty},`); }, day = (i) => new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10);
+  for (let i = 0; i < 40; i++) for (let k = 0; k < 5; k++) add(day(i), i % 3 ? 10 : -12, 1);
+  const set = parseTrades(rows.join("\n")), s = killSheet(set); assert.equal(set.trades.length, 200); assert.equal(s.trades, 40); assert.equal(together(set).trades[1].pnl, 50); assert.match(s.warnings.join(" "), /200 in the file, 40 here/); assert.equal(s.net, set.trades.reduce((t, x) => t + x.pnl, 0));
+  rows.length = 1; id = 0; for (let i = 0; i < 120; i++) { const win = R() < 0.55; add(day(i), win ? 10 * size : -10 * size, size); size = win ? 1 : Math.min(32, size * 2); }
+  assert.match(killSheet(parseTrades(rows.join("\n"))).warnings.join(" "), /size goes up after a loss/); assert.doesNotMatch(EXAMPLE_SHEET.warnings.join(" "), /after a loss/);
+});
+
+test("live trades: the backtest's own are left out, and the sheet says how often a working strategy does this badly", () => {
+  const s = EXAMPLE_SHEET, both = parseTrades(`${EX.trim()}\n${NEXT.trim().split("\n").slice(1).join("\n")}\n`), live = liveOf(s, both), alone = liveOf(s, parseTrades(NEXT));
+  assert.deepEqual([live.left, live.trades, live.net.toFixed(2)], [168, 68, alone.net.toFixed(2)]); near(live.like, alone.like, 1e-9); assert.match(liveWords(s, live), /^168 of these trades are already in the backtest/);
+  const none = liveOf(s, parseTrades(EX)); assert.equal(none.trades, 0); assert.match(liveWords(s, none), /No trade is left/);
+  const list = (v) => ({ trades: Array.from({ length: 20 }, (_, i) => ({ pnl: v + (i % 2 ? 1 : -1), exit: null })) }), good = liveOf(s, list(s.line.pace)); near(good.like, 0.5, 1e-6);
+  assert.match(liveWords(s, liveOf(s, list(-1200))), /Stop, and find out why|Switch it off/); assert.equal(liveOf(s, { trades: list(5).trades.slice(0, 9) }).like, null);
+});
+
+test("the size for the most you can lose, and how often the line would catch a dead edge", () => {
+  const s = EXAMPLE_SHEET, one = lineOf(s, { tries: 1 });
+  near(sizeFor(s, s.line, s.line.line / 4), 0.25, 1e-9); assert.equal(sizeFor(s, s.line, 1e9), 1); assert.equal(sizeFor(s, null, 100), null); assert.equal(sizeFor(s, s.line, 0), null);
+  assert.ok(one.catches.gone > s.line.catches.gone && one.catches.turned > one.catches.gone); assert.match(catchWords(s, s.line), /Don't count on it here/);
+  const R = random(11), long = killSheet({ source: "csv", currency: null, warnings: [], trades: Array.from({ length: 600 }, () => ({ pnl: 25 + 200 * (R() - 0.5), exit: null, entry: null, qty: null, in: null, out: null, dir: 0 })) }); assert.ok(long.line.catches.gone > 0.8, String(long.line.catches.gone)); assert.doesNotMatch(catchWords(long, long.line), /Don't count/);
 });
 
 /* ---------- the words, the page, the pictures ---------- */
@@ -205,14 +258,15 @@ test("a strategy that sizes from its account is judged by its share of the accou
 test("money and odds in words", () => {
   assert.deepEqual([moneyWords(41804.4, "USD", true), moneyWords(-2.149, "EUR"), moneyWords(1500, "THB"), moneyWords(0.00123, "USD")], ["+$41,804", "−€2.15", "1,500 THB", "$0.0012"]);
   assert.deepEqual([0.0199, 0.33, 0.87, 0.999, 0.00001].map(chanceWords), ["1 time in 50", "33 times in 100", "87 times in 100", "almost every time", "1 time in 100,000"]);
-  const words = shareText(EXAMPLE_SHEET); for (const w of ["1 time in 50", "100 versions", "1 time in 5", "Expect $71", "1,186 settings", "35 unrelated", "$249", "21 best trades", moneyWords(EXAMPLE_SHEET.line.line, "USD")]) assert.ok(words.includes(w), w);
+  const words = shareText(EXAMPLE_SHEET); for (const w of ["1 time in 50", "100 versions", "1 time in 5", "Expect about $71", "1,186 settings", "35 unrelated", "$249", "21 best trades", "would catch it", moneyWords(EXAMPLE_SHEET.line.line, "USD")]) assert.ok(words.includes(w), w);
 });
 
 test("the sentence under the state names what did it", () => {
   const s = EXAMPLE_SHEET, why = (k) => whyWords(s, vitals(s, k), k);
   assert.match(why({ tries: 100 }), /^With 100 versions, luck does this well 1 time in 5\.$/); assert.match(why({ tries: 5000 }), /usually does this well/);
   assert.match(why({ cost: 260 }), /^At \+\$260 a trade, nothing is left/); assert.match(why({ best: 21 }), /^Without its 21 best trades, nothing is left/); assert.match(why({ cost: 230, best: 10 }), /cost and without/);
-  assert.equal(expectWords(s, lineOf(s, { tries: 1 })), null); assert.equal(expectWords(s, s.line), "Expect $71 a trade, not $249.");
+  assert.equal(expectWords(s, lineOf(s, { tries: 1 })), null); assert.equal(expectWords(s, s.line), "Expect about $71 a trade, not $249. Give or take $111.");
+  assert.deepEqual([versionsWords(1), versionsWords(100), versionsWords(256, 3), versionsWords(5, 50)], ["1 version", "100 versions", "256 versions of 3 ideas", "5 versions of 5 ideas"]);
 });
 
 test("the page is what the sources give, holds the example, and can't reach the network", () => {
@@ -234,9 +288,11 @@ test("the example is what demo.mjs makes, and it tells the story the pages tell"
   assert.equal(NEXT, csv("2000-01-01", "2005-01-01"));
   const s = EXAMPLE_SHEET, root = readFileSync(at("../README.md"), "utf8"), many = killSheet(parseTrades(EX), { tries: 256, ideas: 3 });
   for (const [name, page] of [["README.md", README], ["../README.md", root]])
-    for (const w of [heroWords(), moneyWords(s.net, "USD"), "$16,418", "1,186", "35 unrelated", moneyWords(s.line.pace, "USD"), moneyWords(s.cost.profit, "USD"), moneyWords(s.line.line, "USD"), moneyWords(s.drawdown.backtest, "USD"), chanceWords(s.asked.chance)]) assert.ok(page.includes(w), `${name} should say ${w}`);
+    for (const w of [heroWords(), moneyWords(s.net, "USD"), "$16,418", "1,186", "unrelated ideas", "17% of", moneyWords(s.line.pace, "USD"), moneyWords(s.cost.profit, "USD"), moneyWords(s.line.line, "USD"), chanceWords(s.asked.chance)]) assert.ok(page.includes(w), `${name} should say ${w}`);
   assert.deepEqual([s.tries.settings.dead, s.tries.ideas.dead, s.tries.settings.doubt, s.tries.ideas.doubt], [1186, 35, 7, 3]);
-  assert.ok(README.includes(`Counted as 256 versions of 3 ideas, luck does this well ${chanceWords(many.asked.chance)}`));
+  assert.ok(README.includes(`Counted as 256 versions of 3 ideas, luck does this well ${chanceWords(many.asked.chance)}`)); assert.equal(Math.round(100 * sizeFor(s, s.line, 10000)), 17);
+  const all = killSheet(parseTrades(EX), { tries: 11008, ideas: 3 }); assert.equal(vitals(all, { tries: 11008, ideas: 3 }).state, "dead"); assert.ok(README.replace(/\n/g, " ").includes(`it is DEAD: ${chanceWords(all.asked.chance)}`));
+  const live = liveOf(s, parseTrades(NEXT)); for (const w of [`used up ${Math.round(100 * (1 - live.room))}% of the line`, `does that badly about ${chanceWords(live.like)}`, `catch it ${Math.round(100 * s.line.catches.gone)} time in 100`]) assert.ok(README.replace(/\n/g, " ").includes(w), w);
   assert.ok(EXAMPLE.reveal.includes("$249") && EXAMPLE.reveal.includes("$71") && EXAMPLE.reveal.includes("115 picks") && EXAMPLE.reveal.includes("56 made money"));
 });
 
@@ -245,16 +301,22 @@ test("README.md's tables are the studies' own numbers", () => {
   const row = (name) => README.split("\n").find((l) => l.startsWith(`| ${name} |`))?.replace(/\*\*/g, "") ?? assert.fail(`no row for ${name}`), ends = (name, ...cells) => assert.ok(row(name).endsWith(`| ${cells.join(" | ")} |`), `${name}: ${cells.join(" | ")}`), says = (w) => assert.ok(README.replace(/\n/g, " ").includes(w), w);
   for (const [name, m] of [["**Kill Sheet**", "sheet"], ["Plain t-test", "t"], ["Redrawing the trades with replacement", "redraw"], ["Shuffling the trades, comparing the Sharpe", "shuffle"]]) { const q = study.luck[m]; ends(name, pct(q.alarm), pct(q.worstAlarm), pct(q.found)); }
   for (const t of [1, 10, 100]) ends(String(t), pct(study.tries[t].alive), pct(study.tries[t].dead));
-  for (const [name, m] of [["The backtest's worst fall", "backtest"], ["2 times that", "double"], ["The 95% line of shuffled trades", "shuffle"], ["A flat line that is as patient", "flat"], ["**The kill line**", "sheet"]]) { const q = study.line[m]; ends(name, pct(q.healthy), pct(q.faded), pct(q.turned), pct(q.slow)); }
+  for (const [name, m] of [["The backtest's worst fall", "backtest"], ["2 times that", "double"], ["The 95% line of shuffled trades", "shuffle"], ["A flat line that is as patient", "flat"], ["One look at the average, at the end", "pace"], ["**The kill line**", "sheet"]]) { const q = study.line[m]; ends(name, pct(q.healthy), pct(q.faded), pct(q.turned), pct(q.slow)); }
   for (const [name, i] of [["All the picks", 0], ["ALIVE", 1], ["IN DOUBT", 2], ["DEAD", 3]]) { const g = real.groups[i]; assert.equal(g.name, name); ends(name, g.count, pct(g.picked, 2), pct(g.said, 2), pct(g.after, 2), `${g.made} of ${g.count}`); }
-  for (const r of grid.table) if ([20, 68, 88, 100].includes(r.settings)) ends(`${r.settings} settings, ${r.label.toLowerCase().replace("bollinger", "Bollinger")}`, r.root, r.worth["0.05"], r.worth["0.2"], r.worth["0.5"]);
-  ends(`All ${grid.together.settings} settings of the 3 rules`, grid.together.root, ...["0.05", "0.2", "0.5"].map((q) => grid.together.worth[q]));
-  const { family, picked, hard, line } = study;
-  says(`ALIVE ${pct(family[100].alive)} of the time (${pct(family[100].worst)} in the worst kind`); says(`showed ${picked.was.toFixed(1)} times the edge it had`); says(`number was ${picked.said.toFixed(2)} of it, in the ${Math.round(100 * picked.drawn)} of 100 cases`); says(`(${pct(line.sheet.worst)} for its worst kind)`);
-  says(`${pct(picked.ignored)} of the healthy ones cross the line. Held to half of what the sheet expects, ${pct(picked.counted)}`); says(`After twice that, ${pct(line.sheet.twice)} of the healthy ones`); says(`up to ${pct(hard.martingale)} of the time`); says(`up to ${pct(hard.spells)}.`); says(`up to ${pct(hard.ladder)}.`);
+  for (const r of grid.table) if ([20, 68, 88, 100].includes(r.settings)) ends(`${r.settings} settings, ${r.label.toLowerCase().replace("bollinger", "Bollinger")}`, r.root, r.worth["0.05"], r.worth["0.2"], r.worth["0.5"], pct(r.alive));
+  ends(`All ${grid.together.settings} settings of the 3 rules, as 3 ideas`, grid.together.root, ...["0.05", "0.2", "0.5"].map((q) => grid.together.worth[q]), pct(grid.together.alive));
+  for (const what of ["pairs", "filters"]) for (const k of ["alive", "asSettings"]) { const v = grid.apart.filter((r) => r.what === what).map((r) => r[k]); says(`${pct(Math.min(...v))} to ${pct(Math.max(...v))}`); }
+  says(`The best of ${grid.dense.settings.toLocaleString("en-US")} Bollinger settings on coin-flipped prices did as well ${Math.round(100 * grid.dense.asGood)} times in 100`);
+  const { family, picked, hard, rough, line, short } = study, ten = picked[10], hundred = picked[100];
+  // two tables have rows that start with 10 and 100: the second one is what a pick showed and what the sheet said
+  for (const [t, q] of [[10, ten], [100, hundred]]) assert.ok(README.includes(`| ${t} | ${q.was.toFixed(1)} | ${q.said.toFixed(2)} | ${Math.round(100 * q.drawn)} in 100 |`), `picked ${t}`);
+  says(`ALIVE ${pct(family[100].alive)} of the time (${pct(family[100].worst)} in the worst case`); says(`1 in 20 (${pct(line.sheet.worst)} for its worst kind)`); says(`It misses ${pct(1 - line.sheet.faded, 0)} of the edges that go away`);
+  says(`For the best of 10 it caught ${pct(ten.faded)} of the edges that went away, and for the best of 100 ${pct(hundred.faded)}`); says(`${pct(hundred.ignored)} of the healthy ones cross the line (${pct(hundred.counted)} when the search is counted)`);
+  says(`After twice that, ${pct(line.sheet.twice)} of the healthy ones`); says(`With 30 or 50 trades it stops ${pct(short.healthy)}`); says(`up to ${pct(hard.martingale)} of the time, and its kill line stops ${pct(rough.martingale.healthy)}`); says(`it is ${pct(hard.spells)} and ${pct(rough.spells.healthy)}`); says(`Then the kill line stops ${pct(rough.pyramid.healthy)}`);
   says(`promised ${Math.round(real.groups[0].picked / real.groups[0].after)} times what came. The sheet promised ${Math.round(real.groups[0].said / real.groups[0].after)} times`); says(`${real.inside.aliveBefore1985} of those ${real.groups[1].count} picks`); says(`(p = ${real.inside.p})`);
-  const root = readFileSync(at("../README.md"), "utf8"); for (const w of [study.line.backtest.healthy, study.line.sheet.healthy, study.luck.shuffle.found, study.luck.sheet.found]) assert.ok(root.includes(pct(w)), pct(w));
-  assert.ok(root.includes(`${picked.was.toFixed(1)} times the edge it had`) && root.includes(`${picked.said.toFixed(2)} of it`));
+  assert.equal(real.line.stopped, 0); says("The kill line stopped none of the losers there"); says(`${real.line.held} picks had a line, and ${real.line.lost} of them lost money`); says(`${real.line.slow10} of the ${real.line.lost} losers`); assert.equal(real.line.slow10Wrong, 0);
+  const root = readFileSync(at("../README.md"), "utf8"); for (const w of [pct(line.backtest.healthy), pct(line.sheet.healthy), pct(1 - line.sheet.faded, 0), pct(study.luck.shuffle.found), pct(study.luck.sheet.found), ...["picked", "said", "after"].map((k) => pct(real.groups[0][k], 2))]) assert.ok(root.includes(w), w);
+  assert.ok(root.includes(`${ten.was.toFixed(1)} times the edge it had`) && root.includes(`${ten.said.toFixed(2)} of it`));
 });
 
 test("the pictures are up to date, and the studies still give their rates", async () => {
@@ -266,10 +328,10 @@ test("the command line: the sheet, a report, a card, JSON, and clear errors", (t
   const dir = mkdtempSync(join(tmpdir(), "kill sheet ")); t.after(() => rmSync(dir, { recursive: true, force: true }));
   const cli = (...a) => spawnSync(process.execPath, [at("cli.mjs"), ...a], { encoding: "utf8", cwd: dir }), ex = at("example/aud-usd-best-of-100.csv");
   const a = cli(ex, "--tries", "100", "--html", "r.html", "--card", "c.svg");
-  assert.equal(a.status, 0, a.stderr); assert.match(a.stdout, /IN DOUBT {2}With 100 versions, luck does this well 1 time in 5\.\nExpect \$71 a trade, not \$249\./); assert.doesNotMatch(a.stdout, /\x1b/);
+  assert.equal(a.status, 0, a.stderr); assert.match(a.stdout, /IN DOUBT {2}With 100 versions, luck does this well 1 time in 5\.\nExpect about \$71 a trade, not \$249\. Give or take \$111\./); assert.doesNotMatch(a.stdout, /\x1b/);
   assert.match(readFileSync(join(dir, "r.html"), "utf8"), /id="kill-sheet"/); assert.match(readFileSync(join(dir, "c.svg"), "utf8"), /^<svg/);
-  const j = JSON.parse(cli(ex, "--json", "--tries", "2").stdout); assert.equal(j.state, "alive"); assert.equal(j.tries.ideas.dead, 35); assert.equal(j.expect.unit, "money");
-  const l = cli(ex, "--tries", "100", "--live", at("example/aud-usd-the-next-five-years.csv")); assert.match(l.stdout, /LIVE {2}68 trades since: −\$16,418.*kill line is at \$[\d,]+\./);
+  const j = JSON.parse(cli(ex, "--json", "--tries", "2").stdout); assert.equal(j.state, "alive"); assert.equal(j.tries.ideas.dead, 35); assert.equal(j.expect.unit, "money"); assert.match(cli(ex).stdout, /Judged as your only version/); assert.doesNotMatch(a.stdout, /only version/);
+  const l = cli(ex, "--tries", "100", "--live", at("example/aud-usd-the-next-five-years.csv")); assert.match(l.stdout, /LIVE {2}68 trades since: −\$16,418.*about 1 time in 15\..*used up 33% of the kill line\./);
   writeFileSync(join(dir, "bad.csv"), "a,b\n1,2\n");
   for (const [args, code, words] of [[["bad.csv"], 1, /No profit and loss column/], [["none.csv"], 1, /There is no file/], [[], 2, /Give one file/], [["bad.csv", "--tries", "0"], 2, /whole number/], [["bad.csv", "--nope"], 2, /Unknown option/], [["bad.csv", "--tries", "2", "--ideas", "3"], 2, /can't be more/]]) { const r = cli(...args); assert.equal(r.status, code, args.join(" ")); assert.match(r.stderr, words); assert.doesNotMatch(r.stderr, /\n\s+at /); }
 });

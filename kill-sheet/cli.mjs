@@ -15,7 +15,7 @@ import { html } from "./build.mjs";
 import { cardSvg } from "./card.mjs";
 import { killSheet, liveOf, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, readBytes } from "./reader.mjs";
-import { expectWords, fallWords, killLines, lineWords, liveWords, moneyWords, plural, versionsWords, whyWords } from "./words.mjs";
+import { catchWords, expectWords, fallWords, killLines, lineWords, liveWords, moneyWords, plural, versionsWords, whyWords } from "./words.mjs";
 
 const HELP = "Usage: node kill-sheet/cli.mjs trades.csv --tries 100 [--ideas 1] [--live live.csv] [--html report.html] [--card card.svg] [--json] [--capital 100000] [--size money|account]";
 const args = process.argv.slice(2), files = [], opts = {};
@@ -34,14 +34,15 @@ if (!["auto", "money", "account"].includes(size)) fail("--size is money or accou
 if (ideas > tries) fail("--ideas can't be more than --tries.");
 
 const open = async (f) => { try { return await readBytes(readFileSync(f)); } catch (e) { if (e instanceof KillSheetError || e.code) { console.error(e.code === "ENOENT" ? `There is no file ${f}.` : e.message); process.exit(1); } throw e; } };
+const counted = opts.tries !== undefined;
 const set = await open(files[0]), after = opts.live ? await open(opts.live) : null;
 const sheet = killSheet(set, { tries, ideas, capital, size }), name = basename(files[0]).replace(/\.(csv|txt|tsv|xlsx)$/i, ""), v = vitals(sheet, { tries, ideas }), live = after && liveOf(sheet, after);
 
-if (opts.html) writeFileSync(opts.html, html({ example: { name, set, after, tries, ideas, capital, size, lede: `${tries > 1 ? `Judged as the best of ${versionsWords(tries, ideas)}. ` : ""}Drag it until it dies.` } }, `Kill Sheet: ${name}`));
+if (opts.html) writeFileSync(opts.html, html({ example: { name, set, after, tries: counted ? tries : undefined, ideas, capital, size, lede: `${tries > 1 ? `Made as the best of ${versionsWords(tries, ideas)}. ` : ""}Drag it until it dies.` } }, `Kill Sheet: ${name}`));
 if (opts.card) writeFileSync(opts.card, cardSvg(sheet, { name, home: "github.com/srarr/proea-indicators" }));
 if (opts.json) {
   const { x, base, best, market, luck, line, quiet, ...rest } = sheet;
-  console.log(JSON.stringify({ state: v.state, why: whyWords(sheet, v, { tries, ideas }), chance: v.chance, expect: line && { trade: line.pace, backtest: line.was, unit: sheet.compounding ? "share of the account" : "money" }, ...rest, line: line && { line: line.line, watch: line.watch, usualFall: line.usual, passesTheBacktestsWorstFall: line.past }, luck, quiet, best: best && { count: best.count, share: best.share }, market: market && { gift: market.gift, rest: market.rest, move: market.move, held: market.held, p: market.test.p }, live: live && { ...live, late: undefined, floor: undefined, x: undefined } }, null, 2));
+  console.log(JSON.stringify({ state: v.state, why: whyWords(sheet, v, { tries, ideas }), chance: v.chance, expect: line && { trade: line.pace, backtest: line.was, unit: sheet.compounding ? "share of the account" : "money" }, ...rest, line: line && { line: line.line, watch: line.watch, climb: line.climb, usualFall: line.usual, passesTheBacktestsWorstFall: line.past, catches: line.catches }, luck, quiet, best: best && { count: best.count, share: best.share }, market: market && { gift: market.gift, rest: market.rest, move: market.move, held: market.held, p: market.test.p }, live: live && { ...live, late: undefined, floor: undefined, x: undefined } }, null, 2));
 } else {
   const colour = process.stdout.isTTY && !process.env.NO_COLOR, paint = (code, words) => (colour ? `\x1b[${code}m${words}\x1b[0m` : words);
   const cash = (q, plus) => moneyWords(q, sheet.currency, plus);
@@ -49,9 +50,9 @@ if (opts.json) {
   const spark = Array.from({ length: wide }, (_, i) => "▁▂▃▄▅▆▇█"[Math.min(7, Math.floor(((curve[Math.floor((i * (curve.length - 1)) / (wide - 1))] - lo) / (hi - lo || 1)) * 8))]).join("");
   const expect = expectWords(sheet, sheet.line);
   console.log(["", `${paint("1", "KILL SHEET")}  ${name}`, `${plural(sheet.trades, "trade")}, ${cash(sheet.net, true)}`, "", paint("34", spark), "",
-    `${paint({ alive: "1;32", doubt: "1;33", dead: "1;31" }[v.state], { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }[v.state])}  ${whyWords(sheet, v, { tries, ideas })}`, expect ? paint("1", expect) : null, "",
+    `${paint({ alive: "1;32", doubt: "1;33", dead: "1;31" }[v.state], { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }[v.state])}  ${whyWords(sheet, v, { tries, ideas })}`, expect ? paint("1", expect) : null, !counted && sheet.tries ? "Judged as your only version. If you tried more, say how many: --tries 100" : null, "",
     ...killLines(sheet).map((l) => `${paint("31", "✕")} ${l}`), "",
-    lineWords(sheet), sheet.line ? `Its worst fall in the backtest was ${fallWords(sheet, sheet.drawdown.backtest)}. A strategy that still works falls past that ${Math.round(100 * sheet.line.past)} times in 100.` : null,
+    lineWords(sheet), sheet.line ? catchWords(sheet, sheet.line) : null, sheet.line ? `Its worst fall in the backtest was ${fallWords(sheet, sheet.drawdown.backtest)}. A strategy that still works falls past that ${Math.round(100 * sheet.line.past)} times in 100.` : null,
     live ? `\n${paint("1", "LIVE")}  ${liveWords(sheet, live)}` : null,
     sheet.market && Math.abs(sheet.market.gift) > 0.03 * Math.abs(sheet.net) ? `${cash(sheet.market.gift, true)} of the result is the market's own move.` : null,
     sheet.warnings.length ? `\nAbout the file: ${sheet.warnings.join(" ")}` : null, opts.html ? `\nReport: ${opts.html}` : null, opts.card ? `Picture: ${opts.card}` : null, ""].filter((l) => l !== null).join("\n"));

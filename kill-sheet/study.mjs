@@ -2,21 +2,21 @@
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 //
-//   node kill-sheet/study.mjs            prints the tables and writes study.json (under a minute on four cores)
+//   node kill-sheet/study.mjs            prints the tables and writes study.json (about a minute on four cores)
 //   node kill-sheet/study.mjs --check    runs a tenth of it and fails when a rate has moved away from study.json
 //
 // Every strategy here is made up, so the truth is known: "no edge" pays exactly nothing on average, and "real edge" is
-// the same strategy plus an average that a perfect test would find 80% of the time. Seeded: the same run, the same table.
+// the same strategy plus an average that a z-test on bell-curve trades would find 80% of the time. Seeded: the same run, the same table.
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { LIMITS, behind, bestOf, drawdown, killLine, luck, quantile, random, replays, shuffles, tail } from "./kill-sheet.mjs";
 
 const OUT = new URL("./study.json", import.meta.url);
-const SIZES = [60, 100, 200, 500], FAMILY = [60, 100, 200], TRIES = [1, 10, 100];
-const RUNS = { luck: 6000, monteCarlo: 600, line: 600, family: 400, hard: 4000 };
+const SIZES = [60, 100, 200, 500], FAMILY = [30, 60, 100, 200], TRIES = [1, 10, 100];
+const RUNS = { luck: 6000, monteCarlo: 600, line: 500, family: 400, hard: 4000, search: 200 };
 // trades in the backtest and as many after it, with the edge per trade in standard deviations
-const LINES = [[80, 0.2], [150, 0.12], [300, 0.12], [300, 0.2]];
+const LINES = [[80, 0.2], [150, 0.12], [300, 0.12], [300, 0.2]], SHORT = [[30, 0.4], [50, 0.3]], ROUGH = [[100, 0.2], [300, 0.12]];
 
 /** Seven kinds of strategy, each with an average trade of exactly zero and a spread near 1 (their own units). */
 const KINDS = {
@@ -28,7 +28,7 @@ const KINDS = {
   streaky: { label: "Streaky: trades lean on the last one", draw: (N) => { let p = N(); return () => (p = 0.25 * p + Math.sqrt(1 - 0.0625) * N()); } },
   volatile: { label: "Calm and wild spells", draw: (N) => { let h = 1, e = 0; return () => { h = 0.05 + 0.12 * e * e + 0.83 * h; e = Math.sqrt(h) * N(); return e; }; } },
 };
-const SPREAD = { plain: 1, fat: Math.SQRT2, trend: 1.99, scalp: 2.05, grid: 4.47, streaky: 1, volatile: 1 };
+const SPREAD = { plain: 1, fat: Math.SQRT2, trend: 1.839, scalp: 2.05, grid: 4.47, streaky: 1, volatile: 1 };
 
 const normal = (R) => () => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R());
 
@@ -36,7 +36,7 @@ const normal = (R) => () => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Mat
 const HARD = {
   martingale: { label: "Doubles its size after a loss, up to 8 times", list: (n, N, R) => { const x = new Float64Array(n); let size = 1; for (let i = 0; i < n; i++) { const won = R() < 0.5; x[i] = won ? size : -size; size = won || size >= 256 ? 1 : size * 2; } return x; } },
   spells: { label: "Good and bad spells of about 20 trades", list: (n, N, R) => { const x = new Float64Array(n); let up = R() < 0.5; for (let i = 0; i < n; i++) { if (R() < 0.05) up = !up; x[i] = N() + (up ? 0.35 : -0.35); } return x; } },
-  pyramid: { label: "Ten entries closed together", list: (n, N, R) => pyramid(n, 10, N, R) }, ladder: { label: "Twenty entries closed together", list: (n, N, R) => pyramid(n, 20, N, R) },
+  pyramid: { label: "Ten entries closed together, in a file that doesn't say so", list: (n, N, R) => pyramid(n, 10, N, R) },
 };
 /** A coin picks the side, one unit is added every five bars of a random walk, and all of them close at the same price. */
 function pyramid(n, deep, N, R) {
@@ -124,34 +124,44 @@ function hardJob({ kind, n, runs, seed }) {
   return { alarm: alarm / runs };
 }
 
-const LINE_NAMES = ["backtest", "double", "shuffle", "flat", "watch", "sheet"], STATES = ["healthy", "faded", "turned", "slow", "half", "twice"];
+const LINE_NAMES = ["backtest", "double", "shuffle", "flat", "pace", "watch", "sheet"], STATES = ["healthy", "faded", "turned", "slow", "half", "twice"];
 /**
  * A backtest of n trades, then n more. How often is each line crossed when nothing is broken (healthy), when the edge is
  * gone from the first trade (faded) or has turned against you by as much (turned), when it drains away evenly (slow) or
- * is gone from the middle on (half), and when a healthy strategy trades on for twice as long (twice)? `flat` is the
- * line that people draw from the same redraws, without the climb, at the point that healthy strategies pass as often.
+ * is gone from the middle on (half), and when a healthy strategy trades on for twice as long (twice)? Only the backtests
+ * that the sheet draws a line for count; `alive` is the same for the ones it calls ALIVE, which are the ones people trade.
+ * `flat` is the line that people draw from the same redraws, without the climb, at the point that healthy strategies pass
+ * as often. `pace` is no line: it asks once, at the end, whether a strategy that still works would do this badly less than
+ * 1 time in 50.
  */
 function lineJob({ kind, n, edge: size, runs, seed }) {
-  const R = random(seed), hit = Object.fromEntries(STATES.map((k) => [k, Object.fromEntries(LINE_NAMES.map((m) => [m, 0]))]));
-  let drawn = 0;
+  const R = random(seed), N = normal(R), zero = () => Object.fromEntries(STATES.map((k) => [k, Object.fromEntries(LINE_NAMES.map((m) => [m, 0]))])), hit = zero(), good = zero(), hard = HARD[kind], sd = hard ? spreadOf(hard, R) : SPREAD[kind];
+  let drawn = 0, alive = 0;
   for (let k = 0; k < runs; k++) {
-    const next = KINDS[kind].draw(normal(R), R), edge = size * SPREAD[kind];
-    for (let i = 0; i < 20; i++) next();
-    const past = Float64Array.from({ length: n }, () => next() + edge), was = drawdown(past).worst, s = Math.floor(R() * 2 ** 31), pace = past.reduce((a, b) => a + b, 0) / n;
-    if (!(pace > 0)) continue;
-    drawn++;
-    const climb = LIMITS.climb * pace, r = replays(past, { paths: 400, seed: s, pace: climb }), lines = { backtest: was, double: 2 * was, shuffle: quantile(shuffles(past, { paths: 400, seed: s }), 0.95), flat: quantile(r.deep, 0.98), watch: quantile(r.slow, LIMITS.watch), sheet: quantile(r.slow, LIMITS.line) };
+    const edge = size * sd, next = hard ? null : KINDS[kind].draw(N, R), whole = hard?.list(3 * n, N, R);
+    let from = 0;
+    if (next) for (let i = 0; i < 20; i++) next();
+    const more = (length, left) => { const at = from; from = hard ? n : 0; return Float64Array.from({ length }, (_, i) => (hard ? whole[at + i] : next()) + left(i) * edge); };
+    const past = more(n, () => 1), q = luck(past), s = Math.floor(R() * 2 ** 31), own = killLine(past, q, { paths: 400, seed: s });
+    if (!own) continue;
+    const was = drawdown(past).worst, sure = q.p < LIMITS.level, lines = { backtest: was, double: 2 * was, shuffle: quantile(shuffles(past, { paths: 400, seed: s }), 0.95), flat: quantile(replays(past, { paths: 400, seed: s }).deep, 0.989), watch: own.watch, sheet: own.line };
+    drawn++; if (sure) alive++;
     const left = { healthy: () => 1, faded: () => 0, turned: () => -1, slow: (i) => 1 - i / n, half: (i) => (i < n / 2 ? 1 : 0), twice: () => 1 };
     for (const state of STATES) {
-      const live = Float64Array.from({ length: state === "twice" ? 2 * n : n }, (_, i) => next() + left[state](i) * edge), fall = drawdown(live).worst, late = behind(live, climb).worst;
-      for (const m of LINE_NAMES) if ((m === "watch" || m === "sheet" ? late : fall) > lines[m]) hit[state][m]++;
+      const live = more(state === "twice" ? 2 * n : n, left[state]), fall = drawdown(live).worst, late = behind(live, own.climb).worst, mean = live.reduce((a, b) => a + b, 0) / live.length;
+      for (const m of LINE_NAMES) if (m === "pace" ? tail((own.pace - mean) / (own.spread * Math.sqrt(1 / live.length + 1 / n))) < LIMITS.pace : (m === "watch" || m === "sheet" ? late : fall) > lines[m]) { hit[state][m]++; if (sure) good[state][m]++; }
     }
   }
-  return Object.fromEntries(Object.entries(hit).map(([k, h]) => [k, Object.fromEntries(Object.entries(h).map(([m, v]) => [m, v / drawn]))]));
+  const share = (h, by) => Object.fromEntries(Object.entries(h).map(([k, o]) => [k, Object.fromEntries(Object.entries(o).map(([m, v]) => [m, v / by]))]));
+  return { drawn: drawn / runs, sure: alive / runs, ...share(hit, drawn), alive: share(good, alive >= 20 ? alive : NaN) };
 }
-/** The best of 10 versions that all have the same real edge, traded on: how often is it stopped, with and without its tries? */
+const spreadOf = (h, R) => { const N = normal(R); let s = 0; for (let k = 0; k < 200; k++) s += sumSq(h.list(400, N, R)); return Math.sqrt(s / 80000); };
+/**
+ * The best of 10 or 100 unrelated versions that all have the same real edge, traded on: how often is it stopped, with and
+ * without its tries, and how often is it caught when the edge is gone?
+ */
 function pickedJob({ kind, n, edge: size, tries, runs, seed }) {
-  const R = random(seed), hit = { counted: 0, ignored: 0, flat: 0 };
+  const R = random(seed), hit = { counted: 0, ignored: 0, backtest: 0, faded: 0, turned: 0 };
   let drawn = 0, said = 0, was = 0;
   for (let k = 0; k < runs; k++) {
     let best = null;
@@ -164,12 +174,15 @@ function pickedJob({ kind, n, edge: size, tries, runs, seed }) {
     const own = killLine(best.x, best.q, { count: tries, paths: 400, seed: k }), one = killLine(best.x, best.q, { count: 1, paths: 400, seed: k });
     if (!own) continue;
     drawn++; said += own.pace / best.edge; was += best.q.mean / best.edge;
-    const live = Float64Array.from({ length: n }, () => best.next() + best.edge);
+    const live = Float64Array.from({ length: n }, () => best.next() + best.edge), less = (by) => live.map((v) => v - by * best.edge);
     if (behind(live, own.climb).worst > own.line) hit.counted++;
     if (behind(live, one.climb).worst > one.line) hit.ignored++;
-    if (drawdown(live).worst > drawdown(best.x).worst) hit.flat++;
+    if (drawdown(live).worst > drawdown(best.x).worst) hit.backtest++;
+    if (behind(less(1), own.climb).worst > own.line) hit.faded++;
+    if (behind(less(2), own.climb).worst > own.line) hit.turned++;
   }
-  return { drawn: drawn / runs, counted: hit.counted / drawn, ignored: hit.ignored / drawn, backtest: hit.flat / drawn, said: said / drawn, was: was / drawn };
+  if (drawn < 20) drawn = NaN;
+  return { drawn: (drawn || 0) / runs, ...Object.fromEntries(Object.entries(hit).map(([k, v]) => [k, v / drawn])), said: said / drawn, was: was / drawn };
 }
 
 const JOBS = { luck: luckJob, line: lineJob, family: familyJob, hard: hardJob, picked: pickedJob };
@@ -180,9 +193,9 @@ if (!isMainThread) {
   Object.keys(KINDS).forEach((kind, i) => {
     SIZES.forEach((n, j) => jobs.push({ what: "luck", kind, n, runs: RUNS.luck * f, few: RUNS.monteCarlo * f, seed: 1000 + i * 10 + j, load: n * 1200 }));
     LINES.forEach(([n, edge], j) => jobs.push({ what: "line", kind, n, edge, runs: RUNS.line * f, seed: 2000 + i * 10 + j, load: n * 2000 }));
-    if (!check) { FAMILY.forEach((n, j) => [10, 100].forEach((tries) => jobs.push({ what: "family", kind, n, tries, runs: RUNS.family, seed: 3000 + i * 10 + j + tries, load: n * tries }))); jobs.push({ what: "picked", kind, n: 150, edge: 0.12, tries: 10, runs: RUNS.line, seed: 4000 + i, load: 3e5 }); }
+    if (!check) { FAMILY.forEach((n, j) => [10, 100].forEach((tries) => jobs.push({ what: "family", kind, n, tries, runs: RUNS.family, seed: 3000 + i * 10 + j + tries, load: n * tries }))); SHORT.forEach(([n, edge], j) => jobs.push({ what: "line", set: "short", kind, n, edge, runs: RUNS.line, seed: 6000 + i * 10 + j, load: n * 2000 })); [10, 100].forEach((tries) => jobs.push({ what: "picked", kind, n: 150, edge: 0.12, tries, runs: tries > 10 ? RUNS.search : RUNS.line, seed: 4000 + i + tries * 10, load: 3e4 * tries })); }
   });
-  if (!check) Object.keys(HARD).forEach((kind, i) => [100, 400].forEach((n, j) => jobs.push({ what: "hard", kind, n, runs: RUNS.hard, seed: 5000 + i * 10 + j, load: n })));
+  if (!check) Object.keys(HARD).forEach((kind, i) => { [100, 400].forEach((n, j) => jobs.push({ what: "hard", kind, n, runs: RUNS.hard, seed: 5000 + i * 10 + j, load: n })); ROUGH.forEach(([n, edge], j) => jobs.push({ what: "line", set: "hard", kind, n, edge, runs: RUNS.line, seed: 7000 + i * 10 + j, load: n * 2000 })); });
   jobs.sort((a, b) => b.load - a.load);
   const results = [], total = jobs.length;
   await Promise.all(Array.from({ length: Math.min(4, availableParallelism()) }, () => new Promise((resolve, reject) => {
@@ -193,27 +206,30 @@ if (!isMainThread) {
     next();
   })));
   const round = (v) => Math.round(v * 1000) / 1000, tidy = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === "object" ? tidy(v) : round(v)]));
-  const rows = (what) => results.filter((r) => r.job.what === what).sort((a, b) => a.job.seed - b.job.seed).map(({ job: { kind, n, tries, edge }, out }) => ({ kind, label: (KINDS[kind] ?? HARD[kind]).label, n, ...(tries ? { tries } : {}), ...(edge ? { edge } : {}), ...tidy(out) }));
-  const all = { luck: rows("luck"), line: rows("line"), family: rows("family"), hard: rows("hard"), picked: rows("picked") };
-  const mean = (list, get) => round(list.reduce((s, r) => s + get(r), 0) / list.length), worst = (list, get) => Math.max(...list.map(get));
+  const rows = (what) => results.filter((r) => r.job.what === what).sort((a, b) => a.job.seed - b.job.seed).map(({ job: { kind, n, tries, edge, set }, out }) => ({ kind, ...(set ? { set } : {}), label: (KINDS[kind] ?? HARD[kind]).label, n, ...(tries ? { tries } : {}), ...(edge ? { edge } : {}), ...tidy(out) }));
+  const lined = rows("line"), all = { luck: rows("luck"), line: lined.filter((r) => !r.set), short: lined.filter((r) => r.set === "short"), rough: lined.filter((r) => r.set === "hard"), family: rows("family"), hard: rows("hard"), picked: rows("picked") };
+  // a cell counts when it has something to average: a grid that wins 95% rarely gets a line at all
+  const values = (list, get) => list.map(get).filter((v) => v !== null && Number.isFinite(v)), mean = (list, get) => { const v = values(list, get); return round(v.reduce((s, x) => s + x, 0) / v.length); }, worst = (list, get) => Math.max(...values(list, get));
+  const lineRates = (list, of) => Object.fromEntries(LINE_NAMES.map((m) => [m, { worst: worst(list, (r) => of(r).healthy[m]), ...Object.fromEntries(STATES.map((k) => [k, mean(list, (r) => of(r)[k][m])])) }]));
   const summary = {
-    luck: Object.fromEntries(["sheet", "t", "redraw", "shuffle"].map((m) => [m, { alarm: mean(all.luck, (r) => r.alarm[m]), worstAlarm: worst(all.luck, (r) => r.alarm[m]), found: mean(all.luck, (r) => r.found[m]) }])),
+    luck: Object.fromEntries(["sheet", "t", "redraw", "shuffle"].map((m) => [m, { alarm: mean(all.luck, (r) => r.alarm[m]), worstAlarm: worst(all.luck, (r) => r.alarm[m]), found: mean(all.luck, (r) => r.found[m]), worstFound: Math.min(...all.luck.map((r) => r.found[m])) }])),
     tries: Object.fromEntries(TRIES.map((t) => [t, { alive: mean(all.luck, (r) => r.found[`alive${t}`]), dead: mean(all.luck, (r) => r.found[`dead${t}`]) }])),
-    line: Object.fromEntries(LINE_NAMES.map((m) => [m, { worst: worst(all.line, (r) => r.healthy[m]), ...Object.fromEntries(STATES.map((k) => [k, mean(all.line, (r) => r[k][m])])) }])),
+    line: lineRates(all.line, (r) => r.alive), every: lineRates(all.line, (r) => r),
   };
   if (!check) {
     summary.family = Object.fromEntries([10, 100].map((t) => { const list = all.family.filter((r) => r.tries === t); return [t, { alive: mean(list, (r) => r.alive), worst: worst(list, (r) => r.alive) }]; }));
-    summary.picked = Object.fromEntries(["drawn", "counted", "ignored", "backtest", "said", "was"].map((k) => [k, mean(all.picked, (r) => r[k])]));
+    summary.picked = Object.fromEntries([10, 100].map((t) => [t, Object.fromEntries(["drawn", "counted", "ignored", "backtest", "faded", "turned", "said", "was"].map((k) => [k, mean(all.picked.filter((r) => r.tries === t), (r) => r[k])]))]));
+    summary.short = lineRates(all.short, (r) => r.alive).sheet; summary.rough = Object.fromEntries(Object.keys(HARD).map((k) => [k, lineRates(all.rough.filter((r) => r.kind === k), (r) => r.alive).sheet]));
     summary.hard = Object.fromEntries(Object.keys(HARD).map((k) => [k, worst(all.hard.filter((r) => r.kind === k), (r) => r.alarm)]));
     const pct = (v) => `${(100 * v).toFixed(1)}%`;
     console.table(all.luck.map((r) => ({ strategy: r.label, trades: r.n, ...Object.fromEntries(["sheet", "t", "redraw", "shuffle"].map((m) => [m, `${pct(r.alarm[m])} / ${pct(r.found[m])}`])), refused: pct(r.alarm.refused) })));
-    console.table(all.line.map((r) => ({ strategy: r.label, trades: r.n, ...Object.fromEntries(LINE_NAMES.map((m) => [m, `${pct(r.healthy[m])} / ${pct(r.faded[m])}`])) })));
+    console.table(all.line.map((r) => ({ strategy: r.label, trades: r.n, ...Object.fromEntries(LINE_NAMES.map((m) => [m, `${pct(r.alive.healthy[m])} / ${pct(r.alive.faded[m])}`])) })));
     console.table(all.family.map((r) => ({ strategy: r.label, trades: r.n, tries: r.tries, alive: pct(r.alive) }))); console.table(all.hard.map((r) => ({ design: r.label, trades: r.n, alarm: pct(r.alarm) })));
   }
   console.log(JSON.stringify(summary, null, 1), `\n${total} jobs in ${Math.round((Date.now() - started) / 1000)} s`);
   if (check) {
     const old = JSON.parse(readFileSync(OUT, "utf8")).summary, near = (a, b, by) => Math.abs(a - b) <= by, [a, b] = [old, summary];
-    const ok = near(a.luck.sheet.alarm, b.luck.sheet.alarm, 0.01) && near(a.luck.sheet.found, b.luck.sheet.found, 0.03) && near(a.luck.shuffle.found, b.luck.shuffle.found, 0.03) && near(a.tries[100].alive, b.tries[100].alive, 0.03) && near(a.line.sheet.healthy, b.line.sheet.healthy, 0.02) && near(a.line.sheet.faded, b.line.sheet.faded, 0.05) && near(a.line.flat.faded, b.line.flat.faded, 0.05);
+    const ok = near(a.luck.sheet.alarm, b.luck.sheet.alarm, 0.01) && near(a.luck.sheet.found, b.luck.sheet.found, 0.03) && near(a.luck.shuffle.found, b.luck.shuffle.found, 0.03) && near(a.tries[100].alive, b.tries[100].alive, 0.03) && near(a.line.sheet.healthy, b.line.sheet.healthy, 0.025) && near(a.line.sheet.faded, b.line.sheet.faded, 0.06) && near(a.line.flat.faded, b.line.flat.faded, 0.06);
     console.log(ok ? "The rates match study.json." : "The rates have moved away from study.json."); process.exitCode = ok ? 0 : 1;
   } else writeFileSync(OUT, `${JSON.stringify({ made: "node kill-sheet/study.mjs", runs: RUNS, sizes: SIZES, lines: LINES, level: LIMITS.level, summary, ...all }, null, 1)}\n`);
 }

@@ -14,9 +14,14 @@ and when to switch it off. No score.
 file, nothing to install, no account. The page has no code that sends anything, and its own policy blocks background requests.
 
 **Give it your trades.** On TradingView, open the strategy's report and download the **List of trades** as CSV, or the
-whole report as XLSX. Exports from MetaTrader 5 and most journals work too, and so does one number a line.
+whole report as XLSX. A MetaTrader 5 report, an Interactive Brokers statement and most journals work too, and so does one
+number a line. It tells you about every guess it makes.
 
-**Already live?** Add a second file with the trades since then. It shows how far they are from the kill line.
+**Test yourself.** With 90 trades or more, press **Hide my last third**. It judges the first two thirds, asks whether you
+would trade them, and then shows the rest.
+
+**Already live?** Add a second file with the trades since then. It says how often a strategy that still works does that badly,
+and how much of the kill line is used up.
 
 On the command line, with Node 20 or newer:
 
@@ -30,100 +35,123 @@ node kill-sheet/cli.mjs trades.csv --card card.svg --json           # the pictur
 
 ## What it says
 
-This is the example in the picture: $100,000 in each trade, interest not counted.
+This is the example in the picture: the best of 100 settings of one rule, $100,000 in each trade, interest not counted.
 
 | | The example | What it means |
 |---|--:|---|
 | **After the search** | 1 time in 5 | The best of 100 settings with no edge does this well that often. For one version it is 1 time in 50 |
-| **Expect** | $71 a trade | Not the $249 of the backtest. The rest is what picking the best of 100 adds |
-| **Versions** | 1,186 | That many settings of one idea, or 35 unrelated ideas, and luck usually does as well. In doubt from 7, or 3 |
-| **Cost** | $249 | That much more cost on the average trade, and the profit is gone. After 100 versions, luck catches it at $71 |
+| **Expect** | about $71 a trade | Not the $249 of the backtest. The rest is what picking the best of 100 adds. Give or take $111 |
+| **Versions** | 35 | That many unrelated ideas, or about 1,186 settings of one, and luck usually does as well. In doubt from 3, or 7 |
+| **Cost** | $71 | That much more cost on the average trade, after 100 versions, and luck does as well. At $249 the profit is gone |
 | **Best trades** | 21 of 168 | Without its 21 best trades it made nothing |
-| **Kill line** | $50,389 | Switch it off that far behind half its own pace. The backtest's own worst fall was $10,526 |
+| **Kill line** | $59,154 | Switch it off after a fall that deep, less $35.51 for each trade it lasts. The backtest's own worst fall was $10,526 |
+
+That kill line is more than the whole backtest made, and the sheet says so: 168 trades are too few for a sharp line. If the edge
+were gone today, it would catch it 1 time in 100. So the sheet also turns the most you can lose into a size: for $10,000, trade 17% of it.
 
 If the file has entry and exit prices, it also says how much of the result is only the market going your way.
 
 **ALIVE**: luck does this well less than 1 time in 20, after your search. **IN DOUBT**: more often than that, or the
 file has too few trades to tell. **DEAD**: luck does as well more often than not, or no profit is left. ALIVE is not a
-promise. It means this file didn't kill it.
+promise. It means this file didn't kill it. DEAD means not proven. It doesn't mean worthless.
 
-**We picked this example because it fools people.** On this pair and decade we looked at 256 settings of three rules, and
-at 11,008 settings on all pairs and decades. Counted as 256 versions of 3 ideas, luck does this well 43 times in 100. And the
-kill line did not stop it: $16,418 lost in 68 trades is bad, but a strategy worth $71 a trade can do that and be fine.
+**We picked this example because it fools people.** On this pair and decade we looked at 256 settings of three rules.
+Counted as 256 versions of 3 ideas, luck does this well 43 times in 100. On all pairs and decades we looked at 11,008,
+and with those, even as only 3 ideas, it is DEAD: 97 times in 100. And the kill line did not stop it. It lost $16,418 in 68 trades, which used up 33% of the line. A strategy
+that still makes $71 a trade does that badly about 1 time in 15.
 
 ## How to count your versions
 
-Count every setting, filter, symbol and timeframe you looked at, also the ones you didn't save. An optimizer run counts as every
-combination it ran. Then say how many different ideas they came from.
+Count every run you looked at, also the ones you didn't save. An optimizer run counts as every combination it ran. Then say how
+many different ideas they came from:
+
+- **A new number in the same rule, on the same market, is a setting.** 100 of them are 100 versions of 1 idea.
+- **Another market, another filter or another reason to enter is another idea.** 20 settings on 5 markets are 100 versions of 5 ideas.
+- **A builder that writes the rules** makes each one an idea. Type the same number in both boxes.
 
 Settings of one idea resemble each other, so 100 of them are not 100 tries. We measured how many they are worth on coin-flipped
 prices, where nothing can have an edge ([`settings.mjs`](settings.mjs)). The sheet uses the square root:
 
-| The best of | The square root | Worth, at 1 in 20 | At 1 in 5 | At 1 in 2 |
-|---|--:|--:|--:|--:|
-| 20 settings, channel breakout | 4.5 | 3.6 | 2.9 | 2.6 |
-| 68 settings, channel breakout | 8.2 | 5.5 | 4.5 | 3.6 |
-| 20 settings, moving average cross | 4.5 | 4.1 | 4.2 | 3.9 |
-| 88 settings, moving average cross | 9.4 | 9.4 | 9 | 7.7 |
-| 20 settings, Bollinger reversion | 4.5 | 7.5 | 4.2 | 3.1 |
-| 100 settings, Bollinger reversion | 10 | 29.2 | 9.9 | 6.3 |
-| All 256 settings of the 3 rules | 27.7 | 46.5 | 28 | 20.5 |
+| The best of | The square root | Worth, at 1 in 20 | At 1 in 5 | At 1 in 2 | Called ALIVE |
+|---|--:|--:|--:|--:|--:|
+| 20 settings, channel breakout | 4.5 | 4.9 | 3.7 | 3.1 | 5.4% |
+| 68 settings, channel breakout | 8.2 | 7.6 | 5.8 | 4.3 | 4.7% |
+| 20 settings, moving average cross | 4.5 | 5.5 | 5.2 | 4.6 | 5.9% |
+| 88 settings, moving average cross | 9.4 | 13 | 11.6 | 9.5 | 6.8% |
+| 20 settings, Bollinger reversion | 4.5 | 12.6 | 6.2 | 4.1 | 9.6% |
+| 100 settings, Bollinger reversion | 10 | 50 | 15.2 | 8.6 | 11.4% |
+| All 256 settings of the 3 rules, as 3 ideas | 27.7 | 78 | 40.4 | 28 | 10.1% |
 
-The middle column of the three is close. The square root is too kind to the Bollinger rule at 1 in 20 and too strict to the
-others. For unrelated ideas, each one is a full try.
+The last column should be 5%. For the Bollinger rule it is about twice that: the square root is too kind to it. Markets and filters
+are less alike than settings. With no edge, the best of six pairs was called ALIVE 2.8% to 6.2% of the time when each
+pair counts as an idea, and 7.8% to 12.7% when they count as settings. For the best of 93 filters it was 0.1% to 5.7% against 1.6% to 16.7%.
+
+Read the large counts as rough. The sheet says that it takes about 1,186 settings before luck does as well as the example half of the
+time. The best of 1,196 Bollinger settings on coin-flipped prices did as well 40 times in 100.
 
 ## Does it work? We measured it
 
 **On strategies we made up**, where the truth is known: seven kinds (wild, streaky, trend, scalper, grid and so on), four sizes,
-6,000 of each with no edge and 6,000 with one. The edges are sized so that a perfect test would find 80%. [`study.mjs`](study.mjs)
-makes these tables again in about a minute.
+6,000 of each with no edge and 6,000 with one (600 for the two rows that redraw or shuffle). The edges are sized so that a z-test on
+bell-curve trades would find 80%. [`study.mjs`](study.mjs) makes these tables again in about a minute.
 
 | Test, one version | Calls luck an edge | Its worst kind | Finds a real edge |
 |---|--:|--:|--:|
-| **Kill Sheet** | 4.3% | 6.1% | 70.8% |
-| Plain t-test | 6.7% | 16.3% | 79.7% |
-| Redrawing the trades with replacement | 6.4% | 14.7% | 78.4% |
-| Shuffling the trades, comparing the Sharpe | 5.2% | 11.2% | **5.8%** |
+| **Kill Sheet** | 4.3% | 6.1% | 70.2% |
+| Plain t-test | 6.7% | 16.3% | 78.9% |
+| Redrawing the trades with replacement | 6.4% | 14.7% | 77.6% |
+| Shuffling the trades, comparing the Sharpe | 5.2% | 11.2% | 5.8% |
 
-Shuffling the order of your trades, which some tools call Monte Carlo, keeps every trade, so the average never
-moves. Asked whether the result was luck, it found real edges as often as it "found" luck. It is a fair way to see how deep the
-same trades could have fallen. Redrawing the trades with replacement does test for luck, and finds more than this sheet does. It also
-calls more luck an edge, most of all with few trades or few losses.
+A plain t-test finds more than this sheet does, and also calls more luck an edge, most of all with few trades or few losses. For
+one version that is the whole difference. What a t-test doesn't do is count your search.
+
+Shuffling the order of your trades, which some tools call Monte Carlo, keeps every trade, so the average never moves. Asked
+whether the result was luck, it found real edges about as often as it "found" luck. It is a fair way to see how deep the same trades
+could have fallen, and nothing more. The sheet has a blind spot of its own: at 60 trades it found none of the grid strategies that had an edge, because a
+grid has too few losses to judge.
 
 **The search is what costs you.** The same real edges, judged as the pick of a longer and longer search of unrelated versions:
 
 | Versions | Still ALIVE | DEAD |
 |--:|--:|--:|
-| 1 | 70.8% | 1% |
-| 10 | 38.6% | 20.4% |
-| 100 | 17.6% | 53.2% |
+| 1 | 70.2% | 1% |
+| 10 | 37.2% | 20.9% |
+| 100 | 16.1% | 54.5% |
 
-A real edge that you needed 100 unrelated tries to find looks like luck half of the time. That is the price of searching, not a
-fault in the edge: test it on data the search never saw. With no edge at all, the best of 100 was called ALIVE 4.5% of the time
-(15.8% in the worst kind: 60 streaky trades).
+A real edge of this size, charged for 100 unrelated tries, looks like luck about half of the time. That is the price of searching,
+not a fault in the edge: test it on data the search never saw. With no edge at all, the best of 100 was called ALIVE 5.2% of the
+time (20.3% in the worst case, a list of 30 trades).
 
-**What to expect.** We gave ten versions the same real edge and kept the best. Its backtest showed 2.0 times the edge it had. The sheet's
-number was 0.93 of it, in the 89 of 100 cases where it still gave one.
+**What to expect.** We gave 10 or 100 versions the same real edge and kept the best:
 
-**When do you switch a strategy off?** The same strategies, traded on after the backtest for as many trades again:
+| Versions | Its backtest showed, times its real edge | The sheet said | It gave a number |
+|--:|--:|--:|--:|
+| 10 | 2.0 | 0.93 | 89 in 100 |
+| 100 | 2.7 | 0.97 | 86 in 100 |
+
+**When do you switch a strategy off?** The strategies that the sheet called ALIVE as the only version, traded on for as many
+trades as the backtest had:
 
 | Switch it off at | Still fine, stopped | Edge gone, caught | Edge turned against you, caught | Slow fade, caught |
 |---|--:|--:|--:|--:|
-| The backtest's worst fall | **51.9%** | 83.9% | 97.2% | 70.7% |
-| 2 times that | 10.5% | 45% | 84.8% | 24.8% |
-| The 95% line of shuffled trades | 21.1% | 64.6% | 93.6% | 42.3% |
-| A flat line that is as patient | 5% | 31.4% | 73.5% | 14.7% |
-| **The kill line** | 5.2% | 38.4% | 78.1% | 17.8% |
+| The backtest's worst fall | 64.2% | 91.4% | 99.3% | 80% |
+| 2 times that | 15.9% | 55.1% | 92.4% | 31.9% |
+| The 95% line of shuffled trades | 29.6% | 75.3% | 97.7% | 52.3% |
+| A flat line that is as patient | 5.9% | 35.3% | 83.9% | 16% |
+| One look at the average, at the end | 4.8% | 44.9% | 90.1% | 17.3% |
+| **The kill line** | 4.6% | 39.5% | 85.9% | 16.6% |
 
-A line at the backtest's worst fall stops half of the strategies that are fine. The kill line stops 1 in 20 (8.4% for its
-worst kind) and catches more than a flat line that is as patient. **It still misses more than half** of the edges that go away, and most of those that fade
-slowly. Crossing it says that something probably broke. Staying above it doesn't say that all is well.
+A line at the backtest's worst fall stops two in three of the strategies that are fine. The kill line stops 1 in 20 (10.9% for its
+worst kind) and catches a little more than a flat line that is as patient. **It misses 61% of the edges that go away**, and most of those that
+fade slowly. One look at the average live trade, after as many trades as the backtest had, catches 44.9%: that is why the sheet
+shows both. Crossing the line says that something probably broke. Staying above it doesn't say that all is well.
 
-For a searched strategy the pace matters most. When the best of 10 is held to half of its backtest's pace, 20.1% of the healthy ones
-cross the line. Held to half of what the sheet expects, 3.3%.
+**After a search it catches less.** For the best of 10 it caught 12.1% of the edges that went away, and for the best of 100 13.3%. There is so
+little left to measure. The other way out is worse: hold the best of 100 to its backtest's pace, and 37.5% of the healthy ones cross the line
+(1.5% when the search is counted). The sheet says for your own file how often its line would catch a dead edge.
 
-It holds for as many trades again as the backtest had. After twice that, 12.1% of the healthy ones have crossed it: draw a new sheet with
-all the trades before you get there.
+It holds for as many trades again as the backtest had. After twice that, 12% of the healthy ones have crossed it: draw a new sheet with
+all the trades before you get there. With 30 or 50 trades it stops 6.9% of the healthy ones instead of 1 in 20.
 
 **On real prices**: the best of 68 to 100 settings on ten years of the Federal Reserve's daily dollar rates, then the next five
 years. The rules, the settings and the years were fixed before the first run. The square root came later: it was measured on the
@@ -138,7 +166,13 @@ coin-flipped prices above, not on these results. [`real-prices.mjs`](real-prices
 
 The backtests promised 16 times what came. The sheet promised 5 times: better, and still too much. **Don't read ALIVE as proof.** 17
 of those 22 picks start in 1975 or 1980, when dollar trends were strong, and compared only with picks from the same years they
-didn't clearly beat the rest (p = 0.105). There are six pairs, they move together, and the rates carry no interest.
+didn't clearly beat the rest (p = 0.105). From 1985 on, all 94 picks together lost 0.33% a year. There are six pairs, they move together, and the
+rates carry no interest.
+
+**The kill line stopped none of the losers there.** 68 picks had a line, and 30 of them lost money in the next five years. They faded instead of
+breaking, and in five years they made only half as many trades as the backtest. The average trade told a little more: 6 of the 30 losers did so badly
+that a working strategy would do it less than 1 time in 10, and none of the 38 that made money did. We picked that 1 in 10 after we saw
+the results, so it still needs a test of its own.
 
 ## How it counts
 
@@ -146,13 +180,16 @@ didn't clearly beat the rest (p = 0.105). There are six pairs, they move togethe
   winners or losers bend it, and for trades that lean on the one before. It needs 30 trades, 5 wins and 5 losses.
 - **The search.** N versions of k ideas count as √(N × k) tries. The chance that the best of m tries is this good is 1 − (1 − p)ᵐ. Dead
   is where that reaches 50%.
-- **What to expect.** The average trade, less what the best of that many tries makes half of the time with no edge.
+- **What to expect.** The average trade, less what the best of that many tries makes half of the time with no edge. The "give or
+  take" is one standard error of the average.
 - **Size.** If the size grows with the account, each trade counts as its share of the account, or the late years would
   decide everything. If not, it counts in money.
+- **One position in pieces.** Entries that close at the same moment in the same direction count as one trade.
 - **The kill line.** The backtest is redrawn 2,000 times in short blocks, so streaks survive, with the average trade
-  that the sheet expects. The line climbs by half of that average with every trade, so a strategy that stands still runs into it (Page's
-  CUSUM, with the textbook half). It sits where 97.4% of the redraws stay above it. On healthy strategies about 1 in 20 cross it,
-  because a backtest is itself a sample. If the line is more than you can lose, trade smaller.
+  that the sheet expects. The limit on a fall gets smaller by half of that average with every trade the fall lasts (Page's
+  CUSUM, with the textbook half). It sits where 99% of the redraws stay above it. On healthy strategies about 1 in 20 cross it,
+  because a backtest is itself a sample. If the limit is more than you can lose, trade smaller.
+- **How often the line catches.** The same redraws with the edge taken out, or turned around.
 - **The market's own move.** Each trade is compared with holding the same position for the same time at the market's
   average pace.
 
@@ -163,9 +200,11 @@ Every number is seeded: the same file gives the same sheet.
 - It reads closed trades. It can't see a fall inside an open trade, a fill you wouldn't have got, repainting or lookahead.
 - It doesn't know how many versions you tried. If you type 1, it believes you.
 - It judges the past on the trades in the file. A market that changes is not in it.
-- Two designs fool it more often. With a size that doubles after a loss it calls luck an edge up to 12.2% of the time, and with long good and bad
-  spells up to 15.3%. When the trades of one position are listed one by one, that is up to 8.3%.
-- The XLSX reader was tested on workbooks we made in TradingView's layout. If yours doesn't open, use the CSV and tell us.
+- **Doubling up after a loss** breaks both halves. It calls luck an edge up to 12.2% of the time, and its kill line stops 39.8% of the healthy
+  ones. The sheet warns when the size goes up after losses. With long good and bad spells it is 15.3% and 17.2%.
+- **Ten entries of one position, listed one by one with no times in the file**, can't be joined. Then the kill line stops 47.3% of the healthy ones.
+- The readers were tested on files we made in the layouts of TradingView, MetaTrader 5 and Interactive Brokers, not on your export.
+  If yours doesn't open or the total is wrong, open an issue and take the names and account numbers out of it first.
 
 ## Who did this before
 

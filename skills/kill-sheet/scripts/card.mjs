@@ -16,7 +16,7 @@ const wide = (words, size) => { let w = 0; for (const ch of String(words)) w += 
 const cut = (words, size, room) => { let t = String(words); if (wide(t, size) <= room) return t; while (t.length > 1 && wide(`${t}…`, size) > room) t = t.slice(0, -1); return `${t.trimEnd()}…`; };
 
 /** The sheet as a picture, as tested: `cost` and `best` say in words what else was dragged. */
-export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best = 0 } = {}) {
+export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best = 0, market = 0 } = {}) {
   const c = LOOK[dark ? "dark" : "light"], out = [], W = 1200, H = 630, { tries, ideas, count } = s.asked, knobs = { tries, ideas };
   const text = (x, y, size, fill, words, more = "", room = Infinity) => { const w = wide(words, size) * (/font-weight="7|font-weight="8/.test(more) ? 1.06 : 1), fit = Math.min(size, (size * room) / w); out.push(`<text x="${x}" y="${y}" font-size="${Number(fit.toFixed(1))}" fill="${fill}"${more}>${esc(words)}</text>`); return Math.min(w, room); };
   const cash = (v, plus, small) => moneyWords(v, s.currency, plus, small), bold = ' font-weight="750"', v = vitals(s, knobs), state = { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }[v.state], w = state.length * 21 + 48;
@@ -38,14 +38,14 @@ export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best =
   if (luck) text(x1 + 12, b, 21, c.soft, tries > 1 ? "luck's best" : "luck");
   out.push(`<rect x="${W - 48 - w}" y="34" width="${w}" height="58" rx="10" fill="none" stroke="${c[v.state]}" stroke-width="4"/>`);
   text(W - 48 - w / 2, 75, 34, c[v.state], state, ' font-weight="800" letter-spacing="2" text-anchor="middle"');
-  text(W - 48, 122, 21, c.soft, v.chance !== null && s.alive ? `${tries > 1 ? `${versionsWords(tries, ideas)}: luck` : "Luck alone"} does this well ${chanceWords(v.chance)}` : whyWords(s, v, knobs), ' text-anchor="end"', 490);
+  text(W - 48, 122, 21, c.soft, v.chance !== null && s.alive ? `${versionsWords(tries, ideas)}: luck does this well ${chanceWords(v.chance)}` : whyWords(s, v, knobs), ' text-anchor="end"', 490);
   const expect = s.alive ? expectWords(s, s.line) : null;
   if (expect) text(W - 48, 152, 23, c.ink, expect, ' text-anchor="end" font-weight="700"', 560);
   // what kills it, in three columns that never touch
   const big = (n) => (n > 10000 ? "10,000+" : n.toLocaleString("en-US"));
-  const kills = !s.alive ? [["0", "versions: dead on arrival"]] : [s.tries ? [big(s.tries.settings.dead), `settings of one idea, or ${big(s.tries.ideas.dead)} ideas`] : ["?", whyWords(s, { why: "untested", test: s.luck })], [cash(s.cost.profit, false, true), "more cost a trade"], [big(s.best.count), `best ${s.best.count === 1 ? "trade" : "trades"} of ${s.trades.toLocaleString("en-US")} missed`]];
+  const kills = !s.alive ? [["0", "versions: dead on arrival"]] : [s.tries ? [big(s.tries.ideas.dead), `ideas, or about ${big(s.tries.settings.dead)} settings`] : ["?", { trades: "too few trades to test", wins: "too few wins to test", losses: "too few losses to test" }[s.luck.why] ?? "nothing to test"], [cash(s.cost.profit, false, true), "more cost a trade"], [big(s.best.count), `best ${s.best.count === 1 ? "trade" : "trades"} of ${s.trades.toLocaleString("en-US")} missed`]];
   text(48, 458, 24, c.dead, s.alive ? "It dies at" : "There is no profit to kill", ' font-weight="700"');
   kills.forEach(([n, words], i) => { const x = 48 + i * 372; text(x, 524, 58, c.ink, n, bold, 340); text(x, 558, 23, c.soft, words, "", 345); });
-  text(48, 606, 21, c.soft, home); text(W - 48, 606, 21, c.soft, cost > 0 || best > 0 ? "Shown as tested." : s.line ? `Kill line: ${s.drawdown.share ? `${(100 * s.line.line).toFixed(1)}%` : cash(s.line.line)} behind half its own pace` : "No score. Just what kills it.", ' text-anchor="end"');
+  text(48, 606, 21, c.soft, home); text(W - 48, 606, 21, c.soft, cost > 0 || best > 0 || market ? `Shown as tested${market ? ", with the market's own move in it" : ""}.` : s.line ? `Kill line: a fall of ${s.drawdown.share ? `${(100 * s.line.line).toFixed(1)}%` : cash(s.line.line)}` : "No score. Just what kills it.", ' text-anchor="end"');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" font-family="${FONT}"><title>${esc(`Kill Sheet: ${name}`)}</title><rect width="${W}" height="${H}" fill="${c.bg}"/>${out.join("")}</svg>`;
 }

@@ -10,15 +10,17 @@
 //   const sheet = killSheet(parseTrades(csvText), { tries: 100 });
 
 // `line` is the point of the redraws that a healthy strategy passes about 1 time in 20 over as many trades again, and
-// `watch` the softer one, passed about 1 time in 5. They are not the plain 95% and 80% points, because a backtest is
-// itself a sample; study.mjs has the rates. `climb` is the share of the pace that the line climbs with.
+// `watch` the softer one, passed about 1 time in 5. Both are set on the sheets that say ALIVE, because those are the ones
+// people trade: a backtest that got through a test was a little lucky, so the plain 95% and 80% points stop too many of
+// them. study.mjs has the rates. `climb` is the share of the pace that the line climbs with.
 // `streak` caps the lag-1 correlation that luck() corrects for.
-export const LIMITS = { minTrades: 30, minWins: 5, minLosses: 5, level: 0.05, line: 0.974, watch: 0.85, climb: 0.5, streak: 0.95, paths: 2000 };
+export const LIMITS = { minTrades: 30, minWins: 5, minLosses: 5, level: 0.05, line: 0.99, watch: 0.915, climb: 0.5, pace: 0.02, streak: 0.95, paths: 2000 };
 
 /**
- * How many separate tries a search was worth. A hundred settings of one idea are not a hundred ideas: their results move
- * together. On six dollar pairs the best of N settings of a textbook rule was as lucky as the best of about √N unrelated
- * ones (settings.mjs has the measurement). More ideas count for more, up to one try each.
+ * How many separate tries a search was worth. A hundred settings of one rule on one market are not a hundred ideas: their
+ * results move together. On six dollar pairs the best of N of them was about as lucky as the best of √N unrelated ones
+ * (settings.mjs has the measurement, and where it is off). Another market, filter or entry is another idea: up to one try
+ * each.
  */
 export const separate = (tries = 1, ideas = 1) => { const n = Math.max(1, tries), k = Math.min(n, Math.max(1, ideas)); return Math.sqrt(n * k); };
 /** The number of versions, from this many ideas, that is worth `count` separate tries. */
@@ -116,9 +118,10 @@ export function quiet(x) {
 /**
  * How far a running total is behind its own pace: 0 at a high, and `pace` more with every trade that adds nothing. With a
  * pace of 0 it is the fall from the high. This is Page's CUSUM (1954), the classic way to notice that a process has
- * changed; a flat stop only sees falls, and this also sees a strategy that stands still. The kill line uses half of the
- * pace, the textbook choice between a strategy that still works and one that makes nothing: at the full pace it catches a
- * few more weak edges and sits far too deep under a strong one.
+ * changed. In a trader's words it is a fall from any earlier point, plus the pace for each trade the fall has lasted, so a
+ * long fall counts for more than a quick one. The kill line uses half of the pace, the textbook choice between a strategy
+ * that still works and one that makes nothing: at the full pace it catches a few more weak edges and sits far too deep
+ * under a strong one.
  */
 export function behind(x, pace) {
   const at = new Float64Array(x.length);
@@ -130,26 +133,31 @@ export function behind(x, pace) {
 /**
  * The same number of trades again, drawn with replacement in short blocks so that streaks survive. Each path first
  * redraws the backtest itself, because the backtest's own average is a guess too. `shift` comes off every trade first:
- * the part of the average that the search for the best version added. Returns sorted samples.
+ * the part of the average that the search for the best version added. `gone` and `turned` are the same trades with that
+ * redraw's own average taken out, and then with `expect` taken out once more: an edge that ended on the first live trade,
+ * and one that turned against you by as much. Returns sorted samples.
  */
-export function replays(x, { paths = LIMITS.paths, seed = 20261222, length = x.length, shift = 0, pace = 0 } = {}) {
+export function replays(x, { paths = LIMITS.paths, seed = 20261222, length = x.length, shift = 0, pace = 0, expect = 0 } = {}) {
   const n = x.length, R = random(seed), block = Math.max(1, Math.round(Math.cbrt(n))), go = 1 / block;
-  const deep = new Float64Array(paths), slow = new Float64Array(paths), end = new Float64Array(paths), still = new Float64Array(paths);
+  const deep = new Float64Array(paths), slow = new Float64Array(paths), end = new Float64Array(paths), still = new Float64Array(paths), gone = new Float64Array(paths), turned = new Float64Array(paths);
   const own = new Float64Array(n), path = new Float64Array(length);
   const fill = (from, to, off) => { let i = 0; for (let k = 0; k < to.length; k++) { i = k === 0 || R() < go ? Math.floor(R() * n) : (i + 1) % n; to[k] = from[i] - off; } };
   for (let b = 0; b < paths; b++) {
     fill(x, own, shift); fill(own, path, 0);
-    let total = 0, fall = 0, worst = 0, late = 0, latest = 0;
+    const own1 = sum(own) / n;
+    let total = 0, fall = 0, worst = 0, late = 0, latest = 0, g = 0, gs = 0, t = 0, ts = 0;
     for (let k = 0; k < length; k++) {
       const v = path[k];
       total += v;
       fall = Math.max(0, fall - v); if (fall > worst) worst = fall;
       late = Math.max(0, late + pace - v); if (late > latest) latest = late;
+      g = Math.max(0, g + pace - v + own1); if (g > gs) gs = g;
+      t = Math.max(0, t + pace - v + own1 + expect); if (t > ts) ts = t;
     }
-    deep[b] = worst; slow[b] = latest; end[b] = total; still[b] = quiet(path);
+    deep[b] = worst; slow[b] = latest; end[b] = total; still[b] = quiet(path); gone[b] = gs; turned[b] = ts;
   }
   deep.sort(); slow.sort(); end.sort(); still.sort();
-  return { deep, slow, end, still, block, paths };
+  return { deep, slow, end, still, gone, turned, block, paths };
 }
 
 /**
@@ -161,8 +169,8 @@ export function killLine(x, test, { count = 1, paths = LIMITS.paths, seed = 2026
   if (test.p === null || !(test.mean > 0)) return null;
   const pace = test.mean - (count > 1 ? luckyMean(test, count) : 0);
   if (!(pace > 0)) return null;
-  const climb = LIMITS.climb * pace, r = replays(x, { paths, seed, length, shift: test.mean - pace, pace: climb }), share = (a, keep) => a.filter(keep).length / a.length, was = drawdown(x).worst;
-  return { pace, climb, line: quantile(r.slow, LIMITS.line), watch: quantile(r.slow, LIMITS.watch), usual: quantile(r.deep, 0.5), past: share(r.deep, (v) => v > was), loses: share(r.end, (v) => v <= 0), still: r.still };
+  const climb = LIMITS.climb * pace, r = replays(x, { paths, seed, length, shift: test.mean - pace, pace: climb, expect: pace }), share = (a, keep) => a.filter(keep).length / a.length, was = drawdown(x).worst, line = quantile(r.slow, LIMITS.line);
+  return { pace, climb, line, spread: test.sd * Math.sqrt((1 + test.rho) / (1 - test.rho)), catches: { gone: share(r.gone, (v) => v > line), turned: share(r.turned, (v) => v > line) }, watch: quantile(r.slow, LIMITS.watch), usual: quantile(r.deep, 0.5), past: share(r.deep, (v) => v > was), loses: share(r.end, (v) => v <= 0), still: r.still };
 }
 
 /** The running total of a strategy without an edge: this one's own trades, less their average, redrawn in blocks. */
@@ -184,6 +192,28 @@ export function shuffles(x, { paths = LIMITS.paths, seed = 20261222 } = {}) {
 }
 
 /* ---------- the sheet ---------- */
+
+/**
+ * Entries that were added to one position and closed at the same moment are one trade: ten of them hold one opinion, not
+ * ten. Read apart, they make a test see ten times the evidence. Only TradingView's list, which has the minute.
+ */
+export function together(set) {
+  if (set.source !== "tradingview") return set;
+  const out = [];
+  for (const t of set.trades) {
+    const q = out.at(-1);
+    if (!q || t.exit === null || q.exit !== t.exit || q.dir !== t.dir) { out.push({ ...t }); continue; }
+    const size = q.qty + t.qty;
+    if (q.in > 0 && t.in > 0 && size > 0) q.in = (q.in * q.qty + t.in * t.qty) / size;
+    q.pnl += t.pnl; q.qty = q.qty === null || t.qty === null ? null : size; q.entry = q.entry === null || t.entry === null ? null : Math.min(q.entry, t.entry);
+  }
+  return out.length === set.trades.length ? set : { ...set, trades: out, rows: set.trades.length };
+}
+/** Whether the size goes up after a loss, as a martingale's does: the typical size after a loss over the one after a win. */
+function chases(base) {
+  const size = base.value ?? base.pnl.map(Math.abs), after = (keep) => { const v = size.filter((_, i) => i && keep(base.pnl[i - 1])).sort((a, b) => a - b); return v.length >= 10 ? sum(v) / v.length : null; }, lost = after((p) => p < 0), won = after((p) => p > 0);
+  return base.value && base.size !== "steady" && lost && won ? lost / won > 1.5 : false;
+}
 
 /** How the trade sizes follow the account: the slope of log(size) on log(account), 1 when it risks a fixed share of it. */
 function follows(value, account) {
@@ -289,14 +319,16 @@ export function turns(sheet, what, knobs = {}) {
 
 /** Everything on the sheet, judged as the pick of `tries` versions from `ideas` different ideas. */
 export function killSheet(set, { tries = 1, ideas = 1, paths = LIMITS.paths, seed = 20261222, capital = null, size = "auto" } = {}) {
-  const input = capital ? { ...set, capital, start: capital } : set, warnings = [...set.warnings];
+  const joined = together(set), input = capital ? { ...joined, capital, start: capital } : joined, warnings = [...set.warnings];
+  if (joined !== set) warnings.push(`Entries that closed at the same moment were joined into one trade: ${joined.rows.toLocaleString("en-US")} in the file, ${joined.trades.length.toLocaleString("en-US")} here.`);
   const base = scale(input, size), x = series(base), n = x.length;
   if (size === "account" && !base.compounding) warnings.push(input.capital ? "The losses are larger than the account given, so it is judged in money." : "To judge it by share of the account, the sheet needs the account it started with.");
   else if (!base.compounding && n >= LIMITS.minTrades && base.size === "unknown") warnings.push("The file has no trade sizes, so it is judged in money. If the size grew with the account, the kill line is too tight.");
   else if (!base.compounding && !base.account && base.size === "changes") warnings.push("The trade sizes change. If they follow the account, give the account it started with.");
+  if (chases(base)) warnings.push("The size goes up after a loss. The luck test is too kind to a strategy like that, and the kill line stops healthy ones far more often than 1 time in 20.");
   const net = sum(base.pnl), test = luck(x), kept = sum(x), alive = net > 0 && kept > 0, dd = drawdown(x);
   const show = (v) => (base.compounding ? -Math.expm1(-v) : v); // log fall to a share of the account
-  const sheet = { source: set.source, currency: set.currency, warnings, capital: input.capital ?? null, start: base.account?.[0] ?? input.capital ?? null, compounding: base.compounding, size: base.size, trades: n, net, wins: test.wins, losses: test.losses, first: set.trades[0].entry ?? set.trades[0].exit ?? null, last: set.trades.at(-1).exit ?? null, alive, luck: test, x: Array.from(x), base };
+  const sheet = { source: set.source, currency: set.currency, warnings, capital: input.capital ?? null, start: base.account?.[0] ?? input.capital ?? null, compounding: base.compounding, size: base.size, trades: n, net, wins: test.wins, losses: test.losses, first: input.trades[0].entry ?? input.trades[0].exit ?? null, last: input.trades.at(-1).exit ?? null, alive, luck: test, x: Array.from(x), base };
   sheet.market = market(input, base);
   const last = quiet(x), q = alive && test.p !== null, gone = alive ? (base.compounding ? solve((c) => sum(series(base, c)), 0, (net / n) * 20) : net / n) : null;
   Object.assign(sheet, {
@@ -307,7 +339,7 @@ export function killSheet(set, { tries = 1, ideas = 1, paths = LIMITS.paths, see
     halves: [sum(base.pnl.slice(0, Math.floor(n / 2))), sum(base.pnl.slice(Math.floor(n / 2)))],
     need: test.sharpe > 0 ? Math.ceil(((1.645 + 0.8416) / test.sharpe) ** 2 * ((1 + (test.rho ?? 0)) / (1 - (test.rho ?? 0)))) : null,
     drawdown: { backtest: show(dd.worst), from: dd.from, to: dd.to, flat: dd.flat, flatFrom: dd.flatFrom, flatTo: dd.flatTo, share: base.compounding },
-    quiet: { trades: last, share: last / n, since: last ? (set.trades[n - last].exit ?? null) : null },
+    quiet: { trades: last, share: last / n, since: last ? (input.trades[n - last].exit ?? null) : null },
   });
   return judged(sheet, { tries, ideas, paths, seed });
 }
@@ -327,21 +359,35 @@ export function lineOf(sheet, { tries = 1, ideas = 1, cost = 0, market: out = fa
   const k = killLine(x, test, { count: separate(tries, ideas), paths, seed });
   if (!k) return null;
   const show = (v) => (sheet.compounding ? -Math.expm1(-v) : v);
-  return { pace: sheet.compounding ? Math.expm1(k.pace) : k.pace, climb: sheet.compounding ? Math.expm1(k.climb) : k.climb, was: sheet.compounding ? Math.expm1(test.mean) : test.mean, line: show(k.line), watch: show(k.watch), usual: show(k.usual), past: k.past, loses: k.loses, still: k.still, share: sheet.compounding, raw: { climb: k.climb, line: k.line, watch: k.watch } };
+  const give = k.spread / Math.sqrt(x.length);
+  return { pace: sheet.compounding ? Math.expm1(k.pace) : k.pace, give: sheet.compounding ? Math.expm1(give) : give, climb: sheet.compounding ? Math.expm1(k.climb) : k.climb, was: sheet.compounding ? Math.expm1(test.mean) : test.mean, line: show(k.line), watch: show(k.watch), usual: show(k.usual), past: k.past, loses: k.loses, still: k.still, catches: k.catches, share: sheet.compounding, raw: { pace: k.pace, climb: k.climb, line: k.line, watch: k.watch, spread: k.spread } };
 }
 
 /**
- * The trades since it went live, held to the sheet's kill line. `now` is how far behind half its pace it is, `room` the
- * share of the way to the line that is still there, `crossed` and `warned` the trade at which it passed the line and the
- * watch line. `x` and `floor` are for the chart: the live result and the line under it, on the sheet's own scale.
+ * The size that makes the kill line cost no more than `most` (money, or a share of the account when the size follows it):
+ * a share of the size in the file, and never more than all of it.
  */
-export function liveOf(sheet, set, line = sheet.line, cost = 0) {
-  const pnl = set.trades.map((t) => t.pnl - cost);
-  let e = set.start > 0 ? set.start : (sheet.start ?? 0) + sheet.net;
+export function sizeFor(sheet, line, most) {
+  if (!line || !(most > 0)) return null;
+  const by = sheet.compounding ? Math.log1p(-Math.min(0.99, most)) / Math.log1p(-line.line) : most / line.line;
+  return Math.min(1, by);
+}
+
+/**
+ * The trades since it went live, held to the sheet's kill line. A list that also holds the backtest's own trades, as
+ * TradingView exports it, is cut at the backtest's last exit: `left` says how many went. `now` is how much of the line is
+ * used up, `room` the share that is still there, `crossed` and `warned` the trade at which it passed the line and the
+ * watch line, `like` how often a strategy that still works does this badly over as many trades. `x` and `floor` are for
+ * the chart: the live result and the line under it, on the sheet's own scale.
+ */
+export function liveOf(sheet, list, line = sheet.line) {
+  const set = together(list), since = sheet.last === null ? set.trades : set.trades.filter((t) => t.exit == null || t.exit > sheet.last), left = set.trades.length - since.length, pnl = since.map((t) => t.pnl);
+  if (!pnl.length) return { trades: 0, left, net: 0, pace: null, line: line?.line ?? null, x: new Float64Array(0), crossed: null, warned: null, floor: null, now: null, room: null, like: null };
+  let e = set.start > 0 && !left ? set.start : (sheet.start ?? 0) + sheet.net;
   const x = Float64Array.from(pnl, (p) => { const v = sheet.compounding ? Math.log(Math.max(1e-9, 1 + p / e)) : p; e += p; return v; });
-  const mean = sum(x) / x.length, out = { trades: x.length, net: sum(pnl), pace: sheet.compounding ? Math.expm1(mean) : mean, line: line?.line ?? null, x, crossed: null, warned: null, floor: null, now: null, room: null };
+  const mean = sum(x) / x.length, out = { trades: x.length, left, net: sum(pnl), pace: sheet.compounding ? Math.expm1(mean) : mean, line: line?.line ?? null, x, crossed: null, warned: null, floor: null, now: null, room: null, like: null };
   if (!line) return out;
   const { at, now } = behind(x, line.raw.climb), show = (v) => (sheet.compounding ? -Math.expm1(-v) : v), first = (v) => { const i = at.findIndex((q) => q > v); return i < 0 ? null : i + 1; };
   let run = 0;
-  return { ...out, crossed: first(line.raw.line), warned: first(line.raw.watch), now: show(now), room: 1 - now / line.raw.line, floor: Float64Array.from(x, (v, i) => (run += v) + at[i] - line.raw.line) };
+  return { ...out, crossed: first(line.raw.line), warned: first(line.raw.watch), now: show(now), room: 1 - now / line.raw.line, like: x.length < 10 ? null : tail((line.raw.pace - mean) / (line.raw.spread * Math.sqrt(1 / x.length + 1 / sheet.trades))), floor: Float64Array.from(x, (v, i) => (run += v) + at[i] - line.raw.line) };
 }

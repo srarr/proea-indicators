@@ -66,7 +66,18 @@
   "p": 0.105,
   "aliveBefore1985": 17
  },
- "crossed": 1,
+ "line": {
+  "held": 68,
+  "lost": 30,
+  "stopped": 0,
+  "wrong": 0,
+  "slow": 1,
+  "slowWrong": 0,
+  "slow10": 6,
+  "slow10Wrong": 0,
+  "trades": 0.5557
+ },
+ "crossed": 0,
  "held": 68,
  "rows": [
   {
@@ -84,6 +95,7 @@
    "best": 0.0367,
    "said": 0.0198,
    "crossed": false,
+   "like": 0.51,
    "after": 0.0241,
    "afterTrades": 40
   },
@@ -102,6 +114,7 @@
    "best": 0.107,
    "said": 0.0118,
    "crossed": false,
+   "like": 0.44,
    "after": 0.0073,
    "afterTrades": 17
   },
@@ -120,6 +133,7 @@
    "best": 0.488,
    "said": 0.0003,
    "crossed": false,
+   "like": 0.235,
    "after": -0.0266,
    "afterTrades": 24
   },
@@ -138,6 +152,7 @@
    "best": 0.123,
    "said": 0.0196,
    "crossed": false,
+   "like": 0.545,
    "after": 0.0282,
    "afterTrades": 61
   },
@@ -156,6 +171,7 @@
    "best": 0.177,
    "said": 0.0138,
    "crossed": false,
+   "like": 0.36,
    "after": -0.004,
    "afterTrades": 32
   },
@@ -174,6 +190,7 @@
    "best": 0.61,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.016,
    "afterTrades": 26
   },
@@ -192,6 +209,7 @@
    "best": 0.434,
    "said": 0.0012,
    "crossed": false,
+   "like": 0.0441,
    "after": -0.0285,
    "afterTrades": 17
   },
@@ -210,6 +228,7 @@
    "best": 0.972,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0088,
    "afterTrades": 19
   },
@@ -228,6 +247,7 @@
    "best": 0.514,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0068,
    "afterTrades": 117
   },
@@ -246,6 +266,7 @@
    "best": 0.000242,
    "said": 0.0524,
    "crossed": false,
+   "like": 0.228,
    "after": 0.029,
    "afterTrades": 67
   },
@@ -264,6 +285,7 @@
    "best": 0.0425,
    "said": 0.0292,
    "crossed": false,
+   "like": 0.617,
    "after": 0.0527,
    "afterTrades": 23
   },
@@ -282,6 +304,7 @@
    "best": 0.0662,
    "said": 0.0199,
    "crossed": false,
+   "like": 0.12,
    "after": -0.0274,
    "afterTrades": 21
   },
@@ -300,6 +323,7 @@
    "best": 0.485,
    "said": 0.0003,
    "crossed": false,
+   "like": 0.78,
    "after": 0.0217,
    "afterTrades": 21
   },
@@ -318,6 +342,7 @@
    "best": 0.516,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0013,
    "afterTrades": 30
   },
@@ -336,6 +361,7 @@
    "best": 0.421,
    "said": 0.0018,
    "crossed": false,
+   "like": 0.359,
    "after": -0.013,
    "afterTrades": 23
   },
@@ -354,6 +380,7 @@
    "best": 0.694,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0364,
    "afterTrades": 25
   },
@@ -372,6 +399,7 @@
    "best": 0.00116,
    "said": 0.0633,
    "crossed": false,
+   "like": 0.157,
    "after": 0.0136,
    "afterTrades": 32
   },
@@ -390,6 +418,7 @@
    "best": 0.14,
    "said": 0.0202,
    "crossed": false,
+   "like": 0.455,
    "after": 0.0196,
    "afterTrades": 28
   },
@@ -408,6 +437,7 @@
    "best": 0.304,
    "said": 0.0105,
    "crossed": false,
+   "like": 0.196,
    "after": -0.0568,
    "afterTrades": 41
   },
@@ -426,6 +456,7 @@
    "best": 0.972,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0289,
    "afterTrades": 40
   },
@@ -444,6 +475,7 @@
    "best": 0.996,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0105,
    "afterTrades": 30
   },
@@ -462,6 +494,7 @@
    "best": 0.529,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0194,
    "afterTrades": 32
   },
@@ -480,6 +513,7 @@
    "best": 0.382,
    "said": 0.0045,
    "crossed": false,
+   "like": 0.326,
    "after": -0.027,
    "afterTrades": 28
   },
@@ -498,6 +532,7 @@
    "best": 0.857,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.005,
    "afterTrades": 26
   },
@@ -516,6 +551,7 @@
    "best": 0.98,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0032,
    "afterTrades": 33
   },
@@ -534,6 +570,7 @@
    "best": 0.938,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.007,
    "afterTrades": 38
   },
@@ -552,6 +589,7 @@
    "best": 0.971,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0073,
    "afterTrades": 22
   },
@@ -570,6 +608,7 @@
    "best": 0.865,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0116,
    "afterTrades": 19
   },
@@ -588,6 +627,7 @@
    "best": 0.98,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0688,
    "afterTrades": 95
   },
@@ -606,6 +646,7 @@
    "best": 0.897,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0254,
    "afterTrades": 28
   },
@@ -624,6 +665,7 @@
    "best": 0.499,
    "said": 0,
    "crossed": false,
+   "like": 0.4,
    "after": -0.0061,
    "afterTrades": 35
   },
@@ -642,6 +684,7 @@
    "best": 0.000655,
    "said": 0.0553,
    "crossed": false,
+   "like": 0.75,
    "after": 0.0879,
    "afterTrades": 35
   },
@@ -660,6 +703,7 @@
    "best": 0.00589,
    "said": 0.0342,
    "crossed": false,
+   "like": 0.305,
    "after": 0.02,
    "afterTrades": 31
   },
@@ -678,6 +722,7 @@
    "best": 0.00956,
    "said": 0.0313,
    "crossed": false,
+   "like": 0.225,
    "after": 0.0079,
    "afterTrades": 28
   },
@@ -696,6 +741,7 @@
    "best": 0.0941,
    "said": 0.0243,
    "crossed": false,
+   "like": 0.134,
    "after": -0.0442,
    "afterTrades": 32
   },
@@ -714,6 +760,7 @@
    "best": 0.6,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0402,
    "afterTrades": 27
   },
@@ -732,6 +779,7 @@
    "best": 0.608,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0182,
    "afterTrades": 33
   },
@@ -750,6 +798,7 @@
    "best": 0.609,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0143,
    "afterTrades": 43
   },
@@ -768,6 +817,7 @@
    "best": 0.499,
    "said": 0,
    "crossed": false,
+   "like": 0.816,
    "after": 0.0572,
    "afterTrades": 19
   },
@@ -786,6 +836,7 @@
    "best": 0.00026,
    "said": 0.0699,
    "crossed": false,
+   "like": 0.519,
    "after": 0.0926,
    "afterTrades": 76
   },
@@ -804,6 +855,7 @@
    "best": 0.0017,
    "said": 0.0671,
    "crossed": false,
+   "like": 0.147,
    "after": 0.0013,
    "afterTrades": 111
   },
@@ -822,6 +874,7 @@
    "best": 0.0153,
    "said": 0.0444,
    "crossed": false,
+   "like": 0.721,
    "after": 0.0893,
    "afterTrades": 60
   },
@@ -840,6 +893,7 @@
    "best": 0.00268,
    "said": 0.0604,
    "crossed": false,
+   "like": 0.0584,
    "after": -0.0378,
    "afterTrades": 37
   },
@@ -858,6 +912,7 @@
    "best": 0.0805,
    "said": 0.0283,
    "crossed": false,
+   "like": 0.376,
    "after": 0.005,
    "afterTrades": 15
   },
@@ -876,6 +931,7 @@
    "best": 0.538,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0163,
    "afterTrades": 97
   },
@@ -894,6 +950,7 @@
    "best": 0.258,
    "said": 0.011,
    "crossed": false,
+   "like": 0.406,
    "after": -0.0034,
    "afterTrades": 15
   },
@@ -912,6 +969,7 @@
    "best": 0.469,
    "said": 0.0013,
    "crossed": false,
+   "like": 0.848,
    "after": 0.0474,
    "afterTrades": 11
   },
@@ -930,6 +988,7 @@
    "best": 0.992,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0287,
    "afterTrades": 66
   },
@@ -948,6 +1007,7 @@
    "best": 0.575,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0076,
    "afterTrades": 20
   },
@@ -966,6 +1026,7 @@
    "best": 0.562,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0149,
    "afterTrades": 34
   },
@@ -984,6 +1045,7 @@
    "best": 0.7,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0307,
    "afterTrades": 22
   },
@@ -1002,6 +1064,7 @@
    "best": 0.0000119,
    "said": 0.0454,
    "crossed": false,
+   "like": 0.285,
    "after": 0.0301,
    "afterTrades": 72
   },
@@ -1020,6 +1083,7 @@
    "best": 0.0199,
    "said": 0.0345,
    "crossed": false,
+   "like": 0.138,
    "after": -0.0246,
    "afterTrades": 45
   },
@@ -1038,6 +1102,7 @@
    "best": 0.455,
    "said": 0.0015,
    "crossed": false,
+   "like": 0.132,
    "after": -0.0604,
    "afterTrades": 24
   },
@@ -1056,6 +1121,7 @@
    "best": 0.48,
    "said": 0.0004,
    "crossed": false,
+   "like": 0.887,
    "after": 0.0329,
    "afterTrades": 34
   },
@@ -1074,6 +1140,7 @@
    "best": 0.157,
    "said": 0.0136,
    "crossed": false,
+   "like": 0.416,
    "after": 0.0022,
    "afterTrades": 21
   },
@@ -1092,6 +1159,7 @@
    "best": 0.681,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0195,
    "afterTrades": 30
   },
@@ -1110,6 +1178,7 @@
    "best": 0.00655,
    "said": 0.0312,
    "crossed": false,
+   "like": 0.765,
    "after": 0.0663,
    "afterTrades": 36
   },
@@ -1128,6 +1197,7 @@
    "best": 0.0105,
    "said": 0.0447,
    "crossed": false,
+   "like": 0.137,
    "after": -0.0218,
    "afterTrades": 45
   },
@@ -1146,6 +1216,7 @@
    "best": 0.408,
    "said": 0.0032,
    "crossed": false,
+   "like": 0.337,
    "after": -0.0155,
    "afterTrades": 14
   },
@@ -1164,6 +1235,7 @@
    "best": 0.717,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0015,
    "afterTrades": 22
   },
@@ -1182,6 +1254,7 @@
    "best": 0.473,
    "said": 0.0011,
    "crossed": false,
+   "like": 0.409,
    "after": -0.0107,
    "afterTrades": 39
   },
@@ -1200,6 +1273,7 @@
    "best": 0.124,
    "said": 0.0271,
    "crossed": false,
+   "like": 0.387,
    "after": 0.0067,
    "afterTrades": 93
   },
@@ -1218,6 +1292,7 @@
    "best": 0.479,
    "said": 0.0011,
    "crossed": false,
+   "like": 0.241,
    "after": -0.0568,
    "afterTrades": 94
   },
@@ -1236,6 +1311,7 @@
    "best": 0.787,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0302,
    "afterTrades": 30
   },
@@ -1254,6 +1330,7 @@
    "best": 0.613,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0044,
    "afterTrades": 209
   },
@@ -1272,6 +1349,7 @@
    "best": 0.182,
    "said": 0.0119,
    "crossed": false,
+   "like": 0.0657,
    "after": -0.0328,
    "afterTrades": 68
   },
@@ -1290,6 +1368,7 @@
    "best": 0.422,
    "said": 0.001,
    "crossed": false,
+   "like": 1,
    "after": 0.0404,
    "afterTrades": 16
   },
@@ -1308,6 +1387,7 @@
    "best": 0.0786,
    "said": 0.0096,
    "crossed": false,
+   "like": 0.628,
    "after": 0.0196,
    "afterTrades": 23
   },
@@ -1326,6 +1406,7 @@
    "best": 0.0588,
    "said": 0.0115,
    "crossed": false,
+   "like": 0.205,
    "after": -0.0089,
    "afterTrades": 24
   },
@@ -1344,6 +1425,7 @@
    "best": 0.495,
    "said": 0.0001,
    "crossed": false,
+   "like": 0.593,
    "after": 0.0068,
    "afterTrades": 38
   },
@@ -1362,6 +1444,7 @@
    "best": 0.000133,
    "said": 0.0254,
    "crossed": false,
+   "like": 0.0314,
    "after": -0.012,
    "afterTrades": 77
   },
@@ -1380,6 +1463,7 @@
    "best": 0.198,
    "said": 0.0031,
    "crossed": false,
+   "like": 0.897,
    "after": 0.0189,
    "afterTrades": 26
   },
@@ -1398,6 +1482,7 @@
    "best": 0.129,
    "said": 0.0044,
    "crossed": false,
+   "like": 0.254,
    "after": -0.0038,
    "afterTrades": 27
   },
@@ -1416,6 +1501,7 @@
    "best": 0.453,
    "said": 0.0004,
    "crossed": false,
+   "like": 0.674,
    "after": 0.0062,
    "afterTrades": 30
   },
@@ -1434,6 +1520,7 @@
    "best": 0.565,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0244,
    "afterTrades": 21
   },
@@ -1452,6 +1539,7 @@
    "best": 0.197,
    "said": 0.0087,
    "crossed": false,
+   "like": 0.21,
    "after": -0.023,
    "afterTrades": 21
   },
@@ -1470,6 +1558,7 @@
    "best": 0.893,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0148,
    "afterTrades": 21
   },
@@ -1488,6 +1577,7 @@
    "best": 0.979,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0029,
    "afterTrades": 41
   },
@@ -1506,6 +1596,7 @@
    "best": 0.00281,
    "said": 0.0219,
    "crossed": false,
+   "like": 0.219,
    "after": 0.0052,
    "afterTrades": 69
   },
@@ -1524,6 +1615,7 @@
    "best": 0.33,
    "said": 0.0029,
    "crossed": false,
+   "like": 0.311,
    "after": -0.008,
    "afterTrades": 22
   },
@@ -1542,6 +1634,7 @@
    "best": 0.671,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0088,
    "afterTrades": 62
   },
@@ -1560,6 +1653,7 @@
    "best": 0.829,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0092,
    "afterTrades": 93
   },
@@ -1578,6 +1672,7 @@
    "best": 0.522,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0018,
    "afterTrades": 25
   },
@@ -1596,6 +1691,7 @@
    "best": 0.299,
    "said": 0.0071,
    "crossed": false,
+   "like": 0.692,
    "after": 0.023,
    "afterTrades": 12
   },
@@ -1614,6 +1710,7 @@
    "best": 0.24,
    "said": 0.0098,
    "crossed": false,
+   "like": 0.162,
    "after": -0.0371,
    "afterTrades": 18
   },
@@ -1632,6 +1729,7 @@
    "best": 0.719,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0028,
    "afterTrades": 31
   },
@@ -1650,6 +1748,7 @@
    "best": 0.985,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0066,
    "afterTrades": 76
   },
@@ -1668,6 +1767,7 @@
    "best": 0.239,
    "said": 0.002,
    "crossed": false,
+   "like": 0.657,
    "after": 0.0043,
    "afterTrades": 19
   },
@@ -1686,6 +1786,7 @@
    "best": 0.662,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0069,
    "afterTrades": 15
   },
@@ -1704,6 +1805,7 @@
    "best": 0.584,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0603,
    "afterTrades": 95
   },
@@ -1722,6 +1824,7 @@
    "best": 0.0486,
    "said": 0.0296,
    "crossed": false,
+   "like": 0.0867,
    "after": -0.0229,
    "afterTrades": 78
   },
@@ -1740,6 +1843,7 @@
    "best": 0.264,
    "said": 0.0084,
    "crossed": false,
+   "like": 0.135,
    "after": -0.0292,
    "afterTrades": 171
   },
@@ -1758,6 +1862,7 @@
    "best": 0.00475,
    "said": 0.0519,
    "crossed": false,
+   "like": 0.386,
    "after": 0.0397,
    "afterTrades": 98
   },
@@ -1776,6 +1881,7 @@
    "best": 0.00886,
    "said": 0.0373,
    "crossed": false,
+   "like": 0.283,
    "after": 0.0166,
    "afterTrades": 33
   },
@@ -1794,6 +1900,7 @@
    "best": 0.0605,
    "said": 0.0351,
    "crossed": false,
+   "like": 0.455,
    "after": 0.0292,
    "afterTrades": 20
   },
@@ -1812,6 +1919,7 @@
    "best": 0.0645,
    "said": 0.0294,
    "crossed": false,
+   "like": 0.606,
    "after": 0.0478,
    "afterTrades": 20
   },
@@ -1830,6 +1938,7 @@
    "best": 0.165,
    "said": 0.0132,
    "crossed": false,
+   "like": 0.228,
    "after": -0.0181,
    "afterTrades": 63
   },
@@ -1848,6 +1957,7 @@
    "best": 0.384,
    "said": 0.0027,
    "crossed": false,
+   "like": 0.775,
    "after": 0.0247,
    "afterTrades": 40
   },
@@ -1865,7 +1975,8 @@
    "p": 0.0295,
    "best": 0.219,
    "said": 0.0055,
-   "crossed": true,
+   "crossed": false,
+   "like": 0.000506,
    "after": -0.0551,
    "afterTrades": 19
   },
@@ -1884,6 +1995,7 @@
    "best": 0.996,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0239,
    "afterTrades": 23
   },
@@ -1902,6 +2014,7 @@
    "best": 0.00447,
    "said": 0.0578,
    "crossed": false,
+   "like": 0.709,
    "after": 0.0872,
    "afterTrades": 102
   },
@@ -1920,6 +2033,7 @@
    "best": 0.0395,
    "said": 0.0408,
    "crossed": false,
+   "like": 0.532,
    "after": 0.0704,
    "afterTrades": 58
   },
@@ -1938,6 +2052,7 @@
    "best": 0.0518,
    "said": 0.0385,
    "crossed": false,
+   "like": 0.206,
    "after": -0.0128,
    "afterTrades": 33
   },
@@ -1956,6 +2071,7 @@
    "best": 0.128,
    "said": 0.0221,
    "crossed": false,
+   "like": 0.588,
    "after": 0.0402,
    "afterTrades": 34
   },
@@ -1974,6 +2090,7 @@
    "best": 0.612,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0248,
    "afterTrades": 36
   },
@@ -1992,6 +2109,7 @@
    "best": 0.943,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0259,
    "afterTrades": 10
   },
@@ -2010,6 +2128,7 @@
    "best": 0.744,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0918,
    "afterTrades": 32
   },
@@ -2028,6 +2147,7 @@
    "best": 0.798,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0029,
    "afterTrades": 26
   },
@@ -2046,6 +2166,7 @@
    "best": 0.997,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0206,
    "afterTrades": 73
   },
@@ -2064,6 +2185,7 @@
    "best": 0.969,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.0147,
    "afterTrades": 13
   },
@@ -2082,6 +2204,7 @@
    "best": 0.954,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.0007,
    "afterTrades": 98
   },
@@ -2100,6 +2223,7 @@
    "best": 0.917,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": -0.009,
    "afterTrades": 36
   },
@@ -2118,6 +2242,7 @@
    "best": 0.946,
    "said": 0,
    "crossed": null,
+   "like": null,
    "after": 0.055,
    "afterTrades": 19
   },
@@ -2136,6 +2261,7 @@
    "best": 0.343,
    "said": 0.0075,
    "crossed": false,
+   "like": 0.39,
    "after": -0.0098,
    "afterTrades": 46
   }
