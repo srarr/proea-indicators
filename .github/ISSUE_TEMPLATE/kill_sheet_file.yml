@@ -1,0 +1,71 @@
+name: "Kill Sheet: a file it can't read"
+description: Your broker's or platform's list of trades doesn't open, or the total is wrong. The header and two made-up rows are enough.
+title: "Kill Sheet can't read: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public. Don't attach your file.** Take out your name, your account number and your real trades. We
+        only need the header row as it is, and two rows that you made up in the same layout.
+  - type: input
+    id: platform
+    attributes:
+      label: Platform or broker, and how you got the file
+      placeholder: cTrader on Windows, the History tab, exported as CSV
+    validations:
+      required: true
+  - type: dropdown
+    id: happened
+    attributes:
+      label: What happened
+      options:
+        - It doesn't open
+        - It opens, and the total is wrong
+        - It opens, and trades are missing or counted twice
+        - It opens, and the dates or the order are wrong
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: header
+    attributes:
+      label: The header row, exactly as it stands in the file
+      description: Open the file in a text editor, not in a spreadsheet, so that the commas, semicolons and quotes stay. If there are lines above the header, paste those too, without your name and account number.
+      placeholder: Ticket;Open time;Close time;Symbol;Side;Lots;Net result EUR
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: rows
+    attributes:
+      label: Two made-up rows, one win and one loss
+      description: Invent the numbers and keep the way they are written, such as 1.234,50 or (80.25). If one trade takes two rows, give two trades.
+      placeholder: |
+        1001;02.01.2024 10:00;02.01.2024 15:00;EURUSD;buy;1,00;120,50
+        1002;03.01.2024 10:00;03.01.2024 15:00;EURUSD;sell;1,00;-80,25
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: right
+    attributes:
+      label: The profit of each of those rows, as it should be read
+      placeholder: 120.50 and -80.25
+    validations:
+      required: true
+  - type: textarea
+    id: says
+    attributes:
+      label: What the Kill Sheet says about the file
+      description: Its error, or the lines under "About the file".
+      render: text
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Before you send it
+      options:
+        - label: There is no name, no account number and no real trade in what I pasted.
+          required: true
+        - label: I would like to send the fix myself. Recipe 1 in CONTRIBUTING.md has the steps.
+          required: false

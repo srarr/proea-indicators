@@ -1,12 +1,12 @@
 name: Rule change, with its source
-description: Propose a change to a script's rule, with its source. To ask for a new script, use "Request a free script".
+description: Propose a change to a script's rule, or to how the Kill Sheet counts, with its source. To ask for a new script, use "Request a free script".
 labels: [enhancement]
 body:
   - type: textarea
     id: proposal
     attributes:
       label: The rule, exactly
-      description: Write it so two people would mark the same candles. Strict or not on every comparison?
+      description: Name the script first. Write the rule so two people would mark the same candles. Strict or not on every comparison?
     validations:
       required: true
   - type: textarea
@@ -19,4 +19,4 @@ body:
   - type: textarea
     id: why
     attributes:
-      label: Why it matters to traders using the script
+      label: Why it matters to the people who use it

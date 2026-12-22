@@ -1,12 +1,17 @@
 name: Bug report
-description: A script drew or did something its README's rule says it shouldn't (or missed something it should).
+description: A script, the Kill Sheet or another tool here did something its README says it shouldn't, or missed something it should.
 labels: [bug]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Take out names, account numbers, tokens and real trades before you paste anything.
+        A trade file that the Kill Sheet can't read has [its own form](https://github.com/srarr/proea-indicators/issues/new?template=kill_sheet_file.yml),
+        and so has [a webhook message that a receiver rejected](https://github.com/srarr/proea-indicators/issues/new?template=strategy_webhook.yml).
   - type: dropdown
     id: script
     attributes:
-      label: Script
-      description: For a webhook message a receiver rejected, use the "Bot Stack or webhook problem" form instead.
+      label: Which part
       options:
         - "Duplicate Indicator Finder"
         - "RSI 50 is EMA 27"
@@ -34,39 +39,45 @@ body:
         - "Bollinger Reversion (strategy)"
         - "EMA Trend (strategy)"
         - "Supertrend Strategy (strategy)"
-        - "SafePreTradeCheck.mqh (MQL5)"
-        - "Overlap engine, a study or an agent skill"
-    validations:
-      required: true
-  - type: input
-    id: symbol
-    attributes:
-      label: Symbol and exchange
-      placeholder: OANDA:XAUUSD
-    validations:
-      required: true
-  - type: input
-    id: timeframe
-    attributes:
-      label: Timeframe
-      placeholder: 15m
-    validations:
-      required: true
-  - type: input
-    id: when
-    attributes:
-      label: Candle date and time, with your chart's time zone (for a count, the table's text)
-      placeholder: 2026-10-23 08:45, UTC-4 (New York)
+        - "SafePreTradeCheck.mqh (mql5/)"
+        - "Kill Sheet, the page or the command (kill-sheet/)"
+        - "The one command, npx (cli/)"
+        - "MCP server (mcp/)"
+        - "Overlap engine (overlap/)"
+        - "An agent skill (skills/)"
+        - "A study (research/)"
+        - "A dataset (datasets/)"
     validations:
       required: true
   - type: textarea
     id: what
     attributes:
-      label: What it drew, and what the README's rule says it should draw
-      description: Quote the line of the rule you're comparing against. A screenshot helps.
+      label: What it did, and what its README says it should do
+      description: Quote the line of the README you're comparing against. For a chart, a screenshot helps. For a command, paste the command and what it printed.
     validations:
       required: true
   - type: input
+    id: symbol
+    attributes:
+      label: Symbol and exchange (only for a script on a chart)
+      description: These three find the candle on our own chart. Without them we can't look at a script's bug. Leave them empty for the Kill Sheet and the other tools.
+      placeholder: OANDA:XAUUSD
+  - type: input
+    id: timeframe
+    attributes:
+      label: Timeframe (only for a script on a chart)
+      placeholder: 15m
+  - type: input
+    id: when
+    attributes:
+      label: Candle date and time, with your chart's time zone (only for a script on a chart; for a count, the table's text)
+      placeholder: 2026-10-23 08:45, UTC-4 (New York)
+  - type: input
+    id: where
+    attributes:
+      label: Where it ran (only for the Kill Sheet and the other tools)
+      placeholder: the page in Firefox 145 on Windows, or Node 22 on macOS
+  - type: input
     id: settings
     attributes:
-      label: Settings changed from the defaults (if any)
+      label: Settings or options changed from the defaults (if any)

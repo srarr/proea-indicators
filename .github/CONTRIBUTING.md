@@ -1,60 +1,99 @@
 # Contributing
 
-Thanks for helping. These scripts stay useful because their rules are exact, so contributions are held to that.
+A small change is welcome, and so is a first one. [ROADMAP.md](../ROADMAP.md) lists jobs that are open, with the files
+and the proof for each.
 
-## Reporting a bug
+| You have | Do this | Why |
+|---|---|---|
+| A typo, a dead link, a wrong number | Send it | It takes a minute to check |
+| A broker's file the Kill Sheet can't read | Send it, recipe 1 | One line, one test. The best first job here |
+| A picture, or a short page in your language | Send it, recipe 3 | It breaks nothing |
+| A script that breaks its README's rule | Send it, with the symbol, timeframe and candle | The rule is written, so we can both check it |
+| A new indicator or strategy | [Ask first](https://github.com/srarr/proea-indicators/issues/new?template=script_request.yml), then recipe 2 | You don't write one that we can't take |
+| Another rule for a script, or another way for the Kill Sheet to count | [Ask first](https://github.com/srarr/proea-indicators/issues/new?template=rule_request.yml), with its source | People's charts and alerts depend on it. For the Kill Sheet, three studies must run again |
+| A new signal for the overlap engine | Not open | It is a maintainer's job: the number 21 and the published ranks are fixed in many files |
+| A dependency, a network call, tracking, a score, a promise of profit | Not open | People run this beside their trades, and it says only what it measured |
 
-Open a [bug report](https://github.com/srarr/proea-indicators/issues/new?template=bug_report.yml). The fastest fix
-comes from four facts:
+You need Node 20 or newer and git. There is nothing to install.
 
-- the **symbol and exchange** (for example `OANDA:XAUUSD`);
-- the **timeframe**;
-- the **date and time** of the candle, with your chart's time zone;
-- **what the script drew**, against **what its README's rule says it should**.
+```sh
+git clone https://github.com/srarr/proea-indicators && cd proea-indicators
+npm test
+```
 
-A screenshot helps. "It repaints" needs the candle where a mark appeared or moved after the close.
+`npm test` runs every check, and so does [`test.yml`](workflows/test.yml) on each pull request, on Linux, Windows and
+macOS. On Windows, run the commands below in Git Bash.
 
-A webhook message a receiver rejected, or an exit that did something other than close, goes in the
-[Bot Stack or webhook problem](https://github.com/srarr/proea-indicators/issues/new?template=strategy_webhook.yml)
-form. Replace your tokens, License ID and `secret=` key with XXX before you paste a message.
+## Recipe 1: teach the Kill Sheet a broker's file
 
-## Asking for a script
+1. **See what it says now:** `node kill-sheet/cli.mjs your-file.csv --tries 1`.
+2. **Write the test,** in `kill-sheet/test.mjs`, beside the other platforms. Use the file's real header and two or three
+   made-up rows, one win and one loss. No names, no account numbers, no real trades.
 
-[Request a free script](https://github.com/srarr/proea-indicators/issues/new?template=script_request.yml): what it
-should mark, the symbol and the timeframe are enough. No written source is needed for a request.
-
-## Changing a rule
-
-A rule change needs a source: the concept creator's own words, a paper, or the published rule of the ProEA desk the
-script follows. Open an issue first, quoting the source, before you write code.
-
-## Pull requests
-
-- Pine Script **v6**, under the header the file already carries: MPL-2.0 in `indicators/<name>/`, MIT with its SPDX
-  line in the strategies; the two `-mit` desks and `mql5/SafePreTradeCheck.mqh` keep their MIT header as it is.
-- Decide structure on **closed candles**. Use `barstate.isconfirmed` or closed-candle values. A higher timeframe is
-  read with `[1]` and `lookahead_on`, never a forming candle.
-- Comparisons stay **strict** where the README says so: a close exactly on an edge isn't through it.
-- Update the indicator's `README.md` (its rule, settings and alerts) in the same pull request, plus `CHANGELOG.md`.
-- The **compile check** must pass. It sends each script to TradingView's compiler, and any error or warning fails it.
-  Run it locally with `node scripts/compile.mjs` (Node 20+).
-- Changed a number, a link, a rule in `overlap/`, a skill or a study? Run the matching test from
-  [AGENTS.md](../AGENTS.md#checks-to-run). The workflow runs the compile check only.
-
-## Publishing a script on TradingView
-
-1. TradingView's House Rules keep links out of published code and descriptions. The MPL scripts in this repository
-   carry two header lines with links (`// Docs:` and `// Full desk:` or `// Full toolkit:`), so remove them first:
-
-   ```sh
-   grep -vE '^// (Docs|Full desk|Full toolkit): ' <file>.pine > <file>-tv.pine
+   ```js
+   test("a German broker's file: Datum and Gewinn/Verlust", () => {
+     assert.deepEqual(pnl("Datum;Instrument;Gewinn/Verlust\n02.01.2024;DAX;120,50\n03.01.2024;DAX;-80,25\n"), [120.5, -80.25]);
+   });
    ```
 
-   Publish `<file>-tv.pine`, not the file in this repository.
-2. Publish it as **Open-source** under MPL-2.0. The description names no paid product and carries no link.
-3. [`indicators/ict-killzones-levels/ict-killzones-levels.pine`](../indicators/ict-killzones-levels/ict-killzones-levels.pine)
-   is the published copy and stays link-free: don't add the header lines to it.
+3. **Teach the reader,** in `kill-sheet/reader.mjs`. It finds columns by their names: `PNL` and `RANK` hold the names of
+   the profit, and `at` in `parseTrades` holds the size, the side and the symbol. When it guesses, it adds a warning. If
+   the test passes without a change, send the test alone: that file is then known to work.
+4. **Pack the page and copy the files:**
 
-## Code of conduct
+   ```sh
+   node kill-sheet/build.mjs
+   (cd skills/kill-sheet/scripts && for f in *; do cp ../../../kill-sheet/$f .; done)
+   ```
 
-This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md).
+5. **Proof:** `node --test kill-sheet/test.mjs scripts/skills.test.mjs`, about 20 seconds.
+
+## Recipe 2: add an indicator
+
+1. `indicators/<name>/<name>.pine`: Pine v6, with the header of a neighbour, and the
+   [house rules](../AGENTS.md#house-rules-for-any-script-change). The first two matter most: decide on closed candles, and
+   never read a candle that isn't finished.
+2. `indicators/<name>/README.md`: what it draws, how it decides, settings, alerts, install. Copy a neighbour's headings.
+3. `README.md`: a row in the table of indicators, with the number of alerts if there are any (`2 alerts`), and the new
+   count in six places: the title, the badge (its text and its address), the line above the table (two numbers) and the
+   table under **Free or paid**.
+4. `AGENTS.md` and `strategies/bot-stack/README.md`: the same count, three numbers in one and one in the other.
+5. `.github/ISSUE_TEMPLATE/bug_report.yml` and `script_request.yml`: its name in the list of scripts.
+6. `CHANGELOG.md`: one line under `## [Unreleased]`. Leave the version numbers to us.
+7. **Proof:** `node --test scripts/readme.test.mjs`. It names every place that still has the old count. Then
+   `node scripts/compile.mjs`, which sends the scripts to TradingView's compiler and wants 0 errors and 0 warnings.
+
+A strategy goes the same way under `strategies/`, with its row in `strategies/README.md` too.
+
+## Recipe 3: add a picture, or a page in your language
+
+**A picture** of a script on a real chart: `assets/<name>.png`, 2,560 pixels wide. Hide your account's name and every other
+indicator. Put it under the title of the script's README, say the symbol and the timeframe in `alt`, and take the script out
+of the list in `ROADMAP.md`:
+
+```html
+<img src="../../assets/<name>.png" alt="ATR Trailing Stop on EURUSD, 1 hour: three flips" width="100%">
+```
+
+**A page in your language:** `README.<code>.md` beside the English one, with a link to the other language under each title. [The Chinese page](../indicators/fractal-model/README.zh-CN.md) shows how. Keep
+every number, every limit and the names of the settings as they are on the chart.
+
+**Proof:** `node --test scripts/readme.test.mjs`, one second. It opens every link and every picture's address.
+
+## What we ask of every change
+
+- Say what you ran and what it printed. A test that was made softer to pass is sent back.
+- **Written with an AI?** Welcome, when you ran the checks and can explain each line.
+- **License:** your contribution goes under the license that the file already carries, and you keep your copyright. A new
+  file takes its folder's: MPL-2.0 in `indicators/<name>/`, MIT elsewhere.
+- Be kind: the [Contributor Covenant](CODE_OF_CONDUCT.md).
+
+Found a hole, not a bug? [SECURITY.md](SECURITY.md) says how to tell us in private.
+
+## For maintainers: publishing a script on TradingView
+
+Its House Rules allow no links in published code. Take our link lines out and publish the copy, open source, under
+MPL-2.0, with no paid product in the description:
+`grep -vE '^// (Docs|Full desk|Full toolkit): ' <file>.pine > <file>-tv.pine`.
+[`ict-killzones-levels.pine`](../indicators/ict-killzones-levels/ict-killzones-levels.pine) is a published copy and has no
+such lines: add none.
