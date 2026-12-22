@@ -1,26 +1,33 @@
 # Drag your backtest until it dies. And 19 free TradingView indicators in Pine Script v6
 
-**This backtest made $41,804 on ten years of real prices.** We had tried 100 settings to find it, and the best of 100 lucky tries does as well 87 times in 100. In the next five years it lost $16,418.
+**This backtest made $41,804 on ten years of real prices.** We had tried 100 settings to find it. Count them, and luck does this well 1 time in 5, and a trade is worth $71, not $249. In the next five years it lost $16,418.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/kill-sheet-dark.svg">
-    <img src="assets/kill-sheet-light.svg" width="100%" alt="A backtest of 168 real trades that made $41,804. As the number of tries goes from 1 to 100, the best result of pure luck climbs past it, and the stamp turns from ALIVE to DEAD. Then the next five years, never seen before: a loss of $16,418.">
+    <img src="assets/kill-sheet-light.svg" width="100%" alt="A backtest of 168 trades on real prices that made $41,804. As the number of versions tried goes from 1 to 100, the usual best of that many strategies with no edge climbs toward it, the stamp turns from ALIVE to IN DOUBT, luck does this well 1 time in 5, and what to expect falls from $249 to $71 a trade. Then the next five years, never seen before: −$16,418.">
   </picture>
 </p>
 
-**Now kill yours.** Download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**), open it, and drop in TradingView's **List of trades**. One file, no install, no account, and it can't reach the network. Or [ask your AI](#ask-your-ai).
+**Now kill yours.** Download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**), open it, and drop in your **List of trades** from TradingView (CSV or XLSX), MetaTrader 5 or a journal. One file, no install, no account, and no code that sends your trades anywhere. Or [ask your AI](#ask-your-ai).
 
-No score. Four numbers that kill it, here for the backtest above:
+No score. What it takes to kill it, and what is left. For the backtest above:
 
-| It dies at | | |
+| | | |
 |---|--:|---|
-| **Tries** | 35 | The best of 35 strategies with no edge usually does as well |
+| **Expect** | $71 a trade | Not the $249 of the backtest. The rest is what picking the best of 100 adds |
+| **Versions** | 1,186 | That many settings of one idea, or 35 unrelated ideas, and luck usually does as well |
 | **Cost** | $249 | That much more cost a trade, and the profit is gone |
 | **Best trades** | 21 of 168 | Without those 21, it made nothing |
-| **Kill line** | $26,655 | Switch it off that far below its high. Its worst fall in the backtest was $10,526 |
+| **Kill line** | $50,389 | Switch it off that far behind half its own pace. Its worst fall in the backtest was $10,526 |
 
-Two things we measured on strategies whose truth we knew. **Shuffling your trades, the usual Monte Carlo, can't tell luck from skill:** it found 5.7% of the real edges, this found 71%. **Stopping at the backtest's worst fall switches off 43.7% of the strategies that are fine:** the kill line, 5.7%. It has a price: it also misses most edges that slowly fade. [Every number, and where it stops](kill-sheet/README.md).
+What we measured on strategies whose truth we knew:
+
+- **Stopping at the backtest's worst fall switches off 51.9% of the strategies that are fine.** The kill line stops 5.2%. It has a price: it still misses more than half of the edges that go away.
+- **Shuffling the order of your trades, which some tools call Monte Carlo, can't tell luck from skill.** It found 5.8% of the real edges. This test found 70.8%, for one version.
+- **The best of 10 equal strategies showed 2.0 times the edge it had.** What the sheet said to expect was 0.93 of it.
+
+[Every number, how it does on real prices, and where it stops](kill-sheet/README.md).
 
 If it kills one before your money is in it, a star on this repo helps the next trader find it.
 
@@ -215,12 +222,12 @@ No ProEA account. Screenshots and paste errors: [how to add a Pine Script to Tra
 
 ## Ask your AI
 
-**Kill a backtest.** Your AI asks how many versions were tried, or counts its own when it ran the search, and then gives you the four numbers and a page to drag. In Claude Code, one line at a time:
+**Kill a backtest.** Your AI asks how many versions were tried, or counts its own when it ran the search, and then gives you what kills it and a page to drag. In Claude Code, one line at a time:
 
 ```text
 /plugin marketplace add srarr/proea-indicators
 /plugin install proea-indicators@proea-indicators
-/proea-indicators:kill-sheet trades.csv, 100 tries
+/proea-indicators:kill-sheet trades.csv, 100 settings of one idea
 ```
 
 In Codex and other agents that take skills:
@@ -229,7 +236,7 @@ In Codex and other agents that take skills:
 npx skills add srarr/proea-indicators --skill kill-sheet
 ```
 
-It counts on your computer with Node 20 or newer: [the skill](https://github.com/srarr/proea-indicators/blob/main/skills/kill-sheet/SKILL.md).
+It counts on your computer with Node 20 or newer, and your AI app sees the result: [the skill](https://github.com/srarr/proea-indicators/blob/main/skills/kill-sheet/SKILL.md).
 
 **Find the duplicates in your script or your list.** Your AI says which conditions repeat, which to drop first, and which it could not measure. With the plugin above:
 
@@ -258,13 +265,13 @@ every house rule in AGENTS.md. Compile it with node scripts/compile.mjs and show
 <details>
 <summary><b>How do I know if my backtest is overfit?</b></summary>
 
-Count what you tried. The best of 100 worthless strategies looks good, and one test on the winner can't see the other 99. The [Kill Sheet](kill-sheet/README.md) says how many tries your result survives before luck does as well more often than not. Then run the same rules, unchanged and once, on data the search never saw. Surviving is not a promise: it means this file didn't kill it.
+Count what you tried. The best of 100 worthless strategies looks good, and one test on the winner can't see the other 99. The [Kill Sheet](kill-sheet/README.md) says how often luck does as well after a search of that size, how many versions your result survives, and what a trade is still worth. Then run the same rules, unchanged and once, on data the search never saw. Surviving is not a promise: it means this file didn't kill it.
 </details>
 
 <details>
 <summary><b>When should I stop trading a strategy?</b></summary>
 
-Not at the backtest's worst fall: in our tests 43.7% of healthy strategies went past it. The Kill Sheet's kill line is a deeper one that about 1 in 20 healthy strategies pass. Going past it says something probably broke. Staying above it does not say all is well: it misses most edges that only fade to nothing.
+Not at the backtest's worst fall: in our tests 51.9% of healthy strategies fell past it. The Kill Sheet's kill line climbs with half of the strategy's own pace, so one that only stands still runs into it too. About 1 in 20 healthy strategies cross it over as many trades as the backtest had. Crossing it says something probably broke. Staying above it does not say all is well: it misses more than half of the edges that go away.
 </details>
 
 <details>

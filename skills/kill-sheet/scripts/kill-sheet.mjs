@@ -2,169 +2,27 @@
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 //
-// One file, no dependencies, no network, no Node imports: the same code runs in the command line (cli.mjs), in the page
+// No dependencies, no network, no Node imports: the same code runs in the command line (cli.mjs), in the page
 // (kill-sheet.html) and in the study (study.mjs). README.md says what each number means and where it stops.
 //
-//   import { parseTrades, killSheet } from "./kill-sheet.mjs";
-//   const sheet = killSheet(parseTrades(csvText));
+//   import { parseTrades } from "./reader.mjs";
+//   import { killSheet } from "./kill-sheet.mjs";
+//   const sheet = killSheet(parseTrades(csvText), { tries: 100 });
 
-// `line` is the point of the replayed falls that a healthy strategy passes about 1 time in 20. The plain 95% point was
-// passed 9 times in 100 when we measured it, because a backtest is itself a sample; study.mjs has the rates. `watch` is
-// the softer level, passed about 1 time in 5.
-export const LIMITS = { minTrades: 30, minWins: 5, minLosses: 5, level: 0.05, line: 0.975, watch: 0.85, paths: 2000, maxTrades: 20000 };
-
-/* ---------- reading a file ---------- */
-
-export class KillSheetError extends Error {}
-
-function splitCsv(text) {
-  const clean = text.replace(/^\uFEFF/, "");
-  const head = clean.split(/\r?\n/, 1)[0] ?? "";
-  const count = (c) => head.split(c).length - 1;
-  const sep = count(";") > count(",") && count(";") >= count("\t") ? ";" : count("\t") > count(",") ? "\t" : ",";
-  const rows = [];
-  let row = [], cell = "", quoted = false;
-  for (let i = 0; i < clean.length; i++) {
-    const c = clean[i];
-    if (quoted) {
-      if (c === '"' && clean[i + 1] === '"') { cell += '"'; i++; } else if (c === '"') quoted = false; else cell += c;
-    } else if (c === '"') quoted = true;
-    else if (c === sep) { row.push(cell); cell = ""; } else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; } else if (c !== "\r") cell += c;
-  }
-  if (cell !== "" || row.length) { row.push(cell); rows.push(row); }
-  return { sep, rows: rows.filter((r) => r.some((x) => x.trim() !== "")) };
-}
-
-/** Whether a column writes 1.234,56 (true) or 1,234.56 (false). A semicolon file that doesn't say is read as the first. */
-function commaDecimal(values, sep) {
-  let comma = 0, dot = 0;
-  for (const v of values) {
-    const s = String(v ?? "").replace(/[^\d.,]/g, "");
-    const c = s.lastIndexOf(","), d = s.lastIndexOf(".");
-    if (c >= 0 && d >= 0) { if (c > d) comma++; else dot++; continue; }
-    const at = Math.max(c, d);
-    if (at < 0 || s.length - at - 1 === 3) continue;
-    if (c >= 0) comma++; else dot++;
-  }
-  return comma > dot || (comma === dot && sep === ";");
-}
-
-/** "1,234.50", "-262.5", "−262.5", "$1,234.56", "(90.00)", "1 234,56 €": a number, or null. */
-function amount(raw, comma) {
-  let s = String(raw ?? "").replace(/[\s\u00a0\u202f]/g, "").replace(/[−\u2012\u2013]/g, "-").replace(/[A-Za-z$€£¥₹₿%]/g, "");
-  if (!s) return null;
-  let sign = 1;
-  if (/^-?\(.*\)$/.test(s)) { sign = -1; s = s.replace(/[()-]/g, ""); }
-  if (s.startsWith("-")) { sign = -sign; s = s.slice(1); } else if (s.startsWith("+")) s = s.slice(1);
-  s = comma ? s.replace(/\./g, "").replace(",", ".") : s.replace(/,/g, "");
-  return /^(\d+\.?\d*|\.\d+)$/.test(s) ? sign * Number(s) : null;
-}
-
-/** A time on the file's own clock, as milliseconds, or null. No time zone is applied. */
-function when(raw, dayFirst) {
-  const s = String(raw ?? "").trim();
-  let m = /^(\d{4})[-./](\d{1,2})[-./](\d{1,2})(.*)$/.exec(s), y, mo, d;
-  if (m) [y, mo, d] = [+m[1], +m[2], +m[3]];
-  else {
-    m = /^(\d{1,2})[-./](\d{1,2})[-./](\d{4})(.*)$/.exec(s);
-    if (!m) return null;
-    [mo, d] = dayFirst ? [+m[2], +m[1]] : [+m[1], +m[2]];
-    y = +m[3];
-  }
-  const t = /(\d{1,2}):(\d{2})(?::(\d{2}))?(?:\.\d+)?\s*([ap]m)?/i.exec(m[4]);
-  let h = t ? +t[1] : 0;
-  if (t?.[4]) h = (h % 12) + (/p/i.test(t[4]) ? 12 : 0);
-  const ms = Date.UTC(y, mo - 1, d, h, t ? +t[2] : 0, t?.[3] ? +t[3] : 0);
-  return new Date(ms).getUTCMonth() === mo - 1 && y > 1900 && y < 2200 ? ms : null;
-}
-
-const name = (h) => h.replace(/^\uFEFF/, "").trim().toLowerCase().replace(/\s+/g, " ");
-const money = (words) => new RegExp(`^(?:${words})(?:\\s*\\(?[a-z]{3,5}\\)?)?$`);
-const COL = {
-  id: /^trade(?: ?#| number| no\.?)?$/, type: /^type$/, signal: /^signal$/,
-  time: /^(?:date|time|date ?[/&] ?time|date and time)(?: \(.+\))?$/,
-  pnl: money("net p&l|net pnl|net profit|profit|p&l|pnl|result"),
-  price: money("price"), qty: /^(?:(?:position )?size(?: \(qty\))?|contracts|quantity|qty|volume)$/,
-  cum: money("cumulative p&l|cumulative pnl|cumulative profit|cum\\.? profit|cum\\.? p&l"),
-  cumPct: /^cum(?:ulative|\.)? ?(?:p&l|pnl|profit) ?%$/,
-};
+// `line` is the point of the redraws that a healthy strategy passes about 1 time in 20 over as many trades again, and
+// `watch` the softer one, passed about 1 time in 5. They are not the plain 95% and 80% points, because a backtest is
+// itself a sample; study.mjs has the rates. `climb` is the share of the pace that the line climbs with.
+// `streak` caps the lag-1 correlation that luck() corrects for.
+export const LIMITS = { minTrades: 30, minWins: 5, minLosses: 5, level: 0.05, line: 0.974, watch: 0.85, climb: 0.5, streak: 0.95, paths: 2000 };
 
 /**
- * Reads a TradingView "List of trades" CSV (old and new column names), any CSV with a P&L column, or one number a line.
- * Returns { source, trades, currency, capital, warnings }, trades in the order they closed.
+ * How many separate tries a search was worth. A hundred settings of one idea are not a hundred ideas: their results move
+ * together. On six dollar pairs the best of N settings of a textbook rule was as lucky as the best of about √N unrelated
+ * ones (settings.mjs has the measurement). More ideas count for more, up to one try each.
  */
-export function parseTrades(text) {
-  const { sep, rows } = splitCsv(String(text));
-  if (!rows.length) throw new KillSheetError("The file is empty.");
-  const warnings = [];
-  const plain = rows.map((r) => (r.length === 1 ? amount(r[0], commaDecimal([r[0]], ",")) : null));
-  if (plain.filter((x) => x !== null).length >= Math.max(1, rows.length - 1)) {
-    const trades = plain.filter((x) => x !== null).map((pnl) => ({ pnl }));
-    return done({ source: "numbers", trades, currency: null, capital: null, warnings });
-  }
-  const head = rows[0].map(name), body = rows.slice(1);
-  const at = Object.fromEntries(Object.entries(COL).map(([k, re]) => [k, head.findIndex((h) => re.test(h))]));
-  if (at.pnl < 0) at.pnl = head.findIndex((h) => /p&l|pnl|profit|result/.test(h) && !/%|cum|factor/.test(h));
-  if (at.time < 0) at.time = head.findIndex((h) => /(?:close|exit).*(?:time|date)|(?:time|date).*(?:close|exit)/.test(h));
-  if (at.time < 0) at.time = head.findIndex((h) => /time|date/.test(h));
-  if (at.pnl < 0) throw new KillSheetError("No profit and loss column found. It should be called Net P&L, Profit or PnL.");
-  const col = (i) => body.map((r) => r[i] ?? "");
-  const comma = Object.fromEntries(["pnl", "price", "qty", "cum", "cumPct"].map((k) => [k, at[k] >= 0 && commaDecimal(col(at[k]), sep)]));
-  const num = (r, k) => (at[k] >= 0 ? amount(r[at[k]], comma[k]) : null);
-  const slashes = at.time >= 0 ? col(at.time).map((v) => /^(\d{1,2})[-./](\d{1,2})[-./]\d{4}/.exec(v.trim())).filter(Boolean) : [];
-  const dayFirst = slashes.some((m) => +m[1] > 12);
-  if (slashes.length && !dayFirst && !slashes.some((m) => +m[2] > 12)) warnings.push("Dates like 03/04 could be read either way. They were read month first.");
-  const time = (r) => (at.time >= 0 ? when(r[at.time], dayFirst) : null);
-  const currency = /([a-z]{3,5})\)?$/.exec(head[at.pnl].replace(/^(?:net )?(?:p&l|pnl|profit|result)/, "").trim())?.[1]?.toUpperCase() ?? null;
-
-  const paired = at.id >= 0 && at.type >= 0 && col(at.type).some((v) => /^exit/i.test(v.trim()));
-  if (!paired) {
-    let bad = 0;
-    const trades = [];
-    for (const r of body) {
-      const pnl = num(r, "pnl");
-      if (pnl === null) { bad++; continue; }
-      trades.push({ pnl, exit: time(r), qty: num(r, "qty") });
-    }
-    if (bad) warnings.push(`${bad} row${bad === 1 ? " has" : "s have"} no readable P&L and ${bad === 1 ? "was" : "were"} left out.`);
-    return done({ source: "csv", trades, currency, capital: null, warnings });
-  }
-
-  const byId = new Map();
-  for (const r of body) {
-    const id = r[at.id]?.trim();
-    if (!id) continue;
-    const slot = byId.get(id) ?? byId.set(id, {}).get(id);
-    if (/^exit/i.test(r[at.type].trim())) slot.exit ??= r; else if (/^entry/i.test(r[at.type].trim())) slot.entry ??= r;
-  }
-  let open = 0, bad = 0;
-  const caps = [], trades = [];
-  for (const [id, { entry, exit }] of byId) {
-    if (!exit || (at.signal >= 0 && /^open$/i.test(exit[at.signal]?.trim() ?? ""))) { open++; continue; }
-    const pnl = num(exit, "pnl");
-    if (pnl === null) { bad++; continue; }
-    const cum = num(exit, "cum"), pct = num(exit, "cumPct");
-    // Cumulative P&L over cumulative % is the account the test started with. The % is rounded, so use the large ones.
-    if (cum !== null && pct !== null && Math.abs(pct) >= 1) caps.push([Math.abs(pct), (cum / pct) * 100]);
-    trades.push({
-      id: Number(id), pnl, exit: time(exit), entry: entry ? time(entry) : null, qty: num(exit, "qty"),
-      in: entry ? num(entry, "price") : null, out: num(exit, "price"), dir: /short/i.test(exit[at.type]) ? -1 : 1,
-    });
-  }
-  trades.sort((a, b) => a.id - b.id);
-  if (open) warnings.push(`${open} open trade${open === 1 ? " was" : "s were"} left out.`);
-  if (bad) warnings.push(`${bad} trade${bad === 1 ? " has" : "s have"} no readable P&L and ${bad === 1 ? "was" : "were"} left out.`);
-  caps.sort((a, b) => b[0] - a[0]);
-  const capital = caps.length ? Number(caps[0][1].toPrecision(3)) : null;
-  return done({ source: "tradingview", trades, currency, capital: capital > 0 ? capital : null, warnings });
-}
-
-function done(set) {
-  if (!set.trades.length) throw new KillSheetError("No closed trades found in the file.");
-  if (set.trades.length > LIMITS.maxTrades) throw new KillSheetError(`The file holds ${set.trades.length} trades. The limit is ${LIMITS.maxTrades}.`);
-  if (set.trades.every((t) => t.exit != null)) set.trades = set.trades.map((t, i) => [t, i]).sort((a, b) => a[0].exit - b[0].exit || a[1] - b[1]).map(([t]) => t);
-  return set;
-}
+export const separate = (tries = 1, ideas = 1) => { const n = Math.max(1, tries), k = Math.min(n, Math.max(1, ideas)); return Math.sqrt(n * k); };
+/** The number of versions, from this many ideas, that is worth `count` separate tries. */
+export const versionsFor = (count, ideas = 1) => { const k = Math.max(1, ideas); return count <= k ? count : (count * count) / k; };
 
 /* ---------- the arithmetic ---------- */
 
@@ -210,7 +68,7 @@ export function luck(x) {
   const why = n < LIMITS.minTrades ? "trades" : wins < LIMITS.minWins ? "wins" : losses < LIMITS.minLosses ? "losses" : !(sd > 0) ? "flat" : null;
   if (why) return { p: null, why, n, mean, sd, wins, losses, sharpe: sd > 0 ? mean / sd : null, stat: null, rho: null, skew: null };
   const sharpe = mean / sd, skew = s3 / n / Math.pow(s2 / n, 1.5), lag = g / s2;
-  const rho = lag > 1 / Math.sqrt(n) ? Math.min(0.6, lag + 1 / n) : 0;
+  const rho = lag > 1 / Math.sqrt(n) ? Math.min(LIMITS.streak, lag + 1 / n) : 0;
   const test = { p: null, why: null, n, mean, sd, wins, losses, sharpe, stat: null, rho, skew };
   test.stat = score(test, mean);
   test.p = chanceOf(test, mean);
@@ -256,22 +114,55 @@ export function quiet(x) {
 }
 
 /**
- * The same number of trades again, drawn with replacement in short blocks so that streaks survive. Each path first
- * redraws the backtest itself, because the backtest's own average is a guess too. Returns sorted samples.
+ * How far a running total is behind its own pace: 0 at a high, and `pace` more with every trade that adds nothing. With a
+ * pace of 0 it is the fall from the high. This is Page's CUSUM (1954), the classic way to notice that a process has
+ * changed; a flat stop only sees falls, and this also sees a strategy that stands still. The kill line uses half of the
+ * pace, the textbook choice between a strategy that still works and one that makes nothing: at the full pace it catches a
+ * few more weak edges and sits far too deep under a strong one.
  */
-export function replays(x, { paths = LIMITS.paths, seed = 20261222, length = x.length } = {}) {
+export function behind(x, pace) {
+  const at = new Float64Array(x.length);
+  let f = 0, worst = 0;
+  for (let i = 0; i < x.length; i++) { f = Math.max(0, f + pace - x[i]); at[i] = f; if (f > worst) worst = f; }
+  return { worst, now: x.length ? at[x.length - 1] : 0, at };
+}
+
+/**
+ * The same number of trades again, drawn with replacement in short blocks so that streaks survive. Each path first
+ * redraws the backtest itself, because the backtest's own average is a guess too. `shift` comes off every trade first:
+ * the part of the average that the search for the best version added. Returns sorted samples.
+ */
+export function replays(x, { paths = LIMITS.paths, seed = 20261222, length = x.length, shift = 0, pace = 0 } = {}) {
   const n = x.length, R = random(seed), block = Math.max(1, Math.round(Math.cbrt(n))), go = 1 / block;
-  const deep = new Float64Array(paths), end = new Float64Array(paths), still = new Float64Array(paths);
+  const deep = new Float64Array(paths), slow = new Float64Array(paths), end = new Float64Array(paths), still = new Float64Array(paths);
   const own = new Float64Array(n), path = new Float64Array(length);
-  const fill = (from, to) => { let i = 0; for (let k = 0; k < to.length; k++) { i = k === 0 || R() < go ? Math.floor(R() * n) : (i + 1) % n; to[k] = from[i]; } };
+  const fill = (from, to, off) => { let i = 0; for (let k = 0; k < to.length; k++) { i = k === 0 || R() < go ? Math.floor(R() * n) : (i + 1) % n; to[k] = from[i] - off; } };
   for (let b = 0; b < paths; b++) {
-    fill(x, own); fill(own, path);
-    let total = 0, high = 0, worst = 0;
-    for (let k = 0; k < length; k++) { total += path[k]; if (total > high) high = total; else if (high - total > worst) worst = high - total; }
-    deep[b] = worst; end[b] = total; still[b] = quiet(path);
+    fill(x, own, shift); fill(own, path, 0);
+    let total = 0, fall = 0, worst = 0, late = 0, latest = 0;
+    for (let k = 0; k < length; k++) {
+      const v = path[k];
+      total += v;
+      fall = Math.max(0, fall - v); if (fall > worst) worst = fall;
+      late = Math.max(0, late + pace - v); if (late > latest) latest = late;
+    }
+    deep[b] = worst; slow[b] = latest; end[b] = total; still[b] = quiet(path);
   }
-  deep.sort(); end.sort(); still.sort();
-  return { deep, end, still, block, paths };
+  deep.sort(); slow.sort(); end.sort(); still.sort();
+  return { deep, slow, end, still, block, paths };
+}
+
+/**
+ * The kill line for a strategy that won against `count` separate tries. The search flatters the winner, so the average
+ * that luck alone would have given the best of them comes off first; what is left is the pace to expect. Null when
+ * nothing is left (the sheet says DEAD) or when the trades can't be tested: then there is no healthy strategy to hold it to.
+ */
+export function killLine(x, test, { count = 1, paths = LIMITS.paths, seed = 20261222, length = x.length } = {}) {
+  if (test.p === null || !(test.mean > 0)) return null;
+  const pace = test.mean - (count > 1 ? luckyMean(test, count) : 0);
+  if (!(pace > 0)) return null;
+  const climb = LIMITS.climb * pace, r = replays(x, { paths, seed, length, shift: test.mean - pace, pace: climb }), share = (a, keep) => a.filter(keep).length / a.length, was = drawdown(x).worst;
+  return { pace, climb, line: quantile(r.slow, LIMITS.line), watch: quantile(r.slow, LIMITS.watch), usual: quantile(r.deep, 0.5), past: share(r.deep, (v) => v > was), loses: share(r.end, (v) => v <= 0), still: r.still };
 }
 
 /** The running total of a strategy without an edge: this one's own trades, less their average, redrawn in blocks. */
@@ -294,27 +185,31 @@ export function shuffles(x, { paths = LIMITS.paths, seed = 20261222 } = {}) {
 
 /* ---------- the sheet ---------- */
 
-const spread = (v) => { const m = sum(v) / v.length; return Math.sqrt(sum(v.map((x) => (x - m) ** 2)) / v.length) / Math.abs(m); };
+/** How the trade sizes follow the account: the slope of log(size) on log(account), 1 when it risks a fixed share of it. */
+function follows(value, account) {
+  const a = account.map(Math.log), v = value.map(Math.log), n = a.length, ma = sum(a) / n, mv = sum(v) / n;
+  let sa = 0, sav = 0;
+  for (let i = 0; i < n; i++) { sa += (a[i] - ma) ** 2; sav += (a[i] - ma) * (v[i] - mv); }
+  return sa > 0 ? sav / sa : 0;
+}
 
 /**
- * How the trades are put on one scale. A strategy that always trades the same size is judged in money. One that sizes
- * from the account makes its late trades larger, so each is judged as its share of the account before it (as a log, so
- * they still add up).
+ * How the trades are put on one scale. A strategy that trades a steady size is judged in money. One that sizes from the
+ * account makes its late trades larger, so each is judged as its share of the account before it (as a log, so they still
+ * add up). `size` settles it by hand: "money" or "account".
  */
-function scale(set) {
-  const { trades, capital } = set;
-  const pnl = trades.map((t) => t.pnl);
-  const sized = trades.every((t) => t.qty > 0 && t.in > 0);
-  const value = sized ? trades.map((t) => t.qty * t.in) : null;
+function scale(set, size = "auto") {
+  const { trades, capital } = set, pnl = trades.map((t) => t.pnl), sized = trades.every((t) => t.qty > 0);
+  const value = sized ? trades.map((t) => t.qty * (trades.every((q) => q.in > 0) ? t.in : 1)) : null;
   let account = null;
   if (capital) {
-    account = []; let e = capital;
+    account = []; let e = set.start > 0 ? set.start : capital;
     for (const p of pnl) { account.push(e); e += p; }
     if (e <= 0 || account.some((v, i) => v <= 0 || pnl[i] / v <= -0.99)) account = null;
   }
-  const steady = sized && spread(trades.map((t) => t.qty)) < 0.01; // always one contract, or always 100 shares
-  const compounding = !!(account && value && !steady && spread(value.map((v, i) => v / account[i])) < 0.8 * spread(value));
-  return { pnl, value, account, compounding };
+  const least = value && Math.min(...trades.map((t) => t.qty)), steady = value && Math.max(...trades.map((t) => t.qty)) <= least * 1.01; // always one contract, or always 100 shares
+  const how = steady ? "steady" : !value ? "unknown" : !account ? "changes" : follows(value, account) > 0.5 ? "account" : "changes";
+  return { pnl, value, account, size: how, compounding: !!account && (size === "account" || (size !== "money" && how === "account")) };
 }
 
 /** The x the tests use, after an extra cost of `cost` money for the average trade (bigger trades pay more), and after
@@ -347,7 +242,7 @@ export function bestTrades(x) {
  */
 function market(set, base) {
   const { trades } = set;
-  if (!base.value || !trades.every((t) => t.entry != null && t.exit != null && t.exit >= t.entry && t.out > 0)) return null;
+  if (!base.value || !trades.every((t) => t.entry != null && t.exit != null && t.exit >= t.entry && t.in > 0 && t.out > 0 && t.dir)) return null;
   let first = trades[0], last = trades[0];
   for (const t of trades) { if (t.entry < first.entry) first = t; if (t.exit > last.exit) last = t; }
   const span = last.exit - first.entry;
@@ -364,55 +259,89 @@ function market(set, base) {
 }
 
 /**
- * The state of the strategy under what you drag: how many versions were tried, an extra cost for the average trade, the
- * best trades taken away, the market's own move taken out. Dead: nothing is left, or luck does as well more often than
- * not. In doubt: luck does as well more than 1 time in 20, or the file can't be tested. The luck number leaves the best
- * trades in, because taking winners out on purpose would bend it.
+ * The state of the strategy under what you drag: how many versions were tried and from how many ideas, an extra cost for
+ * the average trade, the best trades taken away, the market's own move taken out. Dead: nothing is left, or luck does as
+ * well more often than not. In doubt: luck does as well more than 1 time in 20, or the file can't be tested. The luck
+ * number leaves the best trades in, because taking winners out on purpose would bend it.
  */
-export function vitals(sheet, { tries = 1, cost = 0, best = 0, market: out = false } = {}) {
-  const x = series(sheet.base, cost, out && sheet.market ? sheet.market.gifts : null), test = luck(x);
+export function vitals(sheet, { tries = 1, ideas = 1, cost = 0, best = 0, market: out = false } = {}) {
+  const x = series(sheet.base, cost, out && sheet.market ? sheet.market.gifts : null), test = luck(x), count = separate(tries, ideas);
   const taken = best > 0 ? bestTrades(x).order.slice(0, best) : [], y = Float64Array.from(x);
   for (const i of taken) y[i] = 0;
-  const left = sum(y), chance = test.p === null ? null : bestOf(test.p, tries);
+  const left = sum(y), chance = test.p === null ? null : bestOf(test.p, count);
   const net = sheet.base.compounding ? sheet.base.account[0] * Math.expm1(left) : left;
   const why = left <= 0 ? "profit" : chance === null ? "untested" : chance >= 0.5 ? "luck" : chance >= LIMITS.level ? "doubt" : null;
-  return { state: why === "profit" || why === "luck" ? "dead" : why ? "doubt" : "alive", why, chance, test, net, x: y, taken };
+  return { state: why === "profit" || why === "luck" ? "dead" : why ? "doubt" : "alive", why, chance, count, test, net, x: y, taken };
 }
 
-/** Everything on the sheet. `tries` is only for the line about your own count: every other number stands without it. */
-export function killSheet(set, { tries = null, paths = LIMITS.paths, seed = 20261222, capital = null } = {}) {
-  const input = capital ? { ...set, capital } : set;
-  const base = scale(input), x = series(base), n = x.length;
-  const net = sum(base.pnl), test = luck(x), kept = sum(x);
-  const alive = net > 0 && kept > 0;
-  const best = alive ? bestTrades(x) : null;
-  const passes = test.p !== null && test.p < LIMITS.level;
-
-  const cost = { profit: null, evidence: null, percent: null };
-  if (alive) {
-    const even = base.compounding ? solve((c) => sum(series(base, c)), 0, (net / n) * 20) : net / n;
-    cost.profit = even;
-    if (passes) cost.evidence = solve((c) => { const q = luck(series(base, c)); return q.p === null ? -1 : LIMITS.level - q.p; }, 0, even);
+/** Where the state changes as one thing is dragged and the rest stays: { doubt, dead }, null where it never happens. */
+export function turns(sheet, what, knobs = {}) {
+  const here = { ...knobs, [what]: what === "tries" ? 1 : 0 }, v = vitals(sheet, here), ideas = knobs.ideas ?? 1;
+  if (what === "tries") {
+    if (v.test.p === null || v.why === "profit") return { doubt: null, dead: null };
+    const at = (level) => versionsFor(triesTo(v.test.p, level), ideas);
+    return { doubt: v.test.p >= LIMITS.level ? null : Math.floor(at(LIMITS.level)) + 1, dead: Math.max(1, Math.ceil(at(0.5))) };
   }
-  const drift = market(input, base);
-  if (drift && alive) cost.percent = cost.profit / (drift.point * (sum(base.value) / n));
+  if (what === "best") { const x = series(sheet.base, knobs.cost ?? 0, knobs.market && sheet.market ? sheet.market.gifts : null); return { doubt: null, dead: sum(x) > 0 ? bestTrades(x).count : 0 }; }
+  const top = 20 * sum(sheet.base.pnl) / sheet.trades, luckAt = (c) => vitals(sheet, { ...here, best: 0, cost: c }), find = (keep) => (keep(luckAt(0)) ? solve((c) => (keep(luckAt(c)) ? 1 : -1), 0, top) : 0);
+  return { doubt: v.test.p === null ? null : find((q) => q.state === "alive"), dead: find((q) => q.state !== "dead") };
+}
 
-  const dd = drawdown(x), sample = n >= 10 ? replays(x, { paths, seed }) : null;
+/** Everything on the sheet, judged as the pick of `tries` versions from `ideas` different ideas. */
+export function killSheet(set, { tries = 1, ideas = 1, paths = LIMITS.paths, seed = 20261222, capital = null, size = "auto" } = {}) {
+  const input = capital ? { ...set, capital, start: capital } : set, warnings = [...set.warnings];
+  const base = scale(input, size), x = series(base), n = x.length;
+  if (size === "account" && !base.compounding) warnings.push(input.capital ? "The losses are larger than the account given, so it is judged in money." : "To judge it by share of the account, the sheet needs the account it started with.");
+  else if (!base.compounding && n >= LIMITS.minTrades && base.size === "unknown") warnings.push("The file has no trade sizes, so it is judged in money. If the size grew with the account, the kill line is too tight.");
+  else if (!base.compounding && !base.account && base.size === "changes") warnings.push("The trade sizes change. If they follow the account, give the account it started with.");
+  const net = sum(base.pnl), test = luck(x), kept = sum(x), alive = net > 0 && kept > 0, dd = drawdown(x);
   const show = (v) => (base.compounding ? -Math.expm1(-v) : v); // log fall to a share of the account
-  const last = quiet(x);
-  const halves = [sum(base.pnl.slice(0, Math.floor(n / 2))), sum(base.pnl.slice(Math.floor(n / 2)))];
-  const need = test.sharpe > 0 ? Math.ceil(((1.645 + 0.8416) / test.sharpe) ** 2 * ((1 + (test.rho ?? 0)) / (1 - (test.rho ?? 0)))) : null;
+  const sheet = { source: set.source, currency: set.currency, warnings, capital: input.capital ?? null, start: base.account?.[0] ?? input.capital ?? null, compounding: base.compounding, size: base.size, trades: n, net, wins: test.wins, losses: test.losses, first: set.trades[0].entry ?? set.trades[0].exit ?? null, last: set.trades.at(-1).exit ?? null, alive, luck: test, x: Array.from(x), base };
+  sheet.market = market(input, base);
+  const last = quiet(x), q = alive && test.p !== null, gone = alive ? (base.compounding ? solve((c) => sum(series(base, c)), 0, (net / n) * 20) : net / n) : null;
+  Object.assign(sheet, {
+    // the number of versions that puts it in doubt and kills it: settings of one idea, and ideas that have nothing in common
+    tries: q ? { settings: turns(sheet, "tries", { ideas: 1 }), ideas: turns(sheet, "tries", { ideas: Infinity }) } : null,
+    cost: { profit: gone, percent: alive && sheet.market ? gone / (sheet.market.point * (sum(base.value) / n)) : null },
+    best: alive ? (({ count: k, order }) => ({ count: k, share: k / n, order }))(bestTrades(x)) : null,
+    halves: [sum(base.pnl.slice(0, Math.floor(n / 2))), sum(base.pnl.slice(Math.floor(n / 2)))],
+    need: test.sharpe > 0 ? Math.ceil(((1.645 + 0.8416) / test.sharpe) ** 2 * ((1 + (test.rho ?? 0)) / (1 - (test.rho ?? 0)))) : null,
+    drawdown: { backtest: show(dd.worst), from: dd.from, to: dd.to, flat: dd.flat, flatFrom: dd.flatFrom, flatTo: dd.flatTo, share: base.compounding },
+    quiet: { trades: last, share: last / n, since: last ? (set.trades[n - last].exit ?? null) : null },
+  });
+  return judged(sheet, { tries, ideas, paths, seed });
+}
+
+/** The same sheet, judged as the pick of another number of versions: what hangs on that number, and nothing else. */
+export function judged(sheet, { tries = 1, ideas = 1, paths, seed } = {}) {
+  const count = separate(tries, ideas), line = lineOf(sheet, { tries, ideas, paths, seed }), at = sheet.alive ? turns(sheet, "cost", { tries, ideas }) : null, { trades: last } = sheet.quiet;
   return {
-    source: set.source, currency: set.currency, warnings: set.warnings, capital: input.capital ?? null, compounding: base.compounding,
-    trades: n, net, wins: test.wins, losses: test.losses, first: set.trades[0].entry ?? set.trades[0].exit ?? null, last: set.trades.at(-1).exit ?? null,
-    alive, passes, luck: test,
-    tries: test.p === null || !alive ? null : { evidence: passes ? Math.floor(triesTo(test.p, LIMITS.level)) : 0, coin: Math.ceil(triesTo(test.p, 0.5)), yours: tries ? { tries, p: bestOf(test.p, tries) } : null },
-    cost, best: best && { count: best.count, share: best.count / n, order: best.order },
-    market: drift && { ...drift, passes: drift.test.p !== null && drift.test.p < LIMITS.level },
-    quiet: { trades: last, share: last / n, since: last ? (set.trades[n - last].exit ?? null) : null, usual: sample ? sample.still.filter((v) => v >= last).length / sample.still.length : null },
-    halves, need,
-    drawdown: { backtest: show(dd.worst), usual: sample ? show(quantile(sample.deep, 0.5)) : null, line: sample ? show(quantile(sample.deep, LIMITS.line)) : null, watch: sample ? show(quantile(sample.deep, LIMITS.watch)) : null, from: dd.from, to: dd.to, flat: dd.flat, flatFrom: dd.flatFrom, flatTo: dd.flatTo, share: base.compounding },
-    loses: sample ? sample.end.filter((v) => v <= 0).length / sample.end.length : null,
-    x: Array.from(x), base,
+    ...sheet, line, asked: { tries, ideas, count, chance: sheet.luck.p === null ? null : bestOf(sheet.luck.p, count) },
+    cost: { ...sheet.cost, doubt: at?.doubt ?? null, dead: at?.dead ?? null }, quiet: { ...sheet.quiet, usual: line ? line.still.filter((v) => v >= last).length / line.still.length : null },
   };
+}
+
+/** The kill line as people read it: money, or a share of the account when the strategy sizes from it. */
+export function lineOf(sheet, { tries = 1, ideas = 1, cost = 0, market: out = false, paths = LIMITS.paths, seed = 20261222 } = {}) {
+  const x = cost || out ? series(sheet.base, cost, out && sheet.market ? sheet.market.gifts : null) : sheet.x, test = cost || out ? luck(x) : sheet.luck;
+  const k = killLine(x, test, { count: separate(tries, ideas), paths, seed });
+  if (!k) return null;
+  const show = (v) => (sheet.compounding ? -Math.expm1(-v) : v);
+  return { pace: sheet.compounding ? Math.expm1(k.pace) : k.pace, climb: sheet.compounding ? Math.expm1(k.climb) : k.climb, was: sheet.compounding ? Math.expm1(test.mean) : test.mean, line: show(k.line), watch: show(k.watch), usual: show(k.usual), past: k.past, loses: k.loses, still: k.still, share: sheet.compounding, raw: { climb: k.climb, line: k.line, watch: k.watch } };
+}
+
+/**
+ * The trades since it went live, held to the sheet's kill line. `now` is how far behind half its pace it is, `room` the
+ * share of the way to the line that is still there, `crossed` and `warned` the trade at which it passed the line and the
+ * watch line. `x` and `floor` are for the chart: the live result and the line under it, on the sheet's own scale.
+ */
+export function liveOf(sheet, set, line = sheet.line, cost = 0) {
+  const pnl = set.trades.map((t) => t.pnl - cost);
+  let e = set.start > 0 ? set.start : (sheet.start ?? 0) + sheet.net;
+  const x = Float64Array.from(pnl, (p) => { const v = sheet.compounding ? Math.log(Math.max(1e-9, 1 + p / e)) : p; e += p; return v; });
+  const mean = sum(x) / x.length, out = { trades: x.length, net: sum(pnl), pace: sheet.compounding ? Math.expm1(mean) : mean, line: line?.line ?? null, x, crossed: null, warned: null, floor: null, now: null, room: null };
+  if (!line) return out;
+  const { at, now } = behind(x, line.raw.climb), show = (v) => (sheet.compounding ? -Math.expm1(-v) : v), first = (v) => { const i = at.findIndex((q) => q > v); return i < 0 ? null : i + 1; };
+  let run = 0;
+  return { ...out, crossed: first(line.raw.line), warned: first(line.raw.watch), now: show(now), room: 1 - now / line.raw.line, floor: Float64Array.from(x, (v, i) => (run += v) + at[i] - line.raw.line) };
 }

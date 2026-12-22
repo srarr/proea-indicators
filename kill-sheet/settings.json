@@ -1,0 +1,149 @@
+{
+ "made": "node kill-sheet/settings.mjs",
+ "runs": 3600,
+ "table": [
+  {
+   "rule": "breakout",
+   "label": "Channel breakout",
+   "settings": 10,
+   "root": 3.2,
+   "worth": {
+    "0.05": 2.2,
+    "0.2": 2.2,
+    "0.5": 2.1
+   }
+  },
+  {
+   "rule": "breakout",
+   "label": "Channel breakout",
+   "settings": 20,
+   "root": 4.5,
+   "worth": {
+    "0.05": 3.6,
+    "0.2": 2.9,
+    "0.5": 2.6
+   }
+  },
+  {
+   "rule": "breakout",
+   "label": "Channel breakout",
+   "settings": 50,
+   "root": 7.1,
+   "worth": {
+    "0.05": 4.9,
+    "0.2": 4,
+    "0.5": 3.4
+   }
+  },
+  {
+   "rule": "breakout",
+   "label": "Channel breakout",
+   "settings": 68,
+   "root": 8.2,
+   "worth": {
+    "0.05": 5.5,
+    "0.2": 4.5,
+    "0.5": 3.6
+   }
+  },
+  {
+   "rule": "cross",
+   "label": "Moving average cross",
+   "settings": 10,
+   "root": 3.2,
+   "worth": {
+    "0.05": 2.4,
+    "0.2": 3,
+    "0.5": 2.8
+   }
+  },
+  {
+   "rule": "cross",
+   "label": "Moving average cross",
+   "settings": 20,
+   "root": 4.5,
+   "worth": {
+    "0.05": 4.1,
+    "0.2": 4.2,
+    "0.5": 3.9
+   }
+  },
+  {
+   "rule": "cross",
+   "label": "Moving average cross",
+   "settings": 50,
+   "root": 7.1,
+   "worth": {
+    "0.05": 6.6,
+    "0.2": 6.7,
+    "0.5": 5.8
+   }
+  },
+  {
+   "rule": "cross",
+   "label": "Moving average cross",
+   "settings": 88,
+   "root": 9.4,
+   "worth": {
+    "0.05": 9.4,
+    "0.2": 9,
+    "0.5": 7.7
+   }
+  },
+  {
+   "rule": "reversion",
+   "label": "Bollinger reversion",
+   "settings": 10,
+   "root": 3.2,
+   "worth": {
+    "0.05": 4.3,
+    "0.2": 2.6,
+    "0.5": 2.3
+   }
+  },
+  {
+   "rule": "reversion",
+   "label": "Bollinger reversion",
+   "settings": 20,
+   "root": 4.5,
+   "worth": {
+    "0.05": 7.5,
+    "0.2": 4.2,
+    "0.5": 3.1
+   }
+  },
+  {
+   "rule": "reversion",
+   "label": "Bollinger reversion",
+   "settings": 50,
+   "root": 7.1,
+   "worth": {
+    "0.05": 16.5,
+    "0.2": 7.2,
+    "0.5": 4.7
+   }
+  },
+  {
+   "rule": "reversion",
+   "label": "Bollinger reversion",
+   "settings": 100,
+   "root": 10,
+   "worth": {
+    "0.05": 29.2,
+    "0.2": 9.9,
+    "0.5": 6.3
+   }
+  }
+ ],
+ "together": {
+  "rules": 3,
+  "settings": 256,
+  "root": 27.7,
+  "worth": {
+   "0.05": 46.5,
+   "0.2": 28,
+   "0.5": 20.5
+  }
+ },
+ "example": 0.188
+}

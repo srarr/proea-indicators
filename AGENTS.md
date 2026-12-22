@@ -19,7 +19,7 @@ code, and four agent skills.
 | `strategies/bot-stack/bot-stack.pine` and its `README.md` | Bot Stack: roles with one switch each, a unique-veto table, ATR stop, risk sizing, webhook alerts | MIT |
 | `strategies/<id>/<id>.pine` and its `README.md` for `donchian-breakout`, `rsi2-pullback`, `bollinger-reversion`, `ema-trend`, `supertrend-strategy` | Five classic strategies built like Bot Stack (2 × ATR(14) stop, 1% risk, a switch per role, the veto table, webhook alerts): textbook baselines to beat | MIT |
 | `strategies/README.md` | The index of the seven strategies and their webhook alert message | |
-| `kill-sheet/` | The Kill Sheet: the engine (`kill-sheet.mjs`), the command line (`cli.mjs`), the page (`kill-sheet.html`, packed by `build.mjs`), the pictures it draws into `assets/`, two studies and their numbers | MIT |
+| `kill-sheet/` | The Kill Sheet: the reader (`reader.mjs`), the reader (`reader.mjs`), the engine (`kill-sheet.mjs`), the command line (`cli.mjs`), the page (`kill-sheet.html`, packed by `build.mjs`), the pictures it draws into `assets/`, three studies and their numbers | MIT |
 | `overlap/` | The overlap engine: 21 yes/no signals (`signals.mjs`), the score and the command line (`overlap.mjs`), the numbers (`matrix.json`) and the pictures it draws into `assets/`. Its README documents the JSON | MIT |
 | `research/<study>/` | Small studies with their code and one command that makes the results again | MIT |
 | `skills/<name>/SKILL.md` | Four agent skills: `kill-sheet` and `duplicate-indicator-finder` (each with its own copy of the engine), `pine-script-repaint-check`, `pine-script-error-fix` | MIT |
@@ -75,10 +75,10 @@ The workflow runs the compile check only. Run the others yourself after a change
 - `skills/duplicate-indicator-finder/scripts/` holds byte-for-byte copies of `overlap.mjs`, `signals.mjs` and
   `matrix.json`. Copy them again after a change in `overlap/`.
 - After a change in `kill-sheet/`: `node kill-sheet/build.mjs`, `node kill-sheet/hero.mjs`, then copy `app.mjs`,
-  `build.mjs`, `card.mjs`, `cli.mjs`, `kill-sheet.mjs` and `words.mjs` to `skills/kill-sheet/scripts/`. A change to a test
-  or a line in the engine also needs `study.mjs` and `real-prices.mjs` run again.
+  `build.mjs`, `card.mjs`, `cli.mjs`, `kill-sheet.mjs`, `reader.mjs` and `words.mjs` to `skills/kill-sheet/scripts/`. A change to a
+  test or a line in the engine also needs `study.mjs`, `settings.mjs` and `real-prices.mjs` run again.
 - The Kill Sheet never scores and never promises: ALIVE means that this file didn't kill it. Where its kill line is named,
-  its price is named too: it misses most edges that only fade.
+  its price is named too: it misses more than half of the edges that go away.
 - The 18 lines on the front page are lines of `rsi-50-is-ema-27.pine`. Change the file first, then the page.
 - The plugin's version is the newest version in `CHANGELOG.md`, or installed copies never update.
 - The word "votes" stands near "overlap, not edge" or "a coin flip adds votes too". The score says what repeats, not
@@ -104,7 +104,7 @@ server lists them.
    prints the names). It counts overlap, not edge.
    Change rules only where the user asked, and keep the house rules above.
    Count every version you run, the ones you drop too. Before you show the winner, put its trades through
-   `node kill-sheet/cli.mjs trades.csv --tries <that count>` and show what it says.
+   `node kill-sheet/cli.mjs trades.csv --tries <that count> --ideas <how many different ideas>` and show what it says.
 4. **`pine_script_check`** on the result, then `node scripts/compile.mjs` locally.
 5. **`tradingview_webhook_check`** on the alert message for the user's receiver (TradersPost, PickMyTrade,
    PineConnector or their own server). The alert's Message box holds only `strategy.order.alert_message` inside

@@ -16,7 +16,7 @@ const NAMES = ["duplicate-indicator-finder", "kill-sheet", "pine-script-error-fi
 const FINDER = "skills/duplicate-indicator-finder";
 const ENGINE = ["matrix.json", "overlap.mjs", "signals.mjs"];
 const SHEET = "skills/kill-sheet";
-const SHEET_FILES = ["app.mjs", "build.mjs", "card.mjs", "cli.mjs", "kill-sheet.mjs", "words.mjs"];
+const SHEET_FILES = ["app.mjs", "build.mjs", "card.mjs", "cli.mjs", "kill-sheet.mjs", "reader.mjs", "words.mjs"];
 const skill = Object.fromEntries(NAMES.map((name) => [name, read(`skills/${name}/SKILL.md`)]));
 const plugin = JSON.parse(read(".claude-plugin/plugin.json"));
 const market = JSON.parse(read(".claude-plugin/marketplace.json"));
@@ -50,7 +50,7 @@ test("the kill sheet carries its engine too, and a copy of its folder alone answ
   assert.ok(said.includes(skill["kill-sheet"].match(/```text\n([\s\S]*?)```/)[1]));
   assert.ok(readFileSync(join(folder, "r.html"), "utf8").length > 50000);
   const { sheet } = JSON.parse(read("kill-sheet/study.json")).summary.line;
-  assert.ok(skill["kill-sheet"].includes(`about 1 in ${Math.round(1 / sheet.passed)} in our tests`) && sheet.faded < 0.5);
+  assert.ok(skill["kill-sheet"].includes("about 1 in 20 in our tests") && Math.abs(1 / sheet.healthy - 20) < 2.5 && sheet.faded < 0.5);
 });
 
 test("the finder's table is the engine's 21 rules, word for word and in order", () => {

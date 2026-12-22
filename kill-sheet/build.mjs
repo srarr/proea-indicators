@@ -8,12 +8,12 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
 /** The modules as one script: their imports go, their exports become plain names. */
-const pack = () => ["kill-sheet.mjs", "words.mjs", "card.mjs", "app.mjs"].map((f) => `{const M=globalThis.KS??={};\n${read(f).replace(/^import \{([^}]+)\} from "\.\/[^"]+";$/gm, "const {$1}=M;").replace(/^export (const|function|class) (\w+)/gm, "$1 $2").trimEnd()}\nObject.assign(M,{${[...read(f).matchAll(/^export (?:const|function|class) (\w+)/gm)].map((m) => m[1]).join(",")}});}`).join("\n");
+const pack = () => ["reader.mjs", "kill-sheet.mjs", "words.mjs", "card.mjs", "app.mjs"].map((f) => `{const M=globalThis.KS??={};\n${read(f).replace(/^import \{([^}]+)\} from "\.\/[^"]+";$/gm, "const {$1}=M;").replace(/^export ((?:async )?(?:const|function|class)) (\w+)/gm, "$1 $2").trimEnd()}\nObject.assign(M,{${[...read(f).matchAll(/^export (?:async )?(?:const|function|class) (\w+)/gm)].map((m) => m[1]).join(",")}});}`).join("\n");
 
 export const EXAMPLE = {
-  name: "AUD/USD, Bollinger reversion, 1990 to 1999", tries: 100, lede: "Real prices. We tried 100 settings on ten years of the Australian dollar and kept the best one.",
-  ask: "Then we ran it on the five years it had never seen.",
-  reveal: "The sheet had warned: from 35 tries on, luck usually does as well. We had tried 100.",
+  name: "AUD/USD, Bollinger reversion, 1990 to 1999", tries: 100, lede: "Real prices, $100,000 in each trade, interest not counted. We tried 100 settings on ten years and kept the best one.",
+  ask: "Then we ran it on the five years it had never seen.", button: "Show the next five years", span: "The next five years",
+  reveal: "The backtest said $249 a trade and the sheet said to expect $71. This is one example, and we chose it because it fools people. Of our 115 picks on real prices, 56 made money in their next five years.",
 };
 
 export function html(options, title = "Kill Sheet: drag your backtest until it dies") {
@@ -24,7 +24,7 @@ export function html(options, title = "Kill Sheet: drag your backtest until it d
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
-<meta name="description" content="The numbers that kill a backtest, from its list of trades. Runs on your computer. This file cannot reach the network.">
+<meta name="description" content="What it takes to kill a backtest, what to expect after your search, and when to switch it off. Runs on your computer.">
 <title>${title.replace(/&/g, "&amp;").replace(/</g, "&lt;")}</title>
 <style>:root{color-scheme:light dark}body{margin:0}@media (prefers-color-scheme:dark){body{background:#0d1117}}</style>
 </head>

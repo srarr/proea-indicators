@@ -4,15 +4,16 @@
 //
 // mount(root, options) draws the whole tool inside `root`. build.mjs packs it with the engine and the example into one
 // file, kill-sheet.html; cli.mjs --html does the same with your own trades.
-import { LIMITS, chanceOf, killSheet, luckyMean, noEdge, parseTrades, vitals } from "./kill-sheet.mjs";
+import { LIMITS, chanceOf, judged, killSheet, lineOf, liveOf, luckyMean, noEdge, turns, versionsFor, vitals } from "./kill-sheet.mjs";
 import { cardSvg } from "./card.mjs";
-import { chanceWords, day, moneyWords, plural, shareText, whole } from "./words.mjs";
+import { parseTrades, readBytes } from "./reader.mjs";
+import { chanceWords, day, expectWords, fallWords, lineWords, liveWords, moneyWords, paceWords, plural, shareText, versionsWords, whole, whyWords } from "./words.mjs";
 
 export const CSS = `
-.ks{--bg:#fff;--panel:#f6f8fa;--line:#d8dee4;--ink:#191919;--soft:#57606a;--you:#257de0;--luck:#f47230;--ghost:#a9b1ba;--dead:#cf222e;--doubt:#9a6700;--alive:#1a7f37;--deadbg:#ffebe9;--doubtbg:#fff8c5;--alivebg:#dafbe1;
+.ks{--bg:#fff;--panel:#f6f8fa;--line:#d8dee4;--ink:#191919;--soft:#57606a;--you:#257de0;--luck:#e8590c;--ghost:#818b98;--dead:#cf222e;--doubt:#9a6700;--alive:#1a7f37;--deadbg:#ffebe9;--doubtbg:#fff8c5;--alivebg:#dafbe1;
 color:var(--ink);background:var(--bg);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
-@media (prefers-color-scheme:dark){.ks:not([data-theme=light]){--bg:#0d1117;--panel:#161b22;--line:#30363d;--ink:#efefef;--soft:#a3abb5;--you:#338ced;--luck:#e76624;--ghost:#59636e;--dead:#ff7b72;--doubt:#e3b341;--alive:#56d364;--deadbg:#3c1618;--doubtbg:#332701;--alivebg:#0f2d18}}
-.ks[data-theme=dark]{--bg:#0d1117;--panel:#161b22;--line:#30363d;--ink:#efefef;--soft:#a3abb5;--you:#338ced;--luck:#e76624;--ghost:#59636e;--dead:#ff7b72;--doubt:#e3b341;--alive:#56d364;--deadbg:#3c1618;--doubtbg:#332701;--alivebg:#0f2d18}
+@media (prefers-color-scheme:dark){.ks:not([data-theme=light]){--bg:#0d1117;--panel:#161b22;--line:#30363d;--ink:#efefef;--soft:#a3abb5;--you:#338ced;--luck:#e76624;--ghost:#6e7781;--dead:#ff7b72;--doubt:#e3b341;--alive:#56d364;--deadbg:#3c1618;--doubtbg:#332701;--alivebg:#0f2d18}}
+.ks[data-theme=dark]{--bg:#0d1117;--panel:#161b22;--line:#30363d;--ink:#efefef;--soft:#a3abb5;--you:#338ced;--luck:#e76624;--ghost:#6e7781;--dead:#ff7b72;--doubt:#e3b341;--alive:#56d364;--deadbg:#3c1618;--doubtbg:#332701;--alivebg:#0f2d18}
 .ks *{box-sizing:border-box}.ks [hidden]{display:none!important}
 .ks-in{max-width:1180px;margin:0 auto;padding:20px 16px 40px}
 .ks-top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between}
@@ -30,7 +31,7 @@ color:var(--ink);background:var(--bg);font:16px/1.5 system-ui,-apple-system,"Seg
 .ks-key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--soft);min-height:21px}
 .ks-key i{display:inline-block;width:16px;height:3px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .ks-state{display:flex;gap:12px;align-items:center;border-radius:10px;padding:10px 14px;margin-bottom:10px;min-height:66px;background:var(--alivebg);transition:background .2s}
-.ks-state b{font-size:22px;letter-spacing:.06em;color:var(--alive);white-space:nowrap}.ks-state span{font-size:15px;line-height:1.35}
+.ks-state b{font-size:22px;letter-spacing:.06em;color:var(--alive);white-space:nowrap}.ks-state span{font-size:15px;line-height:1.35}.ks-state strong{display:block;font-weight:700}
 .ks-state[data-s=doubt]{background:var(--doubtbg)}.ks-state[data-s=doubt] b{color:var(--doubt)}
 .ks-state[data-s=dead]{background:var(--deadbg)}.ks-state[data-s=dead] b{color:var(--dead)}
 .ks-stage[data-s=dead]{border-color:var(--dead)}
@@ -39,12 +40,15 @@ color:var(--ink);background:var(--bg);font:16px/1.5 system-ui,-apple-system,"Seg
 .ks-knob label{display:flex;justify-content:space-between;gap:10px;font-weight:650;font-size:15px;line-height:1.3}
 .ks-knob output{font-variant-numeric:tabular-nums;white-space:nowrap}
 .ks-knob p{font-size:13px;color:var(--soft);line-height:1.4}
-.ks-track{position:relative;padding:12px 0 20px}
+.ks-num{font:650 15px/1.2 inherit;font-family:inherit;font-variant-numeric:tabular-nums;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:6px;padding:5px 6px;min-height:32px;width:86px;text-align:right}
+.ks-ideas{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:8px 0 10px;font-size:14px}.ks-ideas .ks-num{width:64px}
+.ks-track{position:relative;padding:12px 0 20px}.ks-track[data-two]{padding-bottom:36px}
 .ks-track input{width:100%;margin:0;height:28px;accent-color:var(--you);cursor:pointer;touch-action:pan-y}
 .ks-tick{position:absolute;top:36px;font-size:12px;line-height:1.2;font-weight:650;white-space:nowrap;transform:translateX(-50%)}
 .ks-tick::before{content:"";position:absolute;left:50%;top:-9px;width:2px;height:8px;background:currentColor}
 .ks-tick[data-end=left]{transform:none}.ks-tick[data-end=left]::before{left:0}.ks-tick[data-end=right]{transform:translateX(-100%)}.ks-tick[data-end=right]::before{left:auto;right:0}
-.ks-tick.d{color:var(--dead)}.ks-tick.q{color:var(--doubt)}
+.ks-tick[data-row="2"]{top:52px}.ks-tick[data-row="2"]::before{top:-25px;height:24px}.ks-tick.d{color:var(--dead)}.ks-tick.q{color:var(--doubt)}
+.ks-set{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:12px;font-size:14px}.ks-set select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:6px;padding:5px 6px;min-height:32px}.ks-set .ks-num{width:120px}
 .ks-check{display:flex;gap:10px;align-items:flex-start;font-weight:650;font-size:15px;line-height:1.3;cursor:pointer}.ks-check input{width:20px;height:20px;margin:0;accent-color:var(--you)}
 .ks-after{margin-top:14px;border-radius:12px;border:2px dashed var(--line);padding:14px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between}
 .ks-after p{max-width:60ch}
@@ -55,12 +59,12 @@ color:var(--ink);background:var(--bg);font:16px/1.5 system-ui,-apple-system,"Seg
 .ks-panel{border:1px solid var(--line);border-radius:12px;padding:16px}.ks-panel h2{font-size:19px;line-height:1.25;margin:0 0 4px;text-wrap:balance}.ks-panel p{font-size:15px;color:var(--soft)}
 .ks-bar{margin-top:12px;font-size:15px}.ks-bar div{display:flex;align-items:center;gap:8px;font-weight:700;font-variant-numeric:tabular-nums}.ks-bar i{height:16px;border-radius:4px;min-width:3px}.ks-panel svg{margin:12px 0 6px}
 .ks details{margin-top:20px;border-top:1px solid var(--line);padding-top:12px}.ks summary{font-weight:650;cursor:pointer;min-height:32px}
-.ks table{border-collapse:collapse;width:100%;font-size:15px;margin-top:8px}.ks td{border-top:1px solid var(--line);padding:7px 8px 7px 0;vertical-align:top}.ks td:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ks table{border-collapse:collapse;width:100%;font-size:15px;margin-top:8px}.ks td{border-top:1px solid var(--line);padding:7px 8px 7px 0;vertical-align:top}.ks td:last-child{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.ks td:first-child{min-width:42%}
 .ks ul{margin:8px 0 0;padding-left:20px;font-size:15px}.ks a{color:var(--you)}.ks a.ks-btn{color:var(--ink)}.ks a.ks-main{color:var(--bg)}
 .ks-note{font-size:13px;color:var(--soft);margin-top:8px}.ks-err{color:var(--dead);font-weight:600;margin-top:10px}
 .ks-drop{outline:3px dashed var(--you);outline-offset:-6px}
 .ks-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media (max-width:900px){.ks-grid{grid-template-columns:minmax(0,1fr);gap:12px}.ks-left{display:contents}.ks-after{order:3;margin:0}.ks-knobs{order:2}.ks-stage{position:sticky;top:0;z-index:2;padding:8px;border-radius:0 0 12px 12px}.ks-state{min-height:62px;padding:8px 12px;margin-bottom:6px}.ks-state b{font-size:18px}.ks-state span{font-size:14px}.ks-kills{grid-template-columns:repeat(2,minmax(0,1fr))}.ks-panels{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.ks-knobs input{scroll-margin-top:min(60vh,360px)}.ks-grid{grid-template-columns:minmax(0,1fr);gap:12px}.ks-left{display:contents}.ks-after{order:3;margin:0}.ks-knobs{order:2}.ks-stage{position:sticky;top:0;z-index:2;padding:8px;border-radius:0 0 12px 12px}.ks-state{min-height:62px;padding:8px 12px;margin-bottom:6px}.ks-state b{font-size:18px}.ks-state span{font-size:14px}.ks-kills{grid-template-columns:repeat(2,minmax(0,1fr))}.ks-panels{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px) and (max-height:640px){.ks-stage{position:relative}}
 @media (prefers-reduced-motion:reduce){.ks *{transition:none!important}}
 `;
@@ -89,229 +93,294 @@ export function path(total, X, Y, width) {
 const running = (x) => { let s = 0; return Float64Array.from(x, (v) => (s += v)); };
 const TOP = 10000, triesAt = (v) => Math.round(10 ** (v / 250)), placeOf = (n) => 250 * Math.log10(Math.max(1, n)); // the slider's 0 to 1000 is 1 to 10,000 tries
 
+const FILES = ".csv,.txt,.tsv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+
 export function mount(root, options = {}) {
   const { example = null, home = "github.com/srarr/proea-indicators", offer = null, onEvent = () => {}, theme = null } = options;
-  let set, sheet, knobs, file, after = null, shown = false, lucky = [], stop = () => {};
+  // `knobs` is what the person set. `view` stands in for it while something moves by itself, and is thrown away after.
+  let set, sheet, knobs, view = null, file, after = null, shown = false, lucky = [], line = null, stop = () => {}, later = 0;
   root.classList.add("ks");
   if (theme) root.dataset.theme = theme;
 
-  const input = el("input", { type: "file", accept: ".csv,.txt,text/csv,text/plain", class: "ks-sr", "aria-label": "Your list of trades, a CSV file" });
+  const picker = (label, then) => { const i = el("input", { type: "file", accept: FILES, class: "ks-sr", tabindex: -1, "aria-label": label }); i.addEventListener("change", () => { then(i.files?.[0]); i.value = ""; }); return i; };
+  const input = picker("Your list of trades", (f) => read(f)), inputLive = picker("The trades since it went live", (f) => read(f, true));
   const name = el("p", { class: "ks-name" }), big = el("h1", { class: "ks-big" }), lede = el("p", { class: "ks-lede" }), err = el("p", { class: "ks-err", role: "alert", hidden: true });
   const stateWord = el("b"), stateWhy = el("span"), state = el("div", { class: "ks-state" }, stateWord, stateWhy), live = el("p", { class: "ks-sr", "aria-live": "polite" });
   const key = el("div", { class: "ks-key" }), chart = svg("svg", { role: "img" }), stage = el("div", { class: "ks-stage" }, state, chart, key);
   const panel = el("div", { class: "ks-knobs" }), next = el("div", { class: "ks-after", hidden: true }), kills = el("div", { class: "ks-kills" }), panels = el("div", { class: "ks-panels" }), more = el("div");
   const button = (words, cls, act) => { const b = el("button", { type: "button", class: `ks-btn ${cls}` }, words); b.addEventListener("click", () => act(b)); return b; };
-  const open = button("Open your trades (CSV)", "ks-main", () => input.click()), kill = button("▶ Kill it for me", "", () => play()), copy = button("Copy the result", "", copyResult), save = button("Save the picture", "", savePicture);
-  root.replaceChildren(el("div", { class: "ks-in" }, el("div", { class: "ks-top" }, name, el("div", { class: "ks-row" }, open, input, kill, copy, save)), err, big, lede, el("div", { class: "ks-grid" }, el("div", { class: "ks-left" }, stage, next), panel), kills, panels, more, live));
+  const open = button("Open your trades", "ks-main", () => input.click()), kill = button("▶ Kill it for me", "", () => play()), copy = button("Copy the result", "", copyResult), save = button("Save the picture", "", savePicture);
+  root.replaceChildren(el("div", { class: "ks-in" }, el("div", { class: "ks-top" }, name, el("div", { class: "ks-row" }, open, input, inputLive, kill, copy, save)), err, big, lede, el("div", { class: "ks-grid" }, el("div", { class: "ks-left" }, stage, next), panel), kills, panels, more, live));
 
-  input.addEventListener("change", () => { read(input.files?.[0]); input.value = ""; });
   root.addEventListener("dragover", (e) => { e.preventDefault(); root.classList.add("ks-drop"); });
   root.addEventListener("dragleave", (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove("ks-drop"); });
   root.addEventListener("drop", (e) => { e.preventDefault(); root.classList.remove("ks-drop"); read(e.dataTransfer?.files?.[0]); });
   const resize = new ResizeObserver(() => sheet && draw());
   resize.observe(stage);
 
-  async function read(f) {
+  async function read(f, isLive = false) {
     if (!f) return;
     try {
-      const bytes = new Uint8Array(await f.arrayBuffer());
-      if (bytes[0] === 0x50 && bytes[1] === 0x4b) throw new Error("This is an Excel workbook. Save its List of trades sheet as CSV, then open that.");
-      const text = new TextDecoder(bytes[0] === 0xff && bytes[1] === 0xfe ? "utf-16le" : "utf-8").decode(bytes);
-      load(parseTrades(text), { name: f.name });
+      const trades = await readBytes(new Uint8Array(await f.arrayBuffer()));
+      if (isLive) { after = trades; shown = true; err.hidden = true; writeNext(); draw(); say(next.textContent); onEvent("live", { trades: trades.trades.length }); return; }
+      load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx)$/i, "") });
       onEvent("file", { trades: sheet.trades, state: vitals(sheet).state });
     } catch (e) { err.textContent = e.message; err.hidden = false; onEvent("error", {}); }
   }
 
   function load(trades, about) {
     stop();
-    err.hidden = true;
-    set = trades; file = about; shown = false;
-    after = about.after ? parseTrades(about.after) : null;
-    sheet = killSheet(set, about.capital ? { capital: about.capital } : {});
-    knobs = { tries: 1, cost: 0, best: 0, market: false };
-    lucky = []; // each strategy without an edge is drawn once, when a number of tries first needs it
-    if (sheet.luck.p !== null) for (let i = 0; i < 300; i++) { const total = noEdge(sheet.x, 77 + i); lucky.push(total); }
+    err.hidden = true; view = null; shown = false;
+    set = trades; file = about;
+    after = about.after ?? null;
+    sheet = killSheet(set, { tries: about.tries, ideas: about.ideas, capital: about.capital ?? null, size: about.size ?? "auto" });
+    knobs = { tries: about.tries ?? 1, ideas: about.ideas ?? 1, cost: 0, best: 0, market: false };
+    line = sheet.line;
+    lucky = []; // strategies without an edge, sorted by where they end
+    if (sheet.luck.p !== null) for (let i = 0; i < 300; i++) lucky.push(noEdge(sheet.x, 77 + i));
     lucky.sort((a, b) => a[a.length - 1] - b[b.length - 1]);
-    write(); buildKnobs(); draw();
+    write(); buildKnobs(); draw(); settle();
   }
 
-  const cur = () => sheet.currency ?? null;
-  const cash = (v, sign = false) => moneyWords(v, cur(), sign);
-  const fall = (v) => (sheet.drawdown.share ? `${(100 * v).toFixed(1)}%` : cash(v));
+  const cur = () => sheet.currency ?? null, now = () => view ?? knobs;
+  const cash = (v, sign = false) => moneyWords(v, cur(), sign), fall = (v) => fallWords(sheet, v);
   /** From the test's scale (money, or a log share of the account) to what the chart shows. */
-  const shownAs = (v) => (sheet.compounding ? sheet.capital * Math.expm1(v) : v);
+  const shownAs = (v) => (sheet.compounding ? sheet.start * Math.expm1(v) : v);
+  const say = (words) => { live.textContent = words; };
+  const stateText = () => `${stateWord.textContent.slice(2)}. ${stateWhy.textContent}`;
 
   function write() {
-    const s = sheet, wins = s.wins / s.trades;
-    const span = s.first && s.last ? `, ${day(s.first)} to ${day(s.last)}` : "";
+    const s = sheet, span = s.first && s.last ? `, ${day(s.first)} to ${day(s.last)}` : "";
     name.replaceChildren(el("b", {}, "Kill Sheet"), ` · ${file.name} · ${plural(s.trades, "trade")}${span}`);
-    big.textContent = s.alive ? `${plural(s.trades, "trade")}. ${whole(100 * wins)}% winners. ${cash(s.net, true)}.` : `${plural(s.trades, "trade")}, ${cash(s.net, true)}. Dead on arrival.`;
-    lede.textContent = !s.alive ? "There is no profit to kill. The panels below still show what its falls look like." : file.lede ?? "Now drag it until it dies. Every backtest does. What matters is how hard you had to pull.";
-    for (const b of [kill]) b.hidden = !s.alive;
-    next.hidden = !after;
-    if (after) {
-      const b = button("Show the next five years", "ks-main", () => { shown = true; next.replaceChildren(el("p", {}, el("b", {}, `The next five years: ${cash(killSheet(after).net, true)}.`), ` ${file.reveal}`)); draw(); onEvent("reveal", {}); });
-      next.replaceChildren(el("p", {}, file.ask), b);
-    }
-    kills.replaceChildren(...(s.alive ? [
-      [s.tries === null ? "?" : s.tries.coin > TOP ? `${TOP.toLocaleString("en-US")}+` : s.tries.coin.toLocaleString("en-US"), s.tries === null ? untested(s) : `${s.tries.coin === 1 ? "try" : "tries"}, and luck usually does as well.${s.tries.evidence < 1 ? " In doubt from the first." : s.tries.evidence < TOP ? ` In doubt after ${s.tries.evidence.toLocaleString("en-US")}.` : ""}`],
-      [cash(s.cost.profit), `more cost a trade${s.cost.percent ? ` (${(100 * s.cost.percent).toFixed(s.cost.percent < 0.001 ? 3 : 2)}% of its size)` : ""}, and the profit is gone.${s.cost.evidence ? ` In doubt from ${cash(s.cost.evidence)}.` : ""}`],
-      [`${s.best.count}`, `best ${s.best.count === 1 ? "trade" : "trades"} of ${s.trades} make all the profit.`],
-      s.drawdown.line ? [fall(s.drawdown.line), "below its high is the line to switch it off at. The backtest's worst fall was " + fall(s.drawdown.backtest) + "."] : null,
-    ].filter(Boolean) : []).map(([n, words]) => el("div", { class: "ks-kill" }, el("b", {}, n), el("span", {}, words))));
-    writePanels(); writeMore();
+    big.textContent = s.alive ? `${plural(s.trades, "trade")}. ${whole((100 * s.wins) / s.trades)}% winners. ${cash(s.net, true)}.` : `${plural(s.trades, "trade")}, ${cash(s.net, true)}. Dead on arrival.`;
+    lede.textContent = !s.alive ? "It made no profit, so there is nothing to kill." : file.lede ?? "Now drag it until it dies. Every backtest does. What matters is how hard you had to pull.";
+    kill.hidden = !s.alive;
+    writeNext(); writePanels(); writeMore();
   }
 
-  const untested = (s) => ({ trades: `Too few trades to tell from luck: ${s.trades}, and the test needs ${LIMITS.minTrades}.`, losses: `Too few losing trades to test: ${s.losses}, and it needs ${LIMITS.minLosses}. The loss that matters may not have come yet.`, wins: `Too few winning trades to test: ${s.wins}, and it needs ${LIMITS.minWins}.`, flat: "Every trade is the same, so there is nothing to test." })[s.luck.why];
+  /** Under the chart: the example's next years, or your own live trades held to the kill line. */
+  function writeNext() {
+    next.hidden = !sheet.alive;
+    if (next.hidden) return;
+    const add = (words) => button(words, "", () => inputLive.click());
+    if (!after) { next.replaceChildren(el("p", {}, "Already trading it? Add the trades since it went live, and see how far it is from its kill line."), add("Add live trades")); return; }
+    if (!shown && file.ask) {
+      next.replaceChildren(el("p", {}, file.ask), button(file.button, "ks-main", () => { shown = true; writeNext(); draw(); const p = next.querySelector("p"); p.tabIndex = -1; p.focus(); onEvent("reveal", {}); }));
+      return;
+    }
+    shown = true;
+    const k = knobs, q = liveOf(sheet, after, line, k.cost);
+    next.replaceChildren(el("p", {}, el("b", {}, file.ask ? `${file.span}: ${cash(q.net, true)}, or ${paceWords(sheet, q.pace)} a trade.` : liveWords(sheet, q)), file.ask ? ` ${file.reveal}` : ""), ...(file.ask ? [] : [add("Change the live file")]));
+  }
+
+  function writeKills() {
+    const s = sheet, k = now(), n0 = (n) => (n > TOP ? `${TOP.toLocaleString("en-US")}+` : n.toLocaleString("en-US"));
+    if (!s.alive) { kills.replaceChildren(); return; }
+    const t = s.tries;
+    kills.replaceChildren(...[
+      t ? [n0(t.settings.dead), `settings of one idea, or ${n0(t.ideas.dead)} unrelated ideas, and luck usually does as well. In doubt from ${n0(t.settings.doubt ?? 1)}, or ${n0(t.ideas.doubt ?? 1)}.`] : ["?", whyWords(s, { why: "untested", test: s.luck })],
+      [cash(s.cost.profit), `more cost a trade${s.cost.percent ? ` (${(100 * s.cost.percent).toFixed(s.cost.percent < 0.001 ? 3 : 2)}% of its size)` : ""}, and the profit is gone.`],
+      [`${s.best.count}`, `best ${s.best.count === 1 ? "trade" : "trades"} of ${s.trades.toLocaleString("en-US")} carry the whole profit.`],
+      line && pace(vitals(s, k)) ? [fall(line.line), "behind half its own pace: switch it off there."] : ["No line", s.luck.p === null ? "Too few trades, wins or losses to draw one." : "No edge is left to hold it to. Don't start it."],
+    ].map(([n, words]) => el("div", { class: "ks-kill" }, el("b", {}, n), el("span", {}, words))));
+  }
+
+  /** What a trade should still make after the search, on the test's scale; null when nothing is left. */
+  const pace = (v) => { if (v.test.p === null || v.state === "dead") return null; const p = v.test.mean - (v.count > 1 ? luckyMean(v.test, v.count) : 0); return p > 0 ? p : null; };
 
   function buildKnobs() {
     const s = sheet;
     panel.replaceChildren(); panel.tries = panel.cost = panel.best = null;
     if (!s.alive) return;
-    const knob = ({ id, title, hint, max, step, get, put, say, ticks }) => {
-      const out = el("output", { for: `ks-${id}` }), range = el("input", { type: "range", id: `ks-${id}`, min: 0, max, step, value: get() });
-      const show = () => { out.textContent = say(); range.setAttribute("aria-valuetext", say()); };
-      range.addEventListener("input", () => { stop(); put(Number(range.value)); show(); draw(); });
-      range.addEventListener("change", () => { live.textContent = `${stateWord.textContent}. ${stateWhy.textContent}`; onEvent("drag", { knob: id }); });
-      show();
-      const marks = ticks.filter((t) => t.at !== null && t.at <= max).map((t) => { const f = t.at / max; return el("span", { class: `ks-tick ${t.kind}`, "data-end": f < 0.14 ? "left" : f > 0.86 ? "right" : null, style: `left:calc(8px + ${f.toFixed(4)} * (100% - 16px))` }, t.words); });
-      // two labels that would touch: the first one steps aside
-      if (marks.length === 2 && (ticks[1].at - ticks[0].at) / max < 0.3) marks[0].remove();
-      const box = el("div", { class: "ks-knob" }, el("label", { for: `ks-${id}` }, title, out), el("div", { class: "ks-track" }, range, ...marks), el("p", {}, hint));
-      box.set = (v) => { put(v); range.value = v; show(); };
+    const knob = ({ id, title, hint, max, of, put, words, turn, extra = null, field = null }) => {
+      const out = field ?? el("output", { for: `ks-${id}` }), range = el("input", { type: "range", id: `ks-${id}`, min: 0, max, step: 1, value: 0 }), track = el("div", { class: "ks-track" }, range);
+      const show = () => { const k = now(); if (field) { if (document.activeElement !== field) field.value = k[id]; } else out.textContent = words(k); range.value = of(k); range.setAttribute("aria-valuetext", words(k)); };
+      const change = (v) => { stop(); knobs[id] = v; show(); draw(); settle(true); };
+      range.addEventListener("input", () => change(put(Number(range.value))));
+      range.addEventListener("change", () => onEvent("drag", { knob: id }));
+      if (field) {
+        field.addEventListener("input", () => { const v = Math.round(Number(field.value)); if (v >= 1 && v <= 1e6) change(v); });
+        field.addEventListener("blur", show);
+        // the arrows count versions, not steps of the slider
+        range.addEventListener("keydown", (e) => { const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!d) return; e.preventDefault(); change(Math.max(1, knobs[id] + d * Math.max(1, Math.round(knobs[id] * 0.05)))); });
+      }
+      const box = el("div", { class: "ks-knob" }, el("label", { for: `ks-${id}` }, title, out), track, extra, el("p", {}, hint));
+      box.show = show;
+      /** Where the state changes, given everything else that is set. Labels that would touch take two rows. */
+      box.marks = () => {
+        for (const m of [...track.querySelectorAll(".ks-tick")]) m.remove();
+        const at = turn(now()), made = [["doubt", "q"], ["dead", "d"]].filter(([w]) => at[w] !== null && at[w] > (id === "tries" ? 1 : 0) && of({ ...now(), [id]: at[w] }) <= max && !(w === "doubt" && at.doubt >= at.dead)).map(([w, kind]) => {
+          const f = of({ ...now(), [id]: at[w] }) / max, tick = el("span", { class: `ks-tick ${kind}`, "data-end": f < 0.14 ? "left" : f > 0.86 ? "right" : null, style: `left:calc(8px + ${f.toFixed(4)} * (100% - 16px))` }, `${w} ${words({ ...now(), [id]: at[w] }).replace("+", "").replace(/ of .*/, "")}`);
+          track.append(tick); return tick;
+        });
+        delete track.dataset.two;
+        if (made.length === 2) { const [a, b] = made.map((m) => m.getBoundingClientRect()); if (a.right + 8 > b.left) { made[0].dataset.row = "2"; track.dataset.two = ""; } }
+      };
       panel.append(box);
       return box;
     };
-    const t = s.tries;
-    if (t) panel.tries = knob({ id: "tries", title: "How many versions did you try?", hint: "Count every setting, indicator, market and timeframe. An optimizer run counts them all.", max: 1000, step: 1, get: () => placeOf(knobs.tries), put: (v) => (knobs.tries = triesAt(v)), say: () => knobs.tries.toLocaleString("en-US"), ticks: [{ at: t.evidence >= 1 ? placeOf(t.evidence + 1) : null, kind: "q", words: `doubt ${(t.evidence + 1).toLocaleString("en-US")}` }, { at: t.coin <= TOP ? placeOf(t.coin) : null, kind: "d", words: `dead ${t.coin.toLocaleString("en-US")}` }] });
-    const c = s.cost, top = c.profit * 1.3;
-    panel.cost = knob({ id: "cost", title: "What if each trade cost more?", hint: "Slippage, spread, fees, a late fill. Added to what the backtest already charged.", max: 1000, step: 1, get: () => 0, put: (v) => (knobs.cost = (v / 1000) * top), say: () => `+${cash(knobs.cost)}`, ticks: [{ at: c.evidence && t ? (c.evidence / top) * 1000 : null, kind: "q", words: `doubt ${cash(c.evidence ?? 0)}` }, { at: 1000 / 1.3, kind: "d", words: `dead ${cash(c.profit)}` }] });
-    const b = s.best.count, all = Math.min(s.trades, Math.max(b + 1, Math.ceil(b * 1.3)));
-    panel.best = knob({ id: "best", title: "What if you missed the best trades?", hint: "A holiday, a rejected order, a sleepless night. This one is about profit only.", max: all, step: 1, get: () => 0, put: (v) => (knobs.best = v), say: () => `${knobs.best} of ${s.trades}`, ticks: [{ at: b, kind: "d", words: `dead ${b}` }] });
+    if (s.tries) {
+      const number = (id, label, min) => el("input", { type: "number", class: "ks-num", id, min, step: 1, inputmode: "numeric", "aria-label": label }), ideas = number("ks-ideas", "Different ideas among them", 1), field = number("ks-tries-n", "Versions tried", 1);
+      ideas.value = knobs.ideas;
+      ideas.addEventListener("input", () => { const v = Math.round(Number(ideas.value)); if (v >= 1) { stop(); knobs.ideas = v; draw(); settle(true); } });
+      panel.tries = knob({ id: "tries", title: "How many versions did you try?", hint: "Count every setting, filter, market and timeframe; an optimizer run counts them all. A hundred settings of one idea are alike, so they count for about ten.", max: 1000, of: (k) => placeOf(k.tries), put: triesAt, words: (k) => k.tries.toLocaleString("en-US"), field, turn: (k) => { const t = turns(s, "tries", k); return { doubt: t.doubt === null ? null : Math.min(t.doubt, TOP + 1), dead: t.dead }; },
+        extra: el("label", { class: "ks-ideas" }, "How many different ideas were they?", ideas) });
+    }
+    const top = s.cost.profit * 1.3, all = Math.min(s.trades, Math.max(s.best.count + 1, Math.ceil(s.best.count * 1.3)));
+    panel.cost = knob({ id: "cost", title: "What if each trade cost more?", hint: "Slippage, spread, fees, a late fill. Added to what the backtest already charged.", max: 1000, of: (k) => (k.cost / top) * 1000, put: (v) => (v / 1000) * top, words: (k) => `+${cash(k.cost)}`, turn: (k) => turns(s, "cost", k) });
+    panel.best = knob({ id: "best", title: "What if you missed the best trades?", hint: "A holiday, a rejected order, a sleepless night. This one is about profit only.", max: all, of: (k) => k.best, put: (v) => v, words: (k) => `${k.best} of ${s.trades.toLocaleString("en-US")}`, turn: (k) => turns(s, "best", k) });
     if (s.market && s.market.gift > 0.03 * s.net) {
       const box = el("input", { type: "checkbox" });
-      box.addEventListener("change", () => { stop(); knobs.market = box.checked; draw(); onEvent("drag", { knob: "market" }); });
+      box.addEventListener("change", () => { stop(); knobs.market = box.checked; draw(); settle(true); onEvent("drag", { knob: "market" }); });
       panel.append(el("div", { class: "ks-knob" }, el("label", { class: "ks-check" }, box, `Take out the market's own move (${cash(s.market.gift)})`), el("p", { style: "margin-top:6px" }, `The market went ${s.market.move > 0 ? "up" : "down"} ${whole(100 * Math.abs(s.market.move))}% from the first trade to the last. Holding the same positions at its average pace earns this much with no skill.`)));
     }
   }
 
+  /** What takes a moment to count follows when the dragging pauses: the marks, the replays, the spoken state. */
+  function settle(speak = false) {
+    clearTimeout(later);
+    later = setTimeout(() => {
+      const { tries, ideas, cost, market } = knobs;
+      line = sheet.alive ? lineOf(sheet, { tries, ideas, cost, market }) : null;
+      if (!view) for (const k of [panel.tries, panel.cost, panel.best]) k?.marks();
+      writePanels(); writeKills(); if (shown) writeNext();
+      draw();
+      if (speak) say(stateText());
+    }, 90);
+  }
+
   function draw() {
-    const v = vitals(sheet, knobs), s = sheet, words = { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" };
+    const k = now(), v = vitals(sheet, k), s = sheet, words = { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }, left = pace(v);
+    for (const p of [panel.tries, panel.cost, panel.best]) p?.show();
     state.dataset.s = stage.dataset.s = v.state; stateWord.textContent = `${{ alive: "●", doubt: "▲", dead: "✕" }[v.state]} ${words[v.state]}`;
-    const many = knobs.tries > 1 ? `With ${knobs.tries.toLocaleString("en-US")} tries, luck` : "Luck alone";
-    stateWhy.textContent = v.why === "profit" ? "Nothing is left." : v.why === "untested" ? untested(s) : v.why === "luck" ? `${many} usually does this well: ${chanceWords(v.chance)}.` : `${many} does this well ${chanceWords(v.chance)}.`;
+    const real = sheet.compounding ? Math.expm1 : (q) => q, hope = left !== null && k.best === 0 ? expectWords(s, { pace: real(left), was: real(s.luck.mean) }) : null;
+    stateWhy.replaceChildren(whyWords(s, v, k), ...(hope ? [el("strong", {}, hope)] : []));
 
     const W = Math.max(280, chart.clientWidth || stage.clientWidth - 26), small = W < 560, H = small ? 210 : 400, L = 4, R = small ? 58 : 74, T = 12, B = 24;
-    const mine = running(v.x), was = running(s.x), later = shown && after ? running(after.trades.map((t) => t.pnl)) : null;
-    const n = s.trades + (later ? later.length : 0), touched = knobs.cost > 0 || knobs.best > 0 || knobs.market;
-    // luck's line: one strategy without an edge, moved to the end that the best of this many tries reaches half the time
+    const mine = running(v.x), was = running(s.x), held = line && left !== null ? { ...line, raw: { ...line.raw, climb: LIMITS.climb * left } } : null, run = shown && after ? liveOf(s, after, held, k.cost) : null;
+    const n = s.trades + (run ? run.trades : 0), touched = k.cost > 0 || k.best > 0 || k.market;
+    // luck's line: one strategy without an edge, moved to the end that the best of this search reaches half the time
     let luck = null;
     if (s.luck.p !== null && lucky.length) {
-      const end = luckyMean(s.luck, knobs.tries) * s.trades;
-      let k = lucky.findIndex((l) => l[l.length - 1] >= end);
-      if (k < 0) k = lucky.length - 1;
-      const own = lucky[k], lift = (end - own[own.length - 1]) / own.length;
-      luck = Float64Array.from(own, (q, i) => q + lift * (i + 1));
+      const end = luckyMean(s.luck, v.count) * s.trades;
+      let i = lucky.findIndex((l) => l[l.length - 1] >= end);
+      if (i < 0) i = lucky.length - 1;
+      const own = lucky[i], lift = (end - own[own.length - 1]) / own.length;
+      luck = Float64Array.from(own, (q, j) => q + lift * (j + 1));
     }
-    const as = (a) => Float64Array.from(a, shownAs), M = as(mine), G = as(was), U = luck && as(luck), base = G[G.length - 1], F = later && later.map((q) => base + q);
+    const as = (a) => Float64Array.from(a, shownAs), M = as(mine), G = as(was), U = luck && as(luck), at0 = mine[mine.length - 1], base = shownAs(at0);
+    const F = run && as(running(run.x).map((q) => q + at0)), K = run?.floor && as(run.floor.map((q) => q + at0));
     let lo = 0, hi = 0;
-    for (const a of [M, G, U, F]) if (a) for (const q of a) { if (q < lo) lo = q; if (q > hi) hi = q; }
+    for (const a of [M, G, U, F, K]) if (a) for (const q of a) { if (q < lo) lo = q; if (q > hi) hi = q; }
     const room = (hi - lo || 1) * 0.06; hi += room; lo -= room;
     const X = (i) => L + (i / n) * (W - L - R), Y = (q) => T + ((hi - q) / (hi - lo)) * (H - T - B), px = W - L - R;
-    const colour = "var(--you)", at = (q) => Math.min(H - B, Math.max(T + 6, Y(q)));
+    const at = (q) => Math.min(H - B, Math.max(T + 6, Y(q)));
     const text = (x, y, words, fill = "var(--soft)", more = {}) => { const t = svg("text", { x, y, fill, "font-size": small ? 12 : 13, ...more }); t.textContent = words; return t; };
     chart.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    chart.setAttribute("aria-label", `The running profit of ${plural(s.trades, "trade")}${luck ? `, beside the typical best of ${knobs.tries} strategies without an edge` : ""}. ${words[v.state]}: ${stateWhy.textContent}`);
+    chart.setAttribute("aria-label", `The running profit of ${plural(s.trades, "trade")}${luck ? `, beside what the best of this search makes by luck` : ""}. ${words[v.state]}: ${stateWhy.textContent}`);
     const marks = [svg("line", { x1: L, x2: W - R, y1: Y(0), y2: Y(0), stroke: "var(--line)", "stroke-width": 1 })];
     if (touched) marks.push(svg("path", { d: path(G, X, Y, px), fill: "none", stroke: "var(--ghost)", "stroke-width": 1.5, "stroke-dasharray": "3 3" }));
     if (U) marks.push(svg("path", { d: path(U, X, Y, px), fill: "none", stroke: "var(--luck)", "stroke-width": 2, "stroke-linejoin": "round" }));
-    marks.push(svg("path", { d: path(M, X, Y, px), fill: "none", stroke: colour, "stroke-width": 2.5, "stroke-linejoin": "round" }));
+    marks.push(svg("path", { d: path(M, X, Y, px), fill: "none", stroke: "var(--you)", "stroke-width": 2.5, "stroke-linejoin": "round" }));
     for (const i of v.taken) marks.push(svg("circle", { cx: X(i + 1), cy: Y(M[i]), r: 4, fill: "var(--bg)", stroke: "var(--dead)", "stroke-width": 2 }));
     if (F) {
-      const cut = X(s.trades), XF = (i) => X(s.trades + i);
-      marks.push(svg("rect", { x: cut, y: T, width: W - R - cut, height: H - T - B, fill: "var(--deadbg)", opacity: 0.6 }), svg("line", { x1: cut, x2: cut, y1: T, y2: H - B, stroke: "var(--soft)", "stroke-width": 1 }),
-        svg("path", { d: `M${cut} ${Y(base)}${path(F, XF, Y, px).slice(path(F, XF, Y, px).indexOf("L"))}`, fill: "none", stroke: colour, "stroke-width": 2.5, "stroke-linejoin": "round" }),
-        text(cut - 6, H - 8, "the backtest", "var(--soft)", { "text-anchor": "end" }), text(cut + 6, H - 8, small ? "after" : "never seen before"));
+      const cut = X(s.trades), XF = (i) => X(s.trades + i), from = (a, y) => { const d = path(a, XF, Y, px); return `M${cut} ${Y(y)}${d.slice(d.indexOf("L"))}`; };
+      marks.push(svg("rect", { x: cut, y: T, width: W - R - cut, height: H - T - B, fill: "var(--panel)" }), svg("line", { x1: cut, x2: cut, y1: T, y2: H - B, stroke: "var(--soft)", "stroke-width": 1 }));
+      if (K) marks.push(svg("path", { d: from(K, shownAs(at0 - held.raw.line)), fill: "none", stroke: "var(--dead)", "stroke-width": 2, "stroke-dasharray": "6 4" }));
+      marks.push(svg("path", { d: from(F, base), fill: "none", stroke: "var(--you)", "stroke-width": 2.5, "stroke-linejoin": "round" }),
+        text(cut - 6, H - 8, "the backtest", "var(--soft)", { "text-anchor": "end" }), text(cut + 6, H - 8, file.ask ? (small ? "after" : "never seen before") : "live"));
     } else marks.push(text(L, H - 8, s.first ? day(s.first) : "first trade"), text(W - R, H - 8, s.last ? day(s.last) : "last trade", "var(--soft)", { "text-anchor": "end" }));
-    // the two ends, named; when they are close the lower one steps down
+    // the ends, named; when two are close the lower one steps down
     const short = (q) => moneyWords(q, cur(), false, true);
-    let y1 = at(M[M.length - 1]) + 4, y2 = U ? at(U[U.length - 1]) + 4 : null;
-    if (U && Math.abs(y1 - y2) < 16) { const mid = (y1 + y2) / 2, up = y1 <= y2 ? -8 : 8; y1 = mid + up; y2 = mid - up; }
-    if (!F) { marks.push(text(W - R + 6, y1, short(M[M.length - 1]), "var(--ink)", { "font-weight": 700 })); if (U) marks.push(text(W - R + 6, y2, short(U[U.length - 1]))); }
-    else marks.push(text(W - R + 6, at(F[F.length - 1]) + 4, short(F[F.length - 1] - base), "var(--ink)", { "font-weight": 700 }));
+    const ends = (F ? [[F[F.length - 1], moneyWords(F[F.length - 1] - base, cur(), true, true), "var(--ink)", 700], K ? [K[K.length - 1], "kill line", "var(--dead)", 600] : null] : [[M[M.length - 1], short(M[M.length - 1]), "var(--ink)", 700], U ? [U[U.length - 1], short(U[U.length - 1]), "var(--soft)", 400] : null]).filter(Boolean).map((e) => [at(e[0]) + 4, ...e.slice(1)]);
+    if (ends.length === 2 && Math.abs(ends[0][0] - ends[1][0]) < 16) { const mid = (ends[0][0] + ends[1][0]) / 2, up = ends[0][0] <= ends[1][0] ? -8 : 8; ends[0][0] = mid + up; ends[1][0] = mid - up; }
+    for (const [y, words, fill, weight] of ends) marks.push(text(W - R + 6, y, words, fill, { "font-weight": weight }));
     chart.replaceChildren(...marks);
     const mark = (colour, words) => el("span", {}, el("i", { style: `background:${colour}` }), words);
-    key.replaceChildren(mark(colour, touched ? "This backtest now" : "This backtest"), U ? mark("var(--luck)", knobs.tries === 1 ? "One strategy with no edge" : `Best of ${knobs.tries.toLocaleString("en-US")} with no edge, typically`) : "", touched ? mark("var(--ghost)", "As tested") : "");
-    drawLuck(v);
+    key.replaceChildren(mark("var(--you)", touched ? "This backtest now" : "This backtest"), U ? mark("var(--luck)", k.tries === 1 ? "One strategy with no edge" : `The usual best of ${versionsWords(k.tries, k.ideas)} with no edge`) : "", touched ? mark("var(--ghost)", "As tested") : "", K ? mark("var(--dead)", "Kill line") : "");
+    drawLuck(v, k); if (view) writeKills();
   }
 
   let luckChart;
-  /** The best of N strategies without an edge, as a hill, with yours marked. */
-  function drawLuck(v) {
+  /** The best of the search without an edge, as a hill, with this backtest marked. */
+  function drawLuck(v, k) {
     if (!luckChart || sheet.luck.p === null) return;
     const s = sheet, W = Math.max(260, luckChart.clientWidth || 480), H = 170, B = 24, bins = 64, t = v.test.p === null ? s.luck : v.test, spread = t.sd / Math.sqrt(s.trades);
-    const lo = -3.2 * spread, hi = Math.max(5 * spread, t.mean * 1.12), w = (hi - lo) / bins, below = (m) => Math.exp(knobs.tries * Math.log1p(-Math.min(1 - 1e-12, chanceOf(t, m))));
+    const lo = Math.min(-3.2 * spread, t.mean * 1.12), hi = Math.max(5 * spread, t.mean * 1.12), w = (hi - lo) / bins, below = (m) => Math.exp(v.count * Math.log1p(-Math.min(1 - 1e-12, chanceOf(t, m))));
     const heights = Array.from({ length: bins }, (_, i) => Math.max(0, below(lo + (i + 1) * w) - below(lo + i * w))), top = Math.max(...heights), X = (m) => ((m - lo) / (hi - lo)) * W, bar = W / bins;
     const y = (h) => (h / top) * (H - B - 26), x = X(t.mean), end = x > W * 0.6;
     const label = svg("text", { x: x + (end ? -6 : 6), y: 14, fill: "var(--ink)", "font-size": 13, "font-weight": 700, "text-anchor": end ? "end" : "start" }); label.textContent = "this backtest";
     const foot = (px, words, anchor) => { const q = svg("text", { x: px, y: H - 6, fill: "var(--soft)", "font-size": 12, "text-anchor": anchor }); q.textContent = words; return q; };
     luckChart.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    luckChart.setAttribute("aria-label", `What luck makes in ${plural(knobs.tries, "try", "tries")}. It does as well as this backtest ${chanceWords(v.chance ?? 1)}.`);
+    luckChart.setAttribute("aria-label", `What luck makes in ${versionsWords(k.tries, k.ideas)}. It does as well as this backtest ${chanceWords(v.chance ?? 1)}.`);
     luckChart.replaceChildren(...heights.map((h, i) => svg("rect", { x: (i * bar + 0.5).toFixed(1), y: (H - B - y(h)).toFixed(1), width: Math.max(1, bar - 1).toFixed(1), height: y(h).toFixed(1), fill: "var(--luck)", opacity: lo + i * w >= t.mean ? 1 : 0.38, rx: 1 })),
       svg("line", { x1: 0, x2: W, y1: H - B, y2: H - B, stroke: "var(--line)" }), svg("line", { x1: x, x2: x, y1: 4, y2: H - B, stroke: "var(--ink)", "stroke-width": 2 }), label, foot(X(0), "made nothing", "middle"), foot(W, "made more", "end"));
-    luckChart.say.textContent = v.chance === null ? "" : `${knobs.tries === 1 ? "One try" : `${knobs.tries.toLocaleString("en-US")} tries`}: luck does this well ${chanceWords(v.chance)}. ${knobs.tries === 1 ? "Drag the tries and watch the hill move." : "The solid part is luck beating it."}`;
+    const separateWords = v.count < 1.5 ? "" : ` They count as about ${whole(v.count)} separate ${whole(v.count) === "1" ? "try" : "tries"}.`;
+    luckChart.say.textContent = v.chance === null ? "" : `${versionsWords(k.tries, k.ideas)}: luck does this well ${chanceWords(v.chance)}.${separateWords} ${k.tries === 1 ? "Drag the versions and watch the hill move." : "The solid part is luck beating it."}`;
   }
 
   function writePanels() {
-    const s = sheet, list = [];
+    const s = sheet, list = [], d = s.drawdown;
     if (s.luck.p !== null && s.alive) {
-      luckChart = svg("svg", { role: "img" }); luckChart.say = el("p");
-      list.push(el("div", { class: "ks-panel" }, el("h2", {}, "The best of many tries is a lucky one"), el("p", {}, "What the best strategy with no edge makes, given these same trades and your number of tries."), luckChart, luckChart.say));
+      if (!luckChart || !luckChart.isConnected) { luckChart = svg("svg", { role: "img" }); luckChart.say = el("p"); }
+      list.push(el("div", { class: "ks-panel" }, el("h2", {}, "The best of many versions is a lucky one"), el("p", {}, "What the best of your search makes when none of it has an edge, with these same trades."), luckChart, luckChart.say));
     } else luckChart = null;
-    if (s.drawdown.line) {
-      const d = s.drawdown, rows = [["The backtest's worst fall", d.backtest, "var(--you)"], [`Usual worst fall of the next ${plural(s.trades, "trade")}`, d.usual, "var(--ghost)"], ["The kill line: a healthy strategy passes it about 1 time in 20", d.line, "var(--dead)"]], max = Math.max(...rows.map((r) => r[1]));
-      list.push(el("div", { class: "ks-panel" }, el("h2", {}, `When to switch it off: ${fall(d.line)} below its high`), el("p", {}, "Many people stop at the backtest's worst fall. A strategy that still works falls past that about half the time in as many trades again."),
-        ...rows.map(([words, v, c]) => el("div", { class: "ks-bar" }, words, el("div", {}, el("i", { style: `background:${c};width:${((v / max) * 72).toFixed(1)}%` }), fall(v)))), offer?.line ? offer.line(el) : null));
-    }
+    if (line) {
+      const rows = [["The backtest's worst fall", d.backtest, "var(--you)"], [`Usual worst fall of the next ${plural(s.trades, "trade")}, while it still works`, line.usual, "var(--ghost)"], ["The kill line, counted from half its own pace", line.line, "var(--dead)"]], max = Math.max(...rows.map((r) => r[1]));
+      list.push(el("div", { class: "ks-panel" }, el("h2", {}, `When to switch it off: ${fall(line.line)} behind half its pace`), el("p", {}, `Many people stop at the backtest's worst fall. A strategy that still makes ${paceWords(s, line.pace)} a trade falls past it ${whole(100 * line.past)} times in 100 over as many trades again.`),
+        ...rows.map(([words, v, c]) => el("div", { class: "ks-bar" }, words, el("div", {}, el("i", { style: `background:${c};width:${((v / max) * 72).toFixed(1)}%` }), fall(v)))),
+        el("p", { style: "margin-top:12px" }, `The line climbs ${paceWords(s, line.climb)} with every trade, half of what a trade should make, so a strategy that stands still runs into it. Healthy ones cross it about 1 time in 20. If ${fall(line.line)} is more than you can lose, trade smaller.`), offer?.line ? offer.line(el) : null));
+    } else if (s.alive) list.push(el("div", { class: "ks-panel" }, el("h2", {}, "When to switch it off"), el("p", {}, lineWords(s, null))));
     panels.replaceChildren(...list);
+    if (luckChart) drawLuck(vitals(s, now()), now());
   }
 
   function writeMore() {
-    const s = sheet, d = s.drawdown;
+    const s = sheet, d = s.drawdown, n0 = (n) => (n > TOP ? "over 10,000" : n.toLocaleString("en-US")), opened = more.querySelector("details")?.open;
     const rows = [["Net result", cash(s.net, true)], ["Trades, winners, losers", `${s.trades}, ${s.wins}, ${s.losses}`], ["First half, second half", `${cash(s.halves[0], true)}, ${cash(s.halves[1], true)}`],
-      s.luck.p !== null ? ["Luck does this well, one try", `p = ${s.luck.p < 0.0001 ? s.luck.p.toExponential(1) : s.luck.p.toFixed(4)}`] : ["Luck", "not tested"], s.luck.sharpe !== null ? ["Sharpe per trade", s.luck.sharpe.toFixed(3)] : null,
-      s.luck.rho ? ["Streaks: the last trade explains", `${whole(100 * s.luck.rho)}% of the next`] : null, s.tries ? ["Tries until 5%, until 50%", `${s.tries.evidence.toLocaleString("en-US")}, ${s.tries.coin.toLocaleString("en-US")}`] : null,
+      s.luck.p !== null ? ["Luck does this well, one version", `p = ${s.luck.p < 0.0001 ? s.luck.p.toExponential(1) : s.luck.p.toFixed(4)}`] : ["Luck", "not tested"], s.luck.sharpe !== null ? ["Sharpe per trade", s.luck.sharpe.toFixed(3)] : null,
+      s.luck.rho ? ["Streaks: correlation with the trade before", s.luck.rho.toFixed(2)] : null, s.tries ? ["Settings of one idea until doubt, until dead", `${n0(s.tries.settings.doubt ?? 1)}, ${n0(s.tries.settings.dead)}`] : null, s.tries ? ["Unrelated ideas until doubt, until dead", `${n0(s.tries.ideas.doubt ?? 1)}, ${n0(s.tries.ideas.dead)}`] : null,
       s.need ? ["Trades an edge this size needs to show itself", s.need.toLocaleString("en-US")] : null, s.market ? ["From the market's own move", cash(s.market.gift, true)] : null,
-      s.market?.test.p != null ? ["Luck, with the market's move taken out", `p = ${s.market.test.p.toFixed(4)}`] : null, d.line ? ["Worst fall: backtest, usual, kill line", `${fall(d.backtest)}, ${fall(d.usual)}, ${fall(d.line)}`] : null, ["Longest stretch without a new high", plural(d.flat, "trade")], ["Last trades that made nothing together", s.quiet.trades ? `${s.quiet.trades}${s.quiet.usual === null ? "" : ` (${whole(100 * s.quiet.usual)} in 100 replays: at least as many)`}` : "none"],
-      s.loses !== null ? ["Replays that lose over as many trades", `${whole(100 * s.loses)} in 100`] : null, ["Judged in", s.compounding ? "% of the account (it sizes from the account)" : "money (its size is steady)"]].filter(Boolean);
+      s.market?.test.p != null ? ["Luck, with the market's move taken out", `p = ${s.market.test.p.toFixed(4)}`] : null, ["Worst fall in the backtest", fall(d.backtest)], s.line ? ["Kill line, and the watch line that 1 healthy strategy in 5 passes", `${fall(s.line.line)}, ${fall(s.line.watch)}`] : null, ["Longest stretch without a new high", plural(d.flat, "trade")],
+      ["Last trades that made nothing together", s.quiet.trades ? `${s.quiet.trades}${s.quiet.usual === null ? "" : ` (${whole(100 * s.quiet.usual)} in 100 replays: at least as many)`}` : "none"],
+      s.line ? ["Replays that lose, if the average trade is worth what the sheet expects", `${whole(100 * s.line.loses)} in 100`] : null, ["Judged in", s.compounding ? "% of the account, because the size follows it" : `money${{ steady: " (its size is steady)", unknown: " (no sizes in the file)", changes: "" }[s.size] ?? ""}`]].filter(Boolean);
+    const account = el("input", { type: "number", class: "ks-num", min: 1, step: "any", inputmode: "decimal", value: s.start ? Math.round(s.start) : null }), size = el("select", {}, ...[["auto", "let the sheet decide"], ["money", "in money"], ["account", "as a share of the account"]].map(([v, w]) => el("option", { value: v, selected: v === (file.size ?? "auto") }, w)));
+    const again = () => { const { tries, ideas } = knobs, was = shown; load(set, { ...file, after, tries, ideas, capital: Number(account.value) > 0 ? Number(account.value) : null, size: size.value }); shown = was; more.querySelector("details").open = true; };
+    account.addEventListener("change", again); size.addEventListener("change", again);
     more.replaceChildren(
-      ...(s.warnings.length ? [el("p", { class: "ks-note" }, s.warnings.join(" "))] : []),
-      el("details", {}, el("summary", {}, "Every number"), el("table", {}, el("tbody", {}, ...rows.map(([a, b]) => el("tr", {}, el("td", {}, a), el("td", {}, b)))))),
-      el("details", {}, el("summary", {}, "What this sheet can't see"), el("ul", {}, ...["A script that repaints or looks ahead. Its trades never happened, and the sheet believes them.", "How many versions you really tried. Tries that are close cousins count for less than unrelated ones, so the true number sits between one and your count.", "A market that changes. Every number assumes tomorrow's trades come from the same drawer as yesterday's.", "The fall inside an open trade. Only closed trades are counted.", "Whether it will make money. Alive only means these ways of dying need a harder pull."].map((w) => el("li", {}, w)))),
-      el("p", { class: "ks-note" }, "Your trades stay on this page. Nothing is uploaded. Not financial advice."));
+      ...(s.warnings.length ? [el("p", { class: "ks-note" }, `About the file: ${s.warnings.join(" ")}`)] : []),
+      el("details", { open: !!opened }, el("summary", {}, "Every number"), el("table", {}, el("tbody", {}, ...rows.map(([a, b]) => el("tr", {}, el("td", {}, a), el("td", {}, b))))), el("div", { class: "ks-set" }, el("label", {}, "Account it started with ", account), el("label", {}, "Judge the falls ", size))),
+      el("details", {}, el("summary", {}, "What this sheet can't see"), el("ul", {}, ...["A script that repaints or looks ahead. Its trades never happened, and the sheet believes them.", "How many versions you really tried, and how alike they were. The rule it uses, the square root for settings of one idea, was measured on three textbook rules and six dollar pairs.", "A market that changes. Every number assumes tomorrow's trades come from the same drawer as yesterday's.", "The fall inside an open trade. Only closed trades are counted.", "Doubling up after a loss, and long good and bad spells. With those, luck passes for an edge 12 to 15 times in 100 instead of 5.", "Whether it will make money. Alive only means these ways of dying need a harder pull."].map((w) => el("li", {}, w)))),
+      el("p", { class: "ks-note" }, "Your trades stay on this page: it has no code that sends anything. Not financial advice."));
   }
 
-  /** Drags each slider to its death, lets go, and moves to the next. */
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+  /** Drags each slider to its death, lets go, and puts everything back the way it was. */
   function play() {
     stop();
-    for (const k of ["tries", "cost", "best"]) panel[k]?.set(0);
-    const s = sheet, steps = [[panel.tries, s.tries && s.tries.coin <= TOP ? Math.ceil(placeOf(s.tries.coin)) + 1 : null], [panel.cost, 1000 / 1.3 + 2], [panel.best, s.best.count]].filter(([k, v]) => k && v !== null);
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const s = sheet, k = { ...knobs, cost: 0, best: 0, market: false }, one = { ...k, tries: 1 }, dead = s.tries?.settings.dead ? Math.ceil(versionsFor(s.tries.ideas.dead, Math.min(k.ideas, s.tries.ideas.dead))) : null;
+    const steps = [dead && dead <= TOP ? (f) => ({ ...one, tries: triesAt(Math.ceil((placeOf(dead) + 1) * f)) }) : null, (f) => ({ ...one, cost: s.cost.profit * 1.004 * f }), (f) => ({ ...one, best: Math.ceil(s.best.count * f) })].filter(Boolean);
+    const still = calm();
     let i = 0, start = null, frame = 0;
-    const tick = (now) => {
-      const [k, end] = steps[i], t = now - (start ??= now), f = still ? 1 : Math.min(1, t / 2200), ease = 1 - (1 - f) ** 2;
-      if (t < 3400) { k.set(Math.ceil(end * ease)); draw(); } else { k.set(0); draw(); start = null; i++; }
-      if (i < steps.length) frame = requestAnimationFrame(tick); else stop = () => {};
+    const end = () => { cancelAnimationFrame(frame); view = null; stop = () => {}; draw(); settle(); };
+    const tick = (at) => {
+      const t = at - (start ??= at), f = still ? 1 : Math.min(1, t / 2200);
+      if (t < 3400) { view = steps[i](1 - (1 - f) ** 2); draw(); } else { start = null; i++; }
+      if (i < steps.length) frame = requestAnimationFrame(tick); else end();
     };
-    stop = () => { cancelAnimationFrame(frame); stop = () => {}; };
+    for (const p of [panel.tries, panel.cost, panel.best]) for (const m of p?.querySelectorAll(".ks-tick") ?? []) m.remove();
+    stop = end;
     frame = requestAnimationFrame(tick);
     onEvent("play", {});
   }
 
+  /** What is copied and saved is the backtest as tested, judged with the versions that were set. */
+  const result = () => ({ name: file.name, home, cost: knobs.cost, best: knobs.best });
+  let copied = 0;
   async function copyResult(b) {
-    const words = shareText(sheet, { name: file.name, home, tries: knobs.tries });
+    const words = shareText(judged(sheet, knobs), result());
     try { await navigator.clipboard.writeText(words); } catch { const t = el("textarea", {}, words); root.append(t); t.select(); document.execCommand("copy"); t.remove(); }
-    const was = b.textContent; b.textContent = "Copied"; setTimeout(() => (b.textContent = was), 1600);
+    b.textContent = "Copied"; clearTimeout(copied); copied = setTimeout(() => (b.textContent = "Copy the result"), 1600);
     onEvent("copy", {});
   }
 
@@ -322,21 +391,22 @@ export function mount(root, options = {}) {
       c.getContext("2d").drawImage(img, 0, 0, 2400, 1260);
       c.toBlob((b) => { const a = el("a", { href: URL.createObjectURL(b), download: "kill-sheet.png" }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); });
     };
-    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(cardSvg(sheet, { name: file.name, home, dark, tries: knobs.tries }))}`;
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(cardSvg(judged(sheet, knobs), { ...result(), dark }))}`;
     onEvent("picture", {});
   }
 
-  /** The example shows itself once: the tries climb to the number that was really tried. */
+  /** The example shows itself once: the versions climb from 1 to the number that was really tried. */
   function intro(to) {
-    if (matchMedia("(prefers-reduced-motion: reduce)").matches || !panel.tries) return;
+    if (calm() || !panel.tries || to < 2) return;
     let start = null, frame = 0;
-    const tick = (now) => { const f = Math.min(1, Math.max(0, now - (start ??= now) - 900) / 2600); panel.tries.set(Math.round(placeOf(to) * (1 - (1 - f) ** 2))); draw(); if (f < 1) frame = requestAnimationFrame(tick); else stop = () => {}; };
+    const end = () => { seen.disconnect(); cancelAnimationFrame(frame); view = null; stop = () => {}; draw(); settle(); };
+    const tick = (at) => { const f = Math.min(1, Math.max(0, at - (start ??= at) - 900) / 2600); view = { ...knobs, tries: Math.max(1, Math.min(to, triesAt(Math.round(placeOf(to) * (1 - (1 - f) ** 2))))) }; draw(); if (f < 1) frame = requestAnimationFrame(tick); else end(); };
     const seen = new IntersectionObserver((e) => { if (e.some((q) => q.isIntersecting)) { seen.disconnect(); frame = requestAnimationFrame(tick); } }, { threshold: 0.4 });
     seen.observe(stage);
-    stop = () => { seen.disconnect(); cancelAnimationFrame(frame); stop = () => {}; };
+    stop = end;
   }
 
-  if (example) { load(parseTrades(example.csv), example); if (example.tries) intro(example.tries); }
-  return { load: (text, about) => load(parseTrades(text), about), play, set: (id, v) => { panel[id].set(v); draw(); }, destroy: () => { stop(); resize.disconnect(); root.replaceChildren(); } };
+  const setOf = (q) => (typeof q === "string" ? parseTrades(q) : q);
+  if (example) { load(setOf(example.set ?? example.csv), { ...example, after: example.after ? setOf(example.after) : null }); intro(knobs.tries); }
+  return { load: (text, about = {}) => load(setOf(text), { name: "", ...about }), play, set: (id, v) => { stop(); knobs[id] = v; draw(); settle(); }, get: () => ({ ...knobs, state: vitals(sheet, knobs).state }), destroy: () => { stop(); clearTimeout(later); resize.disconnect(); root.replaceChildren(); } };
 }
-

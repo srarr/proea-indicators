@@ -10,7 +10,7 @@
 // 30 trades. Each trade pays 0.03% of its size for the round trip. The rates are noon rates without interest, so this is
 // a test of picking, not a record of a tradable system.
 import { readFileSync, writeFileSync } from "node:fs";
-import { bestOf, luck } from "./kill-sheet.mjs";
+import { behind, bestOf, killLine, luck, random, separate } from "./kill-sheet.mjs";
 
 const COST = 0.0003, PICK = 10, AFTER = 5, STARTS = [1975, 1980, 1985, 1990, 1995, 2000, 2005, 2010];
 const [head, ...lines] = readFileSync(new URL("../overlap/data/h10-daily.csv", import.meta.url), "utf8").trim().split("\n").map((l) => l.split(","));
@@ -68,8 +68,8 @@ export function study() {
         let best = null;
         for (const { s, pos } of runs) { const t = trades(p, days, pos, a, b); if (t.length < 30) continue; const score = tOf(t); if (!best || score > best.score) best = { s, pos, t, score }; }
         if (!best || total(best.t) <= 0) continue;
-        const q = luck(Float64Array.from(best.t, (x) => x.pnl)), next = trades(p, days, best.pos, b, c);
-        rows.push({ pair, rule, start, setting: best.s, tries: r.grid.length, trades: best.t.length, picked: total(best.t) / PICK, p: q.p, best: q.p === null ? null : bestOf(q.p, r.grid.length), after: total(next) / AFTER, afterTrades: next.length });
+        const x = Float64Array.from(best.t, (t) => t.pnl), q = luck(x), next = trades(p, days, best.pos, b, c), count = separate(r.grid.length), line = killLine(x, q, { count });
+        rows.push({ pair, rule, start, setting: best.s, tries: r.grid.length, trades: best.t.length, picked: total(best.t) / PICK, p: q.p, best: q.p === null ? null : bestOf(q.p, count), said: ((line?.pace ?? 0) * x.length) / PICK, crossed: line ? behind(next.map((t) => t.pnl), line.climb).worst > line.line : null, after: total(next) / AFTER, afterTrades: next.length });
       }
     }
   }
@@ -78,8 +78,15 @@ export function study() {
 
 if (process.argv[1]?.endsWith("real-prices.mjs")) {
   const rows = study(), mean = (v) => v.reduce((a, b) => a + b, 0) / v.length, r4 = (v) => Math.round(v * 1e4) / 1e4;
-  const group = (name, keep) => { const g = rows.filter(keep); return g.length ? { name, count: g.length, picked: r4(mean(g.map((r) => r.picked))), after: r4(mean(g.map((r) => r.after))), made: r4(g.filter((r) => r.after > 0).length / g.length) } : { name, count: 0 }; };
-  const groups = [group("All the picks", () => true), group("Looks real on its own (p under 5%)", (r) => r.p !== null && r.p < 0.05), group("Sheet: still under 5% after the real number of tries", (r) => r.best !== null && r.best < 0.05), group("Sheet: 5% to 50%", (r) => r.best !== null && r.best >= 0.05 && r.best < 0.5), group("Sheet: luck usually matches it (50% or more)", (r) => r.best === null || r.best >= 0.5)];
-  console.table(groups);
-  writeFileSync(new URL("./real-prices.json", import.meta.url), `${JSON.stringify({ made: "node kill-sheet/real-prices.mjs", cost: COST, years: { pick: PICK, after: AFTER }, grids: Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, r.grid.length])), groups, rows: rows.map((r) => ({ ...r, picked: r4(r.picked), after: r4(r.after), p: r.p && Number(r.p.toPrecision(3)), best: r.best && Number(r.best.toPrecision(3)) })) }, null, 1)}\n`);
+  const group = (name, keep) => { const g = rows.filter(keep); return g.length ? { name, count: g.length, picked: r4(mean(g.map((r) => r.picked))), said: r4(mean(g.map((r) => r.said))), after: r4(mean(g.map((r) => r.after))), made: g.filter((r) => r.after > 0).length } : { name, count: 0 }; };
+  const groups = [group("All the picks", () => true), group("ALIVE", (r) => r.best !== null && r.best < 0.05), group("IN DOUBT", (r) => r.best === null || (r.best >= 0.05 && r.best < 0.5)), group("DEAD", (r) => r.best !== null && r.best >= 0.5), group("Looks real on its own (p under 5%)", (r) => r.p !== null && r.p < 0.05), group("All the picks from 1985 on", (r) => r.start >= 1985)];
+  // Does ALIVE beat the rest inside one start year? Shuffle the labels inside each year and see how often they do as well.
+  const alive = rows.map((r) => r.best !== null && r.best < 0.05), byYear = Map.groupBy ? Map.groupBy(rows.map((_, i) => i), (i) => rows[i].start) : rows.reduce((m, r, i) => m.set(r.start, [...(m.get(r.start) ?? []), i]), new Map());
+  const less = rows.map((r) => r.after - mean(rows.filter((q) => q.start === r.start).map((q) => q.after))), gap = (l) => mean(less.filter((_, i) => l[i])) - mean(less.filter((_, i) => !l[i])), R = random(7), own = gap(alive);
+  let as = 0; const RUNS = 5000;
+  for (let b = 0; b < RUNS; b++) { const l = [...alive]; for (const ix of byYear.values()) for (let i = ix.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [l[ix[i]], l[ix[j]]] = [l[ix[j]], l[ix[i]]]; } if (gap(l) >= own) as++; }
+  const inside = { gap: r4(own), p: Number((as / RUNS).toFixed(3)), aliveBefore1985: rows.filter((r, i) => alive[i] && r.start < 1985).length };
+  const searches = PAIRS.reduce((k, q) => k + STARTS.filter((s) => PRICES[q].days[0] <= `${s}-01-01`).length, 0) * Object.keys(RULES).length;
+  console.table(groups); console.log({ searches, inside, crossed: rows.filter((r) => r.crossed).length, held: rows.filter((r) => r.crossed !== null).length });
+  writeFileSync(new URL("./real-prices.json", import.meta.url), `${JSON.stringify({ made: "node kill-sheet/real-prices.mjs", cost: COST, years: { pick: PICK, after: AFTER }, grids: Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, r.grid.length])), searches, groups, inside, crossed: rows.filter((r) => r.crossed).length, held: rows.filter((r) => r.crossed !== null).length, rows: rows.map((r) => ({ ...r, picked: r4(r.picked), said: r4(r.said), after: r4(r.after), p: r.p && Number(r.p.toPrecision(3)), best: r.best && Number(r.best.toPrecision(3)) })) }, null, 1)}\n`);
 }
