@@ -7,9 +7,9 @@ Read this before you change a script here or build one from it. Codex, Cursor an
 
 Free Pine Script v6 for TradingView by ProEA (FLAWLESS FRANCIUM CO., LTD.): 19 indicators (17 under MPL-2.0, 2
 complete desks under MIT), seven MIT strategies and an MIT MQL5 utility. Every Pine script (26 files) is compiled on
-TradingView's own Pine compiler in CI, and any error or warning fails the build. Beside them: the Kill Sheet (what kills
-a backtest, from its list of trades), the overlap engine (which indicators say the same thing), small studies with their
-code, and four agent skills.
+TradingView's own Pine compiler in CI, and any error or warning fails the build. Beside them: Ghost Days (does price
+reach a target or a stop first, counted on real past days), the Kill Sheet (what kills a backtest, from its list of
+trades), the overlap engine (which indicators say the same thing), small studies with their code, and five agent skills.
 
 | Path | What it holds | License |
 |---|---|---|
@@ -19,10 +19,11 @@ code, and four agent skills.
 | `strategies/bot-stack/bot-stack.pine` and its `README.md` | Bot Stack: roles with one switch each, a unique-veto table, ATR stop, risk sizing, webhook alerts | MIT |
 | `strategies/<id>/<id>.pine` and its `README.md` for `donchian-breakout`, `rsi2-pullback`, `bollinger-reversion`, `ema-trend`, `supertrend-strategy` | Five classic strategies built like Bot Stack (2 × ATR(14) stop, 1% risk, a switch per role, the veto table, webhook alerts): textbook baselines to beat | MIT |
 | `strategies/README.md` | The index of the seven strategies and their webhook alert message | |
+| `ghost-days/` | Ghost Days: the reader (`prices.mjs`), the engine (`ghost.mjs`), what a trader knows about a market's hours (`desk.mjs`), the command line (`cli.mjs`), the page (`ghost-days.html`, packed by `build.mjs`), the picture it draws into `assets/` (`hero.mjs`), the study, its plan (`PREREG.md`), its numbers and its prices | MIT |
 | `kill-sheet/` | The Kill Sheet: the reader (`reader.mjs`), the engine (`kill-sheet.mjs`), the command line (`cli.mjs`), the page (`kill-sheet.html`, packed by `build.mjs`), the pictures it draws into `assets/`, three studies and their numbers | MIT |
 | `overlap/` | The overlap engine: 21 yes/no signals (`signals.mjs`), the score and the command line (`overlap.mjs`), the numbers (`matrix.json`) and the pictures it draws into `assets/`. Its README documents the JSON | MIT |
 | `research/<study>/` | Small studies with their code and one command that makes the results again | MIT |
-| `skills/<name>/SKILL.md` | Four agent skills: `kill-sheet` and `duplicate-indicator-finder` (each with its own copy of the engine), `pine-script-repaint-check`, `pine-script-error-fix` | MIT |
+| `skills/<name>/SKILL.md` | Five agent skills: `ghost-days`, `kill-sheet` and `duplicate-indicator-finder` (each with its own copy of the engine), `pine-script-repaint-check`, `pine-script-error-fix` | MIT |
 | `.claude-plugin/` | The Claude Code plugin and its marketplace, both named `proea-indicators` | |
 | `mql5/SafePreTradeCheck.mqh` | An MQL5 new-bar guard, spread gate, lot normalization and margin check | MIT |
 | `datasets/*.csv` | Research data behind ProEA's published studies | see the README |
@@ -65,15 +66,20 @@ The workflow runs the compile check only. Run the others yourself after a change
 | After a change to | Run |
 |---|---|
 | A README, a script count, an issue form, a file's place, or the 18 lines on the front page | `node --test scripts/readme.test.mjs` |
+| `ghost-days/`, or a Ghost Days number in the root README | `node --test ghost-days/*test*js`. Its page is checked in a real browser when Playwright is installed, and skipped without it |
 | `kill-sheet/`, or a Kill Sheet number in the root README | `node kill-sheet/test.mjs` |
 | `overlap/`, or an overlap number in the root README or the finder's README | `node overlap/test.mjs` |
 | `duplicate-indicator-finder.pine`, `rsi-50-is-ema-27.pine` or `overlap/` | `node overlap/test-finder.mjs` |
-| `skills/`, `.claude-plugin/`, `overlap/`, `kill-sheet/` or the newest version in `CHANGELOG.md` | `node --test scripts/skills.test.mjs` |
+| `skills/`, `.claude-plugin/`, `overlap/`, `kill-sheet/`, `ghost-days/` or the newest version in `CHANGELOG.md` | `node --test scripts/skills.test.mjs` |
 | `fractal-model.pine` or `research/` | `node research/cisd-on-random-prices/test.mjs` |
 
 - One signal has one rule: the words in `overlap/signals.mjs`, in the finder's tooltip and in its README stay the same.
 - `skills/duplicate-indicator-finder/scripts/` holds byte-for-byte copies of `overlap.mjs`, `signals.mjs` and
   `matrix.json`. Copy them again after a change in `overlap/`.
+- After a change in `ghost-days/`: `node ghost-days/build.mjs`, `node ghost-days/hero.mjs`, then copy the files that
+  `scripts/skills.test.mjs` names to `skills/ghost-days/scripts/`. After a change in `ghost.mjs` also
+  `node ghost-days/study.mjs --check`: the settings are frozen, so its numbers may not move.
+- Ghost Days gives the odds of luck. It never says that a trade is good, and it has no opinion about direction.
 - After a change in `kill-sheet/`: `node kill-sheet/build.mjs`, `node kill-sheet/hero.mjs`, then copy `app.mjs`,
   `build.mjs`, `card.mjs`, `cli.mjs`, `kill-sheet.mjs`, `reader.mjs` and `words.mjs` to `skills/kill-sheet/scripts/`. A change to a
   test or a line in the engine also needs `study.mjs`, `settings.mjs` and `real-prices.mjs` run again.

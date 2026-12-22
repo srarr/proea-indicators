@@ -1,4 +1,49 @@
-# Drag your backtest until it dies. And 19 free TradingView indicators in Pine Script v6
+# Ghost Days: will it hit your target or your stop first?
+
+**[Put your own trade on it →](https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=hero_ghost-days)** No account, no install. Your prices stay on the page.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/ghost-days-dark.svg">
+    <img src="assets/ghost-days-light.svg" width="100%" alt="The same trade entered at three hours of the day: a stop a fifth of a usual day's range away, a target of 2R, flat when the day ends. 100 real trades are drawn for each hour. Entered at 02:00 UTC, the target comes first 31 times in 100, the stop 61, neither 8. At 14:00, the target comes first 24 times in 100, the stop 54, neither 22. At 21:00, the target comes first 7 times in 100, the stop 24, neither 69. The textbook says 33 at any hour.">
+  </picture>
+</p>
+
+**We counted 39,960 trades on 3,330 real days of ETH, BTC and ARB.** Entered at 02:00 UTC, a 2R target came first 31 times in 100. At 14:00, 24. At 21:00, 7. The textbook says 33, because it forgets that the day ends.
+
+Fewer hits is not less money. Before costs the average trade came to 0.01R to 0.03R at every hour, less than costs of 0.1% take. Late in the day more trades just end in between. What the clock changes is how far price still gets.
+
+## Now your trade, on your market
+
+Drop in your chart's data from TradingView, MetaTrader, NinjaTrader or Sierra Chart, and drag your stop and your target. Every real past day in your file runs on from your price, from the same clock time, and you see which line it reaches first. Below it the page draws the picture above for **your** stop, at every hour of **your** day.
+
+This is one day, 18 December at 14:00. It says 18, not 24: price had moved less than on the days before, so the same target is farther away. The page counts that in.
+
+<p align="center">
+  <a href="https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=shot_ghost-days">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="assets/ghost-days-page-dark.webp">
+      <img src="assets/ghost-days-page-light.webp" width="100%" alt="The page, open on Ethereum on 18 December 2026 at 14:00. 319 real past days run on from the entry at 1,424, each also upside down. They pile up where they end: 40 in 100 at the stop first, 18 at the target first, 42 at neither by midnight. Under the chart stand the side, stop, target, costs and the button Show what happened.">
+    </picture>
+  </a>
+</p>
+
+That is what luck gives. Your entry has to do better, and the page says by how much after your costs. Then press **Beat the ghosts**: ten days from your file with the date hidden. You choose long, short or pass.
+
+**Were the odds right?** The popular way shuffles single past candles. We [wrote down](ghost-days/PREREG.md) that a miss of 3 points or more would be a fail, then ran both once on the 3,330 days, which neither had seen. 359,640 forecasts each:
+
+| The odds they gave, against what came | Ghost days | Shuffled candles |
+|---|--:|--:|
+| Largest miss in 100, on quiet, middle or busy days: ETH, BTC, ARB | **2.9, 0.9, 1.7** | 15.1, 15.2, 10.6 |
+| "Neither by the close" on all days, in 100. It came 30, 30, 28 | **28, 29, 29** | 22, 22, 22 |
+
+The page does the same exam on your file, and says so when it does badly. We used crypto because its trades stand on a public chain, so anyone can count again. Midnight UTC is our choice of a close. On your futures or shares, the day ends when your market does. [How a ghost is made, the exam and where it stops](ghost-days/README.md). Rather have it offline? Download [`ghost-days.html`](ghost-days/ghost-days.html) (GitHub: **Download raw file**) and open it with the network off.
+
+**Did the trades you already made beat luck?** That is the next question, and a paid one: [Ghost Desk](https://proea.app/en/ghost-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ghost-desk) plays each of them among its ghosts and says which part was market, fills, direction, timing, exits and costs.
+
+Also in this repository: [19 free TradingView indicators in Pine Script v6](#indicators), [7 strategies](#strategies), [a finder for indicators that are copies of each other](#are-your-indicators-copies-of-each-other), and the Kill Sheet, next.
+
+## Drag your backtest until it dies
 
 **This backtest made $41,804 on ten years of real prices.** It is the best of 100 settings of one rule. Count them, and luck does this well about 1 time in 5, and a trade is worth about $71, not $249. In the next five years it lost $16,418.
 
@@ -12,6 +57,9 @@
 **Now kill yours.** [Open it in your browser](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=hero_kill-sheet) and drop in your **List of trades** from TradingView (CSV or XLSX), a MetaTrader 5 report or a journal. No install, no account, and your trades stay on the page. Rather have it offline? Download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**): the same sheet in one file, with no code that sends anything. Or [ask your AI](#ask-your-ai).
 
 Then press **Hide my last third**: it judges the rest, asks if you would trade it, and shows you what came next. (Fair only if those trades had no part in picking the strategy.)
+
+<details>
+<summary><b>What the sheet says about this backtest, and what we measured</b></summary>
 
 No score. What it takes to kill it, and what is left. For the backtest above:
 
@@ -30,9 +78,11 @@ What we measured, on strategies whose truth we knew and then on real prices:
 - **Shuffling the order of your trades, which some tools call Monte Carlo, can't tell luck from skill.** It found 5.8% of the real edges. This sheet found 70.2%, for one version. A plain t-test does that part as well. It doesn't count your search.
 - **On real dollar rates it was still too hopeful.** 115 best-of-many backtests showed 3.95% a year. The sheet expected 1.22%. The next five years gave 0.24%.
 
+</details>
+
 [Every number, and where it stops](kill-sheet/README.md).
 
-If it kills one before your money is in it, a star on this repo helps the next trader find it.
+If either of the two keeps your money out of a bad trade, a star on this repo helps the next trader find it.
 
 <p>
   <a href="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml"><img alt="Compiles on TradingView" src="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml/badge.svg"></a>
@@ -44,7 +94,7 @@ If it kills one before your money is in it, a star on this repo helps the next t
   <a href="https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/"><img alt="Published on TradingView" src="https://img.shields.io/badge/TradingView-published-2962ff"></a>
 </p>
 
-[Kill Sheet](kill-sheet/README.md) · [Duplicate finder](#are-your-indicators-copies-of-each-other) · [Indicators](#indicators) · [Strategies](#strategies) · [Free or paid](#free-or-paid) · [Install](#install-in-60-seconds) · [Ask your AI](#ask-your-ai) · [FAQ](#faq) · [Datasets](#datasets)
+[Ghost Days](ghost-days/README.md) · [Kill Sheet](kill-sheet/README.md) · [Duplicate finder](#are-your-indicators-copies-of-each-other) · [Indicators](#indicators) · [Strategies](#strategies) · [Free or paid](#free-or-paid) · [Install](#install-in-60-seconds) · [Ask your AI](#ask-your-ai) · [FAQ](#faq) · [Datasets](#datasets)
 
 ## Are your indicators copies of each other?
 

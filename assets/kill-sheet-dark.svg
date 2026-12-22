@@ -18,6 +18,7 @@
 @keyframes r{0%,53.85%{transform:translateX(0)}72.31%,100%{transform:translateX(215.2px)}}.r{animation:r 13s infinite linear;transform:translateX(215.2px)}
 @keyframes q{0%,53.85%{opacity:1}53.92%,100%{opacity:0}}.q{animation:q 13s infinite step-end;opacity:0}
 @keyframes e{0%,72.31%{opacity:0}72.38%,100%{opacity:1}}.e{animation:e 13s infinite step-end;opacity:1}
+*{animation-delay:-9.5s!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <defs><clipPath id="c"><rect class="r" x="339.6" y="0" width="215.2" height="500"/></clipPath></defs>
 <rect width="880" height="500" fill="#0d1117"/>

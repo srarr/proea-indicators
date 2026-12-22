@@ -43,7 +43,8 @@ export function hero(mode) {
   });
   css.push(`@keyframes r{0%,${at(REVEAL)}{transform:translateX(0)}${at(REVEAL + OPEN)},100%{transform:translateX(${f(x1 - cut + 2)}px)}}.r{animation:r ${LOOP}s infinite linear;transform:translateX(${f(x1 - cut + 2)}px)}`,
     `@keyframes q{0%,${at(REVEAL)}{opacity:1}${at(REVEAL + 0.01)},100%{opacity:0}}.q{animation:q ${LOOP}s infinite step-end;opacity:0}`, `@keyframes e{0%,${at(REVEAL + OPEN)}{opacity:0}${at(REVEAL + OPEN + 0.01)},100%{opacity:1}}.e{animation:e ${LOOP}s infinite step-end;opacity:1}`,
-    "@media (prefers-reduced-motion:reduce){*{animation:none!important}}");
+    // it starts on the verdict, stands there for a moment, and then plays from the beginning
+    `*{animation-delay:-${REVEAL + OPEN + 0.1}s!important}`, "@media (prefers-reduced-motion:reduce){*{animation:none!important}}");
   const { doubt, dead } = s.tries.settings, lost = moneyWords(next.at(-1) - end, "USD");
   const say = heroWords();
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${say}" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">

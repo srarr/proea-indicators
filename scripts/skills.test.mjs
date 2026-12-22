@@ -1,27 +1,31 @@
-// Checks the four agent skills and the plugin files. Run it before each release: node --test scripts/skills.test.mjs
+// Checks the five agent skills and the plugin files. Run it before each release: node --test scripts/skills.test.mjs
 // Node 20+, no dependencies, no network.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import { gunzipSync } from "node:zlib";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { WARMUP, walk } from "../overlap/overlap.mjs";
 import * as S from "../overlap/signals.mjs";
+import { unpack } from "../ghost-days/chain.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (path) => readFileSync(join(ROOT, path), "utf8");
-const NAMES = ["duplicate-indicator-finder", "kill-sheet", "pine-script-error-fix", "pine-script-repaint-check"];
+const NAMES = ["duplicate-indicator-finder", "ghost-days", "kill-sheet", "pine-script-error-fix", "pine-script-repaint-check"];
 const FINDER = "skills/duplicate-indicator-finder";
 const ENGINE = ["matrix.json", "overlap.mjs", "signals.mjs"];
+const DAYS = "skills/ghost-days";
+const DAYS_FILES = ["app.mjs", "build.mjs", "card.mjs", "chain.mjs", "cli.mjs", "desk.mjs", "ghost.mjs", "picture.mjs", "prices.mjs", "words.mjs"];
 const SHEET = "skills/kill-sheet";
 const SHEET_FILES = ["app.mjs", "build.mjs", "card.mjs", "cli.mjs", "kill-sheet.mjs", "reader.mjs", "words.mjs"];
 const skill = Object.fromEntries(NAMES.map((name) => [name, read(`skills/${name}/SKILL.md`)]));
 const plugin = JSON.parse(read(".claude-plugin/plugin.json"));
 const market = JSON.parse(read(".claude-plugin/marketplace.json"));
 
-test("four skills, each named like its folder, with a description an agent can load", () => {
+test("five skills, each named like its folder, with a description an agent can load", () => {
   assert.deepEqual(readdirSync(join(ROOT, "skills")).sort(), NAMES);
   for (const name of NAMES) {
     const front = skill[name].match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? "";
@@ -51,6 +55,21 @@ test("the kill sheet carries its engine too, and a copy of its folder alone answ
   assert.ok(readFileSync(join(folder, "r.html"), "utf8").length > 50000);
   const { sheet } = JSON.parse(read("kill-sheet/study.json")).summary.line;
   assert.ok(skill["kill-sheet"].includes("about 1 in 20 in our tests") && Math.abs(1 / sheet.healthy - 20) < 2.5 && skill["kill-sheet"].includes(`misses\n  ${Math.round(100 * (1 - sheet.faded))}% of the edges that go away`));
+});
+
+test("ghost days carries its engine too, and a copy of its folder alone answers for the example's prices", (t) => {
+  assert.deepEqual(readdirSync(join(ROOT, DAYS, "scripts")).sort(), DAYS_FILES);
+  for (const file of DAYS_FILES)
+    assert.ok(read(`ghost-days/${file}`) === read(`${DAYS}/scripts/${file}`), `Copy ghost-days/${file} to ${DAYS}/scripts/${file} again.`);
+  const folder = mkdtempSync(join(tmpdir(), "ghost days skill "));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  cpSync(join(ROOT, DAYS), folder, { recursive: true });
+  const { bars } = unpack(gunzipSync(readFileSync(join(ROOT, "ghost-days/data/demo.bin.gz"))), { join: 3 });
+  const csv = join(folder, "my prices.csv");
+  writeFileSync(csv, ["time,open,high,low,close", ...bars.map((b) => [b.t / 1000, b.o, b.h, b.l, b.c].join(","))].join("\n"));
+  const said = JSON.parse(execFileSync(process.execPath, [join(folder, "scripts/cli.mjs"), csv, "--at", "2026-12-18 14:00", "--stop", "23.4", "--target", "46.8", "--json"], { cwd: tmpdir(), encoding: "utf8" }));
+  const odds = JSON.stringify(said).match(/"target":0\.\d+/)[0];
+  assert.equal(Math.round(100 * Number(odds.split(":")[1])), 18); // the picture on the front page
 });
 
 test("the finder's table is the engine's 21 rules, word for word and in order", () => {

@@ -2,6 +2,16 @@
 
 All notable changes to these indicators. Dates are UTC. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/): a change to a rule is a minor version, a change that alters past marks is a major one.
 
+## [2.5.0] - 2026-12-22
+
+### Added
+- **Ghost Days** (`ghost-days/`), MIT: put a stop and a target on your chart, and every past day in your price file runs from your entry, from the same clock time, as it was and upside down. It counts how many reach the target first, the stop first, or neither by the close, how long that takes, how far it goes against you before, how many points better than luck an entry must do after costs, and how likely each level is to be touched today. It checks its own odds on your file. **Beat the ghosts** deals ten days with the date hidden. One page that opens from disk (`ghost-days.html`), a command line, and a picture to share. It reads files from TradingView, MetaTrader 4 and 5, NinjaTrader and Sierra Chart.
+- **The exam behind it, with its plan, code and prices.** 359,640 forecasts on days no setting had seen, on ETH, BTC and ARB. The largest miss was 2.9 points, against 15.2 for shuffled candles. ETH's quiet days came closest to failing. The prices are read from the public chain.
+- **A fifth agent skill**, `ghost-days`: the odds of a stop and a target from a price file, counted on your computer.
+
+### Changed
+- README: it opens with Ghost Days. The Kill Sheet comes second.
+
 ## [2.4.0] - 2026-12-22
 
 ### Added
