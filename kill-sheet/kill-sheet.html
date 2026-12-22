@@ -846,8 +846,10 @@ const around = (list, i, k = 5) => { const from = Math.max(0, Math.min(list.leng
 function sharesOf(base, trades, held) {
   const back = base.list, bm = back.map(perPoint), lm = trades.map(perPoint), counted = back.every((t) => t.qty > 0) && trades.every((t) => t.qty > 0);
   if (middle(bm) === null || middle(lm) === null) {
-    const few = middle(bm) !== null && trades.length < 3, usual = (list, account) => quantile(list.map((t, i) => t.qty / (base.compounding ? account[i] : 1)).sort((a, b) => a - b), 0.5);
-    const read = counted ? usual(trades, held) / usual(back, base.account) : 1, counts = [trades, back].map((l) => (counted ? quantile(l.map((t) => t.qty).sort((a, b) => a - b), 0.5) : null));
+    // no move to read a size from, but the quantities stand beside each other: in units, or in money where the entry has a price
+    const few = middle(bm) !== null && trades.length < 3, sizes = (by) => [[back, base.account], [trades, held]].map(([l, account]) => l.map((t, i) => by(t) / (base.compounding ? account[i] : 1))), mid = (v) => quantile([...v].sort((a, b) => a - b), 0.5);
+    const units = sizes((t) => t.qty), money = [...back, ...trades].every((t) => t.in > 0) ? sizes((t) => t.qty * t.in) : null, [b, l] = counted && money && apart(money[0]) < apart(units[0]) ? money : units;
+    const read = counted ? mid(l) / mid(b) : 1, counts = [trades, back].map((q) => (counted ? mid(q.map((t) => t.qty)) : null));
     return { each: null, read, doubt: !near(read, 0.15), varies: false, counts, unread: few ? "few" : "prices" };
   }
   const gone = [back, trades].map((l) => l.map(went)), part = [back, trades].map((l) => l.map((t) => went(t) / t.in)), times = (k, list) => k.map((v, i) => v && v * list[i].in);
