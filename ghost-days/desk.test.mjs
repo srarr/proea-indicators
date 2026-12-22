@@ -15,7 +15,7 @@ import { byHour, gotTo, hoursOf, odds, openFile, proof, wider } from "./desk.mjs
 import { after, moment, timeOf, usualRange } from "./ghost.mjs";
 import { race } from "./picture.mjs";
 import { readPrices } from "./prices.mjs";
-import { barsUntil, clockWords, evenly, hourMean, hourOdds, hoursDays, hoursGap, hoursGive, hoursHead, hoursKind, hoursLine, hoursMoney, hoursRaw, hourTicket, lengthAt, moodOf, ratioWords, reachGive, reachWords, ticketAt, timeAfter } from "./words.mjs";
+import { barsUntil, clockWords, evenly, hourMean, hourOdds, hoursDays, hoursGap, hoursGive, hoursHead, hoursKind, hoursLine, hoursMoney, hoursRaw, hourTicket, lengthAt, meanWords, moodOf, ratioWords, rawMean, reachGive, reachWords, ticketAt, timeAfter } from "./words.mjs";
 
 const DIR = [process.env.STUDY, fileURLToPath(new URL(".", import.meta.url))].find((d) => d && existsSync(join(d, "study.json"))), HOURS = [2, 6, 10, 14, 18, 21], FROM = { eth: "2024-01-01", btc: "2000-01-01", arb: "2000-01-01" };
 /** The last days of the file on which this hour was counted, and the value that a third of a list reaches or passes. */
@@ -174,4 +174,12 @@ test("the words say what the numbers say", () => {
   assert.doesNotMatch(say([row("02:00", 0.3, 0.05, 0.01), row("21:00", 0.28, 0.06, -0.02)]), /in between/); assert.match(say([row("02:00", 0, 0.05, 0), row("21:00", 0, 0.6, 0)]), /^This target never came first/); assert.doesNotMatch(bad, /best|worst|should/);
   assert.equal(hoursHead(pack([row("02:00", 0.3, 0.05, 0), row("21:00", 0.08, 0.7, 0)])), "Same trade. Target first: 30 in 100 at 02:00, 8 at 21:00."); assert.equal(hoursHead(pack([row("02:00", 0.3, 0.01, 0), row("21:00", 0.29, 0.02, 0)])), "Same trade. The hour hardly matters."); assert.equal(hoursHead(pack([row("02:00", 0, 0.05, 0), row("21:00", 0, 0.7, 0)])), "Same trade. This target never came first.");
   assert.ok(evenly(0.05, 0.01) && !evenly(-0.06, 0.05)); const S = file(coin, "coin"), V = moment(S, { d: S.n - 2, k: 55 }), q = hourTicket(V); assert.ok(Math.abs(q.stop - 0.2) < 1e-9 && Math.abs(q.target - 0.4) < 1e-9); assert.equal(timeOf(S, 0, 0) % 864e5, 0);
+});
+
+test("the ghosts' average in words: close to even, and the count itself where it is far above", () => {
+  const T = { mean: 0.026, costR: 0.06, meanGive: 0.044, ratio: 2, target: 0.18, stop: 0.4, neither: 0.42, openWorth: 0.27, counts: { target: 118, stop: 254, neither: 266, both: 0, of: 638 } };
+  assert.equal(meanWords(T), "Before costs luck is close to even: the 42 tend to end ahead. Costs take 0.06R.");
+  assert.equal(meanWords({ ...T, ratio: 0.5, openWorth: -0.16, costR: 0 }), "Before costs luck is close to even.");
+  assert.equal(meanWords({ ...T, mean: 0.14 }), "Before costs luck should be even. On these days it ended 0.20R ahead, long and short alike. Costs take 0.06R.");
+  assert.match(meanWords({ ...T, mean: -0.2 }), /^The average ghost loses 0\.20R after your costs, give or take 0\.04\.$/); assert.match(rawMean(T).note, /^Before costs\. Long and short both show it, so it is no direction to trade\./);
 });

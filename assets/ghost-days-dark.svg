@@ -1,18 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 502" width="880" height="502" role="img" aria-label="3 hours left? 2R comes first 7 times in 100, not 33. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. Blind entries: a long and a short on each of 3,330 real days of ETH, BTC and ARB, 100 of them drawn for each hour. With 22 hours left, the target comes first 31 times in 100, the stop 61, neither 8. With 10 hours left, the target comes first 24 times in 100, the stop 54, neither 22. With 3 hours left, the target comes first 7 times in 100, the stop 24, neither 69. The textbook says 33 in 100 at any hour, because it forgets that the day ends." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
-<title>3 hours left? 2R comes first 7 times in 100, not 33. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. Blind entries: a long and a short on each of 3,330 real days of ETH, BTC and ARB, 100 of them drawn for each hour. With 22 hours left, the target comes first 31 times in 100, the stop 61, neither 8. With 10 hours left, the target comes first 24 times in 100, the stop 54, neither 22. With 3 hours left, the target comes first 7 times in 100, the stop 24, neither 69. The textbook says 33 in 100 at any hour, because it forgets that the day ends.</title>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 502" width="880" height="502" role="img" aria-label="3 hours left? 2R comes first 7 times in 100, not 33. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. Blind entries: a long and a short every day, on ETH, BTC and ARB, over 1,000 real days of each, 100 of them drawn for each hour. With 22 hours left, the target comes first 31 times in 100, the stop 61, neither 8. With 10 hours left, the target comes first 24 times in 100, the stop 54, neither 22. With 3 hours left, the target comes first 7 times in 100, the stop 24, neither 69. Before costs the average trade came to 0.0R at each of the three. The textbook says 33 in 100 at any hour, because it forgets that the day ends." font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<title>3 hours left? 2R comes first 7 times in 100, not 33. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. Blind entries: a long and a short every day, on ETH, BTC and ARB, over 1,000 real days of each, 100 of them drawn for each hour. With 22 hours left, the target comes first 31 times in 100, the stop 61, neither 8. With 10 hours left, the target comes first 24 times in 100, the stop 54, neither 22. With 3 hours left, the target comes first 7 times in 100, the stop 24, neither 69. Before costs the average trade came to 0.0R at each of the three. The textbook says 33 in 100 at any hour, because it forgets that the day ends.</title>
 <style>@keyframes s{0%,24.99%{transform:translateX(506px)}25.00%,27.50%{transform:translateX(0)}68.13%,100%{transform:translateX(506px)}}.s{animation:s 16s infinite linear;transform:translateX(506px)}
 @keyframes b{0%,26.88%{opacity:0}27.50%,68.13%{opacity:1}70.00%,100%{opacity:0}}.b{animation:b 16s infinite linear;opacity:0}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}</style>
 <defs><clipPath id="cs"><rect class="s" x="-380" y="0" width="506" height="502"/></clipPath></defs>
 <rect width="880" height="502" fill="#0d1117"/>
 <text x="28" y="48" font-size="33" fill="#f2f5f8" font-weight="750" letter-spacing="-0.7">3 hours left? 2R comes first 7 times in 100, not 33.</text>
-<text x="28" y="78" font-size="16.5" fill="#f2f5f8" font-weight="650">Blind entries: a long and a short on each of 3,330 real days. <tspan font-weight="400" fill="#a3abb5">ETH, BTC and ARB.</tspan></text>
+<text x="28" y="78" font-size="16.5" fill="#f2f5f8" font-weight="650">Blind entries: a long and a short every day. <tspan font-weight="400" fill="#a3abb5">ETH, BTC and ARB, over 1,000 real days of each.</tspan></text>
 <text x="624" y="102" font-size="13" fill="#a3abb5" text-anchor="middle">day over, flat</text>
 <path d="M624 108V458" stroke="#f2f5f8" stroke-width="2"/>
 <path d="M147.7 116H624" stroke="#3aa8ff" stroke-width="1.6"/><path d="M147.7 212H624" stroke="#f26a2e" stroke-width="1.6"/>
 <circle cx="147.7" cy="180" r="5.5" fill="#f2f5f8"/>
 <text x="28" y="181" font-size="24" fill="#f2f5f8" font-weight="750">22 h left</text>
 <text x="28" y="201" font-size="14.5" fill="#a3abb5">of the day</text>
+<text x="28" y="221" font-size="14.5" fill="#a3abb5">average <tspan font-weight="700" fill="#f2f5f8">0.0R</tspan></text>
 <text x="746" y="170" font-size="66" fill="#3aa8ff" font-weight="750" text-anchor="end" letter-spacing="-2.5">31</text>
 <text x="758" y="146" font-size="17" fill="#f2f5f8" font-weight="700">in 100</text>
 <text x="758" y="166" font-size="14.5" fill="#a3abb5">reach 2R first</text>
@@ -25,6 +26,7 @@
 <circle cx="407.5" cy="299" r="5.5" fill="#f2f5f8"/>
 <text x="28" y="300" font-size="24" fill="#f2f5f8" font-weight="750">10 h left</text>
 <text x="28" y="320" font-size="14.5" fill="#a3abb5">of the day</text>
+<text x="28" y="340" font-size="14.5" fill="#a3abb5">average <tspan font-weight="700" fill="#f2f5f8">0.0R</tspan></text>
 <path d="M126 299H395.5" stroke="#30363d" stroke-width="1.5" stroke-dasharray="2 5"/>
 <text x="746" y="289" font-size="66" fill="#3aa8ff" font-weight="750" text-anchor="end" letter-spacing="-2.5">24</text>
 <text x="758" y="265" font-size="17" fill="#f2f5f8" font-weight="700">in 100</text>
@@ -38,6 +40,7 @@
 <circle cx="559" cy="418" r="5.5" fill="#f2f5f8"/>
 <text x="28" y="419" font-size="24" fill="#f2f5f8" font-weight="750">3 h left</text>
 <text x="28" y="439" font-size="14.5" fill="#a3abb5">of the day</text>
+<text x="28" y="459" font-size="14.5" fill="#a3abb5">average <tspan font-weight="700" fill="#f2f5f8">0.0R</tspan></text>
 <path d="M126 418H547" stroke="#30363d" stroke-width="1.5" stroke-dasharray="2 5"/>
 <text x="746" y="408" font-size="66" fill="#3aa8ff" font-weight="750" text-anchor="end" letter-spacing="-2.5">7</text>
 <text x="758" y="384" font-size="17" fill="#f2f5f8" font-weight="700">in 100</text>

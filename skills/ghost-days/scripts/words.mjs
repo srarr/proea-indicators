@@ -174,7 +174,7 @@ export function flatFile(set) {
 /** The headline: stop first, then target, then neither, each in its colour. With V it says the end when that is another day. */
 export function headline(T, V = null) {
   const o = oddsWords(T, "<1"), end = V && !V.S.whole ? endName(V, { until: (V.k + V.len + 1) % V.S.M !== 0 }) : "";
-  return [["If your entry knows nothing: "], [`stop first ${o.stop} ${times(o.stop)} in 100`, "stop"], [", "], [`target first ${o.target}`, "target"], [", "], [`neither ${o.neither}`, "none"], [/ on /.test(end) ? ` by ${end}.` : "."]];
+  return [["With no edge: "], [`stop first ${o.stop} ${times(o.stop)} in 100`, "stop"], [", "], [`target first ${o.target}`, "target"], [", "], [`neither ${o.neither}`, "none"], [/ on /.test(end) ? ` by ${end}.` : "."]];
 }
 /** The headline once the real day has run. `at` is what race() in picture.mjs returns. */
 export function cameHeadline(T, V, at) {
@@ -183,22 +183,27 @@ export function cameHeadline(T, V, at) {
   return at.whole ? [[`${one} neither came by ${endName(V)}. ${didWords(T, "neither")}`]] : [[`Neither had come by ${whenWords(V, at.bar)}, where the file ends.`]];
 }
 /**
- * Do the ghosts lose more than luck explains? Only then the page prints their result. In theory luck comes out even before costs,
- * long and short, and what is counted above that is how tight stops are counted, not money. So no plus is printed as a result.
+ * Do the ghosts lose more than luck explains? Only then the page prints their result as a loss. In theory luck comes out even before
+ * costs, long and short. What is counted above that is partly how ghosts are mirrored and filled, and partly what these days happened to
+ * do. So no plus is printed as a result, but where the count is far above even, the sentence says so.
  */
 export const loses = (mean, give) => mean < 0 && !evenly(mean, give);
 /** About even: closer to zero than its margin, or than 0.05R. */
 export const evenly = (mean, give) => Math.abs(mean) <= Math.max(give, 0.05);
 const down = (T) => loses(T.mean, T.meanGive), costs = (T) => (T.costR < 0.005 ? "under 0.01R" : `${T.costR.toFixed(2)}R`);
+/** Far above even: then the sentence gives the count, and says what luck should come to. */
+const tooGood = (T) => T.mean + T.costR > Math.max(T.meanGive, 0.1);
+/** Why fewer targets than stops can still come out even: with a far target, those that hit neither tend to end on the right side. */
+const lateGain = (T) => T.ratio > 1 && T.neither >= 0.1 && T.openWorth > 0.05;
 /** The ghosts' own result: money in the first view, so nobody can say that luck makes any. */
-export const meanWords = (T) => (down(T) ? `The average ghost loses ${Math.abs(T.mean).toFixed(2)}R ${T.costR > 0 ? "after your costs" : "before costs"}, give or take ${T.meanGive.toFixed(2)}.` : T.costR > 0 ? `Luck comes out about even before costs, and yours take ${costs(T)} of every trade.` : "Before costs luck comes out about even.");
+export const meanWords = (T) => (down(T) ? `The average ghost loses ${Math.abs(T.mean).toFixed(2)}R ${T.costR > 0 ? "after your costs" : "before costs"}, give or take ${T.meanGive.toFixed(2)}.` : `Before costs ${tooGood(T) ? `luck should be even. On these days it ended ${(T.mean + T.costR).toFixed(2)}R ahead, long and short alike` : `luck is close to even${lateGain(T) ? `: the ${oddsOf(T).neither} tend to end ahead` : ""}`}.${T.costR > 0 ? ` Costs take ${costs(T)}.` : ""}`);
 /** What follows from it, in few words, for the line under the headline. Where many ghosts touched both lines in one bar, that comes first: it may be all there is. */
 export const needShort = (T) => (bothWords(T) ? bothWords(T) : down(T) ? `You need ${inHundred(T.need)} to come out even, ${points(T.beat)} points more.` : T.costR > 0 ? "Your entry has to earn more than that." : "Put in your costs to see what you must beat.");
-export const needWords = (T) => (down(T) ? `To come out even you need ${inHundred(T.need)}, ${points(T.beat)} points more than they get.` : T.costR > 0 ? "Luck itself comes out about even. Your entry has to earn more than the costs." : "Put in your costs to see how much better than the ghosts you must be.");
+export const needWords = (T) => (down(T) ? `To come out even you need ${inHundred(T.need)}, ${points(T.beat)} points more than they get.` : T.costR > 0 ? "Luck itself comes out close to even. Your entry has to earn more than the costs." : "Put in your costs to see how much better than the ghosts you must be.");
 /** The ghosts' average as one number, or in words when there is none to print: [number, what it is]. */
-export const luckWords = (T) => (down(T) ? [rWords(T.mean), `a trade ${T.costR > 0 ? "after your costs" : "before costs"}, give or take ${T.meanGive.toFixed(2)}`] : T.costR >= 0.005 ? [rWords(-T.costR), "a trade: your costs"] : ["About even", "before costs"]);
+export const luckWords = (T) => (down(T) ? [rWords(T.mean), `a trade ${T.costR > 0 ? "after your costs" : "before costs"}, give or take ${T.meanGive.toFixed(2)}`] : T.costR >= 0.005 ? [rWords(-T.costR), "a trade: your costs"] : ["About even", tooGood(T) ? "in theory, before costs" : "before costs"]);
 /** The count behind it, for the table: the only place where it stands with a plus. */
-export const rawMean = (T) => { const raw = T.mean + T.costR; return { words: `${rWords(raw)}, give or take ${T.meanGive.toFixed(2)}`, note: raw > T.meanGive ? "Before costs. Long and short both show it, so it is how tight stops are counted, not money." : "Before costs." }; };
+export const rawMean = (T) => { const raw = T.mean + T.costR; return { words: `${rWords(raw)}, give or take ${T.meanGive.toFixed(2)}`, note: raw > T.meanGive ? "Before costs. Long and short both show it, so it is no direction to trade. Some of it is how ghosts are mirrored, the rest is what these days happened to do." : "Before costs." }; };
 /** What the clock does to the textbook's figure. */
 export const clockEffect = (T, name) => { const o = oddsOf(T), book = textbook(T), gap = book - o.target; return o.neither >= 2 && gap >= 1 ? `${name} takes the rest.` : o.neither < 2 ? `Almost every ghost is out before the end, so the clock changes little here.${gap && Math.abs(gap) <= give(T) ? ` The gap to ${book} is within the margin.` : ""}` : ""; };
 /** The figure from the textbook, which knows no clock. */
@@ -337,7 +342,7 @@ const worst = (g) => { const m = misses(g), out = (n) => `${n} ${n === 1 ? "poin
 /** One line of the report card, always by the same rule. */
 export function gradeLine(g) {
   if (!g.enough) return `Only ${plural(g.days, g.tf > 1440 ? "past bar" : "past day")} could be checked. Too few to trust these odds yet.`;
-  const { ours, theirs } = worst(g); return `Checked on the last ${since(g)}, quiet and busy ones apart: at worst these odds were ${ours} of 100 out.${theirs !== null ? ` Shuffled candles: ${theirs}.` : ""}`;
+  const { ours } = worst(g); return `Checked on the last ${since(g)}, quiet and busy ones apart: at worst these odds were ${ours} of 100 out.`;
 }
 /** The same for the card: short enough to be read at half its size. */
 export const gradeCard = (g) => { const { ours, theirs } = worst(g); return `Checked on the last ${since(g)} (${g.forecasts.toLocaleString("en-US")} forecasts): at worst ${ours} of 100 out.${theirs !== null ? ` Shuffled candles: ${theirs}.` : ""}`; };
@@ -368,7 +373,7 @@ export const rivalWords = (g) => `Shuffled candles are the popular way: made-up 
 /** The sentence people paste. */
 export function shareWords(V, T, { side = "long", stop, target, name = "" }) {
   const o = oddsWords(T), p = V.price, g = V.S.digits, c = clockName(V.S);
-  return `${name ? `${name}: ` : ""}${side} from ${priceWords(p, g)}, ${momentWords(V)}${c ? ` ${c}` : ""}. If the entry knows nothing, the stop at ${priceWords(stop, g)} comes first ${o.stop} times in 100, the target at ${priceWords(target, g)} ${o.target}, neither ${o.neither}. ${plural(T.days, V.S.whole ? "past start" : "real past day")}, each also upside down, give or take ${give(T)}.${T.costR > 0 ? ` ${meanWords(T)}` : ""}`;
+  return `${name ? `${name}: ` : ""}${side} from ${priceWords(p, g)}, ${momentWords(V)}${c ? ` ${c}` : ""}. With no edge, the stop at ${priceWords(stop, g)} comes first ${o.stop} times in 100, the target at ${priceWords(target, g)} ${o.target}, neither ${o.neither}. ${plural(T.days, V.S.whole ? "past start" : "real past day")}, each also upside down, give or take ${give(T)}.${T.costR > 0 ? ` ${meanWords(T)}` : ""}`;
 }
 export const give = (T) => Math.max(1, Math.round(100 * T.give));
 

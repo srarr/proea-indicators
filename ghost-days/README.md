@@ -6,7 +6,7 @@ count which line the ghosts reach first. That is what luck gives. Your entry has
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/ghost-days-dark.svg">
-    <img src="../assets/ghost-days-light.svg" width="100%" alt="3 hours left? 2R comes first 7 times in 100, not 33. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. Blind entries: a long and a short on each of 3,330 real days of ETH, BTC and ARB, 100 of them drawn for each hour. With 22 hours left, the target comes first 31 times in 100, the stop 61, neither 8. With 10 hours left, the target comes first 24 times in 100, the stop 54, neither 22. With 3 hours left, the target comes first 7 times in 100, the stop 24, neither 69. The textbook says 33 in 100 at any hour, because it forgets that the day ends.">
+    <img src="../assets/ghost-days-light.svg" width="100%" alt="3 hours left? 2R comes first 7 times in 100, not 33. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. Blind entries: a long and a short every day, on ETH, BTC and ARB, over 1,000 real days of each, 100 of them drawn for each hour. With 22 hours left, the target comes first 31 times in 100, the stop 61, neither 8. With 10 hours left, the target comes first 24 times in 100, the stop 54, neither 22. With 3 hours left, the target comes first 7 times in 100, the stop 24, neither 69. Before costs the average trade came to 0.0R at each of the three. The textbook says 33 in 100 at any hour, because it forgets that the day ends.">
   </picture>
 </p>
 
@@ -161,7 +161,7 @@ A past day is used only when it was over by the minute you ask about. The same g
 - **It can't say a trade is good.** It says what luck gives. The rest has to come from you.
 - **It believes your costs.** Type the whole round trip: spread, commission, slippage.
 - **It fills your stop where the bar let it.** When a bar opens beyond the stop, the ghost is filled at that open. Your broker may do worse.
-- **A small plus is not an edge.** Without costs the average ghost lands 0.02 to 0.07R above zero on ETH and BTC. We flipped each bar's direction at random, which leaves nothing
+- **A small plus is not an edge.** Without costs the average ghost lands 0.02 to 0.07R above zero on ETH and BTC, and 0.09R, give or take 0.04, on the trade the page opens with. We flipped each bar's direction at random, which leaves nothing
   to find, and 0.03R of it stayed: ghosts are mirrored in percent, and a stop fills at the line. The page calls anything within 0.05R, or within its margin, about even.
 - **It knows no news.** On a day unlike every day in your file, no ghost looks like it.
 - **It is for trades that end within a day or so.** Not for positions you hold for weeks.
