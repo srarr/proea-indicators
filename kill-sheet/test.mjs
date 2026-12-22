@@ -159,9 +159,34 @@ test("a short, one-sided, filtered or shuffled list in another language is read 
   assert.throws(() => parseTrades(text(list(T).map(([x]) => [x]))), /another language, and its columns can't be told apart\. Set TradingView to English/);
 });
 
+test("a list with a total under it, or with columns taken out, never counts a trade twice", () => {
+  const head = "Trade #,Tipo,Data/Hora,Sinal,Preço USD,Qtd,Valor,Net P&L USD,Net P&L %,Run-up USD,Run-up %,Drawdown USD,Drawdown %,Cumulative P&L USD,Cumulative P&L %", won = [12.5, -4, 0, 7.25, -3];
+  const rows = won.flatMap((w, i) => [["Saída comprada", "12:00", 100 + w], ["Entrada comprada", "10:00", 100]].map(([type, h, price]) => [i + 1, type, day(i + 1, h), "x", price, 1, 100, w, w, 20, 20, -20, -20, won.slice(0, i + 1).reduce((a, b) => a + b, 0), 1])), list = (keep, n = 5, more = []) => [head.split(","), ...rows.slice(0, 2 * n), ...more].map((r) => r.filter((_, i) => keep(i)).join(",")).join("\n");
+  const total = parseTrades(list(() => true, 5, [["Total", "", "", "", "", "", "", 12.75, "", "", "", "", "", "", ""]])); assert.deepEqual(total.trades.map((t) => [t.pnl, t.dir]), won.map((w) => [w, 1])); assert.match(total.warnings.join(" "), /1 (?:total row|row under the list) left out/);
+  // without the columns with a percent, with too few trades to see what adds up; and without the type
+  for (const n of [1, 2, 5]) assert.deepEqual(pnl(list((i) => ![8, 10, 12, 14].includes(i), n)), won.slice(0, n));
+  assert.match(warned(list((i) => ![8, 10, 12, 14].includes(i), 2)), /Each trade stands on two rows in this file\. One of them was read/);
+  assert.deepEqual(pnl(EX.split("\n").filter(Boolean).map((l) => l.split(",").filter((_, i) => i !== 1).join(",")).join("\n")), pnl(EX));
+  // two exits under one number, and nothing to tell them from the entry
+  assert.throws(() => parseTrades("Trade #,Tipo,Net P&L USD,Nota\n1,ab,5,x\n1,cd,5,y\n1,ef,6,z\n2,ab,3,x\n2,cd,3,y\n2,ef,4,z"), /same trade number stands on more than one row with the same Net P&L USD/);
+  // an account number on every row, and the same result twice, are two trades
+  assert.deepEqual(pnl("Account,Symbol,P&L,Note\n77,ES,5,a\n77,ES,5,b\n77,ES,-3,c"), [5, 5, -3]);
+});
+
+test("a price or a size with three decimals is no thousand, when the rest of the file writes a dot", () => {
+  const yen = parseTrades("Symbol,Side,Size,Entry price,Exit price,Exit time,Profit\nUSDJPY,Long,1.149,151.204,151.330,2026-01-05 10:00,14.48\nUSDJPY,Short,2.250,151.330,151.105,2026-01-06 10:00,50.63");
+  assert.deepEqual(trade(yen), [[14.48, 1, 1.149, 151.204, 151.33], [50.63, -1, 2.25, 151.33, 151.105]]);
+  // and a comma in a file that writes a comma
+  assert.deepEqual(trade(parseTrades("Symbol;Side;Size;Entry price;Exit price;Exit time;Profit\nUSDJPY;Long;1,149;151,204;151,330;2026-01-05 10:00;14,48\nUSDJPY;Short;2,250;151,330;151,105;2026-01-06 10:00;50,63")), [[14.48, 1, 1.149, 151.204, 151.33], [50.63, -1, 2.25, 151.33, 151.105]]);
+  // the P&L too, and it says how it was read
+  const small = parseTrades("Date,Price,P&L\n2026-01-05,10.5,1.250\n2026-01-06,10.75,-2.125"); assert.deepEqual(small.trades.map((t) => t.pnl), [1.25, -2.125]); assert.match(small.warnings.join(" "), /1\.250 was read as 1\.25/);
+});
+
 test("a running total under the name of a profit is found out", () => {
   const rows = [5, -3, 8, 2, -1, 4].map((v, i, all) => `2024-01-0${i + 1},${all.slice(0, i + 1).reduce((a, b) => a + b, 0)}.00,${v}.00`);
   assert.deepEqual(pnl(`Date,Profit,Each\n${rows.join("\n")}`), [5, -3, 8, 2, -1, 4]);
+  // two columns that are 0 in most rows agree by themselves
+  const flat = Array.from({ length: 100 }, (_, i) => [day(1 + (i % 28)), ...(i % 50 === 9 ? [-4.12, -0.63] : [0, 0])].join(",")); assert.equal(pnl(`Date,Profit,Other\n${flat.join("\n")}`).reduce((a, b) => a + b, 0).toFixed(2), "-8.24");
   assert.match(warned(`Date,Profit,Each\n${rows.join("\n")}`), /read from the column Each, because Profit adds it up/);
 });
 
@@ -231,6 +256,8 @@ test("a MetaTrader 4 statement: the closed trades with their costs, and nothing 
   assert.deepEqual(q.trades.map((t) => [Math.round(100 * t.pnl), t.dir, t.qty, t.in, t.out, t.sym]), [[930, 1, 0.1, 1.1, 1.101, "EURUSD"], [-3090, -1, 0.1, 1.102, 1.105, "EURUSD"], [11900, -1, 1, 160, 159.812, "EURJPY.X"]]);
   assert.deepEqual([q.trades[0].entry, q.trades[0].exit, q.capital, q.currency], [Date.UTC(2026, 0, 5, 10), Date.UTC(2026, 0, 5, 12), 2000, "USD"]);
   assert.match(said, /1 open trade left out/); assert.match(said, /1 cancelled order left out/); assert.match(said, /Commission and swap were taken into the profit/); assert.doesNotMatch(said, /adds? up to|missing/);
+  // one market with three decimals
+  assert.deepEqual((await readBytes(Buffer.from(webPage("MetaQuotes Software Corp.", [["Closed Transactions:"], HEAD4, ["1", "2026.01.05 10:00:00", "buy", "0.10", "usdjpy", "151.204", "0.000", "0.000", "2026.01.05 12:00:00", "151.330", "0.00", "0.00", "0.00", "8.33"], ["2", "2026.01.06 10:00:00", "sell", "0.10", "usdjpy", "151.330", "0.000", "0.000", "2026.01.06 12:00:00", "151.105", "0.00", "0.00", "0.00", "14.89"]])))).trades.map((t) => [t.in, t.out]), [[151.204, 151.33], [151.33, 151.105]]);
   // the report's own total is the check, and a page without its end was cut off
   assert.match((await readBytes(Buffer.from(STATEMENT("250.00")))).warnings.join(" "), /says that the result is 250\.00, and the trades in its list add up to 97\.40/);
   assert.match((await readBytes(Buffer.from(STATEMENT().split("</table></div>")[0]))).warnings.join(" "), /looks cut off/);
@@ -270,8 +297,11 @@ test("a web page that is no report is turned away with the way out, and a hostil
   await says(webPage("MetaQuotes Software Corp.", [["Total net profit", "5.00"]]), /no list of closed trades\. Save the whole report/);
   await says(webPage("MetaQuotes Software Corp.", [["Closed Transactions:"], HEAD4, ["905", "2026.01.10 10:00:00", "buy", "0.10", "eurusd", "1.10000", "0", "0", "", "1.20000", "0", "0", "0", "9.00"]]), /no closed trades/);
   const long = 400000, start = performance.now();
-  for (const t of ["<a", "<td", '<td x="', "<tr><td colspan=200>a<td>b", "<!--", "&#", "&amp;amp;", "<style>", "<td a=a a=a ", "< ", "<td class='hidden' ", "<tr hidden><td>1"]) await assert.rejects(page(`<html>${t.repeat(long / t.length)}`), KillSheetError, t);
+  for (const t of ["<a", "<td", '<td x="', "<tr><td colspan=200>a<td>b", "<!--", "&#", "&amp;amp;", "<style>", "<td a=a a=a ", "< ", "<td class='hidden' ", "<tr hidden><td>1", "1"]) await assert.rejects(page(`<html>${t.repeat(long / t.length)}`), KillSheetError, t);
+  // a cell of digits as long as the page, where a profit should stand
+  const cell = `${"1".repeat(long)}x`; await assert.rejects(page(STATEMENT().replace(/>(?:10|-30|120)\.00</g, `>${cell}<`)), KillSheetError); assert.deepEqual(pnl(`Date,P&L\n2026-01-05,${cell}\n2026-01-06,5`), [5]);
   assert.ok(performance.now() - start < 6000);
+  await says('<meta charset="utf-8"><title>My trades</title><table><tr><td>Date</td><td>Profit</td></tr></table>', /This is a web page/);
   await assert.rejects(readBytes(Buffer.from('<?xml version="1.0"?><Workbook><Worksheet></Worksheet></Workbook>')), /This is an XML file, not a list of trades\. Save the list as CSV or XLSX/);
 });
 
@@ -285,6 +315,9 @@ test("a log of entries and exits: a trade that made nothing counts, and each exi
   assert.deepEqual(trade(q), want); assert.deepEqual(q.trades.map((t) => t.entry), [10, 12, 13, 13].map((d) => Date.UTC(2026, 0, d)));
   assert.match(q.warnings.join(" "), /1 open trade left out/); assert.doesNotMatch(q.warnings.join(" "), /exactly 0/);
   assert.deepEqual(trade(parseTrades([head, ...[...rows].reverse()].join("\n"))), want); // newest first
+  // each trade under its own opening row, in the order they closed: a position closed in two parts has its opening row twice
+  const parts = parseTrades([head, `${day(5)},AAA,buy,10,4,signal,0,entry`, `${day(7)},AAA,sell,12,1,part,2,exit`, `${day(6)},BBB,sell,20,2,signal,0,entry`, `${day(8)},BBB,buy,20,2,signal,0,exit`, `${day(5)},AAA,buy,10,4,signal,0,entry`, `${day(9)},AAA,sell,9,3,signal,-3,exit`].join("\n"));
+  assert.deepEqual(trade(parts), [[2, 1, 1, 10, 12], [0, -1, 2, 20, 20], [-3, 1, 3, 10, 9]]); assert.deepEqual(parts.trades.map((t) => t.entry), [5, 6, 5].map((d) => Date.UTC(2026, 0, d, 9, 30))); assert.doesNotMatch(parts.warnings.join(" "), /open trade|opened before/);
   // the side of the position on both rows, and the words of an exchange
   assert.deepEqual(trade(parseTrades([head, ...rows.map((r) => (/exit$/.test(r) ? r.replace(/buy|sell/, (w) => (w === "buy" ? "sell" : "buy")) : r))].join("\n"))), want);
   // an exchange that books the fee of each row in its P&L: two buys are one position at the average price, and a turn closes and opens
@@ -303,6 +336,8 @@ test("a fee beside the P&L comes off when the numbers prove that it isn't in yet
   assert.deepEqual(b.trades.map((t) => t.pnl), taken); assert.deepEqual(b.warnings, []);
   // no proof, no change: too few trades, prices that don't give the P&L, or a loss and a size that always stand together
   for (const rows of [gross.slice(0, 2), gross.map((r, i) => [...r.slice(0, 5), r[5] * (1 + i / 9), r[6]]), gross.map(() => ["ES", "Long", 1, 6000, 6010, 500, 4.5])]) { const q = list(rows); assert.deepEqual(q.trades.map((t) => t.pnl), rows.map((r) => r[5])); assert.match(q.warnings.join(" "), /read as it stands\. If it is before the commission/); }
+  // a rebate among the fees goes the other way
+  const back = gross.map((r, i) => [...r.slice(0, 6), i === 2 ? -3.5 : r[6]]); assert.deepEqual(list(back).trades.map((t) => t.pnl), back.map((r) => r[5] - r[6]));
   // two costs, one of them in the P&L already
   assert.deepEqual(list(gross.map((r) => [...r.slice(0, 5), r[5] - r[6], r[6], 2 * r[2]]), "Symbol,Side,Qty,Entry price,Exit price,Entry time,Exit time,PnL,Commission,Exchange fee").trades.map((t) => t.pnl), gross.map((r) => r[5] - r[6] - 2 * r[2]));
 });
@@ -317,6 +352,9 @@ test("TopstepX and QuantConnect write the P&L before the fees", () => {
 test("which way a trade went: Tradovate, Sierra Chart, backtesting.py, Bybit, Freqtrade, vectorbt and backtrader", () => {
   const vate = parseTrades("symbol,_priceFormat,_priceFormatType,_tickSize,buyFillId,sellFillId,qty,buyPrice,sellPrice,pnl,boughtTimestamp,soldTimestamp,duration\nMESH6,-2,0,0.25,1,2,1,6000.00,6010.00,$50.00,01/15/2026 09:35:00,01/15/2026 09:45:00,10min\nMESH6,-2,0,0.25,3,4,1,6010.00,6007.50,$(12.50),01/16/2026 10:35:00,01/16/2026 09:45:00,50min");
   assert.deepEqual(trade(vate), [[50, 1, 1, 6000, 6010], [-12.5, -1, 1, 6007.5, 6010]]);
+  // a column for the buy and one for the sell say it only with the times, and not when both were on one day
+  assert.deepEqual(trade(parseTrades("Ticker,Buy Date,Sell Date,Buy Price,Sell Price,Shares,P&L\nAAA,2026-01-05,2026-01-05,10,11,100,100\nBBB,2026-01-08,2026-01-06,10,11,100,100\nCCC,2026-01-07,2026-01-09,10,9,100,-100")), [[100, null, 100, 10, 11], [100, -1, 100, 11, 10], [-100, 1, 100, 10, 9]]);
+  assert.deepEqual(parseTrades(`Open Time,Close Time,Buy Price,Sell Price,P&L\n${day(5)},${day(6)},10,11,1\n${day(7)},${day(8)},10,9,-1`).trades.map((t) => t.dir), [null, null]);
   const sierra = parseTrades(["Symbol\tTrade Type\tEntry DateTime\tExit DateTime\tEntry Price\tExit Price\tTrade Quantity\tMax Open Quantity\tFlatToFlat Profit/Loss (C)\tCumulative Profit/Loss (C)\tProfit/Loss (C)\tCommission (C)", ...[["Long", 6010, 495.5], ["Short", 6004, -204.5], ["Long", 6001, 45.5], ["Short", 5998, 95.5]].map(([way, out, won], i) => `ESH26_FUT_CME\t${way}\t2026-01-0${i + 5}  09:48:04.014 BP\t2026-01-0${i + 5}  09:58:04.014 EP\t6000\t${out}\t1\t1\t9${won} F\t9\t${won}\t4.5`)].join("\n"));
   assert.deepEqual(trade(sierra), [[495.5, 1, 1, 6000, 6010], [-204.5, -1, 1, 6000, 6004], [45.5, 1, 1, 6000, 6001], [95.5, -1, 1, 6000, 5998]]); assert.deepEqual(sierra.warnings, []);
   const bt = parseTrades(`,Size,EntryBar,ExitBar,EntryPrice,ExitPrice,SL,TP,PnL,Commission,ReturnPct,EntryTime,ExitTime,Duration,Tag\n${[[10, 100, 104.5, 40.91, 4.09], [-10, 104, 105, -14.18, 4.18], [20, 105, 103, -48.32, 8.32], [-5, 103, 90, 60.17, 4.83]].map(([q, a, b, w, c], i) => `${i},${q},${i},${i + 1},${a},${b},,,${w},${c},0.01,${day(i + 1)},${day(i + 2)},1 days,`).join("\n")}`);
@@ -342,6 +380,7 @@ test("NinjaTrader 8 and Binance futures: the profit after its commission, and fi
   assert.deepEqual(trade(a), [[3.56, 1, 0.4, 2000, 2010.5], [-0.96, 1, 0.6, 2000, 2000], [9.02, -1, 0.01, 60000, 59050], [-22.68, 1, 2, 1990, 1980.25], [9.28, 1, 0.02, 58000, 58510.5]]);
   assert.equal(a.currency, "USDT"); assert.match(a.warnings.join(" "), /4 rows with a profit of exactly 0 left out.*Fee was taken off/);
   const b = made(([s, d, p, q, w, f], t) => `${t},${s},${d},${p},${q},${p * q},${(f / 600).toFixed(8)},BNB,${w.toFixed(4)},USDT`, "Date(UTC),Symbol,Side,Price,Quantity,Amount,Fee,Fee Coin,Realized Profit,Quote Asset");
+  assert.deepEqual(trade(parseTrades(`Symbol,Margin Mode,Position Side,Entry Price,Avg. Close Price,Max Open Interest,Closed Vol.,Closing PNL,Opened,Closed,Status\nBTCUSDT,Cross,Long,60000,61000,0.01,0.01,10,${day(5)},${day(6)},Closed\nETHUSDT,Cross,Short,2400,2430,1,1,-30,${day(7)},${day(8)},Closed`)), [[10, 1, 0.01, 60000, 61000], [-30, -1, 1, 2400, 2430]]);
   assert.deepEqual(b.trades.map((t) => t.pnl), [4.2, 0, 9.5, -19.5, 10.21]); assert.match(b.warnings.join(" "), /costs under Fee are in BNB, so they were not taken off/);
 });
 

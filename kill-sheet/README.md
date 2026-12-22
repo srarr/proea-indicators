@@ -18,7 +18,7 @@ background requests. The site counts that the sheet was used, and sends nothing 
 whole report as XLSX. Its names can be in any language. MetaTrader 4 and 5 save a report as a web page (`.htm` or `.html`), from the
 tester or the account history: drop it in as it is. An Interactive Brokers statement, a NinjaTrader export and most journals work too, and so does one
 number a line. It tells you about every guess it makes. Fees in a column of their own come off only when the numbers show that the profit
-is before them, and it says so. When StrategyQuant marks trades as out of sample, it can judge those alone.
+is before them, or when the file is from TopstepX or QuantConnect, which write it that way. It says so each time. When StrategyQuant marks trades as out of sample, it can judge those alone.
 
 **Test yourself.** With 90 trades or more, press **Hide my last third**. It judges the first two thirds, asks whether you
 would trade them, and then shows the rest. It is a fair test only when those trades had no part in choosing the strategy. If you picked it on
