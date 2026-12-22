@@ -1,45 +1,50 @@
 # Ghost Days: will it hit your target or your stop first?
 
-Real past days run on from your price, from this time of day. You see which line they reach first.
+Set your entry, stop and target. Each past day in your data is a ghost: it starts at your price, at this hour, and you see which line it hits first.
 
-**[Put your own trade on it →](https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=hero_ghost-days)** Free, MIT, no account, no install. Your prices stay on the page.
+**[Put your own trade on it →](https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=hero_ghost-days)** Free, MIT, no account, no install. It opens with ETH and BTC, so you can drag at once. For NQ, gold or a share, drop in your chart's export. Your prices stay on the page.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/ghost-days-dark.svg">
-    <img src="assets/ghost-days-light.svg" width="100%" alt="The clock eats your target. Late in the day the trade doesn't lose more, it runs out of time. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. 100 blind entries on real days are drawn for each. With 22 hours left, the target comes first 31 times in 100, the stop 61, neither 8, and 1 trade in 3 gets as far as 1.8R. With 10 hours left, the target comes first 24 times in 100, the stop 54, neither 22, and 1 trade in 3 gets as far as 1.5R. With 3 hours left, the target comes first 7 times in 100, the stop 24, neither 69, and 1 trade in 3 gets as far as 0.7R. The textbook says 33 in 100 and 2R, at any hour.">
+    <img src="assets/ghost-days-light.svg" width="100%" alt="The clock eats your target. And your stop. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. Random entries on 3,330 real days of ETH, BTC and ARB, 100 of them drawn for each hour. With 22 hours left, the target comes first 31 times in 100, the stop 61, neither 8. With 10 hours left, the target comes first 24 times in 100, the stop 54, neither 22. With 3 hours left, the target comes first 7 times in 100, the stop 24, neither 69. The textbook says 33 in 100 at any hour, because it forgets that the day ends.">
   </picture>
 </p>
 
-**We entered blind on 3,330 real days of ETH, BTC and ARB**, long and short. With 22 hours left, a 2R target came first 31 times in 100. With 10 hours, 24. With 3 hours, 7. The textbook says 33, because it forgets that the day ends.
+**What still fits with 3 hours left?** 2R comes first 7 times in 100, but 1 trade in 3 still gets to 0.7R before its stop. A nearer target is reached more often, but doesn't pay more by itself. Before costs, random entries came out close to even at every hour.
 
-**Late trades don't lose more.** Their stop comes first less often too. Before costs the average trade came to 0.01R to 0.03R at every hour, less than costs of 0.1% take. So a nearer target doesn't pay more by itself. It has time to be reached: 1 in 3 still got 1.8R with 22 hours left, and 0.7R with 3.
+**What must a good setup beat?** These numbers, not the textbook's. With 10 hours left that is 24 in 100, not 33. It takes many trades to show: 200 tell a 30 from a 24 only half the time, 400 about 4 times in 5.
 
-**And it depends on today.** At 14:00 the target came first 16 times in 100 on quiet days, and 29 on busy ones. The odds given beforehand were 17 and 31.
+**Were these odds right?** We wrote the pass mark down first, a miss of 3 points. The largest was 2.9. ETH only just passed, and [here is the whole check](#were-the-odds-right).
 
-This is what luck gives from here. Your entry has to bring the rest.
+**Why crypto?** Its trades are public, so you can count them again: `node ghost-days/study.mjs`. Its day ends at midnight UTC here. Futures prices are licensed, and we can't publish them. On your own NQ or gold file, the day ends when your market closes, or when you say.
 
 ## Your market, your day, this minute
 
-Drop in your chart's data from TradingView, MetaTrader, NinjaTrader or Sierra Chart, and drag your stop and your target. On NQ, gold or a share, the day ends when your market closes. Each past day is a ghost, stretched or squeezed to how lively today is. This is ETH on 18 December at 14:00. The day had been quiet, so it says 18, not the usual 24:
+It reads the exports of TradingView, MetaTrader, NinjaTrader and Sierra Chart. Drag your stop and your target, and the ghosts run again, stretched or squeezed to how lively today is. This is ETH on 18 December at 14:00. Over all days it was 24 there. This day had been quiet, so it says 18:
 
 <p align="center">
   <a href="https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=shot_ghost-days">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="assets/ghost-days-page-dark.webp">
-      <img src="assets/ghost-days-page-light.webp" width="100%" alt="The page, open on Ethereum on 18 December 2026 at 14:00. 319 real past days run on from the entry at 1,424, each also upside down. They pile up where they end: 40 in 100 at the stop first, 18 at the target first, 42 at neither by midnight. Under the chart stand the side, stop, target, costs and the button Show what happened.">
+      <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="assets/ghost-days-page-dark.webp">
+      <source media="(prefers-reduced-motion: reduce)" srcset="assets/ghost-days-page-light.webp">
+      <source media="(prefers-color-scheme: dark)" srcset="assets/ghost-days-drag-dark.webp">
+      <img src="assets/ghost-days-drag-light.webp" width="100%" alt="The page, open on Ethereum on 18 December 2026 at 14:00. 319 real past days run on from the entry at 1,424, each also upside down. They pile up where they end: 40 in 100 at the stop first, 18 at the target first, 42 at neither by midnight. A hand drags the target from 2R to 1R, and it comes first 38 times in 100. Then to 2.6R: 11 times.">
     </picture>
   </a>
 </p>
 
-- **One export lasts for days.** Press **Today**, type the price and today's high and low, and the old days run on from there. It costs [about a tenth](ghost-days/README.md#today-by-hand) of what the ghosts are ahead.
-- **The same trade at every hour of your day:** how often your target came first, and how far 1 in 3 got before the stop.
+- **Every morning, one line of typing.** Press **Today** and type the price, today's high and low. An export from last week still does. [What that costs](ghost-days/README.md#today-by-hand).
+- **It sees what kind of day it is.** After a quiet morning the odds of a far target fall, after a busy one they rise.
+- **How often noise alone stops you.** At 14:00, a stop of a tenth of a usual day was hit before 2R 63 times in 100, a third of a day 35 times. [Before costs both came out close to even](ghost-days/README.md#how-often-noise-alone-stops-you).
+- **Your trade at every hour of your day,** and how far 1 in 3 got before the stop.
+- **Flat when you say.** Type 15:10, and no ghost runs on after that.
 - **Beat the ghosts:** ten days from your file with the date hidden. You choose long, short or pass.
 - **A picture of your own trade** to post or to keep in your journal.
 
 ## Were the odds right?
 
-The popular way to get such odds shuffles single past candles. We [wrote down first](ghost-days/PREREG.md) what would be a fail: a miss of 3 points on quiet, middle or busy days. Then we ran both ways, once.
+The popular way to get such odds shuffles single past candles. We [wrote down first](ghost-days/PREREG.md) what would be a fail: a miss of 3 points on quiet, middle or busy days. Then we ran the ghosts and the shuffled candles, once. The formula came later, as a harder rival.
 
 <p align="center">
   <picture>
@@ -48,9 +53,11 @@ The popular way to get such odds shuffles single past candles. We [wrote down fi
   </picture>
 </p>
 
-ETH passed only just. **Was the rival too easy?** Shuffled candles know nothing about today. So afterwards we gave two rivals the ghosts' own forecast of how lively today is. Shuffled candles then missed by up to 7.3 points, a plain formula by up to 3.8. The ghosts still came closer in all three markets, by more than luck allows. Knowing how lively today is does most of the work. Keeping whole days does the rest.
+A miss is how far off the odds were. At 14:00 on quiet days the ghosts said 17 in 100 and 16 came: a miss of 1. On busy days they said 31, and 29 came. ETH passed only just. The page above says 2 and 12 for ETH, because it checks itself on its last 250 days. These are 1,086. The three coins often move together, so they are not three separate proofs.
 
-The page does the same exam on your file, and says so when it does badly. We used crypto because its trades stand on a public chain, so [anyone can count again](ghost-days/README.md#does-it-work-one-exam-taken-once).
+**The formula is the fair rival.** Shuffled candles know nothing about today. So we took the textbook's random walk, gave it a closing time, and told it how lively today is. The ghosts still came closer in all three markets, by more than luck allows, but by little. Knowing how lively today is does most of the work. Keeping whole days does the rest.
+
+The page does the same exam on your file, and says so when it does badly. Here, [anyone can count again](ghost-days/README.md#does-it-work-one-exam-taken-once).
 
 [How a ghost is made, every number, and where it stops](ghost-days/README.md). Rather have it offline? Download [`ghost-days.html`](ghost-days/ghost-days.html) (GitHub: **Download raw file**) and open it with the network off.
 

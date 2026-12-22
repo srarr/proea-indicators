@@ -28,17 +28,17 @@ test("the harder exam: every number of the README, and the ghosts ahead in every
   row("Largest miss of the ghosts, in points", (m) => `**${one(R[m].worst.ghosts.is)}** ± ${one(R[m].worst.ghosts.give)}`);
   row("Largest miss of a plain formula, told how lively today is", (m) => `${one(R[m].worst.formula.is)} ± ${one(R[m].worst.formula.give)}`); row("Largest miss of shuffled candles, told the same", (m) => `${one(R[m].worst.scaled.is)} ± ${one(R[m].worst.scaled.give)}`);
   row("Error of the ghosts less that of the formula, with its 95% margin", (m) => pm(R[m].better.formula)); row("Error of the ghosts less that of those candles", (m) => pm(R[m].better.scaled));
-  const most = (w) => one(Math.max(...M.map((m) => Math.abs(R[m].worst[w].is)))); assert.ok(front.includes(`Shuffled candles then missed by up to ${most("scaled")} points, a plain formula by up to ${most("formula")}. The ghosts still came closer in all three markets, by more than luck allows.`));
+  assert.ok(front.includes("The ghosts still came closer in all three markets, by more than luck allows, but by little."));
   for (const m of M) assert.ok(-R[m].better.formula.is < 0.25 * -(study[m].all.shuffled.is), `${m}: the gap to the formula is a small part of the gap to shuffled candles`);
 });
 test("what typing today costs: every number of the README", () => {
-  const B = json("by-hand.json"), study = json("study.json"), own = flat(read("README.md")), front = flat(read("../README.md")), M = ["eth", "btc", "arb"], one = (x) => (100 * Math.abs(x)).toFixed(1), pm = (z) => `${z.is < 0 ? "−" : "+"}${Math.abs(z.is).toFixed(4)} ± ${z.give.toFixed(4)}`;
+  const B = json("by-hand.json"), study = json("study.json"), own = flat(read("README.md")), M = ["eth", "btc", "arb"], one = (x) => (100 * Math.abs(x)).toFixed(1), pm = (z) => `${z.is < 0 ? "−" : "+"}${Math.abs(z.is).toFixed(4)} ± ${z.give.toFixed(4)}`;
   const row = (words, f) => assert.ok(own.includes(`| ${words} | ${M.map(f).join(" | ")} |`), words);
   row("Every bar: largest miss, in points", (m) => one(B[m].worst.bars)); row("Price, high and low, typed: largest miss", (m) => one(B[m].worst.typed)); row("The same, and the file ends ten trading days ago", (m) => one(B[m].worst.old));
   row("Error added by typing, with its 95% margin", (m) => pm(B[m].worse.typed)); row("Error added by typing on the old file", (m) => pm(B[m].worse.old));
   // "about a tenth" and "about a quarter" of what the ghosts are ahead of shuffled candles
   const part = (k) => M.reduce((a, m) => a + B[m].worse[k].is / -study[m].all.shuffled.is, 0) / 3; assert.ok(part("typed") > 0.05 && part("typed") < 0.15, String(part("typed"))); assert.ok(part("old") > 0.17 && part("old") < 0.3, String(part("old")));
-  assert.ok(own.includes("Typing costs about a tenth of what the ghosts are ahead of shuffled candles, and a file that is ten days old about a quarter.") && front.includes("It costs [about a tenth](ghost-days/README.md#today-by-hand) of what the ghosts are ahead."));
+  assert.ok(own.includes("Typing costs about a tenth of what the ghosts are ahead of shuffled candles, and a file that is ten days old about a quarter."));
 });
 test("a typed day is one more day at the end, and nothing of the past changes", () => {
   const at = handAt(S, typed(), noon), Z = byHand(S, at), n = Z.last.d; assert.equal(at.k, Math.floor((14 * 60 + 10) / S.tf) - 1); assert.equal(new Date(at.start).toISOString().slice(11, 16), "00:00"); assert.equal(at.start, noon - (14 * 60 + 10) * MIN);
