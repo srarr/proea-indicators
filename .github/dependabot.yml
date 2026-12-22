@@ -1,0 +1,7 @@
+version: 2
+updates:
+  # The two actions are pinned to a commit. This asks for a new one once a month. The code itself has no dependency.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

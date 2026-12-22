@@ -30,6 +30,7 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 - The bug form names every part, and asks for a candle only for a script on a chart.
 - `LICENSE-MIT` holds the text for everything that isn't under MPL-2.0.
 - The study of the Kill Sheet takes a few minutes on four cores. It said one.
+- The compile check pins its two actions to a commit, as the tests do, and Dependabot asks for a newer one once a month.
 
 ## [2.4.0] - 2026-12-22
 
