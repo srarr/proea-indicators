@@ -9,7 +9,7 @@
   </picture>
 </p>
 
-**Now kill yours.** Download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**), open it, and drop in your **List of trades** from TradingView (CSV or XLSX), a MetaTrader 5 report or a journal. One file, no install, no account, and no code that sends your trades anywhere. Or [ask your AI](#ask-your-ai).
+**Now kill yours.** [Open it in your browser](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=hero_kill-sheet) and drop in your **List of trades** from TradingView (CSV or XLSX), a MetaTrader 5 report or a journal. No install, no account, and your trades stay on the page. Rather have it offline? Download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**): the same sheet in one file, with no code that sends anything. Or [ask your AI](#ask-your-ai).
 
 Then press **Hide my last third**: it judges the rest, asks if you would trade it, and shows you what came next. (Fair only if those trades had no part in picking the strategy.)
 
