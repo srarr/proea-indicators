@@ -27,7 +27,7 @@ It runs on your computer, over stdio: no key, no account, no limit on calls. It 
 
 If the file has an `mcpServers` part already, add only the `kill-sheet` line to it. The [Claude Code plugin](../README.md#ask-your-ai) has the server in it, so with the plugin you add nothing.
 
-**Want a faster start?** These lines ask GitHub at every start, and that took 1.8 to 5.5 seconds on our computer. Install it once, and it starts in a fraction of a second and needs no network:
+**Want a faster start?** These lines ask GitHub at every start. On our computer that took about 5 seconds the first time and 2 after that. Install it once, and it starts in a fraction of a second and needs no network:
 
 ```bash
 npm i -g github:srarr/proea-indicators
