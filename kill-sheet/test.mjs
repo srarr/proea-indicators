@@ -24,6 +24,8 @@ import { askWords, catchWords, chanceWords, costPoint, expectWords, killLines, l
 
 const at = (f) => fileURLToPath(new URL(f, import.meta.url)), read = (f) => readFileSync(at(f), "utf8");
 const EX = read("example/aud-usd-best-of-100.csv"), README = read("README.md");
+/** A strategy that risks a share of an account of 10,000: `edge(i)` is what trade i adds to it. */
+const growing = (n, edge) => { let e = 10000; return ["Trade #,Type,Date and time,Signal,Price USD,Position size (qty),Net P&L USD,Net P&L %,Cumulative P&L USD,Cumulative P&L %", ...Array.from({ length: n }, (_, i) => { const p = e * edge(i), q = e / 100, d = (k) => new Date(Date.UTC(2019, 0, 1 + 2 * i + k)).toISOString().slice(0, 10); e += p; return [["Exit long", 1, 100 + p / q], ["Entry long", 0, 100]].map(([type, k, price]) => `${i + 1},${type},${d(k)} 12:00,x,${price.toFixed(6)},${q.toFixed(4)},${p.toFixed(2)},1,${(e - 10000).toFixed(2)},${((e - 10000) / 100).toFixed(4)}`).join("\n"); })].join("\n"); };
 const near = (a, b, by) => assert.ok(Math.abs(a - b) <= by, `${a} is not within ${by} of ${b}`);
 const NEXT = read("example/aud-usd-the-next-five-years.csv"), pnl = (text) => parseTrades(text).trades.map((t) => t.pnl), warned = (text) => parseTrades(text).warnings.join(" ");
 const EXAMPLE_SHEET = killSheet(parseTrades(EX), { tries: 100 });
@@ -458,7 +460,8 @@ test("live trades: the backtest's own are left out, and the sheet says how often
   const s = EXAMPLE_SHEET, both = parseTrades(`${EX.trim()}\n${NEXT.trim().split("\n").slice(1).join("\n")}\n`), live = liveOf(s, both), alone = liveOf(s, parseTrades(NEXT));
   assert.deepEqual([live.left, live.trades, live.net.toFixed(2)], [168, 68, alone.net.toFixed(2)]); near(live.like, alone.like, 1e-9); assert.match(liveWords(s, live), /^168 of these trades are already in the backtest/);
   const none = liveOf(s, parseTrades(EX)); assert.equal(none.trades, 0); assert.match(liveWords(s, none), /No trade is left/);
-  const list = (v) => ({ trades: Array.from({ length: 20 }, (_, i) => ({ pnl: v + (i % 2 ? 1 : -1), exit: null })) }), at1 = (l) => liveOf(s, l, s.line, { size: 1 }), good = at1(list(s.line.pace)); near(good.like, 0.5, 1e-6);
+  const list = (v) => ({ trades: Array.from({ length: 20 }, (_, i) => ({ pnl: v + (i % 2 ? 1 : -1), exit: null })) }), at1 = (l) => liveOf(s, l, s.line, { size: 1 }), good = at1(list(s.line.pace)); near(good.like, 0.5, 1e-6); assert.match(liveWords(s, good), /That is at or above the \$71\.02 to expect|That is at or above the \$71 to expect/);
+  const thin = killSheet(parseTrades(EX)), under = liveOf(thin, list(0.7 * thin.line.pace), thin.line, { size: 1 }); assert.ok(under.like > 0.5 && under.full < thin.line.pace, "the odds leave room for a lucky backtest"); assert.match(liveWords(thin, under), /or \$174 a trade\. Expect \$249\. A strategy that still works, after a backtest like this one, does this badly \d+ times in 100\./);
   assert.match(liveWords(s, at1(list(-1200))), /That is rare\. Before the next trade, check|Switch it off/); assert.doesNotMatch(liveWords(s, at1(list(-1200))), /Stop/); assert.equal(at1({ trades: list(5).trades.slice(0, 9) }).like, null);
 });
 
@@ -639,8 +642,9 @@ test("the copied text fits a post: the state, the odds, what to expect, and what
   const s = EXAMPLE_SHEET, one = killSheet(parseTrades(EX)), late = { ...liveOf(s, parseTrades(NEXT)), lead: "The next 68, never seen before" }, home = "github.com/srarr/proea-indicators", say = (q, o) => shareText(q, { name: "AUD/USD, Bollinger reversion, 1990 to 1999", home, ...o });
   assert.equal(say(s, { reveal: late }), `Kill Sheet: AUD/USD, Bollinger reversion, 1990 to 1999\nIN DOUBT. With 100 versions, luck does this well 1 time in 5.\nExpect about $71 a trade, not $249. Give or take $111.\n168 trades: +$41,804. The next 68, never seen before: −$16,418.\n\n${home}`);
   assert.match(say(s, { reveal: { ...late, net: 9120 } }), /never seen before: \+\$9,120\./, "a gain as plainly as a loss"); assert.match(say(one), /\nALIVE: this file didn't kill it\. Luck alone does this well 1 time in 50, if its big loss is already in the file\.\n168 trades, \+\$41,804\./); assert.match(say(one, { counted: false }), /\nALIVE\? Versions not counted\./);
-  const bad = liveOf(s, { trades: Array.from({ length: 40 }, () => ({ pnl: -4000, exit: null })) }, s.line, { size: 1 }), rare = killSheet(parseTrades(Array.from({ length: 200 }, (_, i) => (i % 20 === 19 ? -600 - i : 100 + (i % 7))).join("\n")), { tries: 3 }), few = killSheet(parseTrades("5\n-2\n4\n8"));
-  for (const q of [s, one, rare, few, judged(s, { tries: 9999, ideas: 877 })]) for (const o of [{}, { counted: false }, { reveal: late }, { live: bad }, { live: bad, reveal: late }, { market: 5000 }, { cost: 3 }]) for (const name of ["", "x".repeat(300), "กลยุทธ์ทองคำ ".repeat(30), "黄金策略".repeat(60)]) { const words = say(q, { ...o, name }), body = words.slice(0, -home.length - 2); assert.ok(postLength(body) <= 280, `${postLength(body)}: ${body}`); assert.ok(words.endsWith(`\n\n${home}`) && words.startsWith("Kill Sheet")); assert.doesNotMatch(body, /undefined|null|NaN/); }
+  const bad = liveOf(s, { trades: Array.from({ length: 40 }, () => ({ pnl: -4000, exit: null })) }, s.line, { size: 1 }), rare = killSheet(parseTrades(Array.from({ length: 200 }, (_, i) => (i % 20 === 19 ? -600 - i : 100 + (i % 7))).join("\n")), { tries: 3 }), few = killSheet(parseTrades("5\n-2\n4\n8")), grow = killSheet(parseTrades(growing(240, (i) => 0.005 + [0.03, -0.02, 0.02, -0.03, -0.01, 0.01, 0.025, -0.025][(i * 5 + (i >> 3)) % 8])), { tries: 100 }), lag = liveOf(grow, { trades: Array.from({ length: 40 }, (_, i) => ({ pnl: i % 2 ? 20 : -180, exit: null })) }, grow.line, { size: 1, account: 1e4 });
+  assert.equal(grow.compounding, true); assert.ok(!lag.crossed && lag.like < LIMITS.pace); assert.match(expectWords(grow, grow.line), /^Expect about [\d.]+% of the account a trade, not [\d.]+%\. Give or take [\d.]+%\.$/, "one unit is enough");
+  for (const q of [s, one, rare, few, judged(s, { tries: 9999, ideas: 877 }), grow]) for (const o of [{}, { counted: false }, { reveal: late }, { live: bad }, { live: bad, reveal: late }, { live: lag }, { live: lag, reveal: { ...lag, lead: "The last 1,666, hidden until now" } }, { market: 5000 }, { cost: 3 }]) for (const name of ["", "x".repeat(300), "กลยุทธ์ทองคำ ".repeat(30), "黄金策略".repeat(60), "🚀".repeat(90), `x${"🚀".repeat(90)}`]) { const words = say(q, { ...o, name }), body = words.slice(0, -home.length - 2); assert.ok(postLength(body) + 2 + 23 <= 280, `a link counts as 23, and with it this is too long, ${postLength(body)}: ${body}`); assert.doesNotMatch(body, /^Kill Sheet:? ?…?\n.*\n?$|: …/); assert.ok(words.endsWith(`\n\n${home}`) && words.startsWith("Kill Sheet")); assert.doesNotMatch(body, /undefined|null|NaN|\p{Cs}/u); }
 });
 
 test("the picture carries the reveal: a line, the hidden part in its own colour, and one sentence that is fair both ways", () => {
@@ -649,6 +653,7 @@ test("the picture carries the reveal: a line, the hidden part in its own colour,
   assert.doesNotMatch(card(), new RegExp(`${colour}|never seen before`)); assert.match(svg, new RegExp(`<path [^>]*stroke="${colour}"`)); assert.equal(draw({ reveal }), draw({}) + 2);
   assert.match(svg, />168 trades: \+\$41,804\.</); assert.match(svg, />The next 68, never seen before: −\$16,418\.</); assert.match(svg, />since then</); assert.match(svg, />−\$16\.4K</); assert.match(svg, />IN DOUBT</); assert.match(svg, />Expect about \$71 a trade, not \$249/);
   assert.match(up, />The next 68, never seen before: \+\$16,418\.</); assert.match(up, />\+\$16\.4K</); assert.match(svg, /viewBox="0 0 1200 630"/);
+  for (const name of ["🚀".repeat(90), `x${"🚀".repeat(90)}`, "a\u0001b\ud83d"]) assert.doesNotMatch(card({ name, reveal }), /\p{Cs}|[\u0000-\u0008]/u, "half an emoji can't be drawn");
   // live trades are drawn behind the line too; at another size the end says what it is
   assert.match(card({ live: q }), />The 68 trades since it went live: −\$16,418\.</); assert.match(card({ live: liveOf(s, parseTrades(NEXT), s.line, { size: 0.1 }) }), />at full size<.*>−\$164K</);
 });
@@ -657,6 +662,7 @@ test("the cost that kills it is one number, with the search counted, on the slid
   const s = EXAMPLE_SHEET, one = killSheet(parseTrades(EX)), flat = killSheet(parseTrades(Array.from({ length: 20 }, (_, i) => (i % 2 ? 30 : -20)).join("\n")));
   assert.deepEqual([moneyWords(costPoint(s).at, "USD"), costPoint(s).luck], ["$71", true]); assert.equal(costPoint(s).at, turns(s, "cost", { tries: 100 }).dead); assert.equal(costPoint(one).at, turns(one, "cost", {}).dead);
   assert.match(cardSvg(s), />\$71<.*>more cost a trade</); assert.doesNotMatch(cardSvg(s), />\$249</); assert.equal(costPoint(flat).luck, false, "nothing to test: the profit itself"); assert.equal(costPoint(judged(s, { tries: 5000 })).at, s.cost.profit);
+  const close = killSheet(parseTrades(Array.from({ length: 240 }, (_, i) => (i % 3 ? 12 : -12)).join("\n"))), q = costPoint(close); assert.deepEqual([moneyWords(close.cost.dead), moneyWords(close.cost.profit)], ["3.99", "4.00"]); assert.deepEqual([q.at, q.luck], [close.cost.dead, false], "with one version there is one point, not two that are cents apart");
 });
 
 test("the kill line drawn in steps is the kill line, and a sheet can wait for it", () => {
@@ -761,12 +767,24 @@ test("a person's own file: the last third is hidden, shown and shared, whichever
   }
 });
 
+test("the end of the revealed curve says what those trades made, also when the size follows the account and a cost is dragged", async (t) => {
+  const p = browser(t), ends = () => p.root.querySelectorAll(".ks-stage svg text").map((n) => n.textContent.replaceAll("\u2060", "")); await p.open(growing(150, (i) => (i < 100 ? 0.006 : -0.004) + (i % 2 ? 0.02 : -0.02)), "grow.csv"); await p.settled(); p.button(/^Hide my last third$/).click(); p.button(/^Show the last 50 trades$/).click(); await p.settled();
+  const made = ends().find((w) => /^−\$[\d,.]+K?$/.test(w)); assert.ok(made && ends().includes("since then"), ends().join()); assert.ok(p.words(".ks-after").includes(made), made);
+  const cost = p.root.querySelector("#ks-cost"); cost.value = "400"; cost.fire("input"); await p.settled(); assert.match(p.words(".ks-key"), /As tested/); assert.ok(ends().includes("since then") && ends().includes(made), ends().join());
+});
+
+test("pressing Show while the versions still climb ends the climb: the picture's state is the one on the page", async (t) => {
+  const p = browser(t); await p.settled(); p.button(/Kill it for me/).click(); await p.until(() => !/^▲ IN DOUBTWith 100 versions/.test(p.words(".ks-state")), "the climb"); p.button(/^Show the next five years$/).click(); assert.match(p.words(".ks-state"), /^▲ IN DOUBTWith 100 versions, luck does this well 1 time in 5\./); await new Promise((r) => setTimeout(r, 60)); assert.match(p.words(".ks-state"), /With 100 versions/);
+});
+
 test("the page says what is true for a small file and for one it can't read", async (t) => {
   const p = browser(t); await p.settled();
   await p.open("a,b\n1,2\n", "bad.csv"); assert.match(p.words(".ks-err"), /No profit and loss column found\..* The sheet below is still our example\.$/); assert.equal(p.root.querySelector(".ks-what").hidden, false);
   await p.open(list(20, (i) => (i % 3 ? 50 : -60)), "few.csv"); assert.equal(p.root.querySelector(".ks-err").hidden, true); await p.settled(); assert.match(p.words(".ks-lede"), /^Too few trades to tell from luck: 20, and the test needs 30\. You can still drag/); assert.equal(p.root.querySelector("#ks-tries"), null); assert.doesNotMatch(p.root.textContent, /Say how many versions|how much of its kill line/);
   await p.open("a,b\n1,2\n", "bad.csv"); assert.match(p.words(".ks-err"), /The sheet below is still few\.$/);
-  await p.open(list(40, (i) => (i % 3 ? 50 : -60)), "more.csv"); assert.match(p.words(".ks-lede"), /^Say how many versions you tried/); assert.ok(p.root.querySelector("#ks-tries"));
+  // a slow file that fails after a good one was opened has nothing to say any more
+  const i = p.root.querySelector("input[type=file]"), slow = { name: "slow.csv", size: 9, arrayBuffer: () => new Promise((then) => setTimeout(() => then(new TextEncoder().encode("a,b\n1,2\n").buffer), 40)) }; i.files = [slow]; i.fire("change");
+  await p.open(list(40, (i) => (i % 3 ? 50 : -60)), "more.csv"); assert.match(p.words(".ks-lede"), /^Say how many versions you tried/); assert.ok(p.root.querySelector("#ks-tries")); await new Promise((r) => setTimeout(r, 80)); assert.equal(p.root.querySelector(".ks-err").hidden, true); assert.match(p.words(".ks-name"), /more/);
 });
 
 test("a long file: the page says that it reads, draws the chart, and then finds the same kill line in pieces", async (t) => {

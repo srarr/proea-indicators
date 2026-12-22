@@ -2,18 +2,19 @@
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 import { luckyMean, noEdge } from "./kill-sheet.mjs";
-import { chanceWords, costPoint, expectWords, moneyWords, plural, rareWords, stampOf, stampWords, usedUp, versionsWords, whyWords } from "./words.mjs";
+import { chanceWords, clip, costPoint, expectWords, moneyWords, plural, rareWords, stampOf, stampWords, usedUp, versionsWords, whyWords } from "./words.mjs";
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 const LOOK = {
   light: { bg: "#ffffff", ink: "#191919", soft: "#57606a", line: "#d8dee4", panel: "#f6f8fa", next: "#bf3989", you: "#257de0", luck: "#e8590c", dead: "#cf222e", doubt: "#9a6700", alive: "#1a7f37" },
   dark: { bg: "#0d1117", ink: "#efefef", soft: "#a3abb5", line: "#30363d", panel: "#161b22", next: "#db61a2", you: "#338ced", luck: "#e76624", dead: "#ff7b72", doubt: "#e3b341", alive: "#56d364" },
 };
-const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+/** Text for the picture: what XML can't hold (half an emoji, a control character) would leave no picture at all. */
+const esc = (t) => String(t).replace(/\p{Cs}|[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/gu, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 /** About how wide a text is, in pixels: enough to keep two of them apart without a browser. */
 const wide = (words, size) => { let w = 0; for (const ch of String(words)) w += /[MWmw@%]/.test(ch) ? 0.88 : /[A-Z0-9$€£¥₹+−_#&]/.test(ch) ? 0.64 : /[ .,:;'|!iljtfr()]/.test(ch) ? 0.32 : 0.55; return w * size; };
-const cut = (words, size, room) => { let t = String(words); if (wide(t, size) <= room) return t; while (t.length > 1 && wide(`${t}…`, size) > room) t = t.slice(0, -1); return `${t.trimEnd()}…`; };
+const cut = (words, size, room) => clip(String(words), (t) => wide(t, size) <= room);
 
 /**
  * The sheet as a picture, as tested: `cost` and `best` say in words what else was dragged. The stamp is the one on the
@@ -59,7 +60,7 @@ export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best =
   text(W - 48 - w / 2, 75, 34, c[q.tone], q.word, ' font-weight="800" letter-spacing="2" text-anchor="middle"');
   text(W - 48, 122, 21, c.soft, v.chance !== null && s.alive ? `${q.ask ? "Versions not counted. As the only one, luck" : `${versionsWords(tries, ideas)}: luck`} does this well ${chanceWords(v.chance)}` : whyWords(s, v, knobs), end, 490);
   const hope = s.alive ? expectWords(s, s.line) ?? (v.state === "alive" ? rareWords(s)?.replace(/^.*?: o/, "O").replace(/\. The biggest.*/, "") : null) : null;
-  const expect = q.crossed ? `At ${reveal ? "" : "live "}trade ${q.crossed.toLocaleString("en-US")} it passed its kill line` : q.waits ? `The live trades aren't judged yet. ${q.waits}` : q.lags ? `${reveal ? "Results" : "Live trades"} this bad come ${chanceWords(open.like).replace(/^1 time/, "about 1 time")} while it works` : q.held && s.alive ? (reveal && !q.used ? hope : late ? `${usedUp(open)}% of the kill line is used up` : stampWords(s, open)) : hope;
+  const expect = q.crossed ? `At ${reveal ? "" : "live "}trade ${q.crossed.toLocaleString("en-US")} it passed its kill line` : q.waits ? `The live trades aren't judged yet. ${q.waits}` : q.lags ? `${reveal ? "Results" : "Live trades"} this bad come ${chanceWords(open.like).replace(/^1 time/, "about 1 time")} while it works` : q.held && s.alive ? (reveal && !q.used && hope ? hope : late ? `${usedUp(open)}% of the kill line is used up` : stampWords(s, open)) : hope;
   if (expect) text(late ? 48 : W - 48, late ? 526 : 152, 23, c.ink, expect, `${late ? "" : end} font-weight="700"`, late ? 1104 : 560);
   // what kills it, in three columns that never touch, or in one line under the trades that came after
   const big = (n) => (n > 10000 ? "10,000+" : n.toLocaleString("en-US")), more = costPoint(s), dies = s.alive ? "It dies at" : "There is no profit to kill";
