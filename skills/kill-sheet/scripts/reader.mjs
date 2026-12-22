@@ -216,7 +216,7 @@ export function parseTrades(input) {
   const pick = money.find(([, i]) => share(i, (x) => bare(x)) >= 0.5) ?? money[0], P = pick[1];
   const at = {
     pnl: P, id: find(/^trade ?(?:#|number|no\.?|num\.?|id)?$/, /^(?:#|id|no\.?|n°|nr\.?|position|deal)$/, /^(?:n°|nr\.?|no\.?|#).*trade|trade.*(?:#|n°|id)$/), type: find(/^type$/, /^side$/, /^(?:buy|long)\/(?:sell|short)$/, /^market pos/, /^direction$/, /^action$/), signal: find(/^signal$/),
-    way: find(/^direction$/, /^entry$/), qty: find(/^(?:(?:position )?size(?: qty)?|contracts|quantity|qty\.?|volume|lots?|shares|units)$/), cum: find(/^cum.*(?:p ?& ?l|pnl|profit)(?!.*%)/), cumPct: find(/^cum.*(?:p ?& ?l|pnl|profit).*%/), status: find(/^(?:status|state)$/),
+    way: find(/^direction$/, /^entry$/), qty: find(/^(?:(?:position )?size(?: qty)?|contracts|quantity|qty\.?|volume|lots?|shares|units)$/), cum: find(/^cum.*(?:p ?& ?l|pnl|profit)(?!.*%)/), cumPct: find(/^cum.*(?:p ?& ?l|pnl|profit).*%/), status: find(/^(?:status|state)$/), sample: find(/^sample(?: type)?$/, /^is ?\/ ?oos$/),
   };
   const twins = (re) => head.map((x, i) => (re.test(x) ? i : -1)).filter((i) => i >= 0), prices = twins(new RegExp(`^price(?: (?:${CODES}))?$`, "i"));
   at.priceIn = find(/^(?:entry|open|buy) ?price|^avg\.? entry/); at.priceOut = find(/^(?:exit|close|sell) ?price|^avg\.? exit/);
@@ -366,7 +366,7 @@ export function parseTrades(input) {
     const side = long(r, at.type), qty = num(r, at.qty);
     let [a, b] = [time(r, at.in), time(r, at.out)], [p, q] = [num(r, at.priceIn), num(r, at.priceOut)], dir = deals && side ? -side : side;
     if (a !== null && b !== null && a > b && head.some((x) => /bought|buy/.test(x))) { [a, b] = [b, a]; [p, q] = [q, p]; dir = -1; } // sold first: a short
-    trades.push({ pnl: pnl + fee + owed, exit: b, entry: a, qty: qty === null ? null : Math.abs(qty), in: p, out: q, dir });
+    trades.push({ pnl: pnl + fee + owed, exit: b, entry: a, qty: qty === null ? null : Math.abs(qty), in: p, out: q, dir, ...(at.sample >= 0 ? { unseen: /^(?:oos|out)/i.test(String(r[at.sample] ?? "").trim()) } : {}) });
     owed = 0;
   }
   if (deals) warnings.push("The file lists deals. Each one that closes was read as a trade.");
@@ -389,8 +389,13 @@ function done(set) {
   const cum = trades[0].cum;
   set.start = set.capital && cum != null ? set.capital + cum - trades[0].pnl : set.capital;
   trades.forEach((t) => delete t.cum);
-  return { ...set, trades };
+  // the trades that the file marks as out of sample: StrategyQuant writes that column
+  const unseen = trades.filter((t) => t.unseen).length;
+  return { ...set, trades, unseen: unseen < trades.length ? unseen : 0 };
 }
+
+/** Only the trades that the file marks as out of sample, or (`seen`) only the others. */
+export const sample = (set, seen = false) => ({ ...set, trades: set.trades.filter((t) => !t.unseen === seen), unseen: 0, start: null });
 
 /* ---------- files ---------- */
 

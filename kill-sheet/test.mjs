@@ -17,9 +17,9 @@ import { EXAMPLE, html } from "./build.mjs";
 import { cardSvg } from "./card.mjs";
 import { csv } from "./demo.mjs";
 import { heroWords } from "./hero.mjs";
-import { LIMITS, behind, bestOf, chanceOf, drawdown, judged, killLine, killSheet, lineOf, liveOf, luck, luckyMean, quiet, random, replays, separate, shuffles, sizeFor, tail, together, triesTo, turns, versionsFor, vitals } from "./kill-sheet.mjs";
-import { KillSheetError, MAX_TRADES, parseTrades, readBytes } from "./reader.mjs";
-import { catchWords, chanceWords, expectWords, killLines, lineWords, liveWords, moneyWords, shareText, versionsWords, whyWords } from "./words.mjs";
+import { LIMITS, behind, bestOf, chanceOf, drawdown, judged, killLine, killSheet, lineOf, liveOf, luck, luckyMean, quiet, random, replays, separate, shuffles, sizeFor, standsAt, tail, together, triesTo, turns, versionsFor, vitals } from "./kill-sheet.mjs";
+import { KillSheetError, MAX_TRADES, parseTrades, readBytes, sample } from "./reader.mjs";
+import { catchWords, chanceWords, expectWords, killLines, limitWords, lineWords, liveWords, moneyWords, rareWords, shareText, versionsWords, whyWords } from "./words.mjs";
 
 const at = (f) => fileURLToPath(new URL(f, import.meta.url)), read = (f) => readFileSync(at(f), "utf8");
 const EX = read("example/aud-usd-best-of-100.csv"), README = read("README.md");
@@ -226,7 +226,7 @@ test("a strategy that sizes from its account is judged by its share of the accou
   assert.equal(grown.compounding, true); assert.equal(steady.compounding, false);
   near(Math.log(grown.luck.p) / Math.log(steady.luck.p), 1, 0.15);
   assert.ok(grown.drawdown.share && grown.line.line < 1); assert.equal(steady.drawdown.share, false);
-  assert.match(lineWords(grown), /after a fall of [\d.]+%, less [\d.]+% of the account for each trade it lasts/); assert.equal(killSheet(parseTrades(rows.join("\n")), { size: "money" }).compounding, false);
+  assert.match(lineWords(grown), /after a fall of [\d.]+%, or [\d.]+ trades that add nothing/); assert.equal(killSheet(parseTrades(rows.join("\n")), { size: "money" }).compounding, false);
 });
 
 test("entries that closed together are one trade, and a size that chases its losses is named", () => {
@@ -243,14 +243,59 @@ test("live trades: the backtest's own are left out, and the sheet says how often
   assert.deepEqual([live.left, live.trades, live.net.toFixed(2)], [168, 68, alone.net.toFixed(2)]); near(live.like, alone.like, 1e-9); assert.match(liveWords(s, live), /^168 of these trades are already in the backtest/);
   const none = liveOf(s, parseTrades(EX)); assert.equal(none.trades, 0); assert.match(liveWords(s, none), /No trade is left/);
   const list = (v) => ({ trades: Array.from({ length: 20 }, (_, i) => ({ pnl: v + (i % 2 ? 1 : -1), exit: null })) }), good = liveOf(s, list(s.line.pace)); near(good.like, 0.5, 1e-6);
-  assert.match(liveWords(s, liveOf(s, list(-1200))), /Stop, and find out why|Switch it off/); assert.equal(liveOf(s, { trades: list(5).trades.slice(0, 9) }).like, null);
+  assert.match(liveWords(s, liveOf(s, list(-1200))), /That is rare\. Before the next trade, check|Switch it off/); assert.doesNotMatch(liveWords(s, liveOf(s, list(-1200))), /Stop/); assert.equal(liveOf(s, { trades: list(5).trades.slice(0, 9) }).like, null);
 });
 
 test("the size for the most you can lose, and how often the line would catch a dead edge", () => {
   const s = EXAMPLE_SHEET, one = lineOf(s, { tries: 1 });
-  near(sizeFor(s, s.line, s.line.line / 4), 0.25, 1e-9); assert.equal(sizeFor(s, s.line, 1e9), 1); assert.equal(sizeFor(s, null, 100), null); assert.equal(sizeFor(s, s.line, 0), null);
+  const big = -Math.min(...s.x); near(sizeFor(s, s.line, (s.line.line + big) / 4), 0.25, 1e-9); assert.equal(sizeFor(s, s.line, 1e9), 1); assert.equal(sizeFor(s, null, 100), null); assert.equal(sizeFor(s, s.line, 0), null);
   assert.ok(one.catches.gone > s.line.catches.gone && one.catches.turned > one.catches.gone); assert.match(catchWords(s, s.line), /Don't count on it here/);
   const R = random(11), long = killSheet({ source: "csv", currency: null, warnings: [], trades: Array.from({ length: 600 }, () => ({ pnl: 25 + 200 * (R() - 0.5), exit: null, entry: null, qty: null, in: null, out: null, dir: 0 })) }); assert.ok(long.line.catches.gone > 0.8, String(long.line.catches.gone)); assert.doesNotMatch(catchWords(long, long.line), /Don't count/);
+});
+
+/** `n` made-up trades at 100, each worth `m(i)` of the price on `qty(i, so far)` units, as TradingView lists them. */
+const made = (n, m, { qty = () => 100, from = 0, prices = true, currency = "USD" } = {}) => {
+  const rows = [`Trade #,Type,Date and time,Signal,Price ${currency},${prices ? "Position size (qty)," : ""}Net P&L ${currency}`]; let cum = 0;
+  for (let i = 0; i < n; i++) { const d = new Date(Date.UTC(2020, 0, 1 + from + i)).toISOString().slice(0, 10), v = m(i), q = qty(i, cum), p = q * 100 * v; cum += p; rows.push(`${i + 1},Exit long,${d} 15:00,X,${prices ? 100 * (1 + v) : ""},${prices ? `${q},` : ""}${p}`, `${i + 1},Entry long,${d} 10:00,L,${prices ? 100 : ""},${prices ? `${q},` : ""}`); }
+  return parseTrades(rows.join("\n"));
+};
+
+test("live trades at another size, on another account or in another currency are held to the same line", () => {
+  const R = random(21), up = Array.from({ length: 200 }, () => 0.012 * (R() - 0.4)), down = Array.from({ length: 60 }, () => 0.012 * (R() - 0.75)), s = killSheet(made(200, (i) => up[i]));
+  const live = (qty, o = {}, more = {}) => liveOf(s, made(60, (i) => down[i], { qty: () => qty, from: 300, ...more }), s.line, o), full = live(100), small = live(17), blind = live(17, {}, { prices: false }), told = live(17, { size: 0.17 }, { prices: false });
+  assert.ok(full.crossed > 5); assert.deepEqual([full.by, full.from], [1, null]);
+  near(small.by, 0.17, 1e-6); assert.equal(small.from, "file"); assert.equal(small.crossed, full.crossed); near(small.like, full.like, 1e-9); near(small.net, 0.17 * full.net, 1e-6); assert.match(liveWords(s, small), /60 trades since, at 17% of the backtest's size: .* At the full size that is .*crossed the kill line/);
+  assert.deepEqual([blind.by, blind.sized], [1, false]); assert.match(liveWords(s, blind), /taken at the backtest's size\. If you trade it smaller, give the live size/); assert.doesNotMatch(liveWords(s, full), /can't be read/); assert.doesNotMatch(liveWords(s, told), /can't be read/); assert.deepEqual([told.by, told.from, told.crossed], [0.17, "you", full.crossed]);
+  const wild = liveOf(s, made(60, (i) => down[i], { qty: (i) => (i % 3 ? 10 : 45), from: 300 })); assert.equal(wild.by, 1); assert.ok(wild.seems < 0.3); assert.match(liveWords(s, wild), /They look about \d+% as large.*give the live size/);
+  const eur = live(100, {}, { currency: "EUR" }); assert.equal(eur.ask, "currency"); assert.match(liveWords(s, eur), /in EUR\. The backtest is in USD/); assert.equal(eur.crossed, null);
+  // a size that grows with the account needs the account it had when it went live
+  const grow = killSheet(made(200, (i) => up[i], { qty: (i, cum) => (10000 + cum) / 100 }), { capital: 10000 }), bad = made(60, (i) => down[i], { qty: (i, cum) => (5000 + cum) / 100, from: 300 }); assert.equal(grow.compounding, true);
+  const asked = liveOf(grow, bad), given = liveOf(grow, bad, grow.line, { account: 5000 }); assert.equal(asked.ask, "account"); assert.equal(asked.room, null); assert.match(liveWords(grow, asked), /doesn't say how large the account was/); near(given.by, 1, 0.02); near(given.crossed, full.crossed, 3);
+});
+
+test("a list without dates, and an account that rises too slowly", () => {
+  const R = random(5), lines = (n, m) => Array.from({ length: n }, () => (100 * (R() - 0.5) + m).toFixed(2)), own = lines(120, 25), s = killSheet(parseTrades(own.join("\n"))), next = lines(30, 25);
+  const whole = liveOf(s, parseTrades([...own, ...next].join("\n"))), other = liveOf(s, parseTrades([...next, ...own].join("\n")));
+  assert.deepEqual([whole.left, whole.trades], [120, 30]); assert.match(liveWords(s, whole), /^120 of these trades are already in the backtest/); assert.deepEqual([other.left, other.trades, other.undated], [0, 150, true]); assert.match(liveWords(s, other), /^Without dates .* all 150 are taken as live/);
+  const slow = liveOf(s, parseTrades(Array.from({ length: 120 }, (_, i) => (i % 2 ? 3 : -2)).join("\n"))); assert.ok(slow.crossed > 5 && slow.net > 0 && slow.creeps, JSON.stringify([slow.crossed, slow.net, slow.creeps])); assert.match(liveWords(s, slow), /Switch it off\. It has hardly fallen, but it is too slow/);
+  assert.equal(Math.ceil(s.line.raw.line / s.line.raw.climb), Number(limitWords(s, s.line).match(/or (\d+) trades that add nothing/)[1])); near(behind(Array(200).fill(0), s.line.raw.climb).at.findIndex((v) => v > s.line.raw.line) + 1, Math.ceil(s.line.raw.line / s.line.raw.climb), 1);
+  assert.match(limitWords(EXAMPLE_SHEET, EXAMPLE_SHEET.line), /^a fall of \$[\d,]+, or a slow one of \$[\d,]+ over 168 trades$/);
+});
+
+test("the line stands by how many tries it was picked from", () => {
+  assert.deepEqual(standsAt(1), { line: 0.99, watch: 0.915 }); for (const k of [3, 10, 1000]) { near(standsAt(k).line, 0.97, 1e-12); near(standsAt(k).watch, 0.87, 1e-12); } near(standsAt(Math.sqrt(3)).line, 0.98, 1e-12);
+});
+
+test("wins often and loses big: the loss that isn't in the file is named", () => {
+  const rare = killSheet(parseTrades(Array.from({ length: 200 }, (_, i) => (i % 20 === 19 ? -600 - i : 100 + (i % 7))).join("\n"))); assert.ok(rare.alive && rare.rare); assert.equal(rare.rare.takes, rare.net); assert.equal(rare.rare.biggest, 799);
+  assert.match(rareWords(rare), /^It wins often and loses big: one more loss of .* takes the whole profit\. The biggest so far is 799\.$/); assert.match(whyWords(rare, vitals(rare, {}), {}), /if its big loss is already in the file\.$/); assert.match(killLines(rare).at(-1), /^One loss of .* isn't in the file/);
+  const fair = killSheet(parseTrades(Array.from({ length: 200 }, (_, i) => (i % 2 ? 130 + i / 10 : -100)).join("\n"))); assert.equal(fair.rare, null); assert.equal(rareWords(fair), null);
+});
+
+test("trades that the file marks as out of sample can be judged alone", () => {
+  const rows = ["Ticket,Symbol,Open time,Close time,Sample type,Profit/Loss", ...Array.from({ length: 60 }, (_, i) => { const d = new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10); return `${i},EURUSD,${d} 10:00,${d} 15:00,${i < 40 ? "InSample" : "OutOfSample"},${i}`; })], set = parseTrades(rows.join("\n"));
+  assert.deepEqual([set.trades.length, set.unseen], [60, 20]); assert.deepEqual(sample(set).trades.map((t) => t.pnl), Array.from({ length: 20 }, (_, i) => 40 + i)); assert.equal(sample(set, true).trades.length, 40); assert.equal(parseTrades(EX).unseen, 0);
+  assert.equal(parseTrades(rows.join("\n").replaceAll("InSample", "OutOfSample")).unseen, 0);
 });
 
 /* ---------- the words, the page, the pictures ---------- */
@@ -259,6 +304,10 @@ test("money and odds in words", () => {
   assert.deepEqual([moneyWords(41804.4, "USD", true), moneyWords(-2.149, "EUR"), moneyWords(1500, "THB"), moneyWords(0.00123, "USD")], ["+$41,804", "−€2.15", "1,500 THB", "$0.0012"]);
   assert.deepEqual([0.0199, 0.33, 0.87, 0.999, 0.00001].map(chanceWords), ["1 time in 50", "33 times in 100", "87 times in 100", "almost every time", "1 time in 100,000"]);
   const words = shareText(EXAMPLE_SHEET); for (const w of ["1 time in 50", "100 versions", "1 time in 5", "Expect about $71", "1,186 settings", "35 unrelated", "$249", "21 best trades", "would catch it", moneyWords(EXAMPLE_SHEET.line.line, "USD")]) assert.ok(words.includes(w), w);
+  // a file whose versions nobody counted gets no green stamp, and live trades that crossed the line say so
+  const s = killSheet(parseTrades(EX)), live = liveOf(s, { trades: Array.from({ length: 40 }, () => ({ pnl: -4000, exit: null })) });
+  assert.match(shareText(s, { counted: false }), /Versions not counted\. If this was the only one: luck does this well 1 time in 50/); assert.match(shareText(s, { live }), /LIVE: 40 trades since: .*crossed the kill line/);
+  assert.match(cardSvg(s, { counted: false }), />ALIVE\?</); assert.match(cardSvg(s, { counted: false }), /Versions not counted\. As the only one/); assert.match(cardSvg(s, { live }), />CROSSED</); assert.match(cardSvg(s), />ALIVE</);
 });
 
 test("the sentence under the state names what did it", () => {
@@ -288,11 +337,11 @@ test("the example is what demo.mjs makes, and it tells the story the pages tell"
   assert.equal(NEXT, csv("2000-01-01", "2005-01-01"));
   const s = EXAMPLE_SHEET, root = readFileSync(at("../README.md"), "utf8"), many = killSheet(parseTrades(EX), { tries: 256, ideas: 3 });
   for (const [name, page] of [["README.md", README], ["../README.md", root]])
-    for (const w of [heroWords(), moneyWords(s.net, "USD"), "$16,418", "1,186", "unrelated ideas", "17% of", moneyWords(s.line.pace, "USD"), moneyWords(s.cost.profit, "USD"), moneyWords(s.line.line, "USD"), chanceWords(s.asked.chance)]) assert.ok(page.includes(w), `${name} should say ${w}`);
+    for (const w of [heroWords(), moneyWords(s.net, "USD"), "$16,418", "1,186", "unrelated ideas", "18% of", moneyWords(s.line.pace, "USD"), moneyWords(s.cost.profit, "USD"), moneyWords(s.line.line, "USD"), chanceWords(s.asked.chance)]) assert.ok(page.includes(w), `${name} should say ${w}`);
   assert.deepEqual([s.tries.settings.dead, s.tries.ideas.dead, s.tries.settings.doubt, s.tries.ideas.doubt], [1186, 35, 7, 3]);
-  assert.ok(README.includes(`Counted as 256 versions of 3 ideas, luck does this well ${chanceWords(many.asked.chance)}`)); assert.equal(Math.round(100 * sizeFor(s, s.line, 10000)), 17);
+  assert.ok(README.includes(`Counted as 256 versions of 3 ideas, luck does this well ${chanceWords(many.asked.chance)}`)); assert.equal(Math.floor(100 * sizeFor(s, s.line, 10000)), 18);
   const all = killSheet(parseTrades(EX), { tries: 11008, ideas: 3 }); assert.equal(vitals(all, { tries: 11008, ideas: 3 }).state, "dead"); assert.ok(README.replace(/\n/g, " ").includes(`it is DEAD: ${chanceWords(all.asked.chance)}`));
-  const live = liveOf(s, parseTrades(NEXT)); for (const w of [`used up ${Math.round(100 * (1 - live.room))}% of the line`, `does that badly about ${chanceWords(live.like)}`, `catch it ${Math.round(100 * s.line.catches.gone)} time in 100`]) assert.ok(README.replace(/\n/g, " ").includes(w), w);
+  const live = liveOf(s, parseTrades(NEXT)); for (const w of [`used up ${Math.ceil(100 * (1 - live.room))}% of the line`, `does that badly about ${chanceWords(live.like)}`, `catch it ${Math.round(100 * s.line.catches.gone)} times in 100`, limitWords(s, s.line), `Measured on this very rule it is ${Math.round(100 * JSON.parse(read("settings.json")).example)} times in 100`]) assert.ok(README.replace(/\n/g, " ").includes(w), w);
   assert.ok(EXAMPLE.reveal.includes("$249") && EXAMPLE.reveal.includes("$71") && EXAMPLE.reveal.includes("115 picks") && EXAMPLE.reveal.includes("56 made money"));
 });
 
@@ -301,7 +350,7 @@ test("README.md's tables are the studies' own numbers", () => {
   const row = (name) => README.split("\n").find((l) => l.startsWith(`| ${name} |`))?.replace(/\*\*/g, "") ?? assert.fail(`no row for ${name}`), ends = (name, ...cells) => assert.ok(row(name).endsWith(`| ${cells.join(" | ")} |`), `${name}: ${cells.join(" | ")}`), says = (w) => assert.ok(README.replace(/\n/g, " ").includes(w), w);
   for (const [name, m] of [["**Kill Sheet**", "sheet"], ["Plain t-test", "t"], ["Redrawing the trades with replacement", "redraw"], ["Shuffling the trades, comparing the Sharpe", "shuffle"]]) { const q = study.luck[m]; ends(name, pct(q.alarm), pct(q.worstAlarm), pct(q.found)); }
   for (const t of [1, 10, 100]) ends(String(t), pct(study.tries[t].alive), pct(study.tries[t].dead));
-  for (const [name, m] of [["The backtest's worst fall", "backtest"], ["2 times that", "double"], ["The 95% line of shuffled trades", "shuffle"], ["A flat line that is as patient", "flat"], ["One look at the average, at the end", "pace"], ["**The kill line**", "sheet"]]) { const q = study.line[m]; ends(name, pct(q.healthy), pct(q.faded), pct(q.turned), pct(q.slow)); }
+  for (const [name, m] of [["The backtest's worst fall", "backtest"], ["2 times that", "double"], ["The 95% line of shuffled trades", "shuffle"], ["A flat line that is as patient", "flat"], ["One look at the average, at the end", "pace"], ["A look at the average after every trade", "looks"], ["**The kill line**", "sheet"]]) { const q = study.line[m]; ends(name, pct(q.healthy), pct(q.faded), pct(q.turned), pct(q.slow)); }
   for (const [name, i] of [["All the picks", 0], ["ALIVE", 1], ["IN DOUBT", 2], ["DEAD", 3]]) { const g = real.groups[i]; assert.equal(g.name, name); ends(name, g.count, pct(g.picked, 2), pct(g.said, 2), pct(g.after, 2), `${g.made} of ${g.count}`); }
   for (const r of grid.table) if ([20, 68, 88, 100].includes(r.settings)) ends(`${r.settings} settings, ${r.label.toLowerCase().replace("bollinger", "Bollinger")}`, r.root, r.worth["0.05"], r.worth["0.2"], r.worth["0.5"], pct(r.alive));
   ends(`All ${grid.together.settings} settings of the 3 rules, as 3 ideas`, grid.together.root, ...["0.05", "0.2", "0.5"].map((q) => grid.together.worth[q]), pct(grid.together.alive));
@@ -312,11 +361,12 @@ test("README.md's tables are the studies' own numbers", () => {
   for (const [t, q] of [[10, ten], [100, hundred]]) assert.ok(README.includes(`| ${t} | ${q.was.toFixed(1)} | ${q.said.toFixed(2)} | ${Math.round(100 * q.drawn)} in 100 |`), `picked ${t}`);
   says(`ALIVE ${pct(family[100].alive)} of the time (${pct(family[100].worst)} in the worst case`); says(`1 in 20 (${pct(line.sheet.worst)} for its worst kind)`); says(`It misses ${pct(1 - line.sheet.faded, 0)} of the edges that go away`);
   says(`For the best of 10 it caught ${pct(ten.faded)} of the edges that went away, and for the best of 100 ${pct(hundred.faded)}`); says(`${pct(hundred.ignored)} of the healthy ones cross the line (${pct(hundred.counted)} when the search is counted)`);
-  says(`After twice that, ${pct(line.sheet.twice)} of the healthy ones`); says(`With 30 or 50 trades it stops ${pct(short.healthy)}`); says(`up to ${pct(hard.martingale)} of the time, and its kill line stops ${pct(rough.martingale.healthy)}`); says(`it is ${pct(hard.spells)} and ${pct(rough.spells.healthy)}`); says(`Then the kill line stops ${pct(rough.pyramid.healthy)}`);
+  says(`After twice that, ${pct(line.sheet.twice)} of the healthy ones`); says(`With 30 or 50 trades it stops ${pct(short.healthy)}`); says(`up to ${pct(hard.martingale)} of the time, and its kill line stops ${pct(rough.martingale.healthy)}`); says(`it is ${pct(hard.spells)} and ${pct(rough.spells.healthy)}`); says(`Then the kill line stops ${pct(rough.pyramid.healthy)}`); says(`ALIVE up to ${pct(hard.rare)} of the`); says(`hardly touches the luck test (${pct(hard.storms)}), but the kill line stops ${pct(rough.storms.healthy)}`); says(`the line stopped ${pct(study.weak.healthy)} of them while the edge was still there`); says(`the worst fall stops ${pct(study.every.backtest.healthy)} and the kill line ${pct(study.every.sheet.healthy)}`); says(`It misses the other ${pct(1 - ten.faded, 0)} and ${pct(1 - hundred.faded, 0)}`); says(`stops ${pct(line.looks.healthy)} of the healthy ones`); says(`in its last third ${pct(study.third[10], 0)} of the time`); says(`the best of 10 showed ${study.faint.was.toFixed(1)} times what it had, and the sheet still said ${study.faint.said.toFixed(1)} times`);
   says(`promised ${Math.round(real.groups[0].picked / real.groups[0].after)} times what came. The sheet promised ${Math.round(real.groups[0].said / real.groups[0].after)} times`); says(`${real.inside.aliveBefore1985} of those ${real.groups[1].count} picks`); says(`(p = ${real.inside.p})`);
-  assert.equal(real.line.stopped, 0); says("The kill line stopped none of the losers there"); says(`${real.line.held} picks had a line, and ${real.line.lost} of them lost money`); says(`${real.line.slow10} of the ${real.line.lost} losers`); assert.equal(real.line.slow10Wrong, 0);
+  says(`The kill line stopped ${real.line.stopped} of the losers there`); says(`the line would have stopped about ${Math.round(real.line.could)} of the ${real.line.lost}`); assert.equal(real.line.wrong, 0); says(`${real.line.held} picks had a line, and ${real.line.lost} of them lost money`); says(`${real.line.slow10} of the ${real.line.lost} losers`); assert.equal(real.line.slow10Wrong, 0);
   const root = readFileSync(at("../README.md"), "utf8"); for (const w of [pct(line.backtest.healthy), pct(line.sheet.healthy), pct(1 - line.sheet.faded, 0), pct(study.luck.shuffle.found), pct(study.luck.sheet.found), ...["picked", "said", "after"].map((k) => pct(real.groups[0][k], 2))]) assert.ok(root.includes(w), w);
-  assert.ok(root.includes(`${ten.was.toFixed(1)} times the edge it had`) && root.includes(`${ten.said.toFixed(2)} of it`));
+  assert.ok(line.looks.healthy <= 0.2, "liveWords says up to 1 in 5"); assert.ok(line.watch.healthy > 0.17 && line.watch.healthy < 0.23 && ten.watch < 0.23 && hundred.watch < 0.23, "liveWords says 1 in 5"); assert.ok(read("app.mjs").includes(`luck passes for an edge ${Math.round(100 * hard.rare)} times in 100`)); for (const q of [ten, hundred]) assert.ok(q.counted > 0.03 && q.counted < 0.07);
+  assert.ok(root.includes(`${pct(1 - ten.faded, 0)} after a search of 10`)); assert.ok(root.includes(`${ten.was.toFixed(1)} times the edge it had`) && root.includes(`${ten.said.toFixed(2)} of it`));
 });
 
 test("the pictures are up to date, and the studies still give their rates", async () => {
@@ -330,8 +380,9 @@ test("the command line: the sheet, a report, a card, JSON, and clear errors", (t
   const a = cli(ex, "--tries", "100", "--html", "r.html", "--card", "c.svg");
   assert.equal(a.status, 0, a.stderr); assert.match(a.stdout, /IN DOUBT {2}With 100 versions, luck does this well 1 time in 5\.\nExpect about \$71 a trade, not \$249\. Give or take \$111\./); assert.doesNotMatch(a.stdout, /\x1b/);
   assert.match(readFileSync(join(dir, "r.html"), "utf8"), /id="kill-sheet"/); assert.match(readFileSync(join(dir, "c.svg"), "utf8"), /^<svg/);
-  const j = JSON.parse(cli(ex, "--json", "--tries", "2").stdout); assert.equal(j.state, "alive"); assert.equal(j.tries.ideas.dead, 35); assert.equal(j.expect.unit, "money"); assert.match(cli(ex).stdout, /Judged as your only version/); assert.doesNotMatch(a.stdout, /only version/);
-  const l = cli(ex, "--tries", "100", "--live", at("example/aud-usd-the-next-five-years.csv")); assert.match(l.stdout, /LIVE {2}68 trades since: −\$16,418.*about 1 time in 15\..*used up 33% of the kill line\./);
+  const j = JSON.parse(cli(ex, "--json", "--tries", "2").stdout); assert.equal(j.state, "alive"); assert.equal(j.tries.ideas.dead, 35); assert.equal(j.expect.unit, "money"); assert.match(cli(ex).stdout, /NOT COUNTED {2}How many versions did you try\?/); assert.doesNotMatch(cli(ex).stdout, /ALIVE/); assert.doesNotMatch(a.stdout, /only version|NOT COUNTED/); assert.deepEqual([j.counted, JSON.parse(cli(ex, "--json").stdout).counted], [true, false]); assert.match(cli(ex, "--tries", "1").stdout, /ALIVE {2}/);
+  cli(ex, "--card", "n.svg"); assert.match(readFileSync(join(dir, "n.svg"), "utf8"), />ALIVE\?</); assert.match(cli(ex, "--unseen").stderr, /No trade in this file is marked/);
+  const l = cli(ex, "--tries", "100", "--live", at("example/aud-usd-the-next-five-years.csv")); assert.match(l.stdout, /LIVE {2}68 trades since: −\$16,418.*about 1 time in 15\..*used up 40% of the kill line\./); assert.match(cli(ex, "--tries", "100", "--live", at("example/aud-usd-the-next-five-years.csv"), "--live-size", "25%").stdout, /at 25% of the backtest's size.*crossed the kill line at trade \d+/);
   writeFileSync(join(dir, "bad.csv"), "a,b\n1,2\n");
-  for (const [args, code, words] of [[["bad.csv"], 1, /No profit and loss column/], [["none.csv"], 1, /There is no file/], [[], 2, /Give one file/], [["bad.csv", "--tries", "0"], 2, /whole number/], [["bad.csv", "--nope"], 2, /Unknown option/], [["bad.csv", "--tries", "2", "--ideas", "3"], 2, /can't be more/]]) { const r = cli(...args); assert.equal(r.status, code, args.join(" ")); assert.match(r.stderr, words); assert.doesNotMatch(r.stderr, /\n\s+at /); }
+  for (const [args, code, words] of [[["bad.csv"], 1, /No profit and loss column/], [["none.csv"], 1, /There is no file/], [[], 2, /Give one file/], [["bad.csv", "--tries", "0"], 2, /whole number/], [["bad.csv", "--nope"], 2, /Unknown option/], [["bad.csv", "--live-size", "0"], 2, /percentage above 0/], [["bad.csv", "--live-capital", "x"], 2, /amount above 0/], [["bad.csv", "--tries", "2", "--ideas", "3"], 2, /can't be more/]]) { const r = cli(...args); assert.equal(r.status, code, args.join(" ")); assert.match(r.stderr, words); assert.doesNotMatch(r.stderr, /\n\s+at /); }
 });

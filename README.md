@@ -1,6 +1,6 @@
 # Drag your backtest until it dies. And 19 free TradingView indicators in Pine Script v6
 
-**This backtest made $41,804 on ten years of real prices.** It is the best of 100 settings of one rule. Count them, and luck does this well 1 time in 5, and a trade is worth about $71, not $249. In the next five years it lost $16,418.
+**This backtest made $41,804 on ten years of real prices.** It is the best of 100 settings of one rule. Count them, and luck does this well about 1 time in 5, and a trade is worth about $71, not $249. In the next five years it lost $16,418.
 
 <p align="center">
   <picture>
@@ -11,7 +11,7 @@
 
 **Now kill yours.** Download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**), open it, and drop in your **List of trades** from TradingView (CSV or XLSX), a MetaTrader 5 report or a journal. One file, no install, no account, and no code that sends your trades anywhere. Or [ask your AI](#ask-your-ai).
 
-Then press **Hide my last third**: it judges the rest, asks if you would trade it, and shows you what came next.
+Then press **Hide my last third**: it judges the rest, asks if you would trade it, and shows you what came next. (Fair only if those trades had no part in picking the strategy.)
 
 No score. What it takes to kill it, and what is left. For the backtest above:
 
@@ -21,11 +21,11 @@ No score. What it takes to kill it, and what is left. For the backtest above:
 | **Versions** | 35 | That many unrelated ideas, or about 1,186 settings of one, and luck usually does as well |
 | **Cost** | $71 | That much more cost a trade, after 100 versions, and luck does as well. At $249 the profit is gone |
 | **Best trades** | 21 of 168 | Without those 21, it made nothing |
-| **Kill line** | $59,154 | Switch it off after a fall that deep. More than the whole backtest made, so for a limit of $10,000 trade 17% of the size |
+| **Kill line** | $49,620 | Switch it off after a fall that deep. That is more than the whole backtest made: 168 trades are too few for a sharp line, and the sheet says so. To lose about $10,000 at most, trade 18% of the size |
 
 What we measured, on strategies whose truth we knew and then on real prices:
 
-- **Stopping at the backtest's worst fall switches off 64.2% of the strategies that are fine.** The kill line stops 4.6%. It has a price: it misses 61% of the edges that go away, and more after a long search.
+- **Stopping at the backtest's worst fall switches off 64.2% of the strategies that passed the test and are fine.** The kill line stops 4.6%. It has a price: it misses 61% of the edges that go away, and 78% after a search of 10.
 - **The best of 10 equal strategies showed 2.0 times the edge it had.** What the sheet said to expect was 0.93 of it.
 - **Shuffling the order of your trades, which some tools call Monte Carlo, can't tell luck from skill.** It found 5.8% of the real edges. This sheet found 70.2%, for one version. A plain t-test does that part as well. It doesn't count your search.
 - **On real dollar rates it was still too hopeful.** 115 best-of-many backtests showed 3.95% a year. The sheet expected 1.22%. The next five years gave 0.24%.
@@ -274,7 +274,7 @@ Count what you tried. The best of 100 worthless strategies looks good, and one t
 <details>
 <summary><b>When should I stop trading a strategy?</b></summary>
 
-Not at the backtest's worst fall: in our tests 64.2% of healthy strategies fell past it. The Kill Sheet's kill line is a limit on the fall that gets smaller the longer the fall lasts. About 1 in 20 healthy strategies cross it over as many trades as the backtest had. Crossing it says something probably broke. Staying above it does not say all is well: it misses 61% of the edges that go away. So the sheet also says how often a strategy that still works does as badly as your live trades.
+Not at the backtest's worst fall: in our tests 64.2% of the healthy strategies that had passed the luck test fell past it. The Kill Sheet's kill line is a limit on the fall that gets smaller the longer the fall lasts, so a strategy that only stands still crosses it in the end too. About 1 in 20 healthy strategies cross it over as many trades as the backtest had. Crossing it says something probably broke. Staying above it does not say all is well: it misses 61% of the edges that go away, and 78% after a search of 10. So the sheet also says how often a strategy that still works does as badly as your live trades. Traded smaller than the backtest? It puts the trades back on the full size first.
 </details>
 
 <details>

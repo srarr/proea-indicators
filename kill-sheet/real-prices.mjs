@@ -56,7 +56,18 @@ const PRICES = Object.fromEntries(PAIRS.map((pair, k) => { const rows = lines.fi
 const total = (t) => t.reduce((s, x) => s + x.pnl, 0);
 const tOf = (t) => { const n = t.length, m = total(t) / n; return (m / Math.sqrt(t.reduce((s, x) => s + (x.pnl - m) ** 2, 0) / (n - 1))) * Math.sqrt(n); };
 
+/**
+ * How often a line would have stopped a strategy whose edge was gone from its first live day, over the trades it really
+ * made: the backtest's own trades with their average taken out, drawn again 1,000 times. What the line could do at most.
+ */
+function could(x, line, length, R, runs = 1000) {
+  const own = x.reduce((a, b) => a + b, 0) / x.length; let hit = 0;
+  for (let r = 0; r < runs; r++) { let f = 0; for (let i = 0; i < length; i++) { f = Math.max(0, f + line.climb - (x[Math.floor(R() * x.length)] - own)); if (f > line.line) { hit++; break; } } }
+  return hit / runs;
+}
+
 export function study() {
+  const R = random(12);
   const rows = [];
   for (const pair of PAIRS) {
     const { days, p } = PRICES[pair];
@@ -69,7 +80,7 @@ export function study() {
         for (const { s, pos } of runs) { const t = trades(p, days, pos, a, b); if (t.length < 30) continue; const score = tOf(t); if (!best || score > best.score) best = { s, pos, t, score }; }
         if (!best || total(best.t) <= 0) continue;
         const x = Float64Array.from(best.t, (t) => t.pnl), q = luck(x), next = trades(p, days, best.pos, b, c), count = separate(r.grid.length), line = killLine(x, q, { count });
-        rows.push({ pair, rule, start, setting: best.s, tries: r.grid.length, trades: best.t.length, picked: total(best.t) / PICK, p: q.p, best: q.p === null ? null : bestOf(q.p, count), said: ((line?.pace ?? 0) * x.length) / PICK, crossed: line ? behind(next.map((t) => t.pnl), line.climb).worst > line.line : null, like: line && next.length >= 10 ? Number(tail((line.pace - total(next) / next.length) / (line.spread * Math.sqrt(1 / next.length + 1 / x.length))).toPrecision(3)) : null, after: total(next) / AFTER, afterTrades: next.length });
+        rows.push({ pair, rule, start, setting: best.s, tries: r.grid.length, trades: best.t.length, picked: total(best.t) / PICK, p: q.p, best: q.p === null ? null : bestOf(q.p, count), said: ((line?.pace ?? 0) * x.length) / PICK, crossed: line ? behind(next.map((t) => t.pnl), line.climb).worst > line.line : null, could: line ? could(x, line, next.length, R) : null, like: line && next.length >= 10 ? Number(tail((line.pace - total(next) / next.length) / (line.spread * Math.sqrt(1 / next.length + 1 / x.length))).toPrecision(3)) : null, after: total(next) / AFTER, afterTrades: next.length });
       }
     }
   }
@@ -87,7 +98,7 @@ if (process.argv[1]?.endsWith("real-prices.mjs")) {
   for (let b = 0; b < RUNS; b++) { const l = [...alive]; for (const ix of byYear.values()) for (let i = ix.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [l[ix[i]], l[ix[j]]] = [l[ix[j]], l[ix[i]]]; } if (gap(l) >= own) as++; }
   const inside = { gap: r4(own), p: Number((as / RUNS).toFixed(3)), aliveBefore1985: rows.filter((r, i) => alive[i] && r.start < 1985).length };
   const searches = PAIRS.reduce((k, q) => k + STARTS.filter((s) => PRICES[q].days[0] <= `${s}-01-01`).length, 0) * Object.keys(RULES).length;
-  const held = rows.filter((r) => r.crossed !== null), lost = held.filter((r) => r.after < 0), line = { held: held.length, lost: lost.length, stopped: lost.filter((r) => r.crossed).length, wrong: held.filter((r) => r.crossed && r.after >= 0).length, slow: lost.filter((r) => r.like !== null && r.like < LIMITS.pace).length, slowWrong: held.filter((r) => r.after >= 0 && r.like !== null && r.like < LIMITS.pace).length, slow10: lost.filter((r) => r.like !== null && r.like < 0.1).length, slow10Wrong: held.filter((r) => r.after >= 0 && r.like !== null && r.like < 0.1).length, trades: r4(mean(held.map((r) => r.afterTrades / r.trades))) };
+  const held = rows.filter((r) => r.crossed !== null), lost = held.filter((r) => r.after < 0), line = { held: held.length, lost: lost.length, could: Number(lost.reduce((a, r) => a + r.could, 0).toFixed(1)), stopped: lost.filter((r) => r.crossed).length, wrong: held.filter((r) => r.crossed && r.after >= 0).length, slow: lost.filter((r) => r.like !== null && r.like < LIMITS.pace).length, slowWrong: held.filter((r) => r.after >= 0 && r.like !== null && r.like < LIMITS.pace).length, slow10: lost.filter((r) => r.like !== null && r.like < 0.1).length, slow10Wrong: held.filter((r) => r.after >= 0 && r.like !== null && r.like < 0.1).length, trades: r4(mean(held.map((r) => r.afterTrades / r.trades))) };
   console.table(groups); console.log({ line, searches, inside, crossed: rows.filter((r) => r.crossed).length, held: rows.filter((r) => r.crossed !== null).length });
   writeFileSync(new URL("./real-prices.json", import.meta.url), `${JSON.stringify({ made: "node kill-sheet/real-prices.mjs", cost: COST, years: { pick: PICK, after: AFTER }, grids: Object.fromEntries(Object.entries(RULES).map(([k, r]) => [k, r.grid.length])), searches, groups, inside, line, crossed: rows.filter((r) => r.crossed).length, held: rows.filter((r) => r.crossed !== null).length, rows: rows.map((r) => ({ ...r, picked: r4(r.picked), said: r4(r.said), after: r4(r.after), p: r.p && Number(r.p.toPrecision(3)), best: r.best && Number(r.best.toPrecision(3)) })) }, null, 1)}\n`);
 }

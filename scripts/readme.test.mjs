@@ -153,7 +153,7 @@ test("no price of ours stands above the pictures, and one line asks for a star",
   const gallery = README.lastIndexOf('width="49%"');
   assert.ok(gallery > 0);
   // The Kill Sheet's example is money too: trades in dollars, none of them a price.
-  assert.doesNotMatch(README.slice(0, gallery), /\$\d+(?:\.\d+)? once|\$(?:29|39|49|149)\b|Complete Suite|Pine Pro Library/);
+  assert.doesNotMatch(README.slice(0, gallery), /\$\d+(?:\.\d+)? once|\$(?:29|39|49|149)\b(?![,.]\d)|Complete Suite|Pine Pro Library/);
   assert.equal(README.match(/\ba star\b|⭐/gi).length, 1);
 });
 

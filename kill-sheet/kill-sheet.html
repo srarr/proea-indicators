@@ -231,7 +231,7 @@ function parseTrades(input) {
   const pick = money.find(([, i]) => share(i, (x) => bare(x)) >= 0.5) ?? money[0], P = pick[1];
   const at = {
     pnl: P, id: find(/^trade ?(?:#|number|no\.?|num\.?|id)?$/, /^(?:#|id|no\.?|n°|nr\.?|position|deal)$/, /^(?:n°|nr\.?|no\.?|#).*trade|trade.*(?:#|n°|id)$/), type: find(/^type$/, /^side$/, /^(?:buy|long)\/(?:sell|short)$/, /^market pos/, /^direction$/, /^action$/), signal: find(/^signal$/),
-    way: find(/^direction$/, /^entry$/), qty: find(/^(?:(?:position )?size(?: qty)?|contracts|quantity|qty\.?|volume|lots?|shares|units)$/), cum: find(/^cum.*(?:p ?& ?l|pnl|profit)(?!.*%)/), cumPct: find(/^cum.*(?:p ?& ?l|pnl|profit).*%/), status: find(/^(?:status|state)$/),
+    way: find(/^direction$/, /^entry$/), qty: find(/^(?:(?:position )?size(?: qty)?|contracts|quantity|qty\.?|volume|lots?|shares|units)$/), cum: find(/^cum.*(?:p ?& ?l|pnl|profit)(?!.*%)/), cumPct: find(/^cum.*(?:p ?& ?l|pnl|profit).*%/), status: find(/^(?:status|state)$/), sample: find(/^sample(?: type)?$/, /^is ?\/ ?oos$/),
   };
   const twins = (re) => head.map((x, i) => (re.test(x) ? i : -1)).filter((i) => i >= 0), prices = twins(new RegExp(`^price(?: (?:${CODES}))?$`, "i"));
   at.priceIn = find(/^(?:entry|open|buy) ?price|^avg\.? entry/); at.priceOut = find(/^(?:exit|close|sell) ?price|^avg\.? exit/);
@@ -381,7 +381,7 @@ function parseTrades(input) {
     const side = long(r, at.type), qty = num(r, at.qty);
     let [a, b] = [time(r, at.in), time(r, at.out)], [p, q] = [num(r, at.priceIn), num(r, at.priceOut)], dir = deals && side ? -side : side;
     if (a !== null && b !== null && a > b && head.some((x) => /bought|buy/.test(x))) { [a, b] = [b, a]; [p, q] = [q, p]; dir = -1; } // sold first: a short
-    trades.push({ pnl: pnl + fee + owed, exit: b, entry: a, qty: qty === null ? null : Math.abs(qty), in: p, out: q, dir });
+    trades.push({ pnl: pnl + fee + owed, exit: b, entry: a, qty: qty === null ? null : Math.abs(qty), in: p, out: q, dir, ...(at.sample >= 0 ? { unseen: /^(?:oos|out)/i.test(String(r[at.sample] ?? "").trim()) } : {}) });
     owed = 0;
   }
   if (deals) warnings.push("The file lists deals. Each one that closes was read as a trade.");
@@ -404,8 +404,13 @@ function done(set) {
   const cum = trades[0].cum;
   set.start = set.capital && cum != null ? set.capital + cum - trades[0].pnl : set.capital;
   trades.forEach((t) => delete t.cum);
-  return { ...set, trades };
+  // the trades that the file marks as out of sample: StrategyQuant writes that column
+  const unseen = trades.filter((t) => t.unseen).length;
+  return { ...set, trades, unseen: unseen < trades.length ? unseen : 0 };
 }
+
+/** Only the trades that the file marks as out of sample, or (`seen`) only the others. */
+const sample = (set, seen = false) => ({ ...set, trades: set.trades.filter((t) => !t.unseen === seen), unseen: 0, start: null });
 
 /* ---------- files ---------- */
 
@@ -492,7 +497,7 @@ async function unzip(b) {
   }
   return files;
 }
-Object.assign(M,{MAX_TRADES,KillSheetError,when,parseTrades,readBytes});}
+Object.assign(M,{MAX_TRADES,KillSheetError,when,parseTrades,sample,readBytes});}
 {const M=globalThis.KS??={};
 // Kill Sheet: the numbers that kill a backtest, from its list of trades.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
@@ -508,9 +513,10 @@ Object.assign(M,{MAX_TRADES,KillSheetError,when,parseTrades,readBytes});}
 // `line` is the point of the redraws that a healthy strategy passes about 1 time in 20 over as many trades again, and
 // `watch` the softer one, passed about 1 time in 5. Both are set on the sheets that say ALIVE, because those are the ones
 // people trade: a backtest that got through a test was a little lucky, so the plain 95% and 80% points stop too many of
-// them. study.mjs has the rates. `climb` is the share of the pace that the line climbs with.
-// `streak` caps the lag-1 correlation that luck() corrects for.
-const LIMITS = { minTrades: 30, minWins: 5, minLosses: 5, level: 0.05, line: 0.99, watch: 0.915, climb: 0.5, pace: 0.02, streak: 0.95, paths: 2000 };
+// them. After a search the sheet takes that luck off itself, so its line can stand nearer (`searched`, from three tries
+// on) and still stop 1 in 20. study.mjs has the rates. `climb` is the share of the pace that the line asks for, `pace` the
+// odds below which live trades are called rare, and `streak` caps the lag-1 correlation that luck() corrects for.
+const LIMITS = { minTrades: 30, minWins: 5, minLosses: 5, level: 0.05, line: 0.99, watch: 0.915, searched: { line: 0.97, watch: 0.87 }, climb: 0.5, pace: 0.02, streak: 0.95, paths: 2000 };
 
 /**
  * How many separate tries a search was worth. A hundred settings of one rule on one market are not a hundred ideas: their
@@ -656,6 +662,9 @@ function replays(x, { paths = LIMITS.paths, seed = 20261222, length = x.length, 
   return { deep, slow, end, still, gone, turned, block, paths };
 }
 
+/** Where the line and the watch line stand among the redraws, after `count` separate tries. */
+const standsAt = (count = 1) => { const f = Math.min(1, Math.log(Math.max(1, count)) / Math.log(3)); return { line: LIMITS.line + f * (LIMITS.searched.line - LIMITS.line), watch: LIMITS.watch + f * (LIMITS.searched.watch - LIMITS.watch) }; };
+
 /**
  * The kill line for a strategy that won against `count` separate tries. The search flatters the winner, so the average
  * that luck alone would have given the best of them comes off first; what is left is the pace to expect. Null when
@@ -665,8 +674,8 @@ function killLine(x, test, { count = 1, paths = LIMITS.paths, seed = 20261222, l
   if (test.p === null || !(test.mean > 0)) return null;
   const pace = test.mean - (count > 1 ? luckyMean(test, count) : 0);
   if (!(pace > 0)) return null;
-  const climb = LIMITS.climb * pace, r = replays(x, { paths, seed, length, shift: test.mean - pace, pace: climb, expect: pace }), share = (a, keep) => a.filter(keep).length / a.length, was = drawdown(x).worst, line = quantile(r.slow, LIMITS.line);
-  return { pace, climb, line, spread: test.sd * Math.sqrt((1 + test.rho) / (1 - test.rho)), catches: { gone: share(r.gone, (v) => v > line), turned: share(r.turned, (v) => v > line) }, watch: quantile(r.slow, LIMITS.watch), usual: quantile(r.deep, 0.5), past: share(r.deep, (v) => v > was), loses: share(r.end, (v) => v <= 0), still: r.still };
+  const climb = LIMITS.climb * pace, r = replays(x, { paths, seed, length, shift: test.mean - pace, pace: climb, expect: pace }), share = (a, keep) => a.filter(keep).length / a.length, was = drawdown(x).worst, at = standsAt(count), line = quantile(r.slow, at.line);
+  return { pace, climb, line, spread: test.sd * Math.sqrt((1 + test.rho) / (1 - test.rho)), catches: { gone: share(r.gone, (v) => v > line), turned: share(r.turned, (v) => v > line) }, watch: quantile(r.slow, at.watch), usual: quantile(r.deep, 0.5), past: share(r.deep, (v) => v > was), loses: share(r.end, (v) => v <= 0), still: r.still };
 }
 
 /** The running total of a strategy without an edge: this one's own trades, less their average, redrawn in blocks. */
@@ -711,6 +720,27 @@ function chases(base) {
   return base.value && base.size !== "steady" && lost && won ? lost / won > 1.5 : false;
 }
 
+/**
+ * What one trade was worth, read from the money: how much it made for each point the price went, times the price unless
+ * the strategy always trades the same number of units. No size column is needed, and a broker's lots compare with
+ * TradingView's contracts. Null when the prices are missing.
+ */
+const worth = (t, units) => (t.in > 0 && t.out > 0 && t.out !== t.in && t.pnl ? Math.abs(t.pnl / (t.out - t.in)) * (units ? 1 : t.in) : null);
+/** The middle of a list of sizes, and whether they are much alike. Null when too few can be read. */
+function typical(list) {
+  const v = list.filter((q) => q !== null).sort((a, b) => a - b);
+  return v.length >= Math.max(3, 0.6 * list.length) ? { mid: quantile(v, 0.5), alike: quantile(v, 0.75) < 1.6 * quantile(v, 0.25) } : null;
+}
+/**
+ * Wins often and loses big: the shape of a system whose worst loss may not have happened yet. A test can't see a loss that
+ * isn't in the file, so the sheet says how large one would take the whole profit, beside the largest there is.
+ */
+function hides(pnl, net) {
+  const won = pnl.filter((p) => p > 0), lost = pnl.filter((p) => p < 0);
+  if (!(net > 0) || !lost.length || won.length < 0.7 * pnl.length || -sum(lost) / lost.length < 1.5 * (sum(won) / won.length)) return null;
+  return { takes: net, biggest: -Math.min(...lost) };
+}
+
 /** How the trade sizes follow the account: the slope of log(size) on log(account), 1 when it risks a fixed share of it. */
 function follows(value, account) {
   const a = account.map(Math.log), v = value.map(Math.log), n = a.length, ma = sum(a) / n, mv = sum(v) / n;
@@ -735,7 +765,8 @@ function scale(set, size = "auto") {
   }
   const least = value && Math.min(...trades.map((t) => t.qty)), steady = value && Math.max(...trades.map((t) => t.qty)) <= least * 1.01; // always one contract, or always 100 shares
   const how = steady ? "steady" : !value ? "unknown" : !account ? "changes" : follows(value, account) > 0.5 ? "account" : "changes";
-  return { pnl, value, account, size: how, compounding: !!account && (size === "account" || (size !== "money" && how === "account")) };
+  const compounding = !!account && (size === "account" || (size !== "money" && how === "account")), units = how === "steady";
+  return { pnl, value, account, size: how, compounding, units, typical: typical(trades.map((t, i) => { const w = worth(t, units); return w && compounding ? w / account[i] : w; })) };
 }
 
 /** The x the tests use, after an extra cost of `cost` money for the average trade (bigger trades pay more), and after
@@ -824,7 +855,7 @@ function killSheet(set, { tries = 1, ideas = 1, paths = LIMITS.paths, seed = 202
   if (chases(base)) warnings.push("The size goes up after a loss. The luck test is too kind to a strategy like that, and the kill line stops healthy ones far more often than 1 time in 20.");
   const net = sum(base.pnl), test = luck(x), kept = sum(x), alive = net > 0 && kept > 0, dd = drawdown(x);
   const show = (v) => (base.compounding ? -Math.expm1(-v) : v); // log fall to a share of the account
-  const sheet = { source: set.source, currency: set.currency, warnings, capital: input.capital ?? null, start: base.account?.[0] ?? input.capital ?? null, compounding: base.compounding, size: base.size, trades: n, net, wins: test.wins, losses: test.losses, first: input.trades[0].entry ?? input.trades[0].exit ?? null, last: input.trades.at(-1).exit ?? null, alive, luck: test, x: Array.from(x), base };
+  const sheet = { source: set.source, currency: set.currency, warnings, capital: input.capital ?? null, start: base.account?.[0] ?? input.capital ?? null, compounding: base.compounding, size: base.size, trades: n, net, wins: test.wins, losses: test.losses, first: input.trades[0].entry ?? input.trades[0].exit ?? null, last: input.trades.at(-1).exit ?? null, alive, luck: test, x: Array.from(x), base, rare: hides(base.pnl, net), unseen: set.unseen ?? 0 };
   sheet.market = market(input, base);
   const last = quiet(x), q = alive && test.p !== null, gone = alive ? (base.compounding ? solve((c) => sum(series(base, c)), 0, (net / n) * 20) : net / n) : null;
   Object.assign(sheet, {
@@ -860,34 +891,58 @@ function lineOf(sheet, { tries = 1, ideas = 1, cost = 0, market: out = false, pa
 }
 
 /**
- * The size that makes the kill line cost no more than `most` (money, or a share of the account when the size follows it):
- * a share of the size in the file, and never more than all of it.
+ * The size at which the kill line, and the trade that crosses it, cost no more than about `most` (money, or a share of the
+ * account when the size follows it): a share of the size in the file, and never more than all of it. The line is looked
+ * at when a trade has closed, so the largest loss in the file is added to it.
  */
 function sizeFor(sheet, line, most) {
   if (!line || !(most > 0)) return null;
-  const by = sheet.compounding ? Math.log1p(-Math.min(0.99, most)) / Math.log1p(-line.line) : most / line.line;
-  return Math.min(1, by);
+  const over = Math.max(0, -Math.min(...sheet.x)), room = sheet.compounding ? -Math.log1p(-Math.min(0.99, most)) : most;
+  return Math.min(1, room / (line.raw.line + over));
+}
+
+/** The live trades of a list that may also hold the backtest's own: by date, or, without dates, by the same results in the same order. */
+function since(sheet, set) {
+  if (set.follows) return { trades: set.trades, left: 0 };
+  if (sheet.last !== null && set.trades.some((t) => t.exit != null)) { const trades = set.trades.filter((t) => t.exit == null || t.exit > sheet.last); return { trades, left: set.trades.length - trades.length }; }
+  const own = sheet.base.pnl, same = set.trades.length > own.length && own.every((p, i) => Math.abs(p - set.trades[i].pnl) <= 1e-6 * Math.max(1, Math.abs(p)));
+  return { trades: same ? set.trades.slice(own.length) : set.trades, left: same ? own.length : 0, undated: !same && set.trades.length > own.length };
 }
 
 /**
  * The trades since it went live, held to the sheet's kill line. A list that also holds the backtest's own trades, as
  * TradingView exports it, is cut at the backtest's last exit: `left` says how many went. `now` is how much of the line is
  * used up, `room` the share that is still there, `crossed` and `warned` the trade at which it passed the line and the
- * watch line, `like` how often a strategy that still works does this badly over as many trades. `x` and `floor` are for
- * the chart: the live result and the line under it, on the sheet's own scale.
+ * watch line, `creeps` that it crossed without falling much, and `like` how often a strategy that still works does this
+ * badly over as many trades, seen once. `x` and `floor` are for the chart: the live result and the line under it, on the
+ * sheet's own scale.
+ *
+ * Nobody has to trade the backtest's size. `size` is the share of it that was traded live; left out, it is read from the
+ * two files when their prices show it. The trades are put back on the full size before they are judged, so a small
+ * account crosses the line where a full one would. `by` says which share was used, `from` who said so ("you", "file"),
+ * and `seems` what the files show when the sizes change too much to use it.
+ *
+ * `ask` names what is missing for a verdict: "account" (the strategy is judged by share of the account, and the live
+ * list doesn't say how large it was) or "currency" (the two files are in different ones). Then nothing is held to the line.
  */
-function liveOf(sheet, list, line = sheet.line) {
-  const set = together(list), since = sheet.last === null ? set.trades : set.trades.filter((t) => t.exit == null || t.exit > sheet.last), left = set.trades.length - since.length, pnl = since.map((t) => t.pnl);
-  if (!pnl.length) return { trades: 0, left, net: 0, pace: null, line: line?.line ?? null, x: new Float64Array(0), crossed: null, warned: null, floor: null, now: null, room: null, like: null };
-  let e = set.start > 0 && !left ? set.start : (sheet.start ?? 0) + sheet.net;
-  const x = Float64Array.from(pnl, (p) => { const v = sheet.compounding ? Math.log(Math.max(1e-9, 1 + p / e)) : p; e += p; return v; });
-  const mean = sum(x) / x.length, out = { trades: x.length, left, net: sum(pnl), pace: sheet.compounding ? Math.expm1(mean) : mean, line: line?.line ?? null, x, crossed: null, warned: null, floor: null, now: null, room: null, like: null };
+function liveOf(sheet, list, line = sheet.line, { size = null, account = null } = {}) {
+  const set = together(list), { trades, left, undated = false } = since(sheet, set), pnl = trades.map((t) => t.pnl), notes = [...(list.warnings ?? [])];
+  const none = { trades: pnl.length, left, undated, notes, net: sum(pnl), pace: null, full: null, by: 1, from: null, seems: null, ask: null, line: line?.line ?? null, x: new Float64Array(0), crossed: null, warned: null, creeps: false, floor: null, now: null, room: null, like: null };
+  if (!pnl.length) return none;
+  if (sheet.currency && list.currency && sheet.currency !== list.currency) return { ...none, ask: "currency", currency: list.currency };
+  const start = account > 0 ? account : set.start > 0 && !left ? set.start : left || set.follows ? (sheet.start ?? 0) + sheet.net : null;
+  if (sheet.compounding && !(start > 0)) return { ...none, ask: "account" };
+  let e = start ?? 0;
+  const held = pnl.map((p) => { const was = e; e += p; return was; }), own = typical(trades.map((t, i) => { const w = worth(t, sheet.base.units); return w && sheet.compounding ? w / held[i] : w; })), read = own && sheet.base.typical ? own.mid / sheet.base.typical.mid : null;
+  const clear = read !== null && Math.abs(read - 1) > 0.1, sure = clear && own.alike && sheet.base.typical.alike, by = size > 0 ? size : sure ? read : 1;
+  const x = Float64Array.from(pnl, (p, i) => (sheet.compounding ? Math.log(Math.max(1e-9, 1 + p / by / held[i])) : p / by)), mean = sum(x) / x.length, show = (v) => (sheet.compounding ? Math.expm1(v) : v);
+  const out = { ...none, pace: sheet.compounding ? Math.expm1(sum(pnl.map((p, i) => Math.log(Math.max(1e-9, 1 + p / held[i])))) / x.length) : none.net / x.length, full: show(mean), by, from: size > 0 ? "you" : sure ? "file" : null, seems: !(size > 0) && clear && !sure && (read < 0.67 || read > 1.5) ? read : null, sized: read !== null, x };
   if (!line) return out;
-  const { at, now } = behind(x, line.raw.climb), show = (v) => (sheet.compounding ? -Math.expm1(-v) : v), first = (v) => { const i = at.findIndex((q) => q > v); return i < 0 ? null : i + 1; };
+  const { at, now } = behind(x, line.raw.climb), first = (v) => { const i = at.findIndex((q) => q > v); return i < 0 ? null : i + 1; }, crossed = first(line.raw.line);
   let run = 0;
-  return { ...out, crossed: first(line.raw.line), warned: first(line.raw.watch), now: show(now), room: 1 - now / line.raw.line, like: x.length < 10 ? null : tail((line.raw.pace - mean) / (line.raw.spread * Math.sqrt(1 / x.length + 1 / sheet.trades))), floor: Float64Array.from(x, (v, i) => (run += v) + at[i] - line.raw.line) };
+  return { ...out, crossed, creeps: crossed !== null && drawdown(x.slice(0, crossed)).worst < 0.5 * line.raw.line, warned: first(line.raw.watch), now: -show(-now), room: 1 - now / line.raw.line, like: x.length < 10 ? null : tail((line.raw.pace - mean) / (line.raw.spread * Math.sqrt(1 / x.length + 1 / sheet.trades))), floor: Float64Array.from(x, (v, i) => (run += v) + at[i] - line.raw.line) };
 }
-Object.assign(M,{LIMITS,separate,versionsFor,random,tail,quantile,luck,chanceOf,luckyMean,bestOf,triesTo,drawdown,quiet,behind,replays,killLine,noEdge,shuffles,together,series,bestTrades,vitals,turns,killSheet,judged,lineOf,sizeFor,liveOf});}
+Object.assign(M,{LIMITS,separate,versionsFor,random,tail,quantile,luck,chanceOf,luckyMean,bestOf,triesTo,drawdown,quiet,behind,replays,standsAt,killLine,noEdge,shuffles,together,series,bestTrades,vitals,turns,killSheet,judged,lineOf,sizeFor,liveOf});}
 {const M=globalThis.KS??={};
 // The sheet's words: money, odds and dates, and the lines people paste. Shared by the page, the card and the command line.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
@@ -912,17 +967,23 @@ function chanceWords(p) {
   return `1 time in ${n >= 1e6 ? "over a million" : n >= 100 ? Number(n.toPrecision(2)).toLocaleString("en-US") : Math.round(n)}`;
 }
 
-const n0 = (n) => (n > 10000 ? "over 10,000" : n.toLocaleString("en-US"));
+const n0 = (n) => (n > 10000 ? "more than 10,000" : n.toLocaleString("en-US"));
 /** A fall, or a distance behind the pace: money, or a share of the account. */
 const fallWords = (s, v) => (s.drawdown.share ? `${(100 * v).toFixed(1)}%` : moneyWords(v, s.currency));
 /** What a trade is worth: money, or a share of the account when the size follows it. */
 const paceWords = (s, v) => (s.compounding ? `${v < 0 ? "−" : ""}${Math.abs(100 * v).toFixed(Math.abs(v) < 0.001 ? 3 : 2)}% of the account` : moneyWords(v, s.currency));
-/** The kill line as a fall: "$50,389, less $35.51 for each trade it lasts". */
-const limitWords = (s, line) => `${fallWords(s, line.line)}, less ${paceWords(s, line.climb)} for each trade it lasts`;
+/**
+ * How the kill line is crossed, both ways: "a fall of $5,500, or 92 trades that add nothing". A slow fall needs less than a
+ * quick one, because each trade also has to make the climb. The line is tested over as many trades as the backtest had.
+ */
+function limitWords(s, line) {
+  const still = Math.ceil(line.raw.line / line.raw.climb), slow = line.raw.line - s.trades * line.raw.climb;
+  return `a fall of ${fallWords(s, line.line)}, or ${still <= s.trades ? `${still.toLocaleString("en-US")} trades that add nothing` : `a slow one of ${fallWords(s, s.compounding ? -Math.expm1(-slow) : slow)} over ${plural(s.trades, "trade")}`}`;
+}
 /** "2 times in 100": how often the line would catch this strategy with its edge gone, as whole times in a hundred. */
 const inHundred = (p) => { const n = Math.round(100 * p); return n < 1 ? "less than 1 time in 100" : `${n} ${n === 1 ? "time" : "times"} in 100`; };
 /** What the line is worth on this file, and what to do when that is little. */
-const catchWords = (s, line) => `If the edge were gone today, this line would catch it ${inHundred(line.catches.gone)} within the next ${plural(s.trades, "trade")}.${line.catches.gone < 0.2 ? " Don't count on it here: the backtest is too thin for a sharp line. Go by the pace, or trade smaller." : ""}`;
+const catchWords = (s, line) => `If the edge were gone today, this line would catch it ${inHundred(line.catches.gone)} within the next ${plural(s.trades, "trade")}.${line.catches.gone < 0.2 ? ` Don't count on it here: the backtest is too thin for a sharp line. Compare the average live trade with ${paceWords(s, line.pace)} too, and trade smaller.` : ""}`;
 
 /** "100 versions", "256 versions of 3 ideas". */
 const versionsWords = (tries, ideas = 1) => { const k = Math.min(tries, ideas); return `${plural(tries, "version")}${k > 1 ? ` of ${k.toLocaleString("en-US")} ideas` : ""}`; };
@@ -933,60 +994,69 @@ function whyWords(s, v, { tries = 1, ideas = 1, cost = 0, best = 0 } = {}) {
   if (v.why === "profit") return cost > 0 && best > 0 ? "With that cost and without those trades, nothing is left." : cost > 0 ? `At ${moneyWords(cost, s.currency, true)} a trade, nothing is left.` : best > 0 ? `Without its ${plural(best, "best trade", "best trades")}, nothing is left.` : "Nothing is left.";
   if (v.why === "untested") return need ? `Too few ${need[0]} to tell from luck: ${need[1]}, and the test needs ${need[2]}.` : "Every trade is the same, so there is nothing to test.";
   const many = tries > 1 ? `With ${versionsWords(tries, ideas)}, luck` : "Luck alone";
-  const luck = `${many} ${v.why === "luck" ? "usually does" : "does"} this well${v.why === "luck" ? ": " : " "}${chanceWords(v.chance)}.`;
+  const luck = `${many} ${v.why === "luck" ? "usually does" : "does"} this well${v.why === "luck" ? ": " : " "}${chanceWords(v.chance)}${v.state === "alive" && s.rare ? ", if its big loss is already in the file" : ""}.`;
   return best > 0 ? `${luck} Without its ${plural(best, "best trade", "best trades")} it made ${moneyWords(v.net, s.currency)}.` : luck;
 }
 /** What to expect after the search, or null when one version was tried or nothing is left. `line` comes from lineOf(). */
 const expectWords = (s, line) => (line && line.pace < 0.995 * line.was ? `Expect about ${paceWords(s, line.pace)} a trade, not ${paceWords(s, line.was)}. Give or take ${paceWords(s, line.give)}.` : null);
+
+/** For a strategy that wins often and loses big: the loss that isn't in the file. Null for any other. */
+const rareWords = (s) => (s.alive && s.rare ? `It wins often and loses big: one more loss of ${moneyWords(s.rare.takes, s.currency)} takes the whole profit. The biggest so far is ${moneyWords(s.rare.biggest, s.currency)}.` : null);
 
 /** What kills it, as short lines: what, and at what point. */
 function killLines(s) {
   if (!s.alive) return ["Dead on arrival: it made no profit"];
   const cash = (v) => moneyWords(v, s.currency), t = s.tries, { tries, ideas } = s.asked;
   return [
-    t ? `${n0(t.ideas.dead)} unrelated ideas, or about ${n0(t.settings.dead)} settings of one, and luck usually does as well` : whyWords(s, { why: "untested", test: s.luck }).replace(/\.$/, ""),
+    t ? `${t.ideas.dead > 10000 ? "More than 10,000 versions, however you count them" : `${plural(t.ideas.dead, "unrelated idea")}, or ${t.settings.dead > 10000 ? "" : "about "}${n0(t.settings.dead)} settings of one`}, and luck usually does as well` : whyWords(s, { why: "untested", test: s.luck }).replace(/\.$/, ""),
     `${cash(s.cost.profit)} more cost a trade, and the profit is gone${tries > 1 && s.cost.dead > 0 ? ` (after your ${versionsWords(tries, ideas)}, luck catches it at ${cash(s.cost.dead)})` : ""}`,
     `Without its ${plural(s.best.count, "best trade", "best trades")} of ${s.trades.toLocaleString("en-US")}, it made nothing`,
+    ...(s.rare ? [`One loss of ${cash(s.rare.takes)} that isn't in the file. The biggest in it is ${cash(s.rare.biggest)}`] : []),
   ];
 }
 /** The kill line in one sentence, or why there is none. */
 function lineWords(s, line = s.line) {
   if (!s.alive) return "No kill line: it made no profit, so there is nothing to keep running.";
   if (!line) return s.luck.p === null ? "No kill line: too few trades, wins or losses to draw one." : "No kill line: after this many versions no edge is left to hold it to. Don't start it.";
-  return `Kill line: switch it off after a fall of ${limitWords(s, line)}. It holds for the next ${plural(s.trades, "trade")}.`;
+  return `Kill line: switch it off after ${limitWords(s, line)}. It holds for the next ${plural(s.trades, "trade")}.`;
 }
 
-function shareText(s, { name = "", home = "", cost = 0, best = 0, market = 0 } = {}) {
+function shareText(s, { name = "", home = "", cost = 0, best = 0, market = 0, counted = true, live = null, line = s.line } = {}) {
   const { tries, ideas, chance } = s.asked, changed = [cost > 0 ? `${moneyWords(cost, s.currency, true)} a trade` : null, best > 0 ? `without its ${plural(best, "best trade", "best trades")}` : null, market ? "market" : null].filter(Boolean).join(" and ");
   return [
     `KILL SHEET${name ? `: ${name}` : ""}`,
-    `${plural(s.trades, "trade")}, ${moneyWords(s.net, s.currency, true)}${changed ? " as tested" : ""}${market ? `, with the market's own move (${moneyWords(market, s.currency, true)}) in it` : ""}`, "",
-    s.luck.p !== null && s.alive ? `One version: luck does this well ${chanceWords(s.luck.p)}.${tries > 1 ? ` After ${versionsWords(tries, ideas)}: ${chanceWords(chance)}.` : ""}` : null,
+    `${plural(s.trades, "trade")}, ${moneyWords(s.net, s.currency, true)}${changed ? " as tested" : ""}${market ? `, with the market's own move (${moneyWords(market, s.currency, true)}) in it` : ""}`,
+    live?.trades ? `LIVE: ${liveWords(s, live, line)}` : null, "",
+    s.luck.p !== null && s.alive ? `${counted ? "One version" : "Versions not counted. If this was the only one"}: luck does this well ${chanceWords(s.luck.p)}.${tries > 1 ? ` After ${versionsWords(tries, ideas)}: ${chanceWords(chance)}.` : ""}` : null,
     s.alive && expectWords(s, s.line), s.alive ? "\nIt dies at:" : null, ...killLines(s).map((l) => `✕ ${l}`),
     s.alive ? `\n${lineWords(s)}${s.line ? ` ${catchWords(s, s.line)}` : ""}` : null,
     home ? `\n${home}` : null,
   ].filter(Boolean).join("\n").replace(/\n{3,}/g, "\n\n");
 }
 
-/** Where the live trades stand. `live` comes from liveOf(), `line` is the line it was held to. */
-function liveWords(s, live, line = s.line) {
-  const both = live.left ? `${live.left === 1 ? "1 of these trades is" : `${live.left.toLocaleString("en-US")} of these trades are`} already in the backtest, so ${live.left === 1 ? "it was" : "they were"} left out. ` : "";
+const percent = (v) => `${v < 0.1 ? Number((100 * v).toPrecision(2)) : whole(100 * v)}%`;
+/** Where the live trades stand. `live` comes from liveOf(), `line` is the line it was held to; `named` says which, when the screen shows another. */
+function liveWords(s, live, line = s.line, { named = false } = {}) {
+  const both = live.left ? `${live.left === 1 ? "1 of these trades is" : `${live.left.toLocaleString("en-US")} of these trades are`} already in the backtest, so ${live.left === 1 ? "it was" : "they were"} left out. ` : live.undated ? `Without dates the sheet can't tell which trades are new, so all ${live.trades.toLocaleString("en-US")} are taken as live. ` : "";
   if (!live.trades) return `${both}No trade is left. Give a file with trades that closed after the backtest.`;
-  const head = `${both}${plural(live.trades, "trade")} since: ${moneyWords(live.net, s.currency, true)}, or ${paceWords(s, live.pace)} a trade.`;
+  const sum = `${both}${plural(live.trades, "trade")} since`;
+  if (live.ask === "currency") return `${sum}, in ${live.currency}. The backtest is in ${s.currency}, so they can't be compared. Give both files in one currency.`;
+  if (live.ask === "account") return `${sum}: ${moneyWords(live.net, s.currency, true)}. This strategy is judged by share of the account, and the live file doesn't say how large the account was when it went live. Fill it in, and the sheet holds these trades to the kill line.`;
+  const small = live.by !== 1, head = `${sum}${small ? `, at ${percent(live.by)} of the backtest's size` : ""}: ${moneyWords(live.net, s.currency, true)}, or ${paceWords(s, live.pace)} a trade.${small ? ` At the full size that is ${paceWords(s, live.full)} a trade.` : ""}${live.seems ? ` They look about ${percent(live.seems)} as large as the backtest's. If you trade it smaller, give the live size.` : !live.sized && !live.from ? " The size can't be read without prices in both files, so this is taken at the backtest's size. If you trade it smaller, give the live size." : ""}`;
   if (!live.line) return head;
-  if (live.crossed) return `${head} It crossed the kill line at trade ${live.crossed.toLocaleString("en-US")}. Switch it off.`;
+  if (live.crossed) return `${head} It crossed the kill line at trade ${live.crossed.toLocaleString("en-US")}. Switch it off.${live.creeps ? ` It has hardly fallen, but it is too slow: the line asks for ${paceWords(s, line.climb)} a trade.` : ""}`;
   const more = live.trades > s.trades ? " It has now traded longer than its backtest: draw a new sheet with all the trades." : "";
-  const like = live.like === null ? "" : live.like >= 0.5 ? ` That is at or above the ${paceWords(s, line.pace)} to expect.` : ` A strategy that still makes ${paceWords(s, line.pace)} a trade does this badly ${chanceWords(live.like).replace(/^1 time/, "about 1 time")}.`;
-  const stop = live.like !== null && live.like < 0.02 ? " That is rarer than 1 time in 50. Stop, and find out why before you go on." : "";
-  return `${head}${like}${stop} It has used up ${Math.min(100, Math.ceil(100 * (1 - live.room)))}% of the kill line.${live.warned ? ` It passed the watch line at trade ${live.warned.toLocaleString("en-US")}: 1 healthy strategy in 5 gets there.` : ""}${more}`;
+  const like = live.like === null ? "" : live.like >= 0.5 ? ` That is at or above the ${paceWords(s, line.pace)} to expect.` : ` Expect ${paceWords(s, line.pace)}. A strategy that still works, after a backtest like this one, does this badly ${chanceWords(live.like).replace(/^1 time/, "about 1 time")}.`;
+  const rare = live.like !== null && live.like < 0.02 ? " That is rare. Before the next trade, check the fills, the costs and the rules. It is one look, not a verdict: looked at after every trade, up to 1 healthy strategy in 5 sees this at some point." : "";
+  return `${head}${like}${rare} It has used up ${Math.min(100, Math.ceil(100 * (1 - live.room)))}% of the kill line${named ? ` as tested, ${fallWords(s, line.line)}` : ""}.${live.warned ? ` It passed the watch line at trade ${live.warned.toLocaleString("en-US")}: 1 healthy strategy in 5 gets there.` : ""}${more}`;
 }
-Object.assign(M,{whole,plural,day,moneyWords,chanceWords,fallWords,paceWords,limitWords,inHundred,catchWords,versionsWords,whyWords,expectWords,killLines,lineWords,shareText,liveWords});}
+Object.assign(M,{whole,plural,day,moneyWords,chanceWords,fallWords,paceWords,limitWords,inHundred,catchWords,versionsWords,whyWords,expectWords,rareWords,killLines,lineWords,shareText,liveWords});}
 {const M=globalThis.KS??={};
 // The picture people post: 1200 × 630, plain SVG text, light or dark.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 const { luckyMean, noEdge, vitals }=M;
-const { chanceWords, expectWords, moneyWords, plural, versionsWords, whyWords }=M;
+const { chanceWords, expectWords, moneyWords, plural, rareWords, versionsWords, whyWords }=M;
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 const LOOK = {
@@ -999,11 +1069,14 @@ const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const wide = (words, size) => { let w = 0; for (const ch of String(words)) w += /[MWmw@%]/.test(ch) ? 0.88 : /[A-Z0-9$€£¥₹+−_#&]/.test(ch) ? 0.64 : /[ .,:;'|!iljtfr()]/.test(ch) ? 0.32 : 0.55; return w * size; };
 const cut = (words, size, room) => { let t = String(words); if (wide(t, size) <= room) return t; while (t.length > 1 && wide(`${t}…`, size) > room) t = t.slice(0, -1); return `${t.trimEnd()}…`; };
 
-/** The sheet as a picture, as tested: `cost` and `best` say in words what else was dragged. */
-function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best = 0, market = 0 } = {}) {
+/**
+ * The sheet as a picture, as tested: `cost` and `best` say in words what else was dragged. The stamp is the one on the
+ * page: a file whose versions nobody counted gets no green ALIVE, and live trades that crossed the line say so.
+ */
+function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best = 0, market = 0, counted = true, live = null } = {}) {
   const c = LOOK[dark ? "dark" : "light"], out = [], W = 1200, H = 630, { tries, ideas, count } = s.asked, knobs = { tries, ideas };
   const text = (x, y, size, fill, words, more = "", room = Infinity) => { const w = wide(words, size) * (/font-weight="7|font-weight="8/.test(more) ? 1.06 : 1), fit = Math.min(size, (size * room) / w); out.push(`<text x="${x}" y="${y}" font-size="${Number(fit.toFixed(1))}" fill="${fill}"${more}>${esc(words)}</text>`); return Math.min(w, room); };
-  const cash = (v, plus, small) => moneyWords(v, s.currency, plus, small), bold = ' font-weight="750"', v = vitals(s, knobs), state = { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }[v.state], w = state.length * 21 + 48;
+  const cash = (v, plus, small) => moneyWords(v, s.currency, plus, small), bold = ' font-weight="750"', v = vitals(s, knobs), crossed = live?.crossed ?? null, ask = !counted && v.state === "alive" && tries === 1, tone = crossed ? "dead" : ask ? "doubt" : v.state, state = crossed ? "CROSSED" : ask ? "ALIVE?" : { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }[v.state], w = state.length * 21 + 48;
   text(48, 62, 26, c.soft, cut(`KILL SHEET${name ? `  ·  ${name.replace(/\.(csv|txt|tsv|xlsx)$/i, "")}` : ""}`, 26, W - 48 - w - 48 - 40), ' font-weight="650" letter-spacing="0.5"');
   text(48, 124, 54, c.ink, `${plural(s.trades, "trade")}, ${cash(s.net, true)}`, bold, 590);
   const as = (q) => (s.compounding ? s.start * Math.expm1(q) : q), run = (x) => { let t = 0; return Array.from(x, (q) => (t += q)); }, mine = run(s.x).map(as);
@@ -1020,17 +1093,17 @@ function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best = 0, mar
   if (luck && Math.abs(a - b) < 26) { const m = (a + b) / 2, up = a <= b ? -13 : 13; a = m + up; b = m - up; }
   text(x1 + 12, a, 21, c.ink, "this one", ' font-weight="700"');
   if (luck) text(x1 + 12, b, 21, c.soft, tries > 1 ? "luck's best" : "luck");
-  out.push(`<rect x="${W - 48 - w}" y="34" width="${w}" height="58" rx="10" fill="none" stroke="${c[v.state]}" stroke-width="4"/>`);
-  text(W - 48 - w / 2, 75, 34, c[v.state], state, ' font-weight="800" letter-spacing="2" text-anchor="middle"');
-  text(W - 48, 122, 21, c.soft, v.chance !== null && s.alive ? `${versionsWords(tries, ideas)}: luck does this well ${chanceWords(v.chance)}` : whyWords(s, v, knobs), ' text-anchor="end"', 490);
-  const expect = s.alive ? expectWords(s, s.line) : null;
+  out.push(`<rect x="${W - 48 - w}" y="34" width="${w}" height="58" rx="10" fill="none" stroke="${c[tone]}" stroke-width="4"/>`);
+  text(W - 48 - w / 2, 75, 34, c[tone], state, ' font-weight="800" letter-spacing="2" text-anchor="middle"');
+  text(W - 48, 122, 21, c.soft, v.chance !== null && s.alive ? `${ask ? "Versions not counted. As the only one, luck" : `${versionsWords(tries, ideas)}: luck`} does this well ${chanceWords(v.chance)}` : whyWords(s, v, knobs), ' text-anchor="end"', 490);
+  const expect = crossed ? `At live trade ${crossed.toLocaleString("en-US")} it passed its kill line` : s.alive ? expectWords(s, s.line) ?? (v.state === "alive" ? rareWords(s)?.replace(/^.*?: o/, "O").replace(/\. The biggest.*/, "") : null) : null;
   if (expect) text(W - 48, 152, 23, c.ink, expect, ' text-anchor="end" font-weight="700"', 560);
   // what kills it, in three columns that never touch
   const big = (n) => (n > 10000 ? "10,000+" : n.toLocaleString("en-US"));
   const kills = !s.alive ? [["0", "versions: dead on arrival"]] : [s.tries ? [big(s.tries.ideas.dead), `ideas, or about ${big(s.tries.settings.dead)} settings`] : ["?", { trades: "too few trades to test", wins: "too few wins to test", losses: "too few losses to test" }[s.luck.why] ?? "nothing to test"], [cash(s.cost.profit, false, true), "more cost a trade"], [big(s.best.count), `best ${s.best.count === 1 ? "trade" : "trades"} of ${s.trades.toLocaleString("en-US")} missed`]];
   text(48, 458, 24, c.dead, s.alive ? "It dies at" : "There is no profit to kill", ' font-weight="700"');
   kills.forEach(([n, words], i) => { const x = 48 + i * 372; text(x, 524, 58, c.ink, n, bold, 340); text(x, 558, 23, c.soft, words, "", 345); });
-  text(48, 606, 21, c.soft, home); text(W - 48, 606, 21, c.soft, cost > 0 || best > 0 || market ? `Shown as tested${market ? ", with the market's own move in it" : ""}.` : s.line ? `Kill line: a fall of ${s.drawdown.share ? `${(100 * s.line.line).toFixed(1)}%` : cash(s.line.line)}` : "No score. Just what kills it.", ' text-anchor="end"');
+  text(48, 606, 21, c.soft, home); text(W - 48, 606, 21, c.soft, cost > 0 || best > 0 || market ? `Shown as tested${market ? ", with the market's own move in it" : ""}.` : s.line ? `${live?.trades && !live.ask ? `Live: ${plural(live.trades, "trade")}, ${cash(live.net, true)}  ·  ` : ""}Kill line: a fall of ${s.drawdown.share ? `${(100 * s.line.line).toFixed(1)}%` : cash(s.line.line)}` : "No score. Just what kills it.", ' text-anchor="end"');
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" font-family="${FONT}"><title>${esc(`Kill Sheet: ${name}`)}</title><rect width="${W}" height="${H}" fill="${c.bg}"/>${out.join("")}</svg>`;
 }
 Object.assign(M,{cardSvg});}
@@ -1041,10 +1114,10 @@ Object.assign(M,{cardSvg});}
 //
 // mount(root, options) draws the whole tool inside `root`. build.mjs packs it with the engine and the example into one
 // file, kill-sheet.html; cli.mjs --html does the same with your own trades.
-const { chanceOf, judged, killSheet, lineOf, liveOf, luckyMean, noEdge, sizeFor, turns, versionsFor, vitals }=M;
+const { LIMITS, chanceOf, judged, killSheet, lineOf, liveOf, luckyMean, noEdge, sizeFor, together, turns, versionsFor, vitals }=M;
 const { cardSvg }=M;
-const { parseTrades, readBytes }=M;
-const { catchWords, chanceWords, day, expectWords, fallWords, inHundred, lineWords, liveWords, moneyWords, paceWords, plural, shareText, versionsWords, whole, whyWords }=M;
+const { parseTrades, readBytes, sample }=M;
+const { catchWords, chanceWords, day, expectWords, fallWords, inHundred, limitWords, lineWords, liveWords, moneyWords, paceWords, plural, rareWords, shareText, versionsWords, whole, whyWords }=M;
 
 const CSS = `
 .ks{--bg:#fff;--panel:#f6f8fa;--line:#d8dee4;--ink:#191919;--soft:#57606a;--you:#257de0;--luck:#e8590c;--ghost:#818b98;--dead:#cf222e;--doubt:#9a6700;--alive:#1a7f37;--deadbg:#ffebe9;--doubtbg:#fff8c5;--alivebg:#dafbe1;
@@ -1099,10 +1172,10 @@ color:var(--ink);background:var(--bg);font:16px/1.5 system-ui,-apple-system,"Seg
 .ks details{margin-top:20px;border-top:1px solid var(--line);padding-top:12px}.ks summary{font-weight:650;cursor:pointer;min-height:32px}
 .ks table{border-collapse:collapse;width:100%;font-size:15px;margin-top:8px}.ks td{border-top:1px solid var(--line);padding:7px 8px 7px 0;vertical-align:top}.ks td:last-child{text-align:right;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.ks td:first-child{min-width:42%}
 .ks ul{margin:8px 0 0;padding-left:20px;font-size:15px}.ks a{color:var(--you)}.ks a.ks-btn{color:var(--ink)}.ks a.ks-main{color:var(--bg)}
-.ks-note{font-size:13px;color:var(--soft);margin-top:8px}.ks-err{color:var(--dead);font-weight:600;margin-top:10px}.ks-after .ks-err{margin:0;flex-basis:100%}
+.ks-note{font-size:13px;color:var(--soft);margin-top:8px}.ks-panels{align-items:start}.ks-live{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px}.ks-live label{display:flex;align-items:center;gap:8px}.ks-err{color:var(--dead);font-weight:600;margin-top:10px}.ks-after .ks-err{margin:0;flex-basis:100%}
 .ks-drop{outline:3px dashed var(--you);outline-offset:-6px}
 .ks-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media (max-width:900px){.ks-knobs input,.ks-after button{scroll-margin-top:calc(var(--pin,360px) + 12px)}.ks-grid{grid-template-columns:minmax(0,1fr);gap:12px}.ks-left{display:contents}.ks-after{order:3;margin:0}.ks-knobs{order:2}.ks-stage{position:sticky;top:0;z-index:2;padding:8px;border-radius:0 0 12px 12px}.ks-state{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;height:104px;min-height:0;padding:6px 12px;margin-bottom:6px;overflow:hidden}.ks-state b{font-size:17px}.ks-state span{font-size:14px;line-height:1.3}.ks-key{height:40px;overflow:hidden}.ks-kills{grid-template-columns:repeat(2,minmax(0,1fr))}.ks-panels{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.ks-knobs input,.ks-after button{scroll-margin-top:calc(var(--pin,360px) + 12px)}.ks-grid{grid-template-columns:minmax(0,1fr);gap:12px}.ks-left{display:contents}.ks-after{order:3;margin:0}.ks-knobs{order:2}.ks-stage{position:sticky;top:0;z-index:2;padding:8px;border-radius:0 0 12px 12px}.ks-state{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:104px;padding:6px 12px;margin-bottom:6px}.ks-state b{font-size:17px}.ks-state span{font-size:14px;line-height:1.3}.ks-key{height:40px;overflow:hidden}.ks-kills{grid-template-columns:repeat(2,minmax(0,1fr))}.ks-panels{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px) and (max-height:640px){.ks-stage{position:relative}}
 @media (prefers-reduced-motion:reduce){.ks *{transition:none!important}}
 `;
@@ -1137,7 +1210,11 @@ function mount(root, options = {}) {
   const { example = null, home = "github.com/srarr/proea-indicators", offer = null, onEvent = () => {}, theme = null, heading = "h1" } = options;
   // `knobs` is what the person set. `view` stands in for it while something moves by itself, and is thrown away after.
   // `counted` is false until somebody says how many versions there were: a file alone can't earn a green stamp.
-  let set, sheet, knobs, counted = true, most = null, view = null, file, after = null, shown = false, lucky = [], line = null, heldTo = null, whole1 = null, stop = () => {}, later = 0;
+  let set, sheet, knobs, counted = true, most = null, view = null, file, after = null, shown = false, lucky = [], line = null, heldTo = null, whole1 = null, liveSize = null, liveAccount = null, stop = () => {}, later = 0;
+  /** The live trades as they stand: on the size and the account that were given, or that the files show. */
+  const held = (to = heldTo) => liveOf(sheet, after, to, { size: liveSize ?? (most !== null && !file.ask ? advised() : null), account: liveAccount });
+  /** The size the sheet itself advised for the most that can be lost. Used until the files or the person say another. */
+  const advised = () => { const q = liveOf(sheet, after, null, { account: liveAccount }); return q.sized ? null : sizeFor(sheet, line, sheet.compounding ? most / 100 : most); };
   root.classList.add("ks");
   if (theme) root.dataset.theme = theme;
 
@@ -1161,7 +1238,7 @@ function mount(root, options = {}) {
     if (!f) return;
     try {
       const trades = await readBytes(new Uint8Array(await f.arrayBuffer()));
-      if (isLive) { after = trades; shown = true; if (whole1) file = { ...file, ask: null }; writeNext(); draw(); if (sheet.alive) say(liveWords(sheet, liveOf(sheet, after, heldTo), heldTo)); next.querySelector("button")?.focus({ preventScroll: true }); onEvent("live", { trades: trades.trades.length }); return; }
+      if (isLive) { after = trades; shown = true; liveSize = null; if (whole1) file = { ...file, ask: null }; writeNext(); draw(); if (sheet.alive) say(liveWords(sheet, held(), heldTo)); next.querySelector("button")?.focus({ preventScroll: true }); onEvent("live", { trades: trades.trades.length }); return; }
       whole1 = null; load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx)$/i, "") });
       onEvent("file", { trades: sheet.trades, state: vitals(sheet).state });
     } catch (e) { if (isLive) { next.querySelector(".ks-err")?.remove(); next.append(el("p", { class: "ks-err", role: "alert" }, e.message)); } else { err.textContent = e.message; err.hidden = false; } onEvent("error", {}); }
@@ -1171,10 +1248,10 @@ function mount(root, options = {}) {
     stop();
     err.hidden = true; view = null; shown = false;
     set = trades; file = about;
-    after = about.after ?? null;
+    after = about.after ?? null; liveSize = about.liveSize ?? null; liveAccount = about.liveCapital ?? null;
     sheet = killSheet(set, { tries: about.tries, ideas: about.ideas, capital: about.capital ?? null, size: about.size ?? "auto" });
     knobs = { tries: about.tries ?? 1, ideas: about.ideas ?? 1, cost: 0, best: 0, market: false };
-    counted = about.tries != null; most = null;
+    counted = about.tries != null; most = about.most ?? null;
     line = heldTo = sheet.line;
     lucky = []; // strategies without an edge, sorted by where they end
     if (sheet.luck.p !== null) for (let i = 0; i < 300; i++) lucky.push(noEdge(sheet.x, 77 + i));
@@ -1205,24 +1282,50 @@ function mount(root, options = {}) {
     next.hidden = !sheet.alive;
     if (next.hidden) return;
     const add = (words) => button(words, "", () => inputLive.click());
-    if (!after) { next.replaceChildren(el("p", {}, "Already trading it? Add the trades since it went live, and see how much of its kill line is used up. The whole list is fine: trades from the backtest are left out."), el("div", { class: "ks-row" }, add("Add live trades"), sheet.trades >= 90 && !whole1 ? button("Hide my last third", "", hide) : "")); return; }
+    if (!after) {
+      const apart = set.unseen >= 5 && set.trades.length - set.unseen >= LIMITS.minTrades;
+      next.replaceChildren(el("p", {}, `Already trading it? Add the trades since it went live, and see how much of its kill line is used up.${sheet.last !== null ? " The whole list is fine: trades from the backtest are left out." : " This file has no dates, so give only the new trades, or the whole list in the same order."}`),
+        el("div", { class: "ks-row" }, add("Add live trades"), !whole1 && (apart || sheet.trades >= 90) ? button(apart ? `Hide the ${set.unseen.toLocaleString("en-US")} out-of-sample trades` : "Hide my last third", "", () => hide(apart)) : ""));
+      return;
+    }
     if (!shown && file.ask) {
       next.replaceChildren(el("p", {}, file.ask), button(file.button, "ks-main", () => { shown = true; writeNext(); draw(); const p = next.querySelector("p"); p.tabIndex = -1; p.focus(); onEvent("reveal", {}); }));
       return;
     }
     shown = true;
-    const q = liveOf(sheet, after, heldTo), own = whole1 && file.ask;
-    next.replaceChildren(el("p", {}, el("b", {}, tied(file.ask && !own ? `${file.span}: ${cash(q.net, true)}, or ${paceWords(sheet, q.pace)} a trade.` : liveWords(sheet, q, heldTo))), file.ask ? ` ${tied(file.reveal)}` : ""), ...(own ? [button("Back to all the trades", "", () => { const { set: all, about } = whole1; whole1 = null; load(all, about); open.focus({ preventScroll: true }); })] : file.ask ? [] : [add("Change the live file")]));
+    const q = held(), own = whole1 && file.ask, words = file.ask && !own ? `${file.span}: ${cash(q.net, true)}, or ${paceWords(sheet, q.pace)} a trade.` : liveWords(sheet, q, heldTo, { named: heldTo !== line });
+    next.replaceChildren(el("p", {}, el("b", {}, tied(words)), file.ask ? ` ${tied(file.reveal)}` : ""),
+      ...(q.notes.length && !file.ask ? [el("p", { class: "ks-note", style: "flex-basis:100%;margin:0" }, `About the live file: ${q.notes.join(" ")}`)] : []),
+      ...(own ? [button("Back to all the trades", "", back)] : file.ask ? [] : [add("Change the live file"), liveBoxes(q)]));
   }
-  /** Judges the first two thirds of the person's own file, and keeps the rest behind a button. */
-  function hide() {
-    const n = set.trades.length; let cut = Math.ceil((2 * n) / 3);
-    while (cut < n - 1 && set.trades[cut].exit !== null && set.trades[cut].exit === set.trades[cut - 1].exit) cut++;
-    const told = counted ? { tries: knobs.tries, ideas: knobs.ideas } : { tries: undefined, ideas: undefined }, rest = plural(n - cut, "trade");
-    whole1 = { set, about: { ...file, ...told } };
-    load({ ...set, trades: set.trades.slice(0, cut) }, { ...file, ...told, after: { ...set, capital: null, start: null, trades: set.trades.slice(cut) }, lede: `The last ${rest} are hidden. Judge the rest as if today were ${set.trades[cut - 1].exit !== null ? day(set.trades[cut - 1].exit) : "the day after them"}.`, ask: `We hid your last ${rest}. Would you trade what is left?`, button: `Show the last ${rest}`, reveal: "It is only a fair test when those trades had no part in choosing the strategy." });
+  /** What the live file can't say by itself: the size it was traded at, and the account of a strategy that sizes from it. */
+  function liveBoxes(q) {
+    const box = (id, words, value, then) => { const i = el("input", { type: "number", class: "ks-num", id, min: 0, step: "any", inputmode: "decimal", value }); i.addEventListener("change", () => { then(Number(i.value) > 0 ? Number(i.value) : null); writeNext(); draw(); say(liveWords(sheet, held(), heldTo)); next.querySelector(`#${id}`)?.focus({ preventScroll: true }); }); return el("label", { for: id }, words, i); };
+    return el("div", { class: "ks-live" }, box("ks-live-size", "Live size, % of the backtest's", Number((100 * q.by).toPrecision(3)), (v) => { liveSize = v === null ? null : v / 100; }),
+      sheet.compounding ? box("ks-live-account", "Account when it went live", liveAccount, (v) => { liveAccount = v; }) : null);
+  }
+  /**
+   * Judges the first two thirds of the person's own file, and keeps the rest behind a button. When the file itself marks
+   * the trades that the search never saw (`apart`), those are the ones kept back.
+   */
+  function hide(apart = false) {
+    const all = apart ? set : together(set), n = all.trades.length;
+    let cut = Math.ceil((2 * n) / 3);
+    while (cut < n - 1 && all.trades[cut].exit !== null && all.trades[cut].exit === all.trades[cut - 1].exit) cut++;
+    const first = apart ? sample(all, true) : { ...all, trades: all.trades.slice(0, cut), unseen: 0 }, late = apart ? sample(all) : { ...all, trades: all.trades.slice(cut) }, rest = plural(late.trades.length, "trade"), day0 = first.trades.at(-1).exit;
+    const told = counted ? { tries: knobs.tries, ideas: knobs.ideas } : { tries: undefined, ideas: undefined };
+    whole1 = { set, about: { ...file } };
+    load({ ...first, start: set.start }, { ...file, ...told, most, after: { ...late, capital: null, start: null, warnings: [], follows: true }, lede: apart ? `The ${rest} that the file marks as out of sample are hidden.` : `The last ${rest} are hidden. Judge the rest as if today were ${day0 !== null ? day(day0) : "the day after them"}.`,
+      ask: `We hid ${apart ? "the" : "your last"} ${rest}. Would you trade what is left? ${apart ? "Decide before you look: a second look is a second try." : "It is a fair test only if those trades had no part in choosing the strategy. If you picked it on the whole file, they were picked too."}`, button: `Show ${apart ? "the" : "the last"} ${rest}`, reveal: "" });
     next.querySelector("button")?.focus({ preventScroll: true });
     onEvent("hide", { trades: n });
+  }
+  /** Back to the whole file, judged with what was counted and chosen in the meantime. */
+  function back() {
+    const { set: all, about } = whole1, told = counted ? { tries: knobs.tries, ideas: knobs.ideas } : { tries: undefined, ideas: undefined };
+    whole1 = null;
+    load(all, { ...about, ...told, most, capital: file.capital, size: file.size });
+    open.focus({ preventScroll: true });
   }
 
   function writeKills() {
@@ -1234,7 +1337,7 @@ function mount(root, options = {}) {
       !s.tries ? ["?", whyWords(s, { why: "untested", test: s.luck })] : t.ideas.dead === null ? ["0", "Nothing is left to test."] : [n0(t.ideas.dead), `unrelated ${t.ideas.dead === 1 ? "idea" : "ideas"}, or about ${n0(t.settings.dead)} settings of one, and luck usually does as well. In doubt from ${n0(t.ideas.doubt ?? 1)}${t.ideas.doubt === t.settings.doubt ? "" : `, or ${n0(t.settings.doubt ?? 1)}`}.`],
       s.tries && dead > 0 && dead < 0.9 * gone ? [cash(dead), `more cost a trade, and luck does as well. At ${cash(gone)} the profit is gone.`] : [cash(gone), `more cost a trade${s.cost.percent && !k.market ? ` (${(100 * s.cost.percent).toFixed(s.cost.percent < 0.001 ? 3 : 2)}% of its size)` : ""}, and the profit is gone.`],
       [`${best}`, best ? `best ${best === 1 ? "trade" : "trades"} of ${s.trades.toLocaleString("en-US")} carry the whole profit.` : "Nothing is left to carry."],
-      line && pace(vitals(s, k)) ? [fall(line.line), `deep, less ${paceWords(s, line.climb)} for each trade it lasts: switch it off after a fall like that.`] : ["No line", s.luck.p === null ? "Too few trades, wins or losses to draw one." : "No edge is left to hold it to. Don't start it."],
+      line && pace(vitals(s, { ...k, best: 0 })) ? [fall(line.line), `fall, and switch it off. Or ${limitWords(s, line).split(", or ")[1]}.`] : ["No line", s.luck.p === null ? "Too few trades, wins or losses to draw one." : "No edge is left to hold it to. Don't start it."],
     ].map(([n, words]) => el("div", { class: "ks-kill" }, el("b", {}, n), el("span", {}, words))));
   }
 
@@ -1306,23 +1409,25 @@ function mount(root, options = {}) {
     }, 90);
   }
 
+  const touched0 = (k) => k.cost > 0 || k.best > 0 || k.market;
   function draw() {
-    const k = now(), v = vitals(sheet, k), s = sheet, words = { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }, left = pace(v);
+    const k = now(), v = vitals(sheet, k), s = sheet, words = { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }, left = pace(k.best ? vitals(s, { ...k, best: 0 }) : v);
     for (const p of [panel.tries, panel.cost, panel.best]) p?.show();
     state.dataset.s = stage.dataset.s = v.state; stateWord.textContent = `${{ alive: "●", doubt: "▲", dead: "✕" }[v.state]} ${words[v.state]}`;
     const ask = !counted && !view && v.state === "alive" && k.tries === 1 && s.tries;
     if (ask) { state.dataset.s = stage.dataset.s = "doubt"; stateWord.textContent = "▲ ALIVE?"; }
     if (counted) panel.only?.remove();
-    const q0 = shown && after && !view ? liveOf(s, after, heldTo) : null;
-    if (q0?.crossed) { state.dataset.s = stage.dataset.s = "dead"; stateWord.textContent = "✕ CROSSED"; }
+    const q0 = shown && after && !view ? held() : null, lagging = q0 && !q0.crossed && (!file.ask || whole1) && q0.like !== null && q0.like < LIMITS.pace;
+    if (q0?.crossed) { state.dataset.s = stage.dataset.s = "dead"; stateWord.textContent = "✕ CROSSED"; } else if (lagging) { state.dataset.s = stage.dataset.s = v.state === "dead" ? "dead" : "doubt"; stateWord.textContent = "▲ LAGGING"; }
     const real = sheet.compounding ? Math.expm1 : (q) => q, hope = left !== null && k.best === 0 ? expectWords(s, { pace: real(left), was: real(s.luck.mean), give: real((v.test.sd * Math.sqrt((1 + v.test.rho) / (1 - v.test.rho))) / Math.sqrt(s.trades)) }) : null;
     if (q0?.crossed) stateWhy.replaceChildren(el("strong", {}, `At live trade ${q0.crossed.toLocaleString("en-US")} it passed its kill line. Switch it off.`), `The backtest alone: ${words[v.state].toLowerCase()}. ${tied(whyWords(s, v, k))}`);
+    else if (lagging) stateWhy.replaceChildren(el("strong", {}, `Live trades this bad come ${chanceWords(q0.like).replace(/^1 time/, "about 1 time")} while it still works. Check the fills, the costs and the rules.`), `The backtest alone: ${words[v.state].toLowerCase()}.`);
     else if (ask) stateWhy.replaceChildren(el("strong", {}, "How many versions did you try?"), `If this was the only one, luck does this well ${chanceWords(v.chance)}. ${s.tries.settings.dead <= TOP ? `At ${s.tries.settings.dead.toLocaleString("en-US")}, luck usually does as well.` : ""}`);
-    else stateWhy.replaceChildren(tied(whyWords(s, v, k)), " ", ...(hope ? [el("strong", {}, tied(hope))] : []));
+    else stateWhy.replaceChildren(tied(whyWords(s, v, k)), " ", ...(hope ? [el("strong", {}, tied(hope))] : v.state === "alive" && s.rare && !touched0(k) ? [el("strong", {}, rareWords(s).replace(/^.*?: o/, "O"))] : []));
 
     const W = Math.max(280, chart.clientWidth || stage.clientWidth - 26), small = W < 560, H = small ? 210 : 400, L = 4, R = small ? 58 : 74, T = 12, B = 24;
-    const mine = running(v.x), was = running(s.x), held = heldTo && left !== null ? heldTo : null, live = shown && after ? liveOf(s, after, held) : null, run = live?.trades ? live : null;
-    const n = s.trades + (run ? run.trades : 0), touched = k.cost > 0 || k.best > 0 || k.market;
+    const mine = running(v.x), was = running(s.x), kept = heldTo && left !== null ? heldTo : null, live = shown && after ? held(kept) : null, run = live?.trades && !live.ask ? live : null;
+    const n = s.trades + (run ? run.trades : 0), touched = touched0(k);
     // luck's line: one strategy without an edge, moved to the end that the best of this search reaches half the time
     let luck = null;
     if (s.luck.p !== null && lucky.length) {
@@ -1350,13 +1455,13 @@ function mount(root, options = {}) {
     if (F) {
       const cut = X(s.trades), XF = (i) => X(s.trades + i), from = (a, y) => { const d = path(a, XF, Y, px); return `M${cut} ${Y(y)}${d.slice(d.indexOf("L"))}`; };
       marks.push(svg("rect", { x: cut, y: T, width: W - R - cut, height: H - T - B, fill: "var(--panel)" }), svg("line", { x1: cut, x2: cut, y1: T, y2: H - B, stroke: "var(--soft)", "stroke-width": 1 }));
-      if (K) marks.push(svg("path", { d: from(K, shownAs(at0 - held.raw.line)), fill: "none", stroke: "var(--dead)", "stroke-width": 2, "stroke-dasharray": "6 4" }));
+      if (K) marks.push(svg("path", { d: from(K, shownAs(at0 - kept.raw.line)), fill: "none", stroke: "var(--dead)", "stroke-width": 2, "stroke-dasharray": "6 4" }));
       marks.push(svg("path", { d: from(F, base), fill: "none", stroke: "var(--you)", "stroke-width": 2.5, "stroke-linejoin": "round" }),
         text(cut - 6, H - 8, "the backtest", "var(--soft)", { "text-anchor": "end" }), text(cut + 6, H - 8, file.ask ? (small ? "after" : "never seen before") : "live"));
     } else marks.push(text(L, H - 8, s.first ? day(s.first) : "first trade"), text(W - R, H - 8, s.last ? day(s.last) : "last trade", "var(--soft)", { "text-anchor": "end" }));
     // the ends, named; when two are close the lower one steps down
     const short = (q) => moneyWords(q, cur(), false, true);
-    const ends = (F ? [[F[F.length - 1], moneyWords(F[F.length - 1] - base, cur(), true, true), "var(--ink)", 700], K ? [K[K.length - 1], "kill line", "var(--dead)", 600] : null] : [[M[M.length - 1], short(M[M.length - 1]), "var(--ink)", 700], U ? [U[U.length - 1], short(U[U.length - 1]), "var(--soft)", 400] : null]).filter(Boolean).map((e) => [at(e[0]) + 4, ...e.slice(1)]);
+    const ends = (F ? [[F[F.length - 1], moneyWords(run.net, cur(), true, true), "var(--ink)", 700], K ? [K[K.length - 1], "kill line", "var(--dead)", 600] : null] : [[M[M.length - 1], short(M[M.length - 1]), "var(--ink)", 700], U ? [U[U.length - 1], short(U[U.length - 1]), "var(--soft)", 400] : null]).filter(Boolean).map((e) => [at(e[0]) + 4, ...e.slice(1)]);
     if (ends.length === 2 && Math.abs(ends[0][0] - ends[1][0]) < 16) { const mid = (ends[0][0] + ends[1][0]) / 2, up = ends[0][0] <= ends[1][0] ? -8 : 8; ends[0][0] = mid + up; ends[1][0] = mid - up; }
     for (const [y, words, fill, weight] of ends) marks.push(text(W - R + 6, y, words, fill, { "font-weight": weight }));
     chart.replaceChildren(...marks);
@@ -1388,9 +1493,9 @@ function mount(root, options = {}) {
     const s = sheet, box = el("input", { type: "number", class: "ks-num", id: "ks-most", min: 0, step: "any", inputmode: "decimal", value: most, style: "width:110px" }), out = el("p", { "aria-live": "polite", style: "margin-top:8px" });
     const show = () => {
       const f = sizeFor(s, line, most === null ? 0 : s.compounding ? most / 100 : most);
-      out.textContent = f === null ? "" : f >= 1 ? "The size in this file already fits." : `Trade ${f < 0.01 ? "less than 1%" : `${whole(100 * f)}%`} of the size in this file. Then expect about ${paceWords(s, f * line.pace)} a trade, not ${paceWords(s, line.pace)}.`;
+      out.textContent = f === null ? "" : f >= 1 ? "The size in this file already fits." : `Trade ${f < 0.01 ? "less than 1%" : `${Math.floor(100 * f)}%`} of the size in this file, and expect about ${paceWords(s, f * line.pace)} a trade. That leaves room for the trade that crosses the line, as large as the biggest loss so far. A larger one costs more.`;
     };
-    box.addEventListener("input", () => { most = Number(box.value) > 0 ? Number(box.value) : null; show(); });
+    box.addEventListener("input", () => { most = Number(box.value) > 0 ? Number(box.value) : null; show(); if (after && shown) { writeNext(); draw(); } });
     show();
     return el("div", { class: "ks-set", style: "display:block" }, el("label", { for: "ks-most" }, `The most you can lose${s.compounding ? ", in % of the account" : cur() ? `, in ${cur()}` : ""} `), box, out);
   }
@@ -1404,9 +1509,9 @@ function mount(root, options = {}) {
     } else luckChart = null;
     if (line) {
       const rows = [["The backtest's worst fall", d.backtest, "var(--you)"], [`Usual worst fall of the next ${plural(s.trades, "trade")}, while it still works`, line.usual, "var(--ghost)"], ["The kill line", line.line, "var(--dead)"]], max = Math.max(...rows.map((r) => r[1]));
-      list.push(el("div", { class: "ks-panel" }, el("h2", {}, `When to switch it off: after a fall of ${fall(line.line)}`), el("p", {}, `Many people stop at the backtest's worst fall. A strategy that still makes ${paceWords(s, line.pace)} a trade falls past it ${whole(100 * line.past)} times in 100 over as many trades again.`),
+      list.push(el("div", { class: "ks-panel" }, el("h2", {}, `When to switch it off: after a fall of ${fall(line.line)}`), el("p", {}, `Many people stop at the backtest's worst fall. A strategy that still makes ${paceWords(s, line.pace)} a trade falls past it at least ${whole(100 * line.past)} times in 100 over as many trades again.`),
         ...rows.map(([words, v, c]) => el("div", { class: "ks-bar" }, words, el("div", {}, el("i", { style: `background:${c};width:${((v / max) * 72).toFixed(1)}%` }), fall(v)))),
-        el("p", { style: "margin-top:12px" }, `The limit gets ${paceWords(s, line.climb)} smaller for each trade the fall lasts: half of what a trade should make. A strategy that still works gets there about 1 time in 20 over the next ${plural(s.trades, "trade")}, and much more often when it doubles up after a loss or runs in long spells.`),
+        el("p", { style: "margin-top:12px" }, `Too slow counts too: switch it off after ${limitWords(s, line)}. Each trade has to make ${paceWords(s, line.climb)}, half of what to expect. A strategy that still works gets there about 1 time in 20 over the next ${plural(s.trades, "trade")}: more often when its edge is weak, and far more often when it doubles up after a loss or runs in long spells.`),
         el("p", { style: "margin-top:12px", "data-catch": true }, el("b", { style: "color:var(--ink)" }, catchWords(s, line)), !s.compounding && line.line > s.net ? ` The limit is more than the whole backtest made.` : "", ` If it turned against you by as much, ${inHundred(line.catches.turned)}.`), sizer(), offer?.line ? offer.line(el) : null));
     } else if (s.alive) list.push(el("div", { class: "ks-panel" }, el("h2", {}, "When to switch it off"), el("p", {}, lineWords(s, null))));
     panels.replaceChildren(...list);
@@ -1430,7 +1535,7 @@ function mount(root, options = {}) {
     numbers();
     const again = (at) => {
       const { cost, best, market, ...told } = knobs, was = shown, one = counted;
-      load(set, { ...file, after, ...told, tries: one ? told.tries : undefined, capital: Number(account.value) > 0 ? Number(account.value) : null, size: size.value });
+      load(set, { ...file, after, most, liveSize, liveCapital: liveAccount, ...told, tries: one ? told.tries : undefined, capital: Number(account.value) > 0 ? Number(account.value) : null, size: size.value });
       Object.assign(knobs, { cost: Math.min(cost, sheet.cost.profit * 1.3 || 0), best: Math.min(best, sheet.trades), market: market && !!sheet.market }); shown = was;
       const box = panel.querySelector("input[type=checkbox]"); if (box) box.checked = knobs.market;
       draw(); settle(); if (shown) writeNext();
@@ -1438,9 +1543,9 @@ function mount(root, options = {}) {
     };
     account.addEventListener("change", () => again(".ks-set input")); size.addEventListener("change", () => again(".ks-set select"));
     more.replaceChildren(
-      ...(s.warnings.length ? [el("p", { class: "ks-note" }, `About the file: ${s.warnings.join(" ")}`)] : []),
+      ...(s.warnings.length || s.rare ? [el("p", { class: "ks-note" }, `About the file: ${[rareWords(s), ...s.warnings].filter(Boolean).join(" ")}`)] : []),
       el("details", { open: !!opened }, el("summary", {}, "Every number"), el("table", {}, body), el("div", { class: "ks-set" }, el("label", {}, "Account it started with ", account), el("label", {}, "Judge the falls ", size))),
-      el("details", {}, el("summary", {}, "What this sheet can't see"), el("ul", {}, ...["A script that repaints or looks ahead. Its trades never happened, and the sheet believes them.", "How many versions you really tried, and how alike they were. The square root for settings of one rule on one market was measured on three textbook rules and six dollar pairs, up to 100 settings of each. For one of the three it was too kind.", "A market that changes. Every number assumes tomorrow's trades come from the same drawer as yesterday's.", "The fall inside an open trade. Only closed trades are counted.", "Doubling up after a loss, and long good and bad spells. With those, luck passes for an edge 12 to 15 times in 100 instead of 5.", "Your account. On our real prices the strategies that said IN DOUBT lost money on average in the next five years, and the ALIVE ones made about a third of what they had shown.", "Whether it will make money. ALIVE means this file did not kill it, and nothing more."].map((w) => el("li", {}, w)))),
+      el("details", {}, el("summary", {}, "What this sheet can't see"), el("ul", {}, ...["A script that repaints or looks ahead. Its trades never happened, and the sheet believes them.", "How many versions you really tried, and how alike they were. The square root for settings of one rule on one market was measured on three textbook rules and six dollar pairs, up to 100 settings of each. For one of the three it was too kind.", "A market that changes. Every number assumes tomorrow's trades come from the same drawer as yesterday's.", "A big loss that hasn't happened yet. With a system that wins 9 times in 10 and loses big, luck passes for an edge 26 times in 100.", "The fall inside an open trade. Only closed trades are counted.", "Doubling up after a loss, and long good and bad spells. With those, luck passes for an edge 12 to 15 times in 100 instead of 5.", "Your account. On our real prices the strategies that said IN DOUBT lost money on average in the next five years, and the ALIVE ones made about a third of what they had shown.", "Whether it will make money. ALIVE means this file did not kill it, and nothing more."].map((w) => el("li", {}, w)))),
       el("p", { class: "ks-note" }, "Your trades stay on this page: it has no code that sends anything. Not financial advice."));
   }
 
@@ -1465,7 +1570,7 @@ function mount(root, options = {}) {
   }
 
   /** What is copied and saved is the backtest as tested, judged with the versions that were set. */
-  const result = () => ({ name: file.name, home, cost: knobs.cost, best: knobs.best, market: knobs.market ? sheet.market.gift : 0 });
+  const result = () => ({ name: file.name, home, cost: knobs.cost, best: knobs.best, market: knobs.market ? sheet.market.gift : 0, counted, ...(shown && after && !file.ask ? { live: held(), line: heldTo } : {}) });
   let copied = 0;
   async function copyResult(b) {
     const words = shareText(judged(sheet, knobs), result());
