@@ -7,8 +7,9 @@ Read this before you change a script here or build one from it. Codex, Cursor an
 
 Free Pine Script v6 for TradingView by ProEA (FLAWLESS FRANCIUM CO., LTD.): 19 indicators (17 under MPL-2.0, 2
 complete desks under MIT), seven MIT strategies and an MIT MQL5 utility. Every Pine script (26 files) is compiled on
-TradingView's own Pine compiler in CI, and any error or warning fails the build. Beside them: the overlap engine (which
-indicators say the same thing), small studies with their code, and three agent skills.
+TradingView's own Pine compiler in CI, and any error or warning fails the build. Beside them: the Kill Sheet (what kills
+a backtest, from its list of trades), the overlap engine (which indicators say the same thing), small studies with their
+code, and four agent skills.
 
 | Path | What it holds | License |
 |---|---|---|
@@ -18,9 +19,10 @@ indicators say the same thing), small studies with their code, and three agent s
 | `strategies/bot-stack/bot-stack.pine` and its `README.md` | Bot Stack: roles with one switch each, a unique-veto table, ATR stop, risk sizing, webhook alerts | MIT |
 | `strategies/<id>/<id>.pine` and its `README.md` for `donchian-breakout`, `rsi2-pullback`, `bollinger-reversion`, `ema-trend`, `supertrend-strategy` | Five classic strategies built like Bot Stack (2 × ATR(14) stop, 1% risk, a switch per role, the veto table, webhook alerts): textbook baselines to beat | MIT |
 | `strategies/README.md` | The index of the seven strategies and their webhook alert message | |
+| `kill-sheet/` | The Kill Sheet: the engine (`kill-sheet.mjs`), the command line (`cli.mjs`), the page (`kill-sheet.html`, packed by `build.mjs`), the pictures it draws into `assets/`, two studies and their numbers | MIT |
 | `overlap/` | The overlap engine: 21 yes/no signals (`signals.mjs`), the score and the command line (`overlap.mjs`), the numbers (`matrix.json`) and the pictures it draws into `assets/`. Its README documents the JSON | MIT |
 | `research/<study>/` | Small studies with their code and one command that makes the results again | MIT |
-| `skills/<name>/SKILL.md` | Three agent skills: `duplicate-indicator-finder` (with its own copy of the engine), `pine-script-repaint-check`, `pine-script-error-fix` | MIT |
+| `skills/<name>/SKILL.md` | Four agent skills: `kill-sheet` and `duplicate-indicator-finder` (each with its own copy of the engine), `pine-script-repaint-check`, `pine-script-error-fix` | MIT |
 | `.claude-plugin/` | The Claude Code plugin and its marketplace, both named `proea-indicators` | |
 | `mql5/SafePreTradeCheck.mqh` | An MQL5 new-bar guard, spread gate, lot normalization and margin check | MIT |
 | `datasets/*.csv` | Research data behind ProEA's published studies | see the README |
@@ -63,14 +65,20 @@ The workflow runs the compile check only. Run the others yourself after a change
 | After a change to | Run |
 |---|---|
 | A README, a script count, an issue form, a file's place, or the 18 lines on the front page | `node --test scripts/readme.test.mjs` |
+| `kill-sheet/`, or a Kill Sheet number in the root README | `node kill-sheet/test.mjs` |
 | `overlap/`, or an overlap number in the root README or the finder's README | `node overlap/test.mjs` |
 | `duplicate-indicator-finder.pine`, `rsi-50-is-ema-27.pine` or `overlap/` | `node overlap/test-finder.mjs` |
-| `skills/`, `.claude-plugin/`, `overlap/` or the newest version in `CHANGELOG.md` | `node --test scripts/skills.test.mjs` |
+| `skills/`, `.claude-plugin/`, `overlap/`, `kill-sheet/` or the newest version in `CHANGELOG.md` | `node --test scripts/skills.test.mjs` |
 | `fractal-model.pine` or `research/` | `node research/cisd-on-random-prices/test.mjs` |
 
 - One signal has one rule: the words in `overlap/signals.mjs`, in the finder's tooltip and in its README stay the same.
 - `skills/duplicate-indicator-finder/scripts/` holds byte-for-byte copies of `overlap.mjs`, `signals.mjs` and
   `matrix.json`. Copy them again after a change in `overlap/`.
+- After a change in `kill-sheet/`: `node kill-sheet/build.mjs`, `node kill-sheet/hero.mjs`, then copy `app.mjs`,
+  `build.mjs`, `card.mjs`, `cli.mjs`, `kill-sheet.mjs` and `words.mjs` to `skills/kill-sheet/scripts/`. A change to a test
+  or a line in the engine also needs `study.mjs` and `real-prices.mjs` run again.
+- The Kill Sheet never scores and never promises: ALIVE means that this file didn't kill it. Where its kill line is named,
+  its price is named too: it misses most edges that only fade.
 - The 18 lines on the front page are lines of `rsi-50-is-ema-27.pine`. Change the file first, then the page.
 - The plugin's version is the newest version in `CHANGELOG.md`, or installed copies never update.
 - The word "votes" stands near "overlap, not edge" or "a coin flip adds votes too". The score says what repeats, not
@@ -95,6 +103,8 @@ server lists them.
    To see which filters repeat each other before you run anything: `node overlap/overlap.mjs rsi macd0 adx25` (`--list`
    prints the names). It counts overlap, not edge.
    Change rules only where the user asked, and keep the house rules above.
+   Count every version you run, the ones you drop too. Before you show the winner, put its trades through
+   `node kill-sheet/cli.mjs trades.csv --tries <that count>` and show what it says.
 4. **`pine_script_check`** on the result, then `node scripts/compile.mjs` locally.
 5. **`tradingview_webhook_check`** on the alert message for the user's receiver (TradersPost, PickMyTrade,
    PineConnector or their own server). The alert's Message box holds only `strategy.order.alert_message` inside

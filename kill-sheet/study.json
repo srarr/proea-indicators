@@ -1,0 +1,1442 @@
+{
+ "made": "node kill-sheet/study.mjs",
+ "runs": {
+  "luck": 6000,
+  "shuffle": 600,
+  "line": 600
+ },
+ "sizes": [
+  60,
+  100,
+  200,
+  500
+ ],
+ "lines": [
+  [
+   80,
+   80,
+   0.2
+  ],
+  [
+   150,
+   150,
+   0.12
+  ],
+  [
+   300,
+   100,
+   0.12
+  ],
+  [
+   300,
+   300,
+   0.2
+  ]
+ ],
+ "level": 0.05,
+ "summary": {
+  "luck": {
+   "sheet": {
+    "alarm": 0.043,
+    "worstAlarm": 0.062,
+    "found": 0.71
+   },
+   "t": {
+    "alarm": 0.067,
+    "worstAlarm": 0.162,
+    "found": 0.799
+   },
+   "shuffle": {
+    "alarm": 0.052,
+    "worstAlarm": 0.102,
+    "found": 0.057
+   }
+  },
+  "line": {
+   "backtest": {
+    "passed": 0.437,
+    "worst": 0.542,
+    "faded": 0.731,
+    "turned": 0.906
+   },
+   "half": {
+    "passed": 0.188,
+    "worst": 0.298,
+    "faded": 0.519,
+    "turned": 0.804
+   },
+   "double": {
+    "passed": 0.084,
+    "worst": 0.195,
+    "faded": 0.353,
+    "turned": 0.698
+   },
+   "shuffle": {
+    "passed": 0.168,
+    "worst": 0.387,
+    "faded": 0.527,
+    "turned": 0.82
+   },
+   "watch": {
+    "passed": 0.209,
+    "worst": 0.298,
+    "faded": 0.571,
+    "turned": 0.853
+   },
+   "sheet": {
+    "passed": 0.057,
+    "worst": 0.122,
+    "faded": 0.303,
+    "turned": 0.667
+   }
+  }
+ },
+ "luck": [
+  {
+   "kind": "plain",
+   "label": "Bell curve",
+   "n": 60,
+   "alarm": {
+    "sheet": 0.051,
+    "t": 0.056,
+    "shuffle": 0.053,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.784,
+    "t": 0.798,
+    "shuffle": 0.037,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "plain",
+   "label": "Bell curve",
+   "n": 100,
+   "alarm": {
+    "sheet": 0.051,
+    "t": 0.055,
+    "shuffle": 0.045,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.781,
+    "t": 0.793,
+    "shuffle": 0.038,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "plain",
+   "label": "Bell curve",
+   "n": 200,
+   "alarm": {
+    "sheet": 0.051,
+    "t": 0.052,
+    "shuffle": 0.038,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.785,
+    "t": 0.793,
+    "shuffle": 0.04,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "plain",
+   "label": "Bell curve",
+   "n": 500,
+   "alarm": {
+    "sheet": 0.043,
+    "t": 0.044,
+    "shuffle": 0.038,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.797,
+    "t": 0.803,
+    "shuffle": 0.052,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "fat",
+   "label": "Wild trades (fat tails)",
+   "n": 60,
+   "alarm": {
+    "sheet": 0.061,
+    "t": 0.056,
+    "shuffle": 0.035,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.76,
+    "t": 0.786,
+    "shuffle": 0.048,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "fat",
+   "label": "Wild trades (fat tails)",
+   "n": 100,
+   "alarm": {
+    "sheet": 0.048,
+    "t": 0.045,
+    "shuffle": 0.035,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.786,
+    "t": 0.809,
+    "shuffle": 0.053,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "fat",
+   "label": "Wild trades (fat tails)",
+   "n": 200,
+   "alarm": {
+    "sheet": 0.06,
+    "t": 0.056,
+    "shuffle": 0.038,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.794,
+    "t": 0.809,
+    "shuffle": 0.052,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "fat",
+   "label": "Wild trades (fat tails)",
+   "n": 500,
+   "alarm": {
+    "sheet": 0.051,
+    "t": 0.051,
+    "shuffle": 0.035,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.803,
+    "t": 0.813,
+    "shuffle": 0.06,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "trend",
+   "label": "Trend follower: wins 30%",
+   "n": 60,
+   "alarm": {
+    "sheet": 0.044,
+    "t": 0.027,
+    "shuffle": 0.06,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.952,
+    "t": 0.926,
+    "shuffle": 0.057,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "trend",
+   "label": "Trend follower: wins 30%",
+   "n": 100,
+   "alarm": {
+    "sheet": 0.043,
+    "t": 0.028,
+    "shuffle": 0.052,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.934,
+    "t": 0.904,
+    "shuffle": 0.048,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "trend",
+   "label": "Trend follower: wins 30%",
+   "n": 200,
+   "alarm": {
+    "sheet": 0.046,
+    "t": 0.033,
+    "shuffle": 0.058,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.912,
+    "t": 0.886,
+    "shuffle": 0.04,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "trend",
+   "label": "Trend follower: wins 30%",
+   "n": 500,
+   "alarm": {
+    "sheet": 0.047,
+    "t": 0.035,
+    "shuffle": 0.05,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.903,
+    "t": 0.883,
+    "shuffle": 0.052,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "scalp",
+   "label": "Scalper: wins 80%",
+   "n": 60,
+   "alarm": {
+    "sheet": 0.028,
+    "t": 0.085,
+    "shuffle": 0.047,
+    "refused": 0.005
+   },
+   "found": {
+    "sheet": 0.671,
+    "t": 0.772,
+    "shuffle": 0.06,
+    "refused": 0.004
+   }
+  },
+  {
+   "kind": "scalp",
+   "label": "Scalper: wins 80%",
+   "n": 100,
+   "alarm": {
+    "sheet": 0.037,
+    "t": 0.068,
+    "shuffle": 0.04,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.696,
+    "t": 0.768,
+    "shuffle": 0.04,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "scalp",
+   "label": "Scalper: wins 80%",
+   "n": 200,
+   "alarm": {
+    "sheet": 0.045,
+    "t": 0.063,
+    "shuffle": 0.038,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.734,
+    "t": 0.778,
+    "shuffle": 0.045,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "scalp",
+   "label": "Scalper: wins 80%",
+   "n": 500,
+   "alarm": {
+    "sheet": 0.042,
+    "t": 0.055,
+    "shuffle": 0.037,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.762,
+    "t": 0.789,
+    "shuffle": 0.062,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "grid",
+   "label": "Grid: wins 95%",
+   "n": 60,
+   "alarm": {
+    "sheet": 0,
+    "t": 0.162,
+    "shuffle": 0.047,
+    "refused": 0.818
+   },
+   "found": {
+    "sheet": 0,
+    "t": 0.733,
+    "shuffle": 0.073,
+    "refused": 0.82
+   }
+  },
+  {
+   "kind": "grid",
+   "label": "Grid: wins 95%",
+   "n": 100,
+   "alarm": {
+    "sheet": 0,
+    "t": 0.122,
+    "shuffle": 0.04,
+    "refused": 0.436
+   },
+   "found": {
+    "sheet": 0.08,
+    "t": 0.749,
+    "shuffle": 0.047,
+    "refused": 0.431
+   }
+  },
+  {
+   "kind": "grid",
+   "label": "Grid: wins 95%",
+   "n": 200,
+   "alarm": {
+    "sheet": 0.005,
+    "t": 0.087,
+    "shuffle": 0.035,
+    "refused": 0.025
+   },
+   "found": {
+    "sheet": 0.595,
+    "t": 0.766,
+    "shuffle": 0.042,
+    "refused": 0.023
+   }
+  },
+  {
+   "kind": "grid",
+   "label": "Grid: wins 95%",
+   "n": 500,
+   "alarm": {
+    "sheet": 0.046,
+    "t": 0.079,
+    "shuffle": 0.045,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.701,
+    "t": 0.776,
+    "shuffle": 0.045,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "streaky",
+   "label": "Streaky: trades lean on the last one",
+   "n": 60,
+   "alarm": {
+    "sheet": 0.062,
+    "t": 0.106,
+    "shuffle": 0.1,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.625,
+    "t": 0.76,
+    "shuffle": 0.097,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "streaky",
+   "label": "Streaky: trades lean on the last one",
+   "n": 100,
+   "alarm": {
+    "sheet": 0.054,
+    "t": 0.102,
+    "shuffle": 0.102,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.616,
+    "t": 0.749,
+    "shuffle": 0.058,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "streaky",
+   "label": "Streaky: trades lean on the last one",
+   "n": 200,
+   "alarm": {
+    "sheet": 0.047,
+    "t": 0.092,
+    "shuffle": 0.093,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.609,
+    "t": 0.739,
+    "shuffle": 0.088,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "streaky",
+   "label": "Streaky: trades lean on the last one",
+   "n": 500,
+   "alarm": {
+    "sheet": 0.059,
+    "t": 0.11,
+    "shuffle": 0.097,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.609,
+    "t": 0.746,
+    "shuffle": 0.063,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "volatile",
+   "label": "Calm and wild spells",
+   "n": 60,
+   "alarm": {
+    "sheet": 0.045,
+    "t": 0.05,
+    "shuffle": 0.048,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.804,
+    "t": 0.819,
+    "shuffle": 0.083,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "volatile",
+   "label": "Calm and wild spells",
+   "n": 100,
+   "alarm": {
+    "sheet": 0.046,
+    "t": 0.051,
+    "shuffle": 0.042,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.797,
+    "t": 0.812,
+    "shuffle": 0.082,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "volatile",
+   "label": "Calm and wild spells",
+   "n": 200,
+   "alarm": {
+    "sheet": 0.048,
+    "t": 0.05,
+    "shuffle": 0.05,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.802,
+    "t": 0.812,
+    "shuffle": 0.072,
+    "refused": 0
+   }
+  },
+  {
+   "kind": "volatile",
+   "label": "Calm and wild spells",
+   "n": 500,
+   "alarm": {
+    "sheet": 0.048,
+    "t": 0.05,
+    "shuffle": 0.047,
+    "refused": 0
+   },
+   "found": {
+    "sheet": 0.794,
+    "t": 0.802,
+    "shuffle": 0.057,
+    "refused": 0
+   }
+  }
+ ],
+ "line": [
+  {
+   "kind": "plain",
+   "label": "Bell curve",
+   "n": 80,
+   "after": 80,
+   "edge": 0.2,
+   "healthy": {
+    "backtest": 0.522,
+    "half": 0.24,
+    "double": 0.108,
+    "shuffle": 0.163,
+    "watch": 0.19,
+    "sheet": 0.048
+   },
+   "faded": {
+    "backtest": 0.812,
+    "half": 0.613,
+    "double": 0.408,
+    "shuffle": 0.545,
+    "watch": 0.547,
+    "sheet": 0.258
+   },
+   "turned": {
+    "backtest": 0.987,
+    "half": 0.92,
+    "double": 0.825,
+    "shuffle": 0.932,
+    "watch": 0.907,
+    "sheet": 0.687
+   }
+  },
+  {
+   "kind": "plain",
+   "label": "Bell curve",
+   "n": 150,
+   "after": 150,
+   "edge": 0.12,
+   "healthy": {
+    "backtest": 0.48,
+    "half": 0.222,
+    "double": 0.112,
+    "shuffle": 0.165,
+    "watch": 0.173,
+    "sheet": 0.05
+   },
+   "faded": {
+    "backtest": 0.773,
+    "half": 0.537,
+    "double": 0.332,
+    "shuffle": 0.482,
+    "watch": 0.463,
+    "sheet": 0.175
+   },
+   "turned": {
+    "backtest": 0.945,
+    "half": 0.833,
+    "double": 0.708,
+    "shuffle": 0.85,
+    "watch": 0.82,
+    "sheet": 0.523
+   }
+  },
+  {
+   "kind": "plain",
+   "label": "Bell curve",
+   "n": 300,
+   "after": 100,
+   "edge": 0.12,
+   "healthy": {
+    "backtest": 0.233,
+    "half": 0.075,
+    "double": 0.017,
+    "shuffle": 0.04,
+    "watch": 0.162,
+    "sheet": 0.033
+   },
+   "faded": {
+    "backtest": 0.487,
+    "half": 0.222,
+    "double": 0.098,
+    "shuffle": 0.19,
+    "watch": 0.462,
+    "sheet": 0.177
+   },
+   "turned": {
+    "backtest": 0.77,
+    "half": 0.537,
+    "double": 0.352,
+    "shuffle": 0.533,
+    "watch": 0.788,
+    "sheet": 0.523
+   }
+  },
+  {
+   "kind": "plain",
+   "label": "Bell curve",
+   "n": 300,
+   "after": 300,
+   "edge": 0.2,
+   "healthy": {
+    "backtest": 0.498,
+    "half": 0.17,
+    "double": 0.053,
+    "shuffle": 0.102,
+    "watch": 0.187,
+    "sheet": 0.032
+   },
+   "faded": {
+    "backtest": 0.943,
+    "half": 0.775,
+    "double": 0.588,
+    "shuffle": 0.783,
+    "watch": 0.825,
+    "sheet": 0.54
+   },
+   "turned": {
+    "backtest": 1,
+    "half": 1,
+    "double": 0.997,
+    "shuffle": 1,
+    "watch": 1,
+    "sheet": 0.995
+   }
+  },
+  {
+   "kind": "fat",
+   "label": "Wild trades (fat tails)",
+   "n": 80,
+   "after": 80,
+   "edge": 0.2,
+   "healthy": {
+    "backtest": 0.513,
+    "half": 0.245,
+    "double": 0.137,
+    "shuffle": 0.218,
+    "watch": 0.227,
+    "sheet": 0.078
+   },
+   "faded": {
+    "backtest": 0.788,
+    "half": 0.562,
+    "double": 0.403,
+    "shuffle": 0.547,
+    "watch": 0.532,
+    "sheet": 0.263
+   },
+   "turned": {
+    "backtest": 0.975,
+    "half": 0.91,
+    "double": 0.823,
+    "shuffle": 0.932,
+    "watch": 0.888,
+    "sheet": 0.702
+   }
+  },
+  {
+   "kind": "fat",
+   "label": "Wild trades (fat tails)",
+   "n": 150,
+   "after": 150,
+   "edge": 0.12,
+   "healthy": {
+    "backtest": 0.508,
+    "half": 0.223,
+    "double": 0.115,
+    "shuffle": 0.185,
+    "watch": 0.198,
+    "sheet": 0.053
+   },
+   "faded": {
+    "backtest": 0.792,
+    "half": 0.547,
+    "double": 0.343,
+    "shuffle": 0.547,
+    "watch": 0.515,
+    "sheet": 0.238
+   },
+   "turned": {
+    "backtest": 0.96,
+    "half": 0.85,
+    "double": 0.72,
+    "shuffle": 0.852,
+    "watch": 0.817,
+    "sheet": 0.567
+   }
+  },
+  {
+   "kind": "fat",
+   "label": "Wild trades (fat tails)",
+   "n": 300,
+   "after": 100,
+   "edge": 0.12,
+   "healthy": {
+    "backtest": 0.227,
+    "half": 0.07,
+    "double": 0.012,
+    "shuffle": 0.04,
+    "watch": 0.193,
+    "sheet": 0.038
+   },
+   "faded": {
+    "backtest": 0.522,
+    "half": 0.253,
+    "double": 0.112,
+    "shuffle": 0.217,
+    "watch": 0.477,
+    "sheet": 0.205
+   },
+   "turned": {
+    "backtest": 0.772,
+    "half": 0.55,
+    "double": 0.352,
+    "shuffle": 0.538,
+    "watch": 0.792,
+    "sheet": 0.493
+   }
+  },
+  {
+   "kind": "fat",
+   "label": "Wild trades (fat tails)",
+   "n": 300,
+   "after": 300,
+   "edge": 0.2,
+   "healthy": {
+    "backtest": 0.515,
+    "half": 0.202,
+    "double": 0.083,
+    "shuffle": 0.16,
+    "watch": 0.23,
+    "sheet": 0.067
+   },
+   "faded": {
+    "backtest": 0.917,
+    "half": 0.738,
+    "double": 0.578,
+    "shuffle": 0.777,
+    "watch": 0.795,
+    "sheet": 0.528
+   },
+   "turned": {
+    "backtest": 1,
+    "half": 0.998,
+    "double": 0.992,
+    "shuffle": 1,
+    "watch": 1,
+    "sheet": 0.982
+   }
+  },
+  {
+   "kind": "trend",
+   "label": "Trend follower: wins 30%",
+   "n": 80,
+   "after": 80,
+   "edge": 0.2,
+   "healthy": {
+    "backtest": 0.51,
+    "half": 0.198,
+    "double": 0.083,
+    "shuffle": 0.12,
+    "watch": 0.15,
+    "sheet": 0.037
+   },
+   "faded": {
+    "backtest": 0.937,
+    "half": 0.798,
+    "double": 0.653,
+    "shuffle": 0.803,
+    "watch": 0.788,
+    "sheet": 0.492
+   },
+   "turned": {
+    "backtest": 1,
+    "half": 0.987,
+    "double": 0.967,
+    "shuffle": 0.995,
+    "watch": 0.987,
+    "sheet": 0.932
+   }
+  },
+  {
+   "kind": "trend",
+   "label": "Trend follower: wins 30%",
+   "n": 150,
+   "after": 150,
+   "edge": 0.12,
+   "healthy": {
+    "backtest": 0.482,
+    "half": 0.187,
+    "double": 0.068,
+    "shuffle": 0.12,
+    "watch": 0.147,
+    "sheet": 0.015
+   },
+   "faded": {
+    "backtest": 0.875,
+    "half": 0.712,
+    "double": 0.502,
+    "shuffle": 0.712,
+    "watch": 0.675,
+    "sheet": 0.34
+   },
+   "turned": {
+    "backtest": 0.988,
+    "half": 0.942,
+    "double": 0.877,
+    "shuffle": 0.95,
+    "watch": 0.94,
+    "sheet": 0.772
+   }
+  },
+  {
+   "kind": "trend",
+   "label": "Trend follower: wins 30%",
+   "n": 300,
+   "after": 100,
+   "edge": 0.12,
+   "healthy": {
+    "backtest": 0.232,
+    "half": 0.052,
+    "double": 0.013,
+    "shuffle": 0.022,
+    "watch": 0.173,
+    "sheet": 0.023
+   },
+   "faded": {
+    "backtest": 0.683,
+    "half": 0.407,
+    "double": 0.205,
+    "shuffle": 0.34,
+    "watch": 0.648,
+    "sheet": 0.36
+   },
+   "turned": {
+    "backtest": 0.91,
+    "half": 0.757,
+    "double": 0.585,
+    "shuffle": 0.75,
+    "watch": 0.922,
+    "sheet": 0.76
+   }
+  },
+  {
+   "kind": "trend",
+   "label": "Trend follower: wins 30%",
+   "n": 300,
+   "after": 300,
+   "edge": 0.2,
+   "healthy": {
+    "backtest": 0.502,
+    "half": 0.152,
+    "double": 0.04,
+    "shuffle": 0.093,
+    "watch": 0.162,
+    "sheet": 0.032
+   },
+   "faded": {
+    "backtest": 0.993,
+    "half": 0.943,
+    "double": 0.835,
+    "shuffle": 0.972,
+    "watch": 0.978,
+    "sheet": 0.837
+   },
+   "turned": {
+    "backtest": 1,
+    "half": 1,
+    "double": 1,
+    "shuffle": 1,
+    "watch": 1,
+    "sheet": 1
+   }
+  },
+  {
+   "kind": "scalp",
+   "label": "Scalper: wins 80%",
+   "n": 80,
+   "after": 80,
+   "edge": 0.2,
+   "healthy": {
+    "backtest": 0.542,
+    "half": 0.243,
+    "double": 0.123,
+    "shuffle": 0.183,
+    "watch": 0.202,
+    "sheet": 0.055
+   },
+   "faded": {
+    "backtest": 0.76,
+    "half": 0.555,
+    "double": 0.365,
+    "shuffle": 0.48,
+    "watch": 0.497,
+    "sheet": 0.208
+   },
+   "turned": {
+    "backtest": 0.957,
+    "half": 0.865,
+    "double": 0.755,
+    "shuffle": 0.89,
+    "watch": 0.863,
+    "sheet": 0.618
+   }
+  },
+  {
+   "kind": "scalp",
+   "label": "Scalper: wins 80%",
+   "n": 150,
+   "after": 150,
+   "edge": 0.12,
+   "healthy": {
+    "backtest": 0.503,
+    "half": 0.242,
+    "double": 0.113,
+    "shuffle": 0.183,
+    "watch": 0.19,
+    "sheet": 0.035
+   },
+   "faded": {
+    "backtest": 0.737,
+    "half": 0.467,
+    "double": 0.272,
+    "shuffle": 0.422,
+    "watch": 0.412,
+    "sheet": 0.148
+   },
+   "turned": {
+    "backtest": 0.933,
+    "half": 0.823,
+    "double": 0.653,
+    "shuffle": 0.815,
+    "watch": 0.773,
+    "sheet": 0.452
+   }
+  },
+  {
+   "kind": "scalp",
+   "label": "Scalper: wins 80%",
+   "n": 300,
+   "after": 100,
+   "edge": 0.12,
+   "healthy": {
+    "backtest": 0.233,
+    "half": 0.063,
+    "double": 0.02,
+    "shuffle": 0.032,
+    "watch": 0.175,
+    "sheet": 0.04
+   },
+   "faded": {
+    "backtest": 0.403,
+    "half": 0.173,
+    "double": 0.072,
+    "shuffle": 0.138,
+    "watch": 0.39,
+    "sheet": 0.125
+   },
+   "turned": {
+    "backtest": 0.72,
+    "half": 0.43,
+    "double": 0.242,
+    "shuffle": 0.427,
+    "watch": 0.688,
+    "sheet": 0.402
+   }
+  },
+  {
+   "kind": "scalp",
+   "label": "Scalper: wins 80%",
+   "n": 300,
+   "after": 300,
+   "edge": 0.2,
+   "healthy": {
+    "backtest": 0.522,
+    "half": 0.19,
+    "double": 0.058,
+    "shuffle": 0.127,
+    "watch": 0.202,
+    "sheet": 0.055
+   },
+   "faded": {
+    "backtest": 0.923,
+    "half": 0.762,
+    "double": 0.538,
+    "shuffle": 0.752,
+    "watch": 0.802,
+    "sheet": 0.475
+   },
+   "turned": {
+    "backtest": 1,
+    "half": 0.998,
+    "double": 0.992,
+    "shuffle": 1,
+    "watch": 1,
+    "sheet": 0.997
+   }
+  },
+  {
+   "kind": "grid",
+   "label": "Grid: wins 95%",
+   "n": 80,
+   "after": 80,
+   "edge": 0.2,
+   "healthy": {
+    "backtest": 0.485,
+    "half": 0.25,
+    "double": 0.132,
+    "shuffle": 0.243,
+    "watch": 0.25,
+    "sheet": 0.095
+   },
+   "faded": {
+    "backtest": 0.627,
+    "half": 0.405,
+    "double": 0.25,
+    "shuffle": 0.385,
+    "watch": 0.37,
+    "sheet": 0.178
+   },
+   "turned": {
+    "backtest": 0.853,
+    "half": 0.745,
+    "double": 0.603,
+    "shuffle": 0.74,
+    "watch": 0.682,
+    "sheet": 0.427
+   }
+  },
+  {
+   "kind": "grid",
+   "label": "Grid: wins 95%",
+   "n": 150,
+   "after": 150,
+   "edge": 0.12,
+   "healthy": {
+    "backtest": 0.472,
+    "half": 0.242,
+    "double": 0.118,
+    "shuffle": 0.19,
+    "watch": 0.188,
+    "sheet": 0.062
+   },
+   "faded": {
+    "backtest": 0.663,
+    "half": 0.412,
+    "double": 0.24,
+    "shuffle": 0.368,
+    "watch": 0.357,
+    "sheet": 0.127
+   },
+   "turned": {
+    "backtest": 0.872,
+    "half": 0.715,
+    "double": 0.557,
+    "shuffle": 0.71,
+    "watch": 0.642,
+    "sheet": 0.363
+   }
+  },
+  {
+   "kind": "grid",
+   "label": "Grid: wins 95%",
+   "n": 300,
+   "after": 100,
+   "edge": 0.12,
+   "healthy": {
+    "backtest": 0.238,
+    "half": 0.075,
+    "double": 0.027,
+    "shuffle": 0.053,
+    "watch": 0.19,
+    "sheet": 0.047
+   },
+   "faded": {
+    "backtest": 0.373,
+    "half": 0.182,
+    "double": 0.07,
+    "shuffle": 0.128,
+    "watch": 0.325,
+    "sheet": 0.102
+   },
+   "turned": {
+    "backtest": 0.587,
+    "half": 0.347,
+    "double": 0.198,
+    "shuffle": 0.307,
+    "watch": 0.548,
+    "sheet": 0.268
+   }
+  },
+  {
+   "kind": "grid",
+   "label": "Grid: wins 95%",
+   "n": 300,
+   "after": 300,
+   "edge": 0.2,
+   "healthy": {
+    "backtest": 0.508,
+    "half": 0.205,
+    "double": 0.072,
+    "shuffle": 0.16,
+    "watch": 0.225,
+    "sheet": 0.055
+   },
+   "faded": {
+    "backtest": 0.818,
+    "half": 0.557,
+    "double": 0.352,
+    "shuffle": 0.523,
+    "watch": 0.575,
+    "sheet": 0.302
+   },
+   "turned": {
+    "backtest": 1,
+    "half": 0.993,
+    "double": 0.982,
+    "shuffle": 0.995,
+    "watch": 0.995,
+    "sheet": 0.962
+   }
+  },
+  {
+   "kind": "streaky",
+   "label": "Streaky: trades lean on the last one",
+   "n": 80,
+   "after": 80,
+   "edge": 0.2,
+   "healthy": {
+    "backtest": 0.525,
+    "half": 0.287,
+    "double": 0.155,
+    "shuffle": 0.387,
+    "watch": 0.298,
+    "sheet": 0.09
+   },
+   "faded": {
+    "backtest": 0.748,
+    "half": 0.565,
+    "double": 0.403,
+    "shuffle": 0.687,
+    "watch": 0.57,
+    "sheet": 0.307
+   },
+   "turned": {
+    "backtest": 0.942,
+    "half": 0.862,
+    "double": 0.725,
+    "shuffle": 0.945,
+    "watch": 0.86,
+    "sheet": 0.65
+   }
+  },
+  {
+   "kind": "streaky",
+   "label": "Streaky: trades lean on the last one",
+   "n": 150,
+   "after": 150,
+   "edge": 0.12,
+   "healthy": {
+    "backtest": 0.485,
+    "half": 0.233,
+    "double": 0.117,
+    "shuffle": 0.38,
+    "watch": 0.238,
+    "sheet": 0.063
+   },
+   "faded": {
+    "backtest": 0.725,
+    "half": 0.467,
+    "double": 0.283,
+    "shuffle": 0.638,
+    "watch": 0.462,
+    "sheet": 0.175
+   },
+   "turned": {
+    "backtest": 0.897,
+    "half": 0.742,
+    "double": 0.59,
+    "shuffle": 0.888,
+    "watch": 0.748,
+    "sheet": 0.447
+   }
+  },
+  {
+   "kind": "streaky",
+   "label": "Streaky: trades lean on the last one",
+   "n": 300,
+   "after": 100,
+   "edge": 0.12,
+   "healthy": {
+    "backtest": 0.215,
+    "half": 0.063,
+    "double": 0.017,
+    "shuffle": 0.137,
+    "watch": 0.218,
+    "sheet": 0.053
+   },
+   "faded": {
+    "backtest": 0.423,
+    "half": 0.2,
+    "double": 0.093,
+    "shuffle": 0.355,
+    "watch": 0.465,
+    "sheet": 0.198
+   },
+   "turned": {
+    "backtest": 0.638,
+    "half": 0.4,
+    "double": 0.21,
+    "shuffle": 0.585,
+    "watch": 0.713,
+    "sheet": 0.422
+   }
+  },
+  {
+   "kind": "streaky",
+   "label": "Streaky: trades lean on the last one",
+   "n": 300,
+   "after": 300,
+   "edge": 0.2,
+   "healthy": {
+    "backtest": 0.505,
+    "half": 0.203,
+    "double": 0.08,
+    "shuffle": 0.385,
+    "watch": 0.243,
+    "sheet": 0.062
+   },
+   "faded": {
+    "backtest": 0.893,
+    "half": 0.698,
+    "double": 0.505,
+    "shuffle": 0.885,
+    "watch": 0.762,
+    "sheet": 0.467
+   },
+   "turned": {
+    "backtest": 0.998,
+    "half": 0.992,
+    "double": 0.973,
+    "shuffle": 0.998,
+    "watch": 0.995,
+    "sheet": 0.965
+   }
+  },
+  {
+   "kind": "volatile",
+   "label": "Calm and wild spells",
+   "n": 80,
+   "after": 80,
+   "edge": 0.2,
+   "healthy": {
+    "backtest": 0.512,
+    "half": 0.298,
+    "double": 0.195,
+    "shuffle": 0.28,
+    "watch": 0.295,
+    "sheet": 0.122
+   },
+   "faded": {
+    "backtest": 0.803,
+    "half": 0.607,
+    "double": 0.44,
+    "shuffle": 0.618,
+    "watch": 0.61,
+    "sheet": 0.328
+   },
+   "turned": {
+    "backtest": 0.968,
+    "half": 0.917,
+    "double": 0.818,
+    "shuffle": 0.93,
+    "watch": 0.912,
+    "sheet": 0.723
+   }
+  },
+  {
+   "kind": "volatile",
+   "label": "Calm and wild spells",
+   "n": 150,
+   "after": 150,
+   "edge": 0.12,
+   "healthy": {
+    "backtest": 0.513,
+    "half": 0.282,
+    "double": 0.155,
+    "shuffle": 0.233,
+    "watch": 0.24,
+    "sheet": 0.078
+   },
+   "faded": {
+    "backtest": 0.735,
+    "half": 0.478,
+    "double": 0.338,
+    "shuffle": 0.497,
+    "watch": 0.483,
+    "sheet": 0.203
+   },
+   "turned": {
+    "backtest": 0.937,
+    "half": 0.85,
+    "double": 0.728,
+    "shuffle": 0.873,
+    "watch": 0.823,
+    "sheet": 0.565
+   }
+  },
+  {
+   "kind": "volatile",
+   "label": "Calm and wild spells",
+   "n": 300,
+   "after": 100,
+   "edge": 0.12,
+   "healthy": {
+    "backtest": 0.27,
+    "half": 0.102,
+    "double": 0.032,
+    "shuffle": 0.077,
+    "watch": 0.215,
+    "sheet": 0.073
+   },
+   "faded": {
+    "backtest": 0.45,
+    "half": 0.218,
+    "double": 0.11,
+    "shuffle": 0.207,
+    "watch": 0.435,
+    "sheet": 0.202
+   },
+   "turned": {
+    "backtest": 0.762,
+    "half": 0.55,
+    "double": 0.323,
+    "shuffle": 0.53,
+    "watch": 0.778,
+    "sheet": 0.5
+   }
+  },
+  {
+   "kind": "volatile",
+   "label": "Calm and wild spells",
+   "n": 300,
+   "after": 300,
+   "edge": 0.2,
+   "healthy": {
+    "backtest": 0.482,
+    "half": 0.243,
+    "double": 0.108,
+    "shuffle": 0.232,
+    "watch": 0.298,
+    "sheet": 0.103
+   },
+   "faded": {
+    "backtest": 0.873,
+    "half": 0.685,
+    "double": 0.497,
+    "shuffle": 0.755,
+    "watch": 0.763,
+    "sheet": 0.52
+   },
+   "turned": {
+    "backtest": 0.998,
+    "half": 0.997,
+    "double": 0.99,
+    "shuffle": 1,
+    "watch": 0.998,
+    "sheet": 0.985
+   }
+  }
+ ]
+}

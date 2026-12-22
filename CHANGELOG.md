@@ -2,6 +2,17 @@
 
 All notable changes to these indicators. Dates are UTC. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/): a change to a rule is a minor version, a change that alters past marks is a major one.
 
+## [2.4.0] - 2026-12-22
+
+### Added
+- **Kill Sheet** (`kill-sheet/`), MIT: what it takes to kill a backtest, from its list of trades. How many tries before luck does as well, how much more cost, how many of the best trades it leans on, how much is only the market going your way, and how far below its high to switch it off. One page that opens from disk and can't reach the network (`kill-sheet.html`), a command line, and a picture to share. It reads TradingView's List of trades, any CSV with a P&L column, or one number a line.
+- **Two studies behind it, with their code.** On strategies whose truth is known, it called luck an edge 4.3% of the time and found 71% of the real edges; shuffling the trades and comparing the Sharpe found 5.7%. A stop at the backtest's worst fall switched off 43.7% of healthy strategies, the kill line 5.7%. The kill line also misses most edges that only fade to nothing. On 115 best-of-many picks on Federal Reserve rates, the best of many settings made 3.95% a year where it was picked and 0.24% a year in the five years after. Its README says why the few picks that passed are not proof.
+- **A fourth agent skill**, `kill-sheet`: it asks how many versions were tried, or counts the agent's own.
+
+### Changed
+- README: it opens with the Kill Sheet. The duplicate finder and its 18 lines come second.
+- `AGENTS.md`: an agent that searches for a strategy counts its own tries and puts the winner through the Kill Sheet.
+
 ## [2.3.0] - 2026-12-22
 
 ### Added

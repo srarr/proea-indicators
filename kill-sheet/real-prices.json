@@ -1,0 +1,1892 @@
+{
+ "made": "node kill-sheet/real-prices.mjs",
+ "cost": 0.0003,
+ "years": {
+  "pick": 10,
+  "after": 5
+ },
+ "grids": {
+  "breakout": 68,
+  "cross": 88,
+  "reversion": 100
+ },
+ "groups": [
+  {
+   "name": "All the picks",
+   "count": 115,
+   "picked": 0.0395,
+   "after": 0.0024,
+   "made": 0.487
+  },
+  {
+   "name": "Looks real on its own (p under 5%)",
+   "count": 52,
+   "picked": 0.0615,
+   "after": 0.0089,
+   "made": 0.5769
+  },
+  {
+   "name": "Sheet: still under 5% after the real number of tries",
+   "count": 12,
+   "picked": 0.0863,
+   "after": 0.0297,
+   "made": 0.8333
+  },
+  {
+   "name": "Sheet: 5% to 50%",
+   "count": 15,
+   "picked": 0.0692,
+   "after": 0.0191,
+   "made": 0.6
+  },
+  {
+   "name": "Sheet: luck usually matches it (50% or more)",
+   "count": 88,
+   "picked": 0.028,
+   "after": -0.0042,
+   "made": 0.4205
+  }
+ ],
+ "rows": [
+  {
+   "pair": "EURUSD",
+   "rule": "breakout",
+   "start": 2000,
+   "setting": [
+    60,
+    5
+   ],
+   "tries": 68,
+   "trades": 68,
+   "picked": 0.0429,
+   "p": 0.00452,
+   "best": 0.265,
+   "after": 0.0241,
+   "afterTrades": 40
+  },
+  {
+   "pair": "EURUSD",
+   "rule": "breakout",
+   "start": 2005,
+   "setting": [
+    100,
+    15
+   ],
+   "tries": 68,
+   "trades": 36,
+   "picked": 0.0325,
+   "p": 0.0136,
+   "best": 0.607,
+   "after": 0.0073,
+   "afterTrades": 17
+  },
+  {
+   "pair": "EURUSD",
+   "rule": "breakout",
+   "start": 2010,
+   "setting": [
+    100,
+    15
+   ],
+   "tries": 68,
+   "trades": 35,
+   "picked": 0.0222,
+   "p": 0.078,
+   "best": 0.996,
+   "after": -0.0266,
+   "afterTrades": 24
+  },
+  {
+   "pair": "EURUSD",
+   "rule": "cross",
+   "start": 2000,
+   "setting": [
+    2,
+    40
+   ],
+   "tries": 88,
+   "trades": 111,
+   "picked": 0.062,
+   "p": 0.0139,
+   "best": 0.709,
+   "after": 0.0282,
+   "afterTrades": 61
+  },
+  {
+   "pair": "EURUSD",
+   "rule": "cross",
+   "start": 2005,
+   "setting": [
+    2,
+    150
+   ],
+   "tries": 88,
+   "trades": 46,
+   "picked": 0.0519,
+   "p": 0.0206,
+   "best": 0.84,
+   "after": -0.004,
+   "afterTrades": 32
+  },
+  {
+   "pair": "EURUSD",
+   "rule": "cross",
+   "start": 2010,
+   "setting": [
+    30,
+    60
+   ],
+   "tries": 88,
+   "trades": 42,
+   "picked": 0.0313,
+   "p": 0.0956,
+   "best": 1,
+   "after": -0.016,
+   "afterTrades": 26
+  },
+  {
+   "pair": "EURUSD",
+   "rule": "reversion",
+   "start": 2000,
+   "setting": [
+    15,
+    2.5
+   ],
+   "tries": 100,
+   "trades": 36,
+   "picked": 0.0186,
+   "p": 0.0553,
+   "best": 0.997,
+   "after": -0.0285,
+   "afterTrades": 17
+  },
+  {
+   "pair": "EURUSD",
+   "rule": "reversion",
+   "start": 2005,
+   "setting": [
+    8,
+    2.25
+   ],
+   "tries": 100,
+   "trades": 43,
+   "picked": 0.0048,
+   "p": 0.301,
+   "best": 1,
+   "after": -0.0088,
+   "afterTrades": 19
+  },
+  {
+   "pair": "EURUSD",
+   "rule": "reversion",
+   "start": 2010,
+   "setting": [
+    12,
+    1
+   ],
+   "tries": 100,
+   "trades": 248,
+   "picked": 0.0367,
+   "p": 0.0696,
+   "best": 0.999,
+   "after": -0.0068,
+   "afterTrades": 117
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "breakout",
+   "start": 1975,
+   "setting": [
+    20,
+    5
+   ],
+   "tries": 68,
+   "trades": 114,
+   "picked": 0.0823,
+   "p": 0.0000294,
+   "best": 0.00199,
+   "after": 0.029,
+   "afterTrades": 67
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "breakout",
+   "start": 1980,
+   "setting": [
+    50,
+    20
+   ],
+   "tries": 68,
+   "trades": 38,
+   "picked": 0.0668,
+   "p": 0.00525,
+   "best": 0.301,
+   "after": 0.0527,
+   "afterTrades": 23
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "breakout",
+   "start": 1985,
+   "setting": [
+    80,
+    15
+   ],
+   "tries": 68,
+   "trades": 37,
+   "picked": 0.049,
+   "p": 0.00827,
+   "best": 0.431,
+   "after": -0.0274,
+   "afterTrades": 21
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "breakout",
+   "start": 1990,
+   "setting": [
+    150,
+    5
+   ],
+   "tries": 68,
+   "trades": 42,
+   "picked": 0.0191,
+   "p": 0.0773,
+   "best": 0.996,
+   "after": 0.0217,
+   "afterTrades": 21
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "breakout",
+   "start": 1995,
+   "setting": [
+    120,
+    5
+   ],
+   "tries": 68,
+   "trades": 44,
+   "picked": 0.0128,
+   "p": 0.0843,
+   "best": 0.997,
+   "after": 0.0013,
+   "afterTrades": 30
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "breakout",
+   "start": 2000,
+   "setting": [
+    120,
+    15
+   ],
+   "tries": 68,
+   "trades": 31,
+   "picked": 0.0246,
+   "p": 0.0641,
+   "best": 0.989,
+   "after": -0.013,
+   "afterTrades": 23
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "breakout",
+   "start": 2005,
+   "setting": [
+    100,
+    15
+   ],
+   "tries": 68,
+   "trades": 40,
+   "picked": 0.0187,
+   "p": 0.134,
+   "best": 1,
+   "after": -0.0364,
+   "afterTrades": 25
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "cross",
+   "start": 1975,
+   "setting": [
+    5,
+    60
+   ],
+   "tries": 88,
+   "trades": 44,
+   "picked": 0.109,
+   "p": 0.000123,
+   "best": 0.0108,
+   "after": 0.0136,
+   "afterTrades": 32
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "cross",
+   "start": 1980,
+   "setting": [
+    20,
+    50
+   ],
+   "tries": 88,
+   "trades": 41,
+   "picked": 0.0655,
+   "p": 0.0159,
+   "best": 0.756,
+   "after": 0.0196,
+   "afterTrades": 28
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "cross",
+   "start": 1985,
+   "setting": [
+    8,
+    50
+   ],
+   "tries": 88,
+   "trades": 57,
+   "picked": 0.0619,
+   "p": 0.0378,
+   "best": 0.966,
+   "after": -0.0568,
+   "afterTrades": 41
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "cross",
+   "start": 1990,
+   "setting": [
+    8,
+    40
+   ],
+   "tries": 88,
+   "trades": 88,
+   "picked": 0.0116,
+   "p": 0.317,
+   "best": 1,
+   "after": 0.0289,
+   "afterTrades": 40
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "cross",
+   "start": 1995,
+   "setting": [
+    30,
+    50
+   ],
+   "tries": 88,
+   "trades": 58,
+   "picked": 0.0027,
+   "p": 0.438,
+   "best": 1,
+   "after": -0.0105,
+   "afterTrades": 30
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "cross",
+   "start": 2000,
+   "setting": [
+    2,
+    200
+   ],
+   "tries": 88,
+   "trades": 42,
+   "picked": 0.0331,
+   "p": 0.0772,
+   "best": 0.999,
+   "after": 0.0194,
+   "afterTrades": 32
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "cross",
+   "start": 2005,
+   "setting": [
+    2,
+    150
+   ],
+   "tries": 88,
+   "trades": 46,
+   "picked": 0.0469,
+   "p": 0.05,
+   "best": 0.989,
+   "after": -0.027,
+   "afterTrades": 28
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "cross",
+   "start": 2010,
+   "setting": [
+    40,
+    60
+   ],
+   "tries": 88,
+   "trades": 51,
+   "picked": 0.0238,
+   "p": 0.187,
+   "best": 1,
+   "after": 0.005,
+   "afterTrades": 26
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "reversion",
+   "start": 1980,
+   "setting": [
+    8,
+    2.25
+   ],
+   "tries": 100,
+   "trades": 53,
+   "picked": 0.0062,
+   "p": 0.325,
+   "best": 1,
+   "after": -0.0032,
+   "afterTrades": 33
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "reversion",
+   "start": 1985,
+   "setting": [
+    8,
+    2.25
+   ],
+   "tries": 100,
+   "trades": 56,
+   "picked": 0.012,
+   "p": 0.242,
+   "best": 1,
+   "after": 0.007,
+   "afterTrades": 38
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "reversion",
+   "start": 1990,
+   "setting": [
+    25,
+    2.5
+   ],
+   "tries": 100,
+   "trades": 48,
+   "picked": 0.0132,
+   "p": 0.298,
+   "best": 1,
+   "after": -0.0073,
+   "afterTrades": 22
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "reversion",
+   "start": 1995,
+   "setting": [
+    30,
+    2.5
+   ],
+   "tries": 100,
+   "trades": 44,
+   "picked": 0.0136,
+   "p": 0.181,
+   "best": 1,
+   "after": 0.0116,
+   "afterTrades": 19
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "reversion",
+   "start": 2000,
+   "setting": [
+    8,
+    1.75
+   ],
+   "tries": 100,
+   "trades": 208,
+   "picked": 0.0137,
+   "p": 0.323,
+   "best": 1,
+   "after": -0.0688,
+   "afterTrades": 95
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "reversion",
+   "start": 2005,
+   "setting": [
+    30,
+    2.25
+   ],
+   "tries": 100,
+   "trades": 51,
+   "picked": 0.0165,
+   "p": 0.204,
+   "best": 1,
+   "after": 0.0254,
+   "afterTrades": 28
+  },
+  {
+   "pair": "GBPUSD",
+   "rule": "reversion",
+   "start": 2010,
+   "setting": [
+    25,
+    2
+   ],
+   "tries": 100,
+   "trades": 83,
+   "picked": 0.0251,
+   "p": 0.0668,
+   "best": 0.999,
+   "after": -0.0061,
+   "afterTrades": 35
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "breakout",
+   "start": 1975,
+   "setting": [
+    30,
+    10
+   ],
+   "tries": 68,
+   "trades": 68,
+   "picked": 0.0896,
+   "p": 0.0000795,
+   "best": 0.00539,
+   "after": 0.0879,
+   "afterTrades": 35
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "breakout",
+   "start": 1980,
+   "setting": [
+    60,
+    10
+   ],
+   "tries": 68,
+   "trades": 52,
+   "picked": 0.0618,
+   "p": 0.000716,
+   "best": 0.0475,
+   "after": 0.02,
+   "afterTrades": 31
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "breakout",
+   "start": 1985,
+   "setting": [
+    80,
+    10
+   ],
+   "tries": 68,
+   "trades": 47,
+   "picked": 0.0582,
+   "p": 0.00116,
+   "best": 0.0762,
+   "after": 0.0079,
+   "afterTrades": 28
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "breakout",
+   "start": 1990,
+   "setting": [
+    40,
+    20
+   ],
+   "tries": 68,
+   "trades": 49,
+   "picked": 0.0664,
+   "p": 0.0119,
+   "best": 0.557,
+   "after": -0.0442,
+   "afterTrades": 32
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "breakout",
+   "start": 1995,
+   "setting": [
+    50,
+    20
+   ],
+   "tries": 68,
+   "trades": 46,
+   "picked": 0.0362,
+   "p": 0.105,
+   "best": 0.999,
+   "after": -0.0402,
+   "afterTrades": 27
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "breakout",
+   "start": 2000,
+   "setting": [
+    80,
+    5
+   ],
+   "tries": 68,
+   "trades": 65,
+   "picked": 0.0167,
+   "p": 0.107,
+   "best": 1,
+   "after": 0.0182,
+   "afterTrades": 33
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "breakout",
+   "start": 2005,
+   "setting": [
+    60,
+    5
+   ],
+   "tries": 68,
+   "trades": 75,
+   "picked": 0.0203,
+   "p": 0.108,
+   "best": 1,
+   "after": -0.0143,
+   "afterTrades": 43
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "breakout",
+   "start": 2010,
+   "setting": [
+    50,
+    30
+   ],
+   "tries": 68,
+   "trades": 35,
+   "picked": 0.0413,
+   "p": 0.0805,
+   "best": 0.997,
+   "after": 0.0572,
+   "afterTrades": 19
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "cross",
+   "start": 1975,
+   "setting": [
+    5,
+    20
+   ],
+   "tries": 88,
+   "trades": 119,
+   "picked": 0.1145,
+   "p": 0.0000277,
+   "best": 0.00244,
+   "after": 0.0926,
+   "afterTrades": 76
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "cross",
+   "start": 1980,
+   "setting": [
+    2,
+    20
+   ],
+   "tries": 88,
+   "trades": 190,
+   "picked": 0.1189,
+   "p": 0.000181,
+   "best": 0.0158,
+   "after": 0.0013,
+   "afterTrades": 111
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "cross",
+   "start": 1985,
+   "setting": [
+    5,
+    30
+   ],
+   "tries": 88,
+   "trades": 105,
+   "picked": 0.0917,
+   "p": 0.00164,
+   "best": 0.135,
+   "after": 0.0893,
+   "afterTrades": 60
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "cross",
+   "start": 1990,
+   "setting": [
+    8,
+    60
+   ],
+   "tries": 88,
+   "trades": 42,
+   "picked": 0.1079,
+   "p": 0.000286,
+   "best": 0.0249,
+   "after": -0.0378,
+   "afterTrades": 37
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "cross",
+   "start": 1995,
+   "setting": [
+    50,
+    80
+   ],
+   "tries": 88,
+   "trades": 37,
+   "picked": 0.0774,
+   "p": 0.00891,
+   "best": 0.545,
+   "after": 0.005,
+   "afterTrades": 15
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "cross",
+   "start": 2000,
+   "setting": [
+    5,
+    15
+   ],
+   "tries": 88,
+   "trades": 182,
+   "picked": 0.0397,
+   "p": 0.0791,
+   "best": 0.999,
+   "after": -0.0163,
+   "afterTrades": 97
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "cross",
+   "start": 2005,
+   "setting": [
+    40,
+    100
+   ],
+   "tries": 88,
+   "trades": 40,
+   "picked": 0.0545,
+   "p": 0.0313,
+   "best": 0.939,
+   "after": -0.0034,
+   "afterTrades": 15
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "cross",
+   "start": 2010,
+   "setting": [
+    40,
+    80
+   ],
+   "tries": 88,
+   "trades": 38,
+   "picked": 0.048,
+   "p": 0.0653,
+   "best": 0.997,
+   "after": 0.0474,
+   "afterTrades": 11
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "reversion",
+   "start": 1990,
+   "setting": [
+    8,
+    2
+   ],
+   "tries": 100,
+   "trades": 140,
+   "picked": 0.0084,
+   "p": 0.384,
+   "best": 1,
+   "after": -0.0287,
+   "afterTrades": 66
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "reversion",
+   "start": 2000,
+   "setting": [
+    25,
+    2.5
+   ],
+   "tries": 100,
+   "trades": 41,
+   "picked": 0.0218,
+   "p": 0.0821,
+   "best": 1,
+   "after": -0.0076,
+   "afterTrades": 20
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "reversion",
+   "start": 2005,
+   "setting": [
+    8,
+    2.25
+   ],
+   "tries": 100,
+   "trades": 52,
+   "picked": 0.0225,
+   "p": 0.0792,
+   "best": 1,
+   "after": 0.0149,
+   "afterTrades": 34
+  },
+  {
+   "pair": "USDJPY",
+   "rule": "reversion",
+   "start": 2010,
+   "setting": [
+    12,
+    2.5
+   ],
+   "tries": 100,
+   "trades": 38,
+   "picked": 0.0127,
+   "p": 0.113,
+   "best": 1,
+   "after": -0.0307,
+   "afterTrades": 22
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "breakout",
+   "start": 1975,
+   "setting": [
+    15,
+    5
+   ],
+   "tries": 68,
+   "trades": 132,
+   "picked": 0.0686,
+   "p": 0.00000145,
+   "best": 0.0000985,
+   "after": 0.0301,
+   "afterTrades": 72
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "breakout",
+   "start": 1980,
+   "setting": [
+    30,
+    10
+   ],
+   "tries": 68,
+   "trades": 70,
+   "picked": 0.0725,
+   "p": 0.00244,
+   "best": 0.153,
+   "after": -0.0246,
+   "afterTrades": 45
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "breakout",
+   "start": 1985,
+   "setting": [
+    50,
+    30
+   ],
+   "tries": 68,
+   "trades": 34,
+   "picked": 0.0333,
+   "p": 0.0711,
+   "best": 0.993,
+   "after": -0.0604,
+   "afterTrades": 24
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "breakout",
+   "start": 1995,
+   "setting": [
+    100,
+    5
+   ],
+   "tries": 68,
+   "trades": 59,
+   "picked": 0.0198,
+   "p": 0.0762,
+   "best": 0.995,
+   "after": 0.0329,
+   "afterTrades": 34
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "breakout",
+   "start": 2000,
+   "setting": [
+    120,
+    5
+   ],
+   "tries": 68,
+   "trades": 60,
+   "picked": 0.0453,
+   "p": 0.0205,
+   "best": 0.756,
+   "after": 0.0022,
+   "afterTrades": 21
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "breakout",
+   "start": 2005,
+   "setting": [
+    120,
+    5
+   ],
+   "tries": 68,
+   "trades": 52,
+   "picked": 0.0255,
+   "p": 0.129,
+   "best": 1,
+   "after": -0.0195,
+   "afterTrades": 30
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "cross",
+   "start": 1975,
+   "setting": [
+    10,
+    40
+   ],
+   "tries": 88,
+   "trades": 64,
+   "picked": 0.0609,
+   "p": 0.0007,
+   "best": 0.0598,
+   "after": 0.0663,
+   "afterTrades": 36
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "cross",
+   "start": 1980,
+   "setting": [
+    15,
+    30
+   ],
+   "tries": 88,
+   "trades": 83,
+   "picked": 0.0907,
+   "p": 0.00112,
+   "best": 0.094,
+   "after": -0.0218,
+   "afterTrades": 45
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "cross",
+   "start": 1985,
+   "setting": [
+    10,
+    200
+   ],
+   "tries": 88,
+   "trades": 30,
+   "picked": 0.0381,
+   "p": 0.0543,
+   "best": 0.993,
+   "after": -0.0155,
+   "afterTrades": 14
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "cross",
+   "start": 1990,
+   "setting": [
+    25,
+    80
+   ],
+   "tries": 88,
+   "trades": 34,
+   "picked": 0.0237,
+   "p": 0.126,
+   "best": 1,
+   "after": -0.0015,
+   "afterTrades": 22
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "cross",
+   "start": 1995,
+   "setting": [
+    20,
+    40
+   ],
+   "tries": 88,
+   "trades": 72,
+   "picked": 0.0407,
+   "p": 0.066,
+   "best": 0.998,
+   "after": -0.0107,
+   "afterTrades": 39
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "cross",
+   "start": 2000,
+   "setting": [
+    2,
+    30
+   ],
+   "tries": 88,
+   "trades": 150,
+   "picked": 0.0873,
+   "p": 0.0141,
+   "best": 0.712,
+   "after": 0.0067,
+   "afterTrades": 93
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "cross",
+   "start": 2005,
+   "setting": [
+    2,
+    30
+   ],
+   "tries": 88,
+   "trades": 170,
+   "picked": 0.0576,
+   "p": 0.0671,
+   "best": 0.998,
+   "after": -0.0568,
+   "afterTrades": 94
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "cross",
+   "start": 2010,
+   "setting": [
+    25,
+    50
+   ],
+   "tries": 88,
+   "trades": 56,
+   "picked": 0.0272,
+   "p": 0.152,
+   "best": 1,
+   "after": -0.0302,
+   "afterTrades": 30
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "reversion",
+   "start": 1985,
+   "setting": [
+    5,
+    1.25
+   ],
+   "tries": 100,
+   "trades": 425,
+   "picked": 0.0424,
+   "p": 0.0907,
+   "best": 1,
+   "after": 0.0044,
+   "afterTrades": 209
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "reversion",
+   "start": 1990,
+   "setting": [
+    15,
+    1.5
+   ],
+   "tries": 100,
+   "trades": 168,
+   "picked": 0.0418,
+   "p": 0.0199,
+   "best": 0.866,
+   "after": -0.0328,
+   "afterTrades": 68
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "reversion",
+   "start": 1995,
+   "setting": [
+    8,
+    2.25
+   ],
+   "tries": 100,
+   "trades": 50,
+   "picked": 0.0139,
+   "p": 0.0534,
+   "best": 0.996,
+   "after": 0.0404,
+   "afterTrades": 16
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "reversion",
+   "start": 2000,
+   "setting": [
+    8,
+    2.25
+   ],
+   "tries": 100,
+   "trades": 40,
+   "picked": 0.0272,
+   "p": 0.00815,
+   "best": 0.559,
+   "after": 0.0196,
+   "afterTrades": 23
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "reversion",
+   "start": 2005,
+   "setting": [
+    8,
+    2.25
+   ],
+   "tries": 100,
+   "trades": 39,
+   "picked": 0.03,
+   "p": 0.00604,
+   "best": 0.454,
+   "after": -0.0089,
+   "afterTrades": 24
+  },
+  {
+   "pair": "AUDUSD",
+   "rule": "reversion",
+   "start": 2010,
+   "setting": [
+    12,
+    2.25
+   ],
+   "tries": 100,
+   "trades": 77,
+   "picked": 0.028,
+   "p": 0.0661,
+   "best": 0.999,
+   "after": 0.0068,
+   "afterTrades": 38
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "breakout",
+   "start": 1975,
+   "setting": [
+    15,
+    5
+   ],
+   "tries": 68,
+   "trades": 146,
+   "picked": 0.0403,
+   "p": 0.0000161,
+   "best": 0.0011,
+   "after": -0.012,
+   "afterTrades": 77
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "breakout",
+   "start": 1980,
+   "setting": [
+    100,
+    5
+   ],
+   "tries": 68,
+   "trades": 51,
+   "picked": 0.0118,
+   "p": 0.0264,
+   "best": 0.838,
+   "after": 0.0189,
+   "afterTrades": 26
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "breakout",
+   "start": 1985,
+   "setting": [
+    100,
+    5
+   ],
+   "tries": 68,
+   "trades": 50,
+   "picked": 0.0134,
+   "p": 0.0167,
+   "best": 0.681,
+   "after": -0.0038,
+   "afterTrades": 27
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "breakout",
+   "start": 1990,
+   "setting": [
+    150,
+    5
+   ],
+   "tries": 68,
+   "trades": 44,
+   "picked": 0.0081,
+   "p": 0.0706,
+   "best": 0.993,
+   "after": 0.0062,
+   "afterTrades": 30
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "breakout",
+   "start": 1995,
+   "setting": [
+    120,
+    10
+   ],
+   "tries": 68,
+   "trades": 33,
+   "picked": 0.0123,
+   "p": 0.0961,
+   "best": 0.999,
+   "after": 0.0244,
+   "afterTrades": 21
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "breakout",
+   "start": 2000,
+   "setting": [
+    100,
+    20
+   ],
+   "tries": 68,
+   "trades": 30,
+   "picked": 0.0329,
+   "p": 0.0263,
+   "best": 0.837,
+   "after": -0.023,
+   "afterTrades": 21
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "breakout",
+   "start": 2005,
+   "setting": [
+    150,
+    5
+   ],
+   "tries": 68,
+   "trades": 54,
+   "picked": 0.0094,
+   "p": 0.237,
+   "best": 1,
+   "after": 0.0148,
+   "afterTrades": 21
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "breakout",
+   "start": 2010,
+   "setting": [
+    40,
+    10
+   ],
+   "tries": 68,
+   "trades": 76,
+   "picked": 0.0047,
+   "p": 0.375,
+   "best": 1,
+   "after": -0.0029,
+   "afterTrades": 41
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "cross",
+   "start": 1975,
+   "setting": [
+    5,
+    20
+   ],
+   "tries": 88,
+   "trades": 126,
+   "picked": 0.0398,
+   "p": 0.0003,
+   "best": 0.0261,
+   "after": 0.0052,
+   "afterTrades": 69
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "cross",
+   "start": 1980,
+   "setting": [
+    50,
+    80
+   ],
+   "tries": 88,
+   "trades": 42,
+   "picked": 0.0196,
+   "p": 0.0418,
+   "best": 0.977,
+   "after": -0.008,
+   "afterTrades": 22
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "cross",
+   "start": 1985,
+   "setting": [
+    10,
+    20
+   ],
+   "tries": 88,
+   "trades": 124,
+   "picked": 0.0165,
+   "p": 0.112,
+   "best": 1,
+   "after": -0.0088,
+   "afterTrades": 62
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "cross",
+   "start": 1990,
+   "setting": [
+    5,
+    15
+   ],
+   "tries": 88,
+   "trades": 177,
+   "picked": 0.013,
+   "p": 0.172,
+   "best": 1,
+   "after": -0.0092,
+   "afterTrades": 93
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "cross",
+   "start": 1995,
+   "setting": [
+    25,
+    60
+   ],
+   "tries": 88,
+   "trades": 44,
+   "picked": 0.0243,
+   "p": 0.0757,
+   "best": 0.999,
+   "after": 0.0018,
+   "afterTrades": 25
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "cross",
+   "start": 2000,
+   "setting": [
+    50,
+    100
+   ],
+   "tries": 88,
+   "trades": 35,
+   "picked": 0.0418,
+   "p": 0.0372,
+   "best": 0.964,
+   "after": 0.023,
+   "afterTrades": 12
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "cross",
+   "start": 2005,
+   "setting": [
+    50,
+    100
+   ],
+   "tries": 88,
+   "trades": 30,
+   "picked": 0.0439,
+   "p": 0.0288,
+   "best": 0.924,
+   "after": -0.0371,
+   "afterTrades": 18
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "cross",
+   "start": 2010,
+   "setting": [
+    30,
+    50
+   ],
+   "tries": 88,
+   "trades": 62,
+   "picked": 0.0231,
+   "p": 0.127,
+   "best": 1,
+   "after": -0.0028,
+   "afterTrades": 31
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "reversion",
+   "start": 1985,
+   "setting": [
+    10,
+    1.75
+   ],
+   "tries": 100,
+   "trades": 167,
+   "picked": 0.0048,
+   "p": 0.344,
+   "best": 1,
+   "after": -0.0066,
+   "afterTrades": 76
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "reversion",
+   "start": 1990,
+   "setting": [
+    8,
+    2.25
+   ],
+   "tries": 100,
+   "trades": 46,
+   "picked": 0.0087,
+   "p": 0.0269,
+   "best": 0.935,
+   "after": 0.0043,
+   "afterTrades": 19
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "reversion",
+   "start": 1995,
+   "setting": [
+    8,
+    2.25
+   ],
+   "tries": 100,
+   "trades": 42,
+   "picked": 0.0092,
+   "p": 0.103,
+   "best": 1,
+   "after": 0.0069,
+   "afterTrades": 15
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "reversion",
+   "start": 2000,
+   "setting": [
+    15,
+    1.5
+   ],
+   "tries": 100,
+   "trades": 166,
+   "picked": 0.0357,
+   "p": 0.0839,
+   "best": 1,
+   "after": 0.0603,
+   "afterTrades": 95
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "reversion",
+   "start": 2005,
+   "setting": [
+    15,
+    1.5
+   ],
+   "tries": 100,
+   "trades": 184,
+   "picked": 0.0663,
+   "p": 0.00497,
+   "best": 0.393,
+   "after": -0.0229,
+   "afterTrades": 78
+  },
+  {
+   "pair": "USDCAD",
+   "rule": "reversion",
+   "start": 2010,
+   "setting": [
+    8,
+    1
+   ],
+   "tries": 100,
+   "trades": 346,
+   "picked": 0.0396,
+   "p": 0.0302,
+   "best": 0.953,
+   "after": -0.0292,
+   "afterTrades": 171
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "breakout",
+   "start": 1975,
+   "setting": [
+    10,
+    5
+   ],
+   "tries": 68,
+   "trades": 180,
+   "picked": 0.0939,
+   "p": 0.000577,
+   "best": 0.0385,
+   "after": 0.0397,
+   "afterTrades": 98
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "breakout",
+   "start": 1980,
+   "setting": [
+    50,
+    10
+   ],
+   "tries": 68,
+   "trades": 57,
+   "picked": 0.0695,
+   "p": 0.00108,
+   "best": 0.0708,
+   "after": 0.0166,
+   "afterTrades": 33
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "breakout",
+   "start": 1985,
+   "setting": [
+    40,
+    30
+   ],
+   "tries": 68,
+   "trades": 39,
+   "picked": 0.0818,
+   "p": 0.00754,
+   "best": 0.402,
+   "after": 0.0292,
+   "afterTrades": 20
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "breakout",
+   "start": 1990,
+   "setting": [
+    40,
+    30
+   ],
+   "tries": 68,
+   "trades": 37,
+   "picked": 0.0717,
+   "p": 0.00805,
+   "best": 0.423,
+   "after": 0.0478,
+   "afterTrades": 20
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "breakout",
+   "start": 1995,
+   "setting": [
+    30,
+    5
+   ],
+   "tries": 68,
+   "trades": 110,
+   "picked": 0.0441,
+   "p": 0.0216,
+   "best": 0.774,
+   "after": -0.0181,
+   "afterTrades": 63
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "breakout",
+   "start": 2000,
+   "setting": [
+    80,
+    5
+   ],
+   "tries": 68,
+   "trades": 71,
+   "picked": 0.0236,
+   "p": 0.0571,
+   "best": 0.982,
+   "after": 0.0247,
+   "afterTrades": 40
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "breakout",
+   "start": 2005,
+   "setting": [
+    150,
+    5
+   ],
+   "tries": 68,
+   "trades": 51,
+   "picked": 0.0219,
+   "p": 0.0295,
+   "best": 0.869,
+   "after": -0.0551,
+   "afterTrades": 19
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "breakout",
+   "start": 2010,
+   "setting": [
+    50,
+    40
+   ],
+   "tries": 68,
+   "trades": 30,
+   "picked": 0.0011,
+   "p": 0.489,
+   "best": 1,
+   "after": -0.0239,
+   "afterTrades": 23
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "cross",
+   "start": 1975,
+   "setting": [
+    2,
+    15
+   ],
+   "tries": 88,
+   "trades": 222,
+   "picked": 0.1089,
+   "p": 0.000478,
+   "best": 0.0412,
+   "after": 0.0872,
+   "afterTrades": 102
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "cross",
+   "start": 1980,
+   "setting": [
+    2,
+    60
+   ],
+   "tries": 88,
+   "trades": 75,
+   "picked": 0.0948,
+   "p": 0.00429,
+   "best": 0.315,
+   "after": 0.0704,
+   "afterTrades": 58
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "cross",
+   "start": 1985,
+   "setting": [
+    25,
+    50
+   ],
+   "tries": 88,
+   "trades": 45,
+   "picked": 0.0915,
+   "p": 0.00566,
+   "best": 0.393,
+   "after": -0.0128,
+   "afterTrades": 33
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "cross",
+   "start": 1990,
+   "setting": [
+    20,
+    40
+   ],
+   "tries": 88,
+   "trades": 60,
+   "picked": 0.0702,
+   "p": 0.0145,
+   "best": 0.725,
+   "after": 0.0402,
+   "afterTrades": 34
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "cross",
+   "start": 1995,
+   "setting": [
+    20,
+    40
+   ],
+   "tries": 88,
+   "trades": 62,
+   "picked": 0.0391,
+   "p": 0.0961,
+   "best": 1,
+   "after": -0.0248,
+   "afterTrades": 36
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "cross",
+   "start": 2000,
+   "setting": [
+    50,
+    100
+   ],
+   "tries": 88,
+   "trades": 32,
+   "picked": 0.0279,
+   "p": 0.263,
+   "best": 1,
+   "after": 0.0259,
+   "afterTrades": 10
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "cross",
+   "start": 2005,
+   "setting": [
+    10,
+    80
+   ],
+   "tries": 88,
+   "trades": 42,
+   "picked": 0.0285,
+   "p": 0.135,
+   "best": 1,
+   "after": -0.0918,
+   "afterTrades": 32
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "cross",
+   "start": 2010,
+   "setting": [
+    40,
+    60
+   ],
+   "tries": 88,
+   "trades": 56,
+   "picked": 0.0206,
+   "p": 0.157,
+   "best": 1,
+   "after": -0.0029,
+   "afterTrades": 26
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "reversion",
+   "start": 1985,
+   "setting": [
+    8,
+    2
+   ],
+   "tries": 100,
+   "trades": 135,
+   "picked": 0.0041,
+   "p": 0.437,
+   "best": 1,
+   "after": -0.0206,
+   "afterTrades": 73
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "reversion",
+   "start": 1990,
+   "setting": [
+    10,
+    2.5
+   ],
+   "tries": 100,
+   "trades": 34,
+   "picked": 0.0063,
+   "p": 0.294,
+   "best": 1,
+   "after": 0.0147,
+   "afterTrades": 13
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "reversion",
+   "start": 1995,
+   "setting": [
+    12,
+    1.5
+   ],
+   "tries": 100,
+   "trades": 188,
+   "picked": 0.0189,
+   "p": 0.265,
+   "best": 1,
+   "after": -0.0007,
+   "afterTrades": 98
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "reversion",
+   "start": 2000,
+   "setting": [
+    30,
+    2
+   ],
+   "tries": 100,
+   "trades": 73,
+   "picked": 0.019,
+   "p": 0.22,
+   "best": 1,
+   "after": -0.009,
+   "afterTrades": 36
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "reversion",
+   "start": 2005,
+   "setting": [
+    25,
+    2.5
+   ],
+   "tries": 100,
+   "trades": 35,
+   "picked": 0.0095,
+   "p": 0.253,
+   "best": 1,
+   "after": 0.055,
+   "afterTrades": 19
+  },
+  {
+   "pair": "USDCHF",
+   "rule": "reversion",
+   "start": 2010,
+   "setting": [
+    20,
+    2
+   ],
+   "tries": 100,
+   "trades": 96,
+   "picked": 0.0577,
+   "p": 0.0412,
+   "best": 0.985,
+   "after": -0.0098,
+   "afterTrades": 46
+  }
+ ]
+}

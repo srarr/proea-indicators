@@ -1,4 +1,4 @@
-// Checks the three agent skills and the plugin files. Run it before each release: node --test scripts/skills.test.mjs
+// Checks the four agent skills and the plugin files. Run it before each release: node --test scripts/skills.test.mjs
 // Node 20+, no dependencies, no network.
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -12,14 +12,16 @@ import * as S from "../overlap/signals.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (path) => readFileSync(join(ROOT, path), "utf8");
-const NAMES = ["duplicate-indicator-finder", "pine-script-error-fix", "pine-script-repaint-check"];
+const NAMES = ["duplicate-indicator-finder", "kill-sheet", "pine-script-error-fix", "pine-script-repaint-check"];
 const FINDER = "skills/duplicate-indicator-finder";
 const ENGINE = ["matrix.json", "overlap.mjs", "signals.mjs"];
+const SHEET = "skills/kill-sheet";
+const SHEET_FILES = ["app.mjs", "build.mjs", "card.mjs", "cli.mjs", "kill-sheet.mjs", "words.mjs"];
 const skill = Object.fromEntries(NAMES.map((name) => [name, read(`skills/${name}/SKILL.md`)]));
 const plugin = JSON.parse(read(".claude-plugin/plugin.json"));
 const market = JSON.parse(read(".claude-plugin/marketplace.json"));
 
-test("three skills, each named like its folder, with a description an agent can load", () => {
+test("four skills, each named like its folder, with a description an agent can load", () => {
   assert.deepEqual(readdirSync(join(ROOT, "skills")).sort(), NAMES);
   for (const name of NAMES) {
     const front = skill[name].match(/^---\n([\s\S]*?)\n---\n/)?.[1] ?? "";
@@ -35,6 +37,20 @@ test("the finder carries the engine byte for byte, so it works when only its fol
   assert.deepEqual(readdirSync(join(ROOT, FINDER, "scripts")).sort(), ENGINE);
   for (const file of ENGINE)
     assert.ok(read(`overlap/${file}`) === read(`${FINDER}/scripts/${file}`), `Copy overlap/${file} to ${FINDER}/scripts/${file} again.`);
+});
+
+test("the kill sheet carries its engine too, and a copy of its folder alone answers the worked example", (t) => {
+  assert.deepEqual(readdirSync(join(ROOT, SHEET, "scripts")).sort(), SHEET_FILES);
+  for (const file of SHEET_FILES)
+    assert.ok(read(`kill-sheet/${file}`) === read(`${SHEET}/scripts/${file}`), `Copy kill-sheet/${file} to ${SHEET}/scripts/${file} again.`);
+  const folder = mkdtempSync(join(tmpdir(), "kill sheet skill "));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  cpSync(join(ROOT, SHEET), folder, { recursive: true });
+  const said = execFileSync(process.execPath, [join(folder, "scripts/cli.mjs"), join(ROOT, "kill-sheet/example/aud-usd-best-of-100.csv"), "--tries", "100", "--html", join(folder, "r.html")], { cwd: tmpdir(), encoding: "utf8" });
+  assert.ok(said.includes(skill["kill-sheet"].match(/```text\n([\s\S]*?)```/)[1]));
+  assert.ok(readFileSync(join(folder, "r.html"), "utf8").length > 50000);
+  const { sheet } = JSON.parse(read("kill-sheet/study.json")).summary.line;
+  assert.ok(skill["kill-sheet"].includes(`about 1 in ${Math.round(1 / sheet.passed)} in our tests`) && sheet.faded < 0.5);
 });
 
 test("the finder's table is the engine's 21 rules, word for word and in order", () => {
