@@ -1,20 +1,20 @@
 # What is open
 
 These are the gaps we know of in this repository. No dates and no promises: a job is done when somebody does it. Before you
-start, look through the [open pull requests](https://github.com/srarr/proea-indicators/pulls), and say in an
-[issue](https://github.com/srarr/proea-indicators/issues) that you took it if it's more than an evening. The steps stand in
-[CONTRIBUTING.md](https://github.com/srarr/proea-indicators/blob/main/.github/CONTRIBUTING.md).
+start, look through the [open pull requests](https://github.com/srarr/proea-indicators/pulls). If the job is more than an
+evening, [say that you take it](https://github.com/srarr/proea-indicators/issues/new?template=roadmap_job.yml). The steps
+stand in [CONTRIBUTING.md](https://github.com/srarr/proea-indicators/blob/main/.github/CONTRIBUTING.md).
 
 - **Good first job:** one or two files, and a command or a picture that proves it.
 - **Help wanted:** bigger, or it needs something that we don't have.
-- **Needs the maintainer:** it changes what the tools say, so a study has to run again. Ideas are welcome in an issue.
+- **Needs the maintainer:** it changes what the tools say, so a study has to run again. [Ideas are welcome](https://github.com/srarr/proea-indicators/issues/new?template=roadmap_job.yml).
 
 ## Good first job
 
 ### Teach the Kill Sheet your broker's file
 
 The readers were tested on files we made in the layouts of the big platforms, not on your export. If yours doesn't open,
-its header is all we need. No code? [Send the header](https://github.com/srarr/proea-indicators/issues/new?template=kill_sheet_file.yml).
+its header and two made-up rows are all we need. No code? [Send those](https://github.com/srarr/proea-indicators/issues/new?template=kill_sheet_file.yml).
 
 - **Files:** `kill-sheet/reader.mjs`, `kill-sheet/test.mjs`, and the copies that recipe 1 makes.
 - **Done when:** `node --test kill-sheet/test.mjs scripts/skills.test.mjs` passes, with your test in it.
@@ -31,13 +31,15 @@ One script is one job. Take the picture on your own chart and say in it which sy
 
 ### Look at one of our scripts on a live chart
 
-Two scripts compile with no error, and their pages still say that we haven't seen them on a live chart. Put one on yours,
-let 20 candles close, and compare it with its page.
+Three scripts compile with no error, and their pages still say that we haven't seen them on a live chart. Put one on
+yours, let 20 candles close, and compare it with its page.
 
-- **Files:** a picture in `assets/`, and `indicators/duplicate-indicator-finder/README.md` or
-  `indicators/rsi-50-is-ema-27/README.md`. Leave the "not yet seen" sentence in: a test holds it, and we take both out.
-- **Done when:** the picture shows the script, the symbol and the timeframe. For the 18 lines of RSI 50 it also shows the
-  count of disagreements. If something is wrong, that is a bug report, and just as useful.
+- **Files:** a picture in `assets/`, and the page it belongs to: `indicators/duplicate-indicator-finder/README.md`,
+  `indicators/fractal-model/README.md` or `indicators/rsi-50-is-ema-27/README.md`. RSI 50 has no picture yet, so take it out
+  of the list above too. Leave the sentence that says we haven't seen it: we take it out when we have looked at yours.
+- **Done when:** `node --test scripts/readme.test.mjs` passes, and the picture shows the script, the symbol and the
+  timeframe. For the 18 lines of RSI 50 it also shows the count of disagreements. If something is wrong, that is a bug
+  report, and just as useful.
 
 ### The RSI 50 page in your language
 
@@ -48,7 +50,7 @@ It is one of the shortest pages here, and a reader can check its claim on any ch
 
 ### Read our Chinese page as a native speaker
 
-Traders who read Chinese every day will find words that nobody uses. Fix them.
+A trader who reads Chinese every day may find words that nobody uses. Fix them.
 
 - **Files:** `indicators/fractal-model/README.zh-CN.md`.
 - **Done when:** `node --test scripts/readme.test.mjs` passes, and your pull request says why each word is better.
@@ -60,12 +62,13 @@ Traders who read Chinese every day will find words that nobody uses. Fix them.
   warnings. Our own build can't compile MQL5.
 - **Overlap on real intraday charts.** [Our numbers](overlap/README.md) come from random walks and weekly rates. A real
   intraday chart can sit outside them, and we don't know how far. Run
-  `node overlap/overlap.mjs rsi macd0 adx25 --csv your-chart.csv` and tell us the symbol, the timeframe, the number of bars
-  and what it printed. Keep the price file to yourself: your data provider may not allow you to share it.
-- **A test for "1 time in 10".** While you trade live, the Kill Sheet says when your average trade is one that a working
-  strategy shows less than 1 time in 10. We picked that limit after we saw the results, so
-  [it still needs a test of its own](kill-sheet/README.md), on strategies and prices that we didn't use. Open an issue with
-  your plan before you run it.
+  `node overlap/overlap.mjs rsi macd0 adx25 --csv your-chart.csv` and [tell us](https://github.com/srarr/proea-indicators/issues/new?template=roadmap_job.yml) the symbol, the
+  timeframe, the number of bars and what it printed. Keep the price file to yourself: your data provider may not allow you to share it.
+- **A test for "1 time in 10".** The Kill Sheet says how often a strategy that still works does as badly as your live trades.
+  On real prices, "less than 1 time in 10" was true of 6 of the 30 picks that lost money, and of none of the 38 others. We
+  picked that limit after we saw the results, so [it still needs a test of its own](kill-sheet/README.md), on strategies and
+  prices that we didn't use.
+  [Send your plan](https://github.com/srarr/proea-indicators/issues/new?template=roadmap_job.yml) before you run it.
 
 ## Needs the maintainer
 

@@ -6,7 +6,7 @@ body:
     id: proposal
     attributes:
       label: The rule, exactly
-      description: Name the script first. Write the rule so two people would mark the same candles. Strict or not on every comparison?
+      description: Name the script, or the line of the Kill Sheet, first. Write the rule so two people would mark the same candles or count the same number. Strict or not on every comparison?
     validations:
       required: true
   - type: textarea

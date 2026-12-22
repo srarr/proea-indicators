@@ -13,7 +13,7 @@
 ## Checklist
 
 - [ ] No real trades, names, account numbers or tokens are in the change.
-- [ ] Each README I touched says what the code now does.
+- [ ] The README of what I changed says what the code now does.
 - [ ] If an AI wrote part of this, I ran the checks and can explain each line.
 
 Only for a Pine script:

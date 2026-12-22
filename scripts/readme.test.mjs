@@ -92,13 +92,17 @@ test("script counts match the folders", () => {
   const [n, m, s] = [indicators.length, indicators.length - mit.length, strategies.length], cap = (w) => w[0].toUpperCase() + w.slice(1);
   const SAID = {
     "README.md": [`${n} indicators by [ProEA]`, `${m} under MPL-2.0, ${mit.length} complete desks under MIT`, `${n} indicators and ${s} strategies`,
-      `badge/indicators-${n}-`, `badge/strategies-${s}-`, `alt="${n} indicators"`, `alt="${s} strategies"`, `the ${words[s]} strategies`],
+      `badge/indicators-${n}-`, `badge/strategies-${s}-`, `alt="${n} indicators"`, `alt="${s} strategies"`],
     "AGENTS.md": [`${n} indicators (${m} under MPL-2.0, ${mit.length} complete desks under MIT), ${words[s]} MIT strategies`, `Every Pine script (${SCRIPTS.length} files)`],
     "strategies/README.md": [`${cap(words[s])} Pine Script v6 strategies`],
     "strategies/bot-stack/README.md": [`${n} indicators with their Pine v6 source`],
   };
   // All of them at once: whoever adds a script reads here every place that still has the old number.
   const stale = Object.entries(SAID).flatMap(([page, all]) => { const text = read(page).replace(/\s+/g, " "); return all.filter((said) => !text.includes(said)).map((said) => `${page} should say: ${said}`); });
+  // A count in words stands in more than one sentence of a page. "six more" is all but the one that says it.
+  for (const page of Object.keys(SAID))
+    for (const [said, word, more] of read(page).replace(/\s+/g, " ").matchAll(/\b(five|six|seven|eight|nine|ten|eleven|twelve)( more)?(?: (?:free|MIT|Pine Script v6))* strategies\b/gi))
+      if (word.toLowerCase() !== words[more ? s - 1 : s]) stale.push(`${page} says "${said}": the word is ${words[more ? s - 1 : s]} now`);
   // The title may say any of these numbers, or none. A number it says is the folders' own.
   const title = README.split("\n").find((l) => l.startsWith("# ")), count = { indicators: n, strategies: s, scripts: SCRIPTS.length };
   for (const [, number, of] of title.matchAll(/(\d+) (?:[\w-]+ )*?(indicators|strategies|scripts)\b/gi))
@@ -132,18 +136,24 @@ test("the page of a script without a folder has the settings, the defaults and t
     if (Number(all) !== inputs.length) wrong.push(`${pageOf(f)} says ${all} settings, the code has ${inputs.length}`);
     for (const [, name] of code.matchAll(/^\s*alertcondition\([^"]*"([^"]+)"/gm)) if (!flat.includes(name)) wrong.push(`${pageOf(f)} doesn't name the alert ${name}`);
   }
-  const mql5 = read("mql5/README.md");
-  for (const [, name] of read("mql5/SafePreTradeCheck.mqh").matchAll(/^\w+ (ProEA_\w+)\(/gm)) if (!mql5.includes(`| \`${name}(`)) wrong.push(`mql5/README.md has no row for ${name}`);
   assert.deepEqual(wrong, []);
+});
+
+test("the MQL5 page has a row for each function, with its arguments in order, and names no other", () => {
+  const page = read("mql5/README.md");
+  const real = [...read("mql5/SafePreTradeCheck.mqh").matchAll(/^\w+ (ProEA_\w+)\(([^)]*)\)/gm)].map(([, name, list]) => `${name}(${list.split(",").map((x) => x.trim().replace(/^.*[\s&]/, "")).join(", ")})`);
+  assert.ok(real.length >= 6);
+  assert.deepEqual([...page.matchAll(/^\| `(ProEA_[^`]+)` \|/gm)].map((m) => m[1]).sort(), real.sort());
+  assert.deepEqual([...page.matchAll(/ProEA_\w+/g)].map((m) => m[0]).filter((name) => !real.some((f) => f.startsWith(`${name}(`))), []);
 });
 
 const FORMS = ".github/ISSUE_TEMPLATE/";
 const options = (form) => [...read(FORMS + form).matchAll(/^ +- "(.+)"$/gm)].map((m) => m[1]);
 
-test("both issue forms list every script", () => {
+test("the issue forms list every script they are for", () => {
   const squash = (words) => words.toLowerCase().replace(/[^a-z0-9]/g, ""), missing = [];
-  for (const form of ["bug_report.yml", "script_request.yml"]) {
-    for (const f of SCRIPTS) {
+  for (const form of ["bug_report.yml", "script_request.yml", "strategy_webhook.yml"]) {
+    for (const f of SCRIPTS.filter((x) => form !== "strategy_webhook.yml" || x.startsWith("strategies"))) {
       // indicators/etf-levels/etf-levels.pine is "ETF Levels on Futures": every word of the file's name is in its option.
       const words = f.split("/").at(-1).replace(/(-mit)?\.pine$/, "").split("-");
       const found = options(form).some((o) => o.endsWith("(strategy)") === f.startsWith("strategies") && words.every((w) => squash(o).includes(w)));
@@ -167,10 +177,15 @@ test("the bug form names every other part too, and asks for a candle only where 
   assert.match(read(`${FORMS}kill_sheet_file.yml`), /Don't attach your file\.[^]*your name, your account number and your real trades/);
 });
 
-test("every link to an issue form opens one that exists", () => {
+test("every link to an issue form opens one that exists, and so does every link from a form to a page", () => {
   const wrong = [];
   for (const f of FILES.filter((x) => /\.(md|yml|html|mjs)$/.test(x)))
     for (const [, form] of read(f).matchAll(/issues\/new\?template=([\w.-]+)/g)) if (!existsSync(join(ROOT, FORMS, form))) wrong.push(`${f}: ${form}`);
+  // and the other way: a form that sends somebody to a page of ours
+  for (const f of FILES.filter((x) => x.startsWith(FORMS)))
+    for (const [, path, anchor] of read(f).matchAll(/blob\/main\/([^)#\s]+)#?([^)\s]*)/g)) if (!existsSync(join(ROOT, path)) || (anchor && !anchors(read(path)).has(anchor))) wrong.push(`${f}: ${path}#${anchor}`);
+  // An empty issue is switched off, so "open an issue" has to name the form.
+  if (/^blank_issues_enabled: false/m.test(read(`${FORMS}config.yml`))) for (const page of ["ROADMAP.md", ".github/CONTRIBUTING.md"]) if (/proea-indicators\/issues\)|\/issues\/new\)/.test(read(page))) wrong.push(`${page} links to the issues without a form`);
   assert.deepEqual(wrong, []);
 });
 
@@ -180,10 +195,25 @@ test("the recipes, the security page and the roadmap name files that exist", () 
     for (const [path] of read(page).replace(/https?:\/\/[^\s)"]+|\]\([^)]*\)/g, "").matchAll(/(?:[\w.-]+\/)+[\w.-]+\.(?:mjs|md|yml|pine|mqh|html|json)\b/g))
       if (!existsSync(join(ROOT, path))) wrong.push(`${page}: ${path}`);
   assert.deepEqual(wrong, []);
-  // What recipe 1 tells a reader to look for.
-  const reader = read("kill-sheet/reader.mjs");
-  for (const name of [/^const PNL = /m, /^const RANK = /m, /^export (?:async )?function parseTrades\(/m, /^ +const at = \{/m]) assert.match(reader, name);
-  assert.match(read("kill-sheet/test.mjs"), /\bpnl = \(text\) =>/);
+});
+
+test("recipe 1 does what it says: its example fails today, and passes after the one change it names", async () => {
+  const page = read(".github/CONTRIBUTING.md"), reader = read("kill-sheet/reader.mjs");
+  const text = JSON.parse(/const text = (".*");/.exec(page)[1]), say = JSON.parse(/assert\.deepEqual\(pnl\(text\), (\[.*?\])\);/.exec(page)[1]);
+  const word = /at the end of `PNL`, before its closing slash: `([^`]+)`/.exec(page)[1];
+  const { parseTrades } = await import("../kill-sheet/reader.mjs");
+  assert.throws(() => parseTrades(text), /No profit and loss column found/, "the reader knows the example of recipe 1 now, so the recipe needs another one");
+  const taught = reader.replace(/^const PNL = \/(?:\\.|[^/\\])+/m, (pnl) => pnl + word);
+  assert.notEqual(taught, reader);
+  const set = (await import(`data:text/javascript,${encodeURIComponent(taught)}`)).parseTrades(text);
+  assert.deepEqual(set.trades.map((t) => t.pnl), say);
+  assert.deepEqual(set.warnings, []);
+  assert.ok(set.trades.every((t) => t.exit !== null));
+  // The other names it sends a reader to.
+  for (const name of [/^const RANK = /m, /^export (?:async )?function parseTrades\(/m, /^ +const at = \{/m, /^ +const OUT = \[.*\], IN = \[/m]) assert.match(reader, name);
+  const own = read("kill-sheet/test.mjs");
+  assert.match(own, /\bpnl = \(text\) =>/);
+  assert.match(own, /\bwarned = \(text\) =>/);
 });
 
 test("a good first job names its files and its proof, and the scripts without a picture are the ones that have none", () => {
@@ -194,6 +224,15 @@ test("a good first job names its files and its proof, and the scripts without a 
   const none = SCRIPTS.filter((f) => !/<img |!\[/.test(read(pageOf(f)))).map((f) => basename(f, ".pine"));
   assert.deepEqual([...none.filter((f) => !said.includes(f)).map((f) => `${f} has no picture: add it to the list in ROADMAP.md`),
     ...said.filter((f) => !none.includes(f)).map((f) => `${f} has a picture now: take it out of the list in ROADMAP.md`)], []);
+  // Each page that says nobody has seen its script is in the job that asks for it, and no other.
+  const look = jobs.find((j) => j.startsWith("Look at one of our scripts")) ?? "", pages = [...look.matchAll(/`((?:indicators|strategies)\/[^`]+\.md)`/g)].map((m) => m[1]);
+  assert.deepEqual(pages.sort(), SCRIPTS.map(pageOf).filter((f) => /\bnot yet (?:seen|looked at)\b[^.]*\blive chart\b/.test(read(f).replace(/\s*\n>? ?/g, " "))).sort());
+});
+
+test("every percentage in the roadmap is one that the Kill Sheet's page measured", () => {
+  const measured = read("kill-sheet/README.md"), said = read("ROADMAP.md").match(/\d+(?:\.\d+)?%/g);
+  assert.ok(said.length >= 4);
+  assert.deepEqual(said.filter((x) => !new RegExp(`(?<![\\d.])${x.replace(".", "\\.")}`).test(measured)), []);
 });
 
 test("line counts of the free scripts on the front page are the files' own", () => {
