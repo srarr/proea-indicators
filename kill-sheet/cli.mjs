@@ -27,7 +27,7 @@ import { cardSvg } from "./card.mjs";
 import { killSheet, liveOf, sizeFor, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, only, readBytes, sample } from "./reader.mjs";
 import { HEAD, TRIES_FILE, countTries, tryRow } from "./tries.mjs";
-import { catchWords, expectWords, fallWords, killLines, lineWords, liveWords, moneyWords, paceWords, plural, rareWords, versionsWords, whyWords } from "./words.mjs";
+import { catchWords, expectWords, fallWords, killLines, lineWords, liveWords, moneyWords, nowWords, paceWords, plural, rareWords, versionsWords, whyWords } from "./words.mjs";
 
 /** A command as it can be typed again: "node kill-sheet/cli.mjs", or the path of the copy that a skill installed. */
 const typedAs = (file, folder = process.cwd()) => { const short = /^[\\/]/.test(file.slice(folder.length)) && file.startsWith(folder) ? file.slice(folder.length + 1) : file; return `node ${/[^\w@%+=:,.~\\/-]/.test(short) ? `"${short}"` : short}`; };
@@ -161,7 +161,7 @@ if (opts.html) save(opts.html, html({ example: { name, set, after, most: most !=
 if (opts.card) save(opts.card, cardSvg(sheet, { name, home: "github.com/srarr/proea-indicators", counted, live }));
 if (opts.json) {
   const { x, base, best, market, luck, line, quiet, ...rest } = sheet;
-  console.log(JSON.stringify({ ...(example ? { example: true } : {}), state: v.state, counted, countedIn: from, why: whyWords(sheet, v, { tries, ideas }), chance: v.chance, expect: line && { trade: line.pace, backtest: line.was, unit: sheet.compounding ? "share of the account" : "money" }, ...rest, line: line && { line: line.line, watch: line.watch, climb: line.climb, usualFall: line.usual, passesTheBacktestsWorstFall: line.past, catches: line.catches }, ...(fit ? { maxLoss: fit } : {}), luck, quiet, best: best && { count: best.count, share: best.share }, market: market && { gift: market.gift, rest: market.rest, move: market.move, held: market.held, p: market.test.p }, live: live && { ...live, floor: undefined, x: undefined } }, null, 2));
+  console.log(JSON.stringify({ ...(example ? { example: true } : {}), state: v.state, counted, countedIn: from, why: whyWords(sheet, v, { tries, ideas }), next: counted ? nowWords(v) : null, chance: v.chance, expect: line && { trade: line.pace, backtest: line.was, unit: sheet.compounding ? "share of the account" : "money" }, ...rest, line: line && { line: line.line, watch: line.watch, climb: line.climb, usualFall: line.usual, passesTheBacktestsWorstFall: line.past, catches: line.catches }, ...(fit ? { maxLoss: fit } : {}), luck, quiet, best: best && { count: best.count, share: best.share }, market: market && { gift: market.gift, rest: market.rest, move: market.move, held: market.held, p: market.test.p }, live: live && { ...live, floor: undefined, x: undefined } }, null, 2));
 } else {
   const colour = process.stdout.isTTY && !process.env.NO_COLOR, paint = (code, words) => (colour ? `\x1b[${code}m${words}\x1b[0m` : words);
   const cash = (q, plus) => moneyWords(q, sheet.currency, plus);
@@ -177,5 +177,6 @@ if (opts.json) {
     fit ? `\n${paint("1", "SIZE")}  The most you can lose: ${ofAccount ? `${most}% of the account` : cash(most)}. ${fit.say}` : null,
     live ? `\n${paint("1", "LIVE")}  ${liveWords(sheet, live)}${live.ask && live.ask !== "currency" ? ` Here: ${{ symbol: `--live-symbol ${live.symbols?.[0][0]}, or --live-symbol "*" when all of them are`, account: "--live-capital 10000", size: live.why === "mixed" ? "--live-size 100% with such a list" : live.why === null ? `--live-size read if that is right, or your own, such as --live-size 50%` : "--live-size 100%, or your own, such as --live-size 50%" }[live.ask]}` : ""}${live.notes.length ? `\nAbout the live file: ${live.notes.join(" ")}` : ""}` : null,
     sheet.market && Math.abs(sheet.market.gift) > 0.03 * Math.abs(sheet.net) ? `${cash(sheet.market.gift, true)} of the result is the market's own move.` : null,
+    ask || live ? null : `\n${paint("1", "WHAT NOW")}  ${nowWords(v)}`,
     sheet.warnings.length ? `\nAbout the file: ${sheet.warnings.join(" ")}${sheet.symbols ? ` To judge one of them: --symbol ${sheet.symbols[0][0]}` : ""}` : null, opts.html ? `\nReport: ${opts.html}` : null, opts.card ? `Picture: ${opts.card}` : null, example && !AGENT ? `\nNow yours: ${ME} trades.csv --tries 100` : null, ""].filter((l) => l !== null).join("\n"));
 }
