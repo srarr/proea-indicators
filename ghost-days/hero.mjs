@@ -1,5 +1,5 @@
 // Draws the moving picture on the front page: assets/ghost-days-{light,dark}.svg. The same trade at three hours, 100 of the
-// study's random entries at each, over the day that is left.
+// study's blind entries, a long and a short every day at each, over the day that is left.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 //
@@ -57,7 +57,7 @@ const LOOP = 16, FULL = 4, RUN = 6.5; // seconds: the whole picture, then the da
 /** What the picture shows, in words. The READMEs carry the same sentence as its alt text. */
 export function heroWords() {
   const all = (q) => `the target comes first ${ODDS[q][0]} times in 100, the stop ${ODDS[q][1]}, neither ${ODDS[q][2]}`;
-  return `The clock eats your target. And your stop. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. Random entries on ${DAYS} real days of ETH, BTC and ARB, 100 of them drawn for each hour. With 22 hours left, ${all(0)}. With 10 hours left, ${all(1)}. With 3 hours left, ${all(2)}. The textbook says 33 in 100 at any hour, because it forgets that the day ends.`;
+  return `3 hours left? 2R comes first ${ODDS[2][0]} times in 100, not 33. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. Blind entries: a long and a short on each of ${DAYS} real days of ETH, BTC and ARB, 100 of them drawn for each hour. With 22 hours left, ${all(0)}. With 10 hours left, ${all(1)}. With 3 hours left, ${all(2)}. The textbook says 33 in 100 at any hour, because it forgets that the day ends.`;
 }
 
 export function hero(mode, trades) {
@@ -95,15 +95,15 @@ export function hero(mode, trades) {
 <style>${css.join("\n")}</style>
 <defs><clipPath id="cs"><rect class="s" x="${x0 - wide}" y="0" width="${wide}" height="${H}"/></clipPath></defs>
 <rect width="${W}" height="${H}" fill="${c.bg}"/>
-${t(28, 48, 38, c.ink, "The clock eats your target. And your stop.", `${bold} letter-spacing="-0.9"`)}
-${t(28, 79, 17.5, c.ink, `Random entries, always the same 2R trade. <tspan font-weight="400" fill="${c.soft}">${DAYS} real days of ETH, BTC and ARB.</tspan>`, ' font-weight="700"')}
+${t(28, 48, 33, c.ink, `3 hours left? 2R comes first ${ODDS[2][0]} times in 100, not 33.`, `${bold} letter-spacing="-0.7"`)}
+${t(28, 78, 16.5, c.ink, `Blind entries: a long and a short on each of ${DAYS} real days. <tspan font-weight="400" fill="${c.soft}">ETH, BTC and ARB.</tspan>`, ' font-weight="650"')}
 ${t(x1, tops[0] - 14, 13, c.soft, "day over, flat", mid)}
 <path d="M${x1} ${tops[0] - 8}V${tops[2] + high + 8}" stroke="${c.ink}" stroke-width="2"/>
 ${out.join("\n")}
 <g clip-path="url(#cs)">${over.join("\n")}</g>
 <g class="s"><path class="b" d="M${x0} ${tops[0] - 8}V${tops[2] + high + 8}" stroke="${c.ink}" stroke-width="1.5" stroke-opacity=".6"/></g>
 ${t(X(HOURS[0]) + 6, tops[0] - 8, 14, c.target, "target, 2R", ' font-weight="700"')}${t(X(HOURS[0]) + 6, tops[0] + high + 17, 14, c.stopInk, `stop, 1R <tspan font-weight="400" fill="${c.soft}">= a fifth of a usual day</tspan>`, ' font-weight="700"')}
-<path d="M28 ${H - 38}H${W - 28}" stroke="${c.line}"/>${t(28, H - 13, 17, c.ink, `The textbook says 33 in 100, at any hour. <tspan fill="${c.soft}">It forgets that the day ends.</tspan>`, ' font-weight="600"')}
+<path d="M28 ${H - 38}H${W - 28}" stroke="${c.line}"/>${t(28, H - 13, 17, c.ink, `The clock eats your target. <tspan fill="${c.soft}">The textbook says 33 at any hour. It forgets that the day ends.</tspan>`, ' font-weight="600"')}
 </svg>
 `;
 }

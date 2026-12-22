@@ -6,7 +6,7 @@ count which line the ghosts reach first. That is what luck gives. Your entry has
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/ghost-days-dark.svg">
-    <img src="../assets/ghost-days-light.svg" width="100%" alt="The clock eats your target. And your stop. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. Random entries on 3,330 real days of ETH, BTC and ARB, 100 of them drawn for each hour. With 22 hours left, the target comes first 31 times in 100, the stop 61, neither 8. With 10 hours left, the target comes first 24 times in 100, the stop 54, neither 22. With 3 hours left, the target comes first 7 times in 100, the stop 24, neither 69. The textbook says 33 in 100 at any hour, because it forgets that the day ends.">
+    <img src="../assets/ghost-days-light.svg" width="100%" alt="3 hours left? 2R comes first 7 times in 100, not 33. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. Blind entries: a long and a short on each of 3,330 real days of ETH, BTC and ARB, 100 of them drawn for each hour. With 22 hours left, the target comes first 31 times in 100, the stop 61, neither 8. With 10 hours left, the target comes first 24 times in 100, the stop 54, neither 22. With 3 hours left, the target comes first 7 times in 100, the stop 24, neither 69. The textbook says 33 in 100 at any hour, because it forgets that the day ends.">
   </picture>
 </p>
 
@@ -37,7 +37,7 @@ node ghost-days/cli.mjs prices.csv --stop 20 --target 40 --html out.html        
 ## The clock eats your target
 
 The textbook says a 2R target comes first 1 time in 3. It would, if you could wait for ever. A day trade has a close.
-We counted 39,960 random entries on 3,330 real days of ETH, BTC and ARB, 2023 to 2026: a stop of a fifth of a usual day's range, a target of 2R, flat by midnight UTC.
+We counted 39,960 blind entries on 3,330 real days of ETH, BTC and ARB, 2023 to 2026, a long and a short every day at six hours: a stop of a fifth of a usual day's range, a target of 2R, flat by midnight UTC.
 Entered at 02:00, the target came first 31 times in 100. At 14:00, 24. At 21:00, 7. Same trade, same R.
 
 | Entered at (UTC) | Textbook | Target first | The ghosts had said | Shuffled candles said | Neither by the close |
@@ -65,7 +65,7 @@ textbook, a wider one away from it.
 
 ### How often noise alone stops you
 
-Random entries again, at 14:00, with a target of 2R. Only the size of the stop changes:
+Blind entries again, at 14:00, with a target of 2R. Only the size of the stop changes:
 
 | The stop | Stop first | The ghosts had said | Target first | The ghosts had said | Neither by the close | Average, before costs |
 |---|--:|--:|--:|--:|--:|--:|
