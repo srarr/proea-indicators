@@ -229,6 +229,9 @@ market, so more real edges end IN DOUBT. All of these have one, of a size that t
 | Holds five days in six | 81.4% | 26.1% |
 | Ten stocks at once | 84% | 33.8% |
 
+These prices are made up. On real S&P 500 closes, which we can't put here, a coin that buys was called ALIVE 4% to 8% of the
+time, by two simulations written apart from each other.
+
 So IN DOUBT on such a file doesn't mean that the strategy is bad. It means that holding at random times would have done
 about as well. `node kill-sheet/markets.mjs` makes both tables in about a minute. We found this hole ourselves in
 December 2026: until version 2.5.0 the sheet looked at the first column only.

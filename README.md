@@ -35,7 +35,12 @@ It reads TradingView's **List of trades** in any language, MetaTrader reports, b
 
 No score. If it kills one before your money is in it, a star on this repo helps the next trader find it.
 
-**We measured it, also where it fails.** On real dollar rates, 115 best-of-many backtests showed 3.95% a year. The sheet expected 1.22%. The next five years gave 0.24%: closer, and still too hopeful. Stopping at the backtest's worst fall switches off 64.2% of the strategies that passed the test and are fine. The kill line stops 4.6%. [Every number, and where it stops](kill-sheet/README.md#does-it-work-we-measured-it).
+**We measured it, also where it fails.** [Every number, and where it stops](kill-sheet/README.md#does-it-work-we-measured-it).
+
+- **What came next.** On real dollar rates, 115 best-of-many backtests showed 3.95% a year. The sheet expected 1.22%. The next five years gave 0.24%: closer, and still too hopeful.
+- **What it condemns.** A real edge that took 100 unrelated tries to find still reads ALIVE 16.1% of the time, and DEAD 54.5%. Found on the first try: 70.2% and 1%. Searching is what costs you.
+- **A rising market.** When a coin says when to buy stocks that rise 9% a year, 4.4% of the backtests are called ALIVE. The trades alone would pass 36.9%, and until version 2.5.0 that was all we looked at.
+- **When to stop.** Stopping at the backtest's worst fall switches off 64.2% of the strategies that passed the test and are fine. The kill line stops 4.6%.
 
 <p>
   <a href="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml"><img alt="Compiles on TradingView" src="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml/badge.svg"></a>
@@ -321,7 +326,7 @@ The best first job: [teach the Kill Sheet your broker's file](https://github.com
 
 ## License and disclaimer
 
-© ProEA (FLAWLESS FRANCIUM CO., LTD.). `indicators/<name>/` is under [MPL-2.0](LICENSE). The two `-mit` desks, `strategies/`, `mql5/`, `overlap/`, `kill-sheet/`, `research/` and `skills/` are MIT. Trading involves substantial risk of loss. These are engineering tools, not financial advice.
+© ProEA (FLAWLESS FRANCIUM CO., LTD.). `indicators/<name>/` is under [MPL-2.0](LICENSE). Everything else with code is under [MIT](LICENSE-MIT): `kill-sheet/`, `cli/`, `mcp/`, `overlap/`, `skills/`, `strategies/`, `mql5/`, `research/`, `scripts/` and the two `-mit` desks. Trading involves substantial risk of loss. These are engineering tools, not financial advice.
 
 [how-to-add]: https://proea.app/en/blog/how-to-add-pine-script-to-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=how-to-add
 [opener]: https://proea.app/en/blog/open-pine-file?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=opener
