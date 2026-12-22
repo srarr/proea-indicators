@@ -1,5 +1,7 @@
 // Checks the local MCP server: both ways of the protocol, every tool, and what it must never do.
 // Run it: node --test mcp/test.mjs. Node 20+, no dependencies, no network.
+// License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
+// SPDX-License-Identifier: MIT
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";

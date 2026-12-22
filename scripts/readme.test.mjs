@@ -1,6 +1,8 @@
 // Checks the links, the counts and the front page of this repository. Run it after any README change and before each
 // release: node --test scripts/readme.test.mjs. Node 20+, no dependencies, no network: a link to another site is
 // checked for its form only. overlap/test.mjs checks the overlap numbers.
+// License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
+// SPDX-License-Identifier: MIT
 import test from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
@@ -300,4 +302,9 @@ test("the risk line stands beside every mention of MTR", () => {
     });
     assert.equal(page.split(RISK).length - 1, 1);
   }
+});
+
+test("every program file says that it is MIT, and both licence files are there", () => {
+  assert.deepEqual(FILES.filter((f) => f.endsWith(".mjs") && !/^\/\/ SPDX-License-Identifier: MIT$/m.test(read(f))), []);
+  assert.match(read("LICENSE-MIT"), /MIT License/); assert.match(read("LICENSE"), /Mozilla Public License/);
 });

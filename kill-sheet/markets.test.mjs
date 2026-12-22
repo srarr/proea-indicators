@@ -1,5 +1,7 @@
 // Checks the stricter half of ALIVE: a rising market and trades that run together don't pass for skill, and README.md says how often.
 // Run: node --test kill-sheet/markets.test.mjs. Node 20+, no dependencies, no network.
+// License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
+// SPDX-License-Identifier: MIT
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

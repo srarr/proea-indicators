@@ -1,5 +1,7 @@
 // Checks the one-command package: what `npx github:srarr/proea-indicators` gives, run from an empty folder.
 // Run it: node --test scripts/package.test.mjs. Node 20+ with npm, no network: npm packs the folder and unpacks it here.
+// License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
+// SPDX-License-Identifier: MIT
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";

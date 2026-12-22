@@ -1,6 +1,8 @@
 // Checks the GitHub Action: what it writes, when it fails, and that nothing in a file's name or in a file can run or draw.
 // Run it: node --test scripts/action.test.mjs. Node 20+, no dependencies, no network. It runs the action's own script on
 // files in a temporary folder. .github/workflows/action.yml runs the whole action on GitHub's Linux, Windows and macOS.
+// License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
+// SPDX-License-Identifier: MIT
 import test from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";

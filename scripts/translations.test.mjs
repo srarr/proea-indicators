@@ -1,6 +1,8 @@
 // The short front pages in docs/readme/ say the same numbers and the same commands as README.md, which other tests hold
 // to the studies. Run: node --test scripts/translations.test.mjs. Node 20+, no dependencies, no network.
 // After a change to README.md's Kill Sheet part, change every language with it: this test names the page and the number.
+// License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
+// SPDX-License-Identifier: MIT
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";

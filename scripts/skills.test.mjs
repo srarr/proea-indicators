@@ -1,5 +1,7 @@
 // Checks the four agent skills and the plugin files. Run it before each release: node --test scripts/skills.test.mjs
 // Node 20+, no dependencies, no network.
+// License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
+// SPDX-License-Identifier: MIT
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
