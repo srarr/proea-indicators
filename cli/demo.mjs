@@ -56,10 +56,11 @@ export function chart({ curve, after }, { wide, high, luck = 0, seen = 1, later 
 const TONES = { bold: ["1", "1"], soft: ["2", "2"], you: ["38;5;32", "34"], luck: ["38;5;202", "33"], over: ["38;5;202;48;5;32", "33;44"], dead: ["38;5;160", "31"], gone: ["1;38;5;160", "1;31"], alive: ["7;38;5;34", "7;32"], doubt: ["7;38;5;172", "7;33"], killed: ["7;38;5;160", "7;31"] };
 const STATE = { alive: ["alive", "ALIVE"], doubt: ["doubt", "IN DOUBT"], dead: ["killed", "DEAD"] };
 
-export async function play({ me = "npx github:srarr/proea-indicators", out = process.stdout, quick = false } = {}) {
+/** Plays it in about ten seconds, or prints the last picture alone where nothing can move. `wait` gets the moment, in ms from the start. */
+export async function play({ me = "npx github:srarr/proea-indicators", out = process.stdout, quick = false, wait = null } = {}) {
   const depth = out.isTTY && !process.env.NO_COLOR ? out.getColorDepth?.() ?? 4 : 1, paint = (tone, words) => (depth > 1 && words.trim() ? `\x1b[${TONES[tone][depth >= 8 ? 0 : 1]}m${words}\x1b[0m` : words);
   // it moves only where a frame fits, so that nothing wraps and nothing scrolls
-  const still = quick || !out.isTTY || process.env.TERM === "dumb" || out.columns < 80 || out.rows < 23, high = still ? 7 : Math.max(5, Math.min(8, out.rows - 18)), wide = 76;
+  const still = quick || !out.isTTY || process.env.TERM === "dumb" || out.columns < 80 || out.rows < 23, high = still ? 7 : Math.max(5, Math.min(8, out.rows - 18)), wide = Math.max(40, Math.min(76, (out.columns || 80) - 4));
   const cash = (v, plus) => moneyWords(v, "USD", plus), s = story(), first = s.step(1), left = leftOf(s.curve, s.after, wide);
   /** The whole screen at one moment. Every moment has the same number of lines. */
   const screen = ({ at = null, seen = 1, later = 0, search = true, asked = true, told = true, next = true }) => {
@@ -78,7 +79,7 @@ export async function play({ me = "npx github:srarr/proea-indicators", out = pro
       on(next, `${paint("bold", "Now yours:")}  ${me} trades.csv --tries 100`), on(next, "            100 is every version you looked at, the ones you threw away too."), on(next, `${paint("bold", "Or drag it:")} ${me} open`)];
   };
   if (still) { out.write(`\n${screen({ at: s.step(100), later: 1 }).join("\n")}\n`); return; }
-  const start = performance.now(), until = (ms) => new Promise((done) => setTimeout(done, Math.max(0, start + ms - performance.now())));
+  const start = performance.now(), until = wait ?? ((ms) => new Promise((done) => setTimeout(done, Math.max(0, start + ms - performance.now()))));
   let drawn = 0;
   // one write for a frame, each line drawn over the old one and then cut: nothing is ever blank in between
   const draw = (moment) => { const lines = screen(moment); out.write(`\x1b[?2026h${drawn ? `\x1b[${drawn}A` : ""}${lines.map((l) => `${l}\x1b[K\n`).join("")}\x1b[?2026l`); drawn = lines.length; };

@@ -6,7 +6,7 @@
 //   node kill-sheet/test.mjs     Node 20+, no dependencies, no network, about ten seconds
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { deflateRawSync } from "node:zlib";
 import { join } from "node:path";
@@ -574,4 +574,14 @@ test("--max-loss gives the size that the page gives, in the page's own words", (
   writeFileSync(join(dir, "lost.csv"), `PnL\n${Array.from({ length: 60 }, (_, i) => (i % 2 ? 10 : -30)).join("\n")}\n`); const lost = cli("lost.csv", "--max-loss", "500"); assert.match(lost.stdout, /No size keeps it there, because there is no kill line/); assert.equal(JSON.parse(cli("lost.csv", "--max-loss", "500", "--json").stdout).maxLoss.size, null);
   cli(ex, "--tries", "100", "--max-loss", "10000", "--html", "r.html"); assert.match(readFileSync(join(dir, "r.html"), "utf8"), /"most":10000/); // the page opens with the same sum
   for (const wrong of ["0", "-5", "five", "100%", ""]) { const r = cli(ex, "--max-loss", wrong); assert.equal(r.status, 2, wrong); assert.match(r.stderr, /^--max-loss needs an amount above 0, such as 5000, or a share of the account below 100%, such as 20%\./); }
+});
+
+test("an installed skill has the example beside its scripts, byte for byte, and names itself in the lines to type", (t) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), "a skill "))); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  cpSync(at("../skills/kill-sheet"), join(dir, "kill-sheet"), { recursive: true });
+  for (const f of ["aud-usd-best-of-100.csv", "aud-usd-the-next-five-years.csv"]) assert.ok(read(`example/${f}`) === read(`../skills/kill-sheet/example/${f}`), `Copy kill-sheet/example/${f} to skills/kill-sheet/example/ again.`);
+  const env = { ...process.env }; delete env.KILL_SHEET_AS;
+  const own = (cwd, ...a) => spawnSync(process.execPath, [join(dir, "kill-sheet/scripts/cli.mjs"), ...a], { encoding: "utf8", cwd, env }), shown = own(tmpdir(), "example");
+  assert.equal(shown.status, 0, shown.stderr); assert.ok(shown.stdout.includes(read("../skills/kill-sheet/SKILL.md").match(/```text\n([\s\S]*?)```/)[1])); assert.match(shown.stdout, /Now yours: node "[^"]*kill-sheet[\\/]scripts[\\/]cli\.mjs" trades\.csv --tries 100/);
+  assert.match(own(join(dir, "kill-sheet"), "-h").stdout, /^Usage: node scripts[\\/]cli\.mjs trades\.csv/);
 });

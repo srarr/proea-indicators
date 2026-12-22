@@ -266,10 +266,10 @@ test("what a person types wrong comes back as one clear sentence and the command
   assert.doesNotMatch(say(["ema20", "stoch"]).stdout, /Read as/);
   assert.deepEqual(JSON.parse(say(["ema 20", "stoch", "--json"]).stdout).read_as, { "ema 20": "ema20" });
   // the command to type again: from the repository, through the kill sheet's command, and from an installed skill
-  assert.match(say(["-h"]).stdout, /^Usage: node overlap\/overlap\.mjs rsi/m);
+  assert.match(say(["-h"]).stdout, /^Usage: node overlap[\\/]overlap\.mjs rsi/m);
   assert.match(say(["magic"], { env: { KILL_SHEET_AS: "npx here overlap" } }).stderr, /^Usage: npx here overlap rsi macd0/m);
   const skill = join(folder, "finder/scripts"); for (const f of ["overlap.mjs", "signals.mjs", "matrix.json"]) cpSync(new URL(f, import.meta.url), join(skill, f));
-  assert.ok(say([], { cli: join(skill, "overlap.mjs"), cwd: tmpdir() }).stdout.includes("finder/scripts/overlap.mjs\" rsi macd0 stoch"));
+  assert.match(say([], { cli: join(skill, "overlap.mjs"), cwd: tmpdir() }).stdout, /finder[\\/]scripts[\\/]overlap\.mjs" rsi macd0 stoch/);
 });
 
 // ── The shipped files ────────────────────────────────────────────────────────────────────────────────────────────
