@@ -64,7 +64,8 @@ on the first closed chart candle of C3 that reaches C1's other side.
 ## How to add it
 
 1. Copy [`crt-candle-range-theory.pine`](crt-candle-range-theory.pine). On GitHub, use **Copy raw file**.
-2. On TradingView, open the **Pine Editor**, then **Open → New indicator**, select all, paste.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Indicator**.
+   Select all, paste.
 3. **Save**, then **Add to chart**.
 
 Step by step, with fixes for paste errors: [how to add a Pine Script to TradingView](https://proea.app/en/blog/how-to-add-pine-script-to-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=crt_how-to-add).
@@ -77,7 +78,14 @@ to backtest it. This script is the C2 rule and the C3 test, written fresh; it is
 
 ### Its full desk
 
-**Fractal Model Desk** is the full desk built on this rule: C1 to C4, the CISD and C2's close on your chart, decided on closed candles. It is one of 19 desks in **Pine Pro Library, $49 once**, each with its full Pine v6 source ([see Fractal Model Desk](https://proea.app/en/pine-library/fractal-model-desk?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=crt_desk)). The **Complete Suite, $149 once**, holds Pine Pro Library plus 12 tools with their source and all 8 PDF guides ([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=crt_suite#suite)). 7-day refund before you view, copy or download the full code.
+**Fractal Model Desk** reads the turn inside the three candles: the CISD, how fast and how straight price came back, and
+its size against ATR. It follows C3 and C4, and keeps the reason each setup passed or ended. The marks alone (CISD, C3
+and C4) are free in Fractal Model, linked above. The library also holds the strategy with the 108 settings we tested;
+none of the 108 held up. It is one of 19 desks in **Pine Pro Library, $49 once**, each with its full Pine v6 source. [See this file beside the paid one](https://proea.app/en/from-github?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=crt-candle-range-theory_compare#crt).
+
+The **Complete Suite, $149 once**, holds Pine Pro Library plus 12 tools with their source and all 8 PDF guides
+([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=crt_suite#suite)). 7-day refund before you view, copy or download any file's full code; a broken or incomplete file is
+replaced or refunded at any time.
 
 ## Related reading
 

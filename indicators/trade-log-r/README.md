@@ -56,7 +56,8 @@ None.
 ## Install
 
 1. Copy [`trade-log-r.pine`](trade-log-r.pine). On GitHub, use **Copy raw file**.
-2. On TradingView, open the **Pine Editor**, then **Open → New indicator**, select all, paste.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Indicator**.
+   Select all, paste.
 3. **Save**, then **Add to chart**. Open its settings and paste your trades into **Trades, one per line**.
 
 ## What it leaves out on purpose
@@ -70,16 +71,18 @@ import of TradingView's Trading Panel CSV. It totals what you typed, not your ac
 history and broker CSV files, with a CSV mapper that has a TradingView template, so you don't type each trade. It puts
 every trade in R and in money, ranks the sessions, symbols and setups that pay by expectancy, shows your biggest leak
 first with what it cost, and measures what revenge trades and tilt cost. A local AI coach answers from your own trades,
-offline ([see TradeLens](https://proea.app/en/tradelens?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_trade-log-r_tradelens)).
+offline ([see TradeLens](https://proea.app/en/tradelens?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=trade-log-r_tradelens)).
 It is in the **Complete Suite, $149 once**, with Pine Pro Library and ProEA's other paid tools
-([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_trade-log-r_suite#suite)).
-7-day refund before you view, copy or download any file's full code.
+([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=trade-log-r_suite#suite)).
+7-day refund before you view, copy or download any file's full code; a broken or incomplete file is
+replaced or refunded at any time. Pine Pro Library on its own has no desk for this script
+([what it adds to our other free scripts](https://proea.app/en/from-github?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=trade-log-r_compare#trade-log)).
 
 ## Related reading
 
-- [Trading journal on TradingView: what it saves, how to export it, and three ways to keep one](https://proea.app/en/blog/tradingview-trading-journal?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_trade-log-r_journal)
-- [Trading journal examples: six filled-in entries](https://proea.app/en/blog/trading-journal-examples?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_trade-log-r_examples)
-- [Trading expectancy calculator](https://proea.app/en/tools/trading-expectancy-calculator?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_trade-log-r_expectancy)
+- [Trading journal on TradingView: what it saves, how to export it, and three ways to keep one](https://proea.app/en/blog/tradingview-trading-journal?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_trade-log-r_journal)
+- [Trading journal examples: six filled-in entries](https://proea.app/en/blog/trading-journal-examples?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_trade-log-r_examples)
+- [Trading expectancy calculator](https://proea.app/en/tools/trading-expectancy-calculator?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_trade-log-r_expectancy)
 
 ---
 

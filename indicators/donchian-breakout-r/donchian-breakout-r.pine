@@ -2,7 +2,7 @@
 // This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © ProEA
 // Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/donchian-breakout-r/README.md
-// Full desk: https://proea.app/en/premium-vault/breakaway-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_donchian-breakout-r_header
+// Full desk: https://proea.app/en/from-github?utm_source=github&utm_medium=pine_header&utm_campaign=proea_indicators&utm_content=donchian-breakout-r#donchian
 //
 // Donchian Breakout 20/10 in R [ProEA]: a Donchian channel breakout on the chart's market, each trade measured in R
 // from its own entry and initial stop, and a running table of the trades in R.

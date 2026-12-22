@@ -41,6 +41,8 @@ body:
       label: The closest script here
       description: If one comes close, say below what it's missing.
       options:
+        - "Duplicate Indicator Finder"
+        - "RSI 50 is EMA 27"
         - "Fractal Model"
         - "Gold Session Pools"
         - "IFVG"
@@ -64,6 +66,7 @@ body:
         - "RSI(2) Pullback (strategy)"
         - "Bollinger Reversion (strategy)"
         - "EMA Trend (strategy)"
+        - "Supertrend Strategy (strategy)"
         - "SafePreTradeCheck.mqh (MQL5)"
         - "No close match"
   - type: checkboxes

@@ -8,6 +8,8 @@ body:
       label: Script
       description: For a webhook message a receiver rejected, use the "Bot Stack or webhook problem" form instead.
       options:
+        - "Duplicate Indicator Finder"
+        - "RSI 50 is EMA 27"
         - "Fractal Model"
         - "Gold Session Pools"
         - "IFVG"
@@ -31,7 +33,9 @@ body:
         - "RSI(2) Pullback (strategy)"
         - "Bollinger Reversion (strategy)"
         - "EMA Trend (strategy)"
+        - "Supertrend Strategy (strategy)"
         - "SafePreTradeCheck.mqh (MQL5)"
+        - "Overlap engine, a study or an agent skill"
     validations:
       required: true
   - type: input
@@ -51,7 +55,7 @@ body:
   - type: input
     id: when
     attributes:
-      label: Candle date and time, with your chart's time zone
+      label: Candle date and time, with your chart's time zone (for a count, the table's text)
       placeholder: 2026-10-23 08:45, UTC-4 (New York)
     validations:
       required: true

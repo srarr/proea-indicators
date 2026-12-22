@@ -66,7 +66,8 @@ None.
 ## Install
 
 1. Copy [`risk-ticket.pine`](risk-ticket.pine). On GitHub, use **Copy raw file**.
-2. On TradingView, open the **Pine Editor**, then **Open → New indicator**, select all, paste.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Indicator**.
+   Select all, paste.
 3. **Save**, then **Add to chart**, and click your stop on the chart when TradingView asks.
 
 ## What it leaves out on purpose
@@ -76,22 +77,28 @@ strategy. Costs, slippage and gaps aren't in the size, and the lock line isn't a
 
 ### Its full desk
 
+**Signal Desk** looks for the trade this script sizes. It grades each setup A, B or C on five checks, plans the stop and
+three targets, and limits the entries of a day. It does not size from your account, so keep this script beside it. It is
+one of 19 desks in **Pine Pro Library, $49 once**, each with its full Pine v6 source.
+[See this file beside the paid one](https://proea.app/en/from-github?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=risk-ticket_compare#risk-ticket).
+
 **Signal Desk Premium** has a trade ticket that sizes the same way, risk ÷ (stop distance × money per point), rounded
 down, for shares, contracts, FX lots or coins, converted to your account currency. Its day locks at −2R net by
 default, and a second lock trips after 3 losses in a row. Its lock counts the desk's own trades, where this script
 counts what you type. Premium fills the ticket from the library desk's entry checklist, with a heads-up before the
 signal and scale-outs, and adds a 20-market Radar with one alert on a paid TradingView plan, plus a relay to Telegram
 and Discord
-([see Signal Desk Premium](https://proea.app/en/premium-vault/signal-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_risk-ticket_premium)).
-It is in the **Complete Suite, $149 once**, with Pine Pro Library and ProEA's other paid tools
-([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_risk-ticket_suite#suite)).
-7-day refund before you view, copy or download any file's full code.
+([see Signal Desk Premium](https://proea.app/en/premium-vault/signal-desk?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=risk-ticket_premium)).
+It is $49 on its own, and in the **Complete Suite, $149 once**, with Pine Pro Library and ProEA's other paid tools
+([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=risk-ticket_suite#suite)).
+7-day refund before you view, copy or download any file's full code; a broken or incomplete file is
+replaced or refunded at any time.
 
 ## Related reading
 
-- [Daily loss limit: what it is, and how to set one on TradingView](https://proea.app/en/blog/daily-loss-limit?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_risk-ticket_daily-loss)
-- [Forex position size calculator](https://proea.app/en/tools/forex-position-size-calculator?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_risk-ticket_forex) · [Futures position size calculator](https://proea.app/en/tools/futures-position-size-calculator?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_risk-ticket_futures)
-- [Daily loss limit calculator](https://proea.app/en/tools/daily-loss-limit-calculator?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_risk-ticket_daily-loss-tool)
+- [Daily loss limit: what it is, and how to set one on TradingView](https://proea.app/en/blog/daily-loss-limit?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_risk-ticket_daily-loss)
+- [Forex position size calculator](https://proea.app/en/tools/forex-position-size-calculator?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_risk-ticket_forex) · [Futures position size calculator](https://proea.app/en/tools/futures-position-size-calculator?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_risk-ticket_futures)
+- [Daily loss limit calculator](https://proea.app/en/tools/daily-loss-limit-calculator?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_risk-ticket_daily-loss-tool)
 
 ---
 

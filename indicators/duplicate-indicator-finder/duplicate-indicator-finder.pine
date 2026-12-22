@@ -1,0 +1,291 @@
+//@version=6
+// This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © ProEA
+// Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/duplicate-indicator-finder/README.md
+//
+// Duplicate Indicator Finder [ProEA]: which of your indicators say the same thing, counted on your own chart.
+// Each switched-on indicator answers yes or no on every closed bar, for example "is RSI(14) above 50?". The script counts
+// how often two of them give the same answer, and how many separate votes the whole set casts:
+//     votes = n * n / (the sum of phi * phi over every ordered pair, each indicator with itself included)
+// phi is the correlation of two yes/no answers. Copies of one indicator cast 1 vote; n unrelated ones cast n.
+// It measures overlap, not edge: a coin flip adds votes too. Nothing here is a trade signal.
+// Closed bars only (barstate.isconfirmed); no other timeframe or symbol is read. The first 400 bars are warm-up.
+indicator("Duplicate Indicator Finder [ProEA]", "Duplicate Finder", overlay = true)
+
+int WARMUP = 400 // bars skipped at the start of the chart
+int NEEDED = 100 // counted bars before the table prints a score
+int MOST   = 12  // switched-on indicators the table compares
+int SIDE   = 13  // the twelve, plus the one in "If I add"
+float REPEATS = 0.6 // two indicators repeat each other when they agree, or disagree, on this share of bars or more
+
+// ── Inputs ────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Each switch's tooltip is the rule, word for word as in overlap/signals.mjs.
+string GO = "Oscillators"
+bool onRsi        = input.bool(true, "RSI", tooltip = "RSI(14) above 50", group = GO)
+bool onStoch      = input.bool(true, "Stochastic", tooltip = "Close above the middle of the 14-bar high-low range (the same as raw %K above 50, or Williams %R above -50)", group = GO)
+bool onCci        = input.bool(false, "CCI", tooltip = "CCI(20) above 0", group = GO)
+bool onPctb       = input.bool(false, "Bollinger %B", tooltip = "Close above SMA(20) (the same as Bollinger %B above 0.5)", group = GO)
+bool onMacd0      = input.bool(true, "MACD above 0", tooltip = "MACD(12, 26) above 0", group = GO)
+bool onMacdsig    = input.bool(false, "MACD over signal", tooltip = "MACD(12, 26) above its 9-bar signal line", group = GO)
+bool onMom        = input.bool(false, "Momentum", tooltip = "Close above the close 10 bars back", group = GO)
+bool onAo         = input.bool(false, "Awesome Oscillator", tooltip = "Awesome Oscillator above 0", group = GO)
+string GT = "Trend"
+bool onSupertrend = input.bool(false, "Supertrend", tooltip = "Supertrend(3, 10) points up", group = GT)
+bool onKijun      = input.bool(false, "Ichimoku Kijun", tooltip = "Close above the middle of the 26-bar high-low range (the Kijun line)", group = GT)
+bool onDi         = input.bool(false, "+DI over -DI", tooltip = "+DI(14) above -DI(14)", group = GT)
+bool onPsar       = input.bool(false, "Parabolic SAR", tooltip = "Close above Parabolic SAR(0.02, 0.02, 0.2)", group = GT)
+bool onHa         = input.bool(false, "Heikin Ashi", tooltip = "Heikin Ashi candle is green (its close above its open)", group = GT)
+string GA = "Moving averages"
+bool onMcginley   = input.bool(false, "McGinley", tooltip = "Close above McGinley Dynamic(14)", group = GA)
+bool onEma20      = input.bool(false, "EMA 20", tooltip = "Close above EMA(20)", group = GA)
+bool onEma50      = input.bool(false, "EMA 50", tooltip = "Close above EMA(50)", group = GA)
+bool onSma200     = input.bool(false, "SMA 200", tooltip = "Close above SMA(200)", group = GA)
+bool onEma9x21    = input.bool(false, "EMA 9 over 21", tooltip = "EMA(9) above EMA(21)", group = GA)
+bool onEma20x50   = input.bool(false, "EMA 20 over 50", tooltip = "EMA(20) above EMA(50)", group = GA)
+string GF = "Filters"
+bool onAdx25      = input.bool(false, "ADX 25", tooltip = "ADX(14) at 25 or more", group = GF)
+bool onBbw        = input.bool(false, "Bollinger width", tooltip = "Bollinger band width(20, 2) above its own 20-bar average", group = GF)
+
+string GY = "Your own indicators (put them on this chart first)"
+string TIP = "Pick the rule, then one line of an indicator that is on this chart, then X for the second rule. Price above it: the close is above that line. It is above level X: the line itself is above the number X. A bar on which the line has no value is left out for every indicator."
+string rule1 = input.string("Off", "Slot 1", options = ["Off", "Price above it", "It is above level X"], inline = "slot1", group = GY)
+float  src1  = input.source(close, "", inline = "slot1", group = GY, active = rule1 != "Off")
+float  lvl1  = input.float(50.0, "", inline = "slot1", tooltip = TIP, group = GY, active = rule1 == "It is above level X")
+string name1 = input.string("My indicator 1", "Its name in the table", group = GY, active = rule1 != "Off")
+string rule2 = input.string("Off", "Slot 2", options = ["Off", "Price above it", "It is above level X"], inline = "slot2", group = GY)
+float  src2  = input.source(close, "", inline = "slot2", group = GY, active = rule2 != "Off")
+float  lvl2  = input.float(50.0, "", inline = "slot2", tooltip = TIP, group = GY, active = rule2 == "It is above level X")
+string name2 = input.string("My indicator 2", "Its name in the table", group = GY, active = rule2 != "Off")
+string rule3 = input.string("Off", "Slot 3", options = ["Off", "Price above it", "It is above level X"], inline = "slot3", group = GY)
+float  src3  = input.source(close, "", inline = "slot3", group = GY, active = rule3 != "Off")
+float  lvl3  = input.float(50.0, "", inline = "slot3", tooltip = TIP, group = GY, active = rule3 == "It is above level X")
+string name3 = input.string("My indicator 3", "Its name in the table", group = GY, active = rule3 != "Off")
+string rule4 = input.string("Off", "Slot 4", options = ["Off", "Price above it", "It is above level X"], inline = "slot4", group = GY)
+float  src4  = input.source(close, "", inline = "slot4", group = GY, active = rule4 != "Off")
+float  lvl4  = input.float(50.0, "", inline = "slot4", tooltip = TIP, group = GY, active = rule4 == "It is above level X")
+string name4 = input.string("My indicator 4", "Its name in the table", group = GY, active = rule4 != "Off")
+
+string GW = "What if"
+string addIn = input.string("Nothing", "If I add", options = ["Nothing", "RSI", "Stochastic", "CCI", "Bollinger %B", "MACD above 0", "MACD over signal", "Momentum", "Awesome Oscillator", "Supertrend", "Ichimoku Kijun", "+DI over -DI", "Parabolic SAR", "Heikin Ashi", "McGinley", "EMA 20", "EMA 50", "SMA 200", "EMA 9 over 21", "EMA 20 over 50", "ADX 25", "Bollinger width"], tooltip = "Compares the switched-on set with the same set plus this one. The lines above it in the table don't change.", group = GW)
+
+string GD = "Display"
+string posIn  = input.string("Top right", "Table position", options = ["Top right", "Bottom right", "Top left", "Bottom left"], group = GD)
+string sizeIn = input.string("Normal", "Text size", options = ["Small", "Normal", "Large"], group = GD)
+
+// ── The indicators ────────────────────────────────────────────────────────────────────────────────────────────────
+// Every ta.* call runs on every bar, whatever is switched on.
+float rsi14   = ta.rsi(close, 14)
+float mid14   = (ta.highest(high, 14) + ta.lowest(low, 14)) / 2
+float mid26   = (ta.highest(high, 26) + ta.lowest(low, 26)) / 2
+float typical = ta.sma(hlc3, 20) // CCI(20) is above 0 when hlc3 is above its own 20-bar average
+float sma20   = ta.sma(close, 20)
+float sma200  = ta.sma(close, 200)
+float ao5     = ta.sma(hl2, 5)
+float ao34    = ta.sma(hl2, 34)
+float ema9    = ta.ema(close, 9)
+float ema20   = ta.ema(close, 20)
+float ema21   = ta.ema(close, 21)
+float ema50   = ta.ema(close, 50)
+float psar    = ta.sar(0.02, 0.02, 0.2)
+[macdLine, macdSignal, _] = ta.macd(close, 12, 26, 9)
+[_, stDir] = ta.supertrend(3, 10)
+[diPlus, diMinus, adx14] = ta.dmi(14, 14)
+[bbMid, bbUp, bbLow] = ta.bb(close, 20, 2)
+float bbWidth = (bbUp - bbLow) / bbMid
+float bbMean  = ta.sma(bbWidth, 20)
+// McGinley Dynamic(14), seeded from the simple average of its first 14 closes, as in Bot Stack.
+float mgSeed = ta.sma(close, 14)
+var float mg = na
+mg := na(mg[1]) ? mgSeed : mg[1] + (close - mg[1]) / (14 * math.pow(close / mg[1], 4))
+// The Heikin Ashi candle, worked out from this chart's own prices.
+var float haOpen = na
+haOpen := na(haOpen[1]) ? (open + close) / 2 : (haOpen[1] + ohlc4[1]) / 2
+
+// ── Yes (1), no (0) or no value yet (na), on this bar ─────────────────────────────────────────────────────────────
+// a above b. The difference is taken in ticks because Pine's comparisons round to nine decimals, and a coin priced at
+// 0.00001 would lose small differences.
+f_above(float a, float b) =>
+    int out = na
+    if not na(a) and not na(b)
+        out := (a - b) / syminfo.mintick > 0 ? 1 : 0
+    out
+
+f_own(string rule, float src, float level) =>
+    rule == "It is above level X" ? f_above(src, level) : f_above(close, src)
+
+int adxYes = na(adx14) ? na : adx14 >= 25 ? 1 : 0
+array<int> answers = array.from(f_above(rsi14, 50), f_above(close, mid14), f_above(hlc3, typical), f_above(close, sma20), f_above(macdLine, 0), f_above(macdLine, macdSignal), f_above(close, close[10]), f_above(ao5, ao34), f_above(0, stDir), f_above(close, mid26), f_above(diPlus, diMinus), f_above(close, psar), f_above(ohlc4, haOpen), f_above(close, mg), f_above(close, ema20), f_above(close, ema50), f_above(close, sma200), f_above(ema9, ema21), f_above(ema20, ema50), adxYes, f_above(bbWidth, bbMean), f_own(rule1, src1, lvl1), f_own(rule2, src2, lvl2), f_own(rule3, src3, lvl3), f_own(rule4, src4, lvl4))
+
+// ── Which ones to compare ─────────────────────────────────────────────────────────────────────────────────────────
+// `picked` holds the switched-on indicators in the order of the settings, then the one in "If I add" when it isn't one
+// of them. `n` counts the switched-on ones only.
+f_short(string s) =>
+    str.length(s) > 20 ? str.substring(s, 0, 20) : s
+
+var array<string> names = array.from("RSI", "Stochastic", "CCI", "Bollinger %B", "MACD above 0", "MACD over signal", "Momentum", "Awesome Oscillator", "Supertrend", "Ichimoku Kijun", "+DI over -DI", "Parabolic SAR", "Heikin Ashi", "McGinley", "EMA 20", "EMA 50", "SMA 200", "EMA 9 over 21", "EMA 20 over 50", "ADX 25", "Bollinger width", f_short(name1), f_short(name2), f_short(name3), f_short(name4))
+var array<bool> switches = array.from(onRsi, onStoch, onCci, onPctb, onMacd0, onMacdsig, onMom, onAo, onSupertrend, onKijun, onDi, onPsar, onHa, onMcginley, onEma20, onEma50, onSma200, onEma9x21, onEma20x50, onAdx25, onBbw, rule1 != "Off", rule2 != "Off", rule3 != "Off", rule4 != "Off")
+var array<int> picked = array.new<int>()
+var int n = 0
+if barstate.isfirst
+    for i = 0 to switches.size() - 1
+        if switches.get(i)
+            picked.push(i)
+    n := picked.size()
+    int extra = names.indexof(addIn)
+    if extra >= 0 and not picked.includes(extra)
+        picked.push(extra)
+bool canCount = n >= 1 and n <= MOST
+
+// ── Counting, once per closed bar ─────────────────────────────────────────────────────────────────────────────────
+// both holds, for each pair of picked indicators, the bars on which both said yes. Row a, column b, a never before b;
+// the diagonal is the bars on which one said yes.
+var array<int> both = array.new<int>(SIDE * SIDE, 0)
+var int bars      = 0
+var int allSame   = 0
+var int firstTime = na
+if barstate.isconfirmed and bar_index >= WARMUP and canCount
+    array<int> yes = array.new<int>()
+    int  yesInSet = 0
+    bool ready    = true
+    for i = 0 to picked.size() - 1
+        int answer = answers.get(picked.get(i))
+        if na(answer)
+            ready := false
+        else if answer == 1
+            yes.push(i)
+            yesInSet += i < n ? 1 : 0
+    if ready
+        firstTime := bars == 0 ? time : firstTime
+        bars    += 1
+        allSame += yesInSet == 0 or yesInSet == n ? 1 : 0
+        if yes.size() > 0
+            for i = 0 to yes.size() - 1
+                for j = 0 to i
+                    int cell = yes.get(i) * SIDE + yes.get(j)
+                    both.set(cell, both.get(cell) + 1)
+
+// ── The score ─────────────────────────────────────────────────────────────────────────────────────────────────────
+f_both(int a, int b) =>
+    float(both.get(math.max(a, b) * SIDE + math.min(a, b)))
+
+// share of bars on which two indicators gave the same answer
+f_agree(int a, int b) =>
+    (bars - f_both(a, a) - f_both(b, b) + 2 * f_both(a, b)) / bars
+
+// correlation of two yes/no answers; 0 when one of them never changed its answer
+f_phi(int a, int b) =>
+    float yesA   = f_both(a, a)
+    float yesB   = f_both(b, b)
+    float spread = math.sqrt(yesA * (bars - yesA)) * math.sqrt(yesB * (bars - yesB))
+    a == b ? 1.0 : spread == 0 ? 0.0 : (f_both(a, b) * bars - yesA * yesB) / spread
+
+// votes of the first `size` picked indicators, leaving out number `skip` (-1 leaves out none)
+f_votes(int size, int skip) =>
+    int   left = skip < 0 ? size : size - 1
+    float sum  = 0.0
+    for a = 0 to size - 1
+        for b = 0 to size - 1
+            if a != skip and b != skip
+                sum += math.pow(f_phi(a, b), 2)
+    left * left / sum
+
+// ── The table ─────────────────────────────────────────────────────────────────────────────────────────────────────
+f_name(int i) =>
+    names.get(picked.get(i))
+
+f_count(float votes) =>
+    string shown = str.tostring(votes, "0.0")
+    shown + (shown == "1.0" ? " vote" : " votes")
+
+f_percent(float share) =>
+    int whole = int(math.round(100 * share))
+    whole == 100 and share < 1 ? "over 99%" : str.tostring(whole) + "%"
+
+// the names of the set, broken into lines a phone can show
+f_list() =>
+    string out  = ""
+    int    wide = 0
+    for i = 0 to n - 1
+        string word = f_name(i) + (i < n - 1 ? "," : "")
+        bool   turn = wide > 0 and wide + str.length(word) > 40
+        out  += (turn ? "\n" : wide > 0 ? " " : "") + word
+        wide := (turn ? 0 : wide) + str.length(word) + 1
+    out
+
+string tablePos = posIn == "Bottom right" ? position.bottom_right : posIn == "Top left" ? position.top_left : posIn == "Bottom left" ? position.bottom_left : position.top_right
+int    bodySize = sizeIn == "Small" ? 10 : sizeIn == "Large" ? 16 : 12
+var table tbl = table.new(tablePos, 1, 12, bgcolor = color.new(chart.bg_color, 8), frame_color = color.new(chart.fg_color, 60), frame_width = 1)
+
+f_row(int row, string txt, bool strong) =>
+    table.cell(tbl, 0, row, txt, text_color = strong ? chart.fg_color : color.new(chart.fg_color, 25), text_size = strong ? bodySize + 6 : bodySize, text_halign = text.align_left)
+    row + 1
+
+if barstate.islast
+    table.clear(tbl, 0, 0, 0, 11)
+    int row = 0
+    if n == 0
+        row := f_row(row, "No indicator is switched on", true)
+        row := f_row(row, "Open this script's settings and tick\nthe indicators you use.", false)
+    else if n > MOST
+        row := f_row(row, str.tostring(n) + " indicators are switched on", true)
+        row := f_row(row, "The finder compares up to " + str.tostring(MOST) + ".\nSwitch off " + str.tostring(n - MOST) + " in the settings.", false)
+    else if bar_index + 1 < WARMUP + NEEDED
+        row := f_row(row, "Not enough bars yet", true)
+        row := f_row(row, "This chart has " + str.tostring(bar_index + 1) + " bars. The finder needs " + str.tostring(WARMUP + NEEDED) + ":\nthe first " + str.tostring(WARMUP) + " are warm-up. Try a lower timeframe.", false)
+    else if bars < NEEDED
+        row := f_row(row, "Not enough bars yet", true)
+        row := f_row(row, "Only " + str.tostring(bars) + " closed bars have an answer from every\nindicator you switched on. Check the lines\nyou picked under Your own indicators.", false)
+    else
+        float votes = f_votes(n, -1)
+        row := f_row(row, str.tostring(n) + (n == 1 ? " indicator" : " indicators") + ", about " + f_count(votes), true)
+        row := f_row(row, f_list(), false)
+        if n == 1
+            row := f_row(row, "Tick a second indicator to compare it with.", false)
+        if n > 2
+            // the pair with the highest agreement; a tie goes to the first pair
+            int   pairA = 0
+            int   pairB = 1
+            float most  = -1.0
+            // the strongest repeat in the set; one that always says the opposite is a copy too
+            float strong = 0.0
+            // the one whose removal keeps the most votes; a tie goes to the last one
+            int   drop  = 0
+            float kept  = 0.0
+            for i = 0 to n - 1
+                float without = f_votes(n, i)
+                if without >= kept - 0.000001
+                    kept := without
+                    drop := i
+                if i < n - 1
+                    for j = i + 1 to n - 1
+                        float same = f_agree(i, j)
+                        strong := math.max(strong, math.max(same, 1 - same))
+                        if same > most + 0.000001
+                            most  := same
+                            pairA := i
+                            pairB := j
+            row := f_row(row, "Closest pair: the same on " + f_percent(most) + " of bars\n" + f_name(pairA) + " and " + f_name(pairB), false)
+            row := f_row(row, strong < REPEATS ? "Nothing to drop: no two of these agree\nmuch more often than a coin would" : "Drop first: " + f_name(drop) + "\nThe other " + str.tostring(n - 1) + " hold about " + f_count(kept), false)
+        if n > 1
+            row := f_row(row, (n == 2 ? "Both" : "All " + str.tostring(n)) + " agree on " + f_percent(float(allSame) / bars) + " of bars", false)
+        // an indicator that gave one answer on every bar has no correlation to measure, so it counts as unrelated
+        string stuck = ""
+        for i = 0 to picked.size() - 1
+            if f_both(i, i) == 0 or f_both(i, i) == bars
+                stuck += (stuck == "" ? "" : "\n") + f_name(i)
+        if stuck != ""
+            row := f_row(row, "One answer on every bar, so counted as\nunrelated to the rest (check its settings):\n" + stuck, false)
+        if addIn != "Nothing"
+            if picked.size() == n
+                row := f_row(row, "If you add " + addIn + ": it is already switched on.", false)
+            else
+                float after  = f_votes(n + 1, -1)
+                float change = math.round(after, 2) - math.round(votes, 2)
+                int   twin   = 0
+                for i = 0 to n - 1
+                    if f_agree(i, n) > f_agree(twin, n) + 0.000001
+                        twin := i
+                row := f_row(row, "If you add " + addIn + ": " + str.tostring(votes, "0.00") + " becomes " + str.tostring(after, "0.00"), false)
+                row := f_row(row, change < 0 ? "Adding " + addIn + " lowered it: it repeats\n" + f_name(twin) + ", so your count leans harder\non one opinion." : change == 0 ? "Adding " + addIn + " changed nothing:\nit repeats " + f_name(twin) + "." : "Closest to it: " + f_name(twin) + ",\nthe same answer on " + f_percent(f_agree(twin, n)) + " of bars", false)
+        row := f_row(row, str.tostring(bars, "#,###") + " bars counted since " + str.format_time(firstTime, "yyyy-MM-dd", syminfo.timezone), false)
+    f_row(row, "Overlap, not edge. A coin flip adds votes too.", false)

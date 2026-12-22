@@ -2,7 +2,7 @@
 // This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © ProEA
 // Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/previous-hour-high-low/README.md
-// Full desk: https://proea.app/en/pine-library/range-verdict?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_previous-hour-high-low_header
+// Full desk: https://proea.app/en/pine-library/range-verdict?utm_source=github&utm_medium=pine_header&utm_campaign=proea_indicators&utm_content=ported_previous-hour-high-low_header
 //
 // Previous Hour High & Low [ProEA]: the high and low of the previous complete UTC hour on standard 15-minute candles,
 // with a mark where closes hold beyond a line two in a row and where a candle wicks out one side and closes back inside.

@@ -36,7 +36,8 @@ Bullish IFVG · Bearish IFVG
 ## Install
 
 1. Copy [`ifvg.pine`](ifvg.pine). On GitHub, use **Copy raw file**.
-2. On TradingView, open the **Pine Editor**, then **Open → New indicator**, select all, paste.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Indicator**.
+   Select all, paste.
 3. **Save**, then **Add to chart**.
 
 ## What it leaves out on purpose
@@ -45,7 +46,15 @@ No entries, stops or targets: an inverted gap is a zone, not a signal.
 
 ### Its full desk
 
-**IFVG Desk** is the full desk built on this script's rule: it adds the entry model (inversion close or retest), the New York window, the optional checks (higher-timeframe gap, sweep, SMT, prior-day bias, displacement), the stop, target and size, the setup history and the strategy companion. It is one of 19 desks in **Pine Pro Library, $49 once**, each with its full Pine v6 source ([see IFVG Desk](https://proea.app/en/pine-library/ifvg-desk?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ifvg_desk)). The **Complete Suite, $149 once**, holds Pine Pro Library plus 12 tools with their source and all 8 PDF guides ([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ifvg_suite#suite)). 7-day refund before you view, copy or download the full code.
+**IFVG Desk** turns the flip into a plan: entry at the inversion close or on a retest, a stop past the last swing, a
+target in R and a size from your cash risk. You switch its checks on or off: a gap on a higher timeframe, a recent sweep,
+SMT with a second symbol, the prior day's candle, displacement and New York hours. It keeps the setup history, and a
+strategy file is beside it. It is one of 19 desks in **Pine Pro Library, $49 once**, each with its full Pine v6 source.
+[See this file beside the paid one](https://proea.app/en/from-github?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ifvg_compare#ifvg).
+
+The **Complete Suite, $149 once**, holds Pine Pro Library plus 12 tools with their source and all 8 PDF guides
+([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ifvg_suite#suite)). 7-day refund before you view, copy or download any file's full code; a broken or incomplete file is
+replaced or refunded at any time.
 
 ## Related reading
 

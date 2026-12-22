@@ -46,7 +46,8 @@ Bullish order block · Bearish order block · Bullish fair value gap · Bearish 
 ## Install
 
 1. Copy [`order-blocks-fvg.pine`](order-blocks-fvg.pine). On GitHub, use **Copy raw file**.
-2. On TradingView, open the **Pine Editor**, then **Open → New indicator**, select all, paste.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Indicator**.
+   Select all, paste.
 3. **Save**, then **Add to chart**.
 
 ## What it leaves out on purpose
@@ -55,7 +56,16 @@ No score or rating, no entries, stops or targets, and it doesn't track how zones
 
 ### Its full toolkit
 
-**SMC AI-Scored Toolkit, $39 once** ([see it](https://proea.app/en/indicators/smc?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=order-blocks-fvg_full)), is the full toolkit for these zones: it adds the 0–100 score with regime weights, the sweep, higher-timeframe and time-of-day factors, resolution tracking (respected, failed, expired) and the trade-plan ticket. It is also inside Pine Complete Bundle, and so in the Complete Suite, $149 once, which holds Pine Pro Library plus 12 tools with their source and all 8 PDF guides ([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=order-blocks-fvg_suite#suite)). 7-day refund before download; in the Suite, before you view, copy or download any file's full code.
+**SMC AI-Scored Toolkit, $39 once** ([see it](https://proea.app/en/indicators/smc?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=order-blocks-fvg_full)),
+is the full toolkit for these zones: it adds the 0–100 score with regime weights, the sweep, higher-timeframe and
+time-of-day factors, resolution tracking (respected, failed, expired) and the trade-plan ticket. It is also in the
+**Complete Suite, $149 once**, which holds Pine Pro Library plus 12 tools with their source and all 8 PDF guides
+([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=order-blocks-fvg_suite#suite)). 7-day refund before download; in the Suite, before you view, copy or download
+any file's full code; a broken or incomplete file is
+replaced or refunded at any time.
+
+**Pine Pro Library, $49 once**, has a desk that follows a supply or demand zone to a plan, with no score.
+[See this file beside the paid one](https://proea.app/en/from-github?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=order-blocks-fvg_compare#order-blocks).
 
 ## Related reading
 

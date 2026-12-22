@@ -60,7 +60,8 @@ None. It measures a rule on the bars loaded; it doesn't watch for the next signa
 ## Install
 
 1. Copy [`donchian-breakout-r.pine`](donchian-breakout-r.pine). On GitHub, use **Copy raw file**.
-2. On TradingView, open the **Pine Editor**, then **Open → New indicator**, select all, paste.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Indicator**.
+   Select all, paste.
 3. **Save**, then **Add to chart**.
 
 ## What it leaves out on purpose
@@ -70,21 +71,27 @@ failsafe and no Strategy Tester. What the table shows is this chart's past, befo
 
 ### Its full desk
 
-**Breakaway Desk Premium** holds the same entry, stop and exit in its Trend Radar: a close above the 20-candle high, a
-stop 2 × ATR below, out on a 10-candle low. The Radar runs it on six crypto perpetuals on 4-hour candles at once, with
-one alert for all six (alerts need a paid TradingView plan). Premium also holds the same rules as a strategy twin with
-an R table and a trade log, and a Research Lab that downloads Binance's public data to reproduce its pre-registered
-test. That test charged fees, stop slippage and funding; this script charges none
-([see Breakaway Desk Premium](https://proea.app/en/premium-vault/breakaway-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_donchian-breakout-r_premium)).
-It is in the **Complete Suite, $149 once**, with Pine Pro Library and ProEA's other paid tools
-([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_donchian-breakout-r_suite#suite)).
-7-day refund before you view, copy or download any file's full code.
+**Breakaway Desk** plans a different breakout: a close through the last confirmed swing, then a limit order back into the
+first fair value gap, on 1 to 5 minute charts. It sizes the plan after estimated fees and can stop for the day at your
+limit. It is one of 19 desks in **Pine Pro Library, $49 once**, each with its full Pine v6 source.
+[See this file beside the paid one](https://proea.app/en/from-github?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=donchian-breakout-r_compare#donchian).
+
+**Breakaway Desk Premium** holds the same entry, stop and exit as this script in its Trend Radar: a close above the
+20-candle high, a stop 2 × ATR below, out on a 10-candle low. The Radar runs it on six crypto perpetuals on 4-hour
+candles at once, with one alert for all six (alerts need a paid TradingView plan). Premium also holds the same rules as
+a strategy twin with an R table and a trade log, and a Research Lab that downloads Binance's public data to reproduce
+its pre-registered test. That test charged fees, stop slippage and funding; this script charges none
+([see Breakaway Desk Premium](https://proea.app/en/premium-vault/breakaway-desk?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=donchian-breakout-r_premium)).
+It is $49 on its own, and in the **Complete Suite, $149 once**, with Pine Pro Library and ProEA's other paid tools
+([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=donchian-breakout-r_suite#suite)).
+7-day refund before you view, copy or download any file's full code; a broken or incomplete file is
+replaced or refunded at any time.
 
 ## Related reading
 
-- [The Donchian channel strategy, explained: the breakout, the stop and the Turtle rules](https://proea.app/en/blog/donchian-channel-strategy?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_donchian-breakout-r_strategy)
-- [The Donchian channel indicators on TradingView, code-read](https://proea.app/en/blog/best-donchian-channel-indicator-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_donchian-breakout-r_roundup)
-- [Does Turtle trading still work?](https://proea.app/en/blog/does-turtle-trading-still-work?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_donchian-breakout-r_turtle) · [Turtle position size calculator](https://proea.app/en/tools/turtle-position-size-calculator?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_donchian-breakout-r_size)
+- [The Donchian channel strategy, explained: the breakout, the stop and the Turtle rules](https://proea.app/en/blog/donchian-channel-strategy?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_donchian-breakout-r_strategy)
+- [The Donchian channel indicators on TradingView, code-read](https://proea.app/en/blog/best-donchian-channel-indicator-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_donchian-breakout-r_roundup)
+- [Does Turtle trading still work?](https://proea.app/en/blog/does-turtle-trading-still-work?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_donchian-breakout-r_turtle) · [Turtle position size calculator](https://proea.app/en/tools/turtle-position-size-calculator?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_donchian-breakout-r_size)
 
 ---
 

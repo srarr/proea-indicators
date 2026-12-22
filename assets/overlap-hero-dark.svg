@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 584" width="980" height="584" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<title id="t">Ten indicators. Ten coin flips.</title>
+<desc id="d">Two grids of ten rows and 120 bars. Left: RSI, Stochastic, CCI, Bollinger, MACD, Momentum, Awesome, Supertrend, Kijun, DMI on one random walk, blue for up and orange for down. The rows look nearly the same: all ten agree on 72 of 120 bars. Right: ten coin flips look like noise: all ten agree on 0 of 120 bars.</desc>
+<rect width="980" height="584" fill="#0d1117"/>
+<text x="156" y="103" font-size="27" fill="#efefef" text-anchor="end">RSI</text>
+<text x="156" y="137" font-size="27" fill="#efefef" text-anchor="end">Stochastic</text>
+<text x="156" y="171" font-size="27" fill="#efefef" text-anchor="end">CCI</text>
+<text x="156" y="205" font-size="27" fill="#efefef" text-anchor="end">Bollinger</text>
+<text x="156" y="239" font-size="27" fill="#efefef" text-anchor="end">MACD</text>
+<text x="156" y="273" font-size="27" fill="#efefef" text-anchor="end">Momentum</text>
+<text x="156" y="307" font-size="27" fill="#efefef" text-anchor="end">Awesome</text>
+<text x="156" y="341" font-size="27" fill="#efefef" text-anchor="end">Supertrend</text>
+<text x="156" y="375" font-size="27" fill="#efefef" text-anchor="end">Kijun</text>
+<text x="156" y="409" font-size="27" fill="#efefef" text-anchor="end">DMI</text>
+<text x="170" y="52" font-size="40" fill="#efefef" font-weight="700">Ten indicators</text>
+<rect x="170" y="78" width="360" height="31" fill="#e76624"/>
+<path d="M170 78h9v31h-9zM245 78h9v31h-9zM260 78h3v31h-3zM266 78h3v31h-3zM272 78h42v31h-42zM326 78h96v31h-96z" fill="#338ced"/>
+<rect x="170" y="112" width="360" height="31" fill="#e76624"/>
+<path d="M170 112h9v31h-9zM242 112h72v31h-72zM326 112h96v31h-96zM476 112h15v31h-15z" fill="#338ced"/>
+<rect x="170" y="146" width="360" height="31" fill="#e76624"/>
+<path d="M170 146h12v31h-12zM245 146h9v31h-9zM260 146h54v31h-54zM329 146h9v31h-9zM341 146h81v31h-81zM479 146h9v31h-9z" fill="#338ced"/>
+<rect x="170" y="180" width="360" height="31" fill="#e76624"/>
+<path d="M170 180h9v31h-9zM245 180h9v31h-9zM257 180h57v31h-57zM326 180h12v31h-12zM341 180h81v31h-81zM479 180h3v31h-3zM485 180h3v31h-3z" fill="#338ced"/>
+<rect x="170" y="214" width="360" height="31" fill="#e76624"/>
+<path d="M170 214h30v31h-30zM278 214h165v31h-165z" fill="#338ced"/>
+<rect x="170" y="248" width="360" height="31" fill="#e76624"/>
+<path d="M170 248h9v31h-9zM245 248h6v31h-6zM254 248h60v31h-60zM338 248h84v31h-84zM479 248h15v31h-15zM500 248h3v31h-3z" fill="#338ced"/>
+<rect x="170" y="282" width="360" height="31" fill="#e76624"/>
+<path d="M170 282h24v31h-24zM272 282h165v31h-165z" fill="#338ced"/>
+<rect x="170" y="316" width="360" height="31" fill="#e76624"/>
+<path d="M170 316h45v31h-45zM260 316h57v31h-57zM344 316h78v31h-78z" fill="#338ced"/>
+<rect x="170" y="350" width="360" height="31" fill="#e76624"/>
+<path d="M170 350h9v31h-9zM245 350h6v31h-6zM260 350h57v31h-57zM326 350h99v31h-99z" fill="#338ced"/>
+<rect x="170" y="384" width="360" height="31" fill="#e76624"/>
+<path d="M170 384h39v31h-39zM242 384h12v31h-12zM260 384h57v31h-57zM326 384h99v31h-99z" fill="#338ced"/>
+<rect x="170" y="426" width="360" height="12" fill="#21262d"/>
+<path d="M170 426h9v12h-9zM215 426h27v12h-27zM278 426h36v12h-36zM344 426h78v12h-78zM443 426h33v12h-33zM494 426h6v12h-6zM503 426h27v12h-27z" fill="#efefef"/>
+<text x="170" y="480" font-size="30" fill="#efefef" font-weight="700">All ten agree on 72</text>
+<text x="170" y="514" font-size="30" fill="#efefef" font-weight="700">of 120 bars (60%)</text>
+<rect x="170" y="540" width="24" height="24" fill="#338ced"/>
+<text x="204" y="562" font-size="27" fill="#a3abb5">says up</text>
+<rect x="342" y="540" width="24" height="24" fill="#e76624"/>
+<text x="376" y="562" font-size="27" fill="#a3abb5">says down</text>
+<text x="590" y="52" font-size="40" fill="#efefef" font-weight="700">Ten coin flips</text>
+<rect x="590" y="78" width="360" height="31" fill="#e76624"/>
+<path d="M590 78h3v31h-3zM596 78h6v31h-6zM605 78h3v31h-3zM614 78h3v31h-3zM620 78h3v31h-3zM626 78h12v31h-12zM644 78h3v31h-3zM650 78h3v31h-3zM656 78h3v31h-3zM665 78h6v31h-6zM674 78h6v31h-6zM686 78h3v31h-3zM692 78h18v31h-18zM713 78h3v31h-3zM725 78h3v31h-3zM731 78h3v31h-3zM749 78h3v31h-3zM755 78h3v31h-3zM761 78h9v31h-9zM773 78h3v31h-3zM779 78h3v31h-3zM785 78h3v31h-3zM812 78h3v31h-3zM818 78h6v31h-6zM833 78h6v31h-6zM842 78h6v31h-6zM857 78h9v31h-9zM869 78h3v31h-3zM878 78h3v31h-3zM884 78h6v31h-6zM896 78h6v31h-6zM908 78h6v31h-6zM923 78h12v31h-12zM938 78h3v31h-3zM944 78h3v31h-3z" fill="#338ced"/>
+<rect x="590" y="112" width="360" height="31" fill="#e76624"/>
+<path d="M590 112h3v31h-3zM605 112h6v31h-6zM626 112h18v31h-18zM650 112h3v31h-3zM662 112h3v31h-3zM689 112h6v31h-6zM704 112h9v31h-9zM719 112h6v31h-6zM731 112h3v31h-3zM737 112h9v31h-9zM749 112h9v31h-9zM761 112h12v31h-12zM776 112h3v31h-3zM782 112h3v31h-3zM788 112h18v31h-18zM812 112h6v31h-6zM830 112h9v31h-9zM842 112h9v31h-9zM857 112h6v31h-6zM872 112h12v31h-12zM899 112h3v31h-3zM905 112h12v31h-12zM923 112h6v31h-6zM941 112h3v31h-3z" fill="#338ced"/>
+<rect x="590" y="146" width="360" height="31" fill="#e76624"/>
+<path d="M599 146h9v31h-9zM611 146h3v31h-3zM617 146h6v31h-6zM629 146h6v31h-6zM641 146h6v31h-6zM665 146h3v31h-3zM674 146h3v31h-3zM686 146h6v31h-6zM695 146h3v31h-3zM701 146h3v31h-3zM707 146h6v31h-6zM722 146h3v31h-3zM731 146h6v31h-6zM740 146h6v31h-6zM749 146h3v31h-3zM755 146h3v31h-3zM761 146h3v31h-3zM767 146h3v31h-3zM773 146h6v31h-6zM782 146h6v31h-6zM794 146h9v31h-9zM809 146h6v31h-6zM824 146h3v31h-3zM830 146h6v31h-6zM842 146h9v31h-9zM854 146h3v31h-3zM860 146h3v31h-3zM866 146h3v31h-3zM875 146h6v31h-6zM893 146h6v31h-6zM905 146h6v31h-6zM926 146h3v31h-3zM932 146h3v31h-3zM938 146h3v31h-3zM947 146h3v31h-3z" fill="#338ced"/>
+<rect x="590" y="180" width="360" height="31" fill="#e76624"/>
+<path d="M596 180h12v31h-12zM611 180h9v31h-9zM626 180h9v31h-9zM641 180h6v31h-6zM650 180h3v31h-3zM656 180h3v31h-3zM665 180h6v31h-6zM674 180h3v31h-3zM683 180h9v31h-9zM695 180h3v31h-3zM701 180h12v31h-12zM716 180h6v31h-6zM728 180h9v31h-9zM743 180h3v31h-3zM752 180h3v31h-3zM764 180h6v31h-6zM779 180h9v31h-9zM791 180h18v31h-18zM815 180h3v31h-3zM821 180h3v31h-3zM830 180h12v31h-12zM845 180h6v31h-6zM857 180h24v31h-24zM884 180h6v31h-6zM896 180h3v31h-3zM914 180h3v31h-3zM923 180h3v31h-3zM932 180h3v31h-3zM941 180h3v31h-3zM947 180h3v31h-3z" fill="#338ced"/>
+<rect x="590" y="214" width="360" height="31" fill="#e76624"/>
+<path d="M590 214h12v31h-12zM617 214h3v31h-3zM623 214h6v31h-6zM635 214h3v31h-3zM641 214h3v31h-3zM650 214h3v31h-3zM656 214h6v31h-6zM665 214h3v31h-3zM677 214h3v31h-3zM686 214h3v31h-3zM701 214h3v31h-3zM710 214h3v31h-3zM722 214h3v31h-3zM728 214h6v31h-6zM737 214h3v31h-3zM743 214h3v31h-3zM752 214h3v31h-3zM758 214h3v31h-3zM767 214h3v31h-3zM776 214h3v31h-3zM791 214h6v31h-6zM803 214h6v31h-6zM812 214h9v31h-9zM830 214h3v31h-3zM848 214h6v31h-6zM857 214h18v31h-18zM881 214h3v31h-3zM890 214h18v31h-18zM911 214h12v31h-12zM929 214h6v31h-6zM944 214h3v31h-3z" fill="#338ced"/>
+<rect x="590" y="248" width="360" height="31" fill="#e76624"/>
+<path d="M599 248h3v31h-3zM608 248h9v31h-9zM620 248h3v31h-3zM629 248h3v31h-3zM644 248h3v31h-3zM650 248h3v31h-3zM656 248h9v31h-9zM668 248h3v31h-3zM677 248h3v31h-3zM692 248h12v31h-12zM707 248h3v31h-3zM716 248h3v31h-3zM722 248h6v31h-6zM734 248h3v31h-3zM743 248h9v31h-9zM764 248h3v31h-3zM779 248h9v31h-9zM791 248h6v31h-6zM800 248h6v31h-6zM812 248h3v31h-3zM818 248h6v31h-6zM827 248h3v31h-3zM836 248h12v31h-12zM851 248h6v31h-6zM863 248h3v31h-3zM869 248h3v31h-3zM875 248h6v31h-6zM899 248h9v31h-9zM917 248h6v31h-6zM926 248h12v31h-12zM941 248h9v31h-9z" fill="#338ced"/>
+<rect x="590" y="282" width="360" height="31" fill="#e76624"/>
+<path d="M596 282h9v31h-9zM608 282h3v31h-3zM614 282h3v31h-3zM620 282h3v31h-3zM629 282h3v31h-3zM638 282h9v31h-9zM653 282h6v31h-6zM671 282h3v31h-3zM686 282h9v31h-9zM698 282h18v31h-18zM725 282h3v31h-3zM743 282h6v31h-6zM752 282h9v31h-9zM767 282h3v31h-3zM776 282h3v31h-3zM785 282h3v31h-3zM791 282h12v31h-12zM821 282h3v31h-3zM830 282h3v31h-3zM836 282h21v31h-21zM872 282h3v31h-3zM878 282h6v31h-6zM887 282h3v31h-3zM902 282h6v31h-6zM911 282h3v31h-3zM920 282h9v31h-9zM932 282h3v31h-3zM944 282h6v31h-6z" fill="#338ced"/>
+<rect x="590" y="316" width="360" height="31" fill="#e76624"/>
+<path d="M590 316h6v31h-6zM599 316h6v31h-6zM608 316h3v31h-3zM614 316h3v31h-3zM623 316h3v31h-3zM632 316h3v31h-3zM638 316h6v31h-6zM668 316h3v31h-3zM677 316h6v31h-6zM689 316h6v31h-6zM704 316h9v31h-9zM722 316h12v31h-12zM746 316h3v31h-3zM758 316h3v31h-3zM767 316h3v31h-3zM773 316h3v31h-3zM785 316h3v31h-3zM791 316h6v31h-6zM809 316h6v31h-6zM824 316h6v31h-6zM833 316h3v31h-3zM842 316h9v31h-9zM866 316h6v31h-6zM878 316h6v31h-6zM887 316h3v31h-3zM893 316h15v31h-15zM911 316h3v31h-3zM917 316h3v31h-3zM923 316h6v31h-6zM932 316h3v31h-3zM938 316h3v31h-3zM944 316h6v31h-6z" fill="#338ced"/>
+<rect x="590" y="350" width="360" height="31" fill="#e76624"/>
+<path d="M590 350h3v31h-3zM596 350h12v31h-12zM617 350h3v31h-3zM623 350h3v31h-3zM629 350h12v31h-12zM644 350h9v31h-9zM656 350h9v31h-9zM674 350h3v31h-3zM680 350h3v31h-3zM686 350h3v31h-3zM692 350h3v31h-3zM701 350h3v31h-3zM710 350h6v31h-6zM719 350h3v31h-3zM725 350h9v31h-9zM752 350h9v31h-9zM764 350h9v31h-9zM779 350h6v31h-6zM803 350h3v31h-3zM809 350h6v31h-6zM818 350h6v31h-6zM830 350h6v31h-6zM839 350h3v31h-3zM845 350h3v31h-3zM854 350h3v31h-3zM860 350h6v31h-6zM872 350h3v31h-3zM878 350h9v31h-9zM890 350h3v31h-3zM899 350h3v31h-3zM905 350h3v31h-3zM911 350h21v31h-21zM935 350h3v31h-3zM941 350h3v31h-3zM947 350h3v31h-3z" fill="#338ced"/>
+<rect x="590" y="384" width="360" height="31" fill="#e76624"/>
+<path d="M590 384h6v31h-6zM599 384h3v31h-3zM605 384h3v31h-3zM620 384h6v31h-6zM635 384h12v31h-12zM653 384h3v31h-3zM659 384h9v31h-9zM671 384h3v31h-3zM677 384h6v31h-6zM686 384h3v31h-3zM695 384h15v31h-15zM716 384h3v31h-3zM722 384h3v31h-3zM731 384h9v31h-9zM746 384h9v31h-9zM761 384h6v31h-6zM776 384h3v31h-3zM785 384h12v31h-12zM803 384h15v31h-15zM821 384h6v31h-6zM833 384h12v31h-12zM848 384h3v31h-3zM860 384h3v31h-3zM866 384h12v31h-12zM881 384h3v31h-3zM899 384h3v31h-3zM911 384h3v31h-3zM920 384h3v31h-3zM932 384h3v31h-3zM938 384h9v31h-9z" fill="#338ced"/>
+<rect x="590" y="426" width="360" height="12" fill="#21262d"/>
+<text x="590" y="480" font-size="30" fill="#efefef" font-weight="700">All ten agree on 0</text>
+<text x="590" y="514" font-size="30" fill="#efefef" font-weight="700">of 120 bars (0%)</text>
+<rect x="590" y="540" width="24" height="24" fill="#338ced"/>
+<text x="624" y="562" font-size="27" fill="#a3abb5">heads</text>
+<rect x="762" y="540" width="24" height="24" fill="#e76624"/>
+<text x="796" y="562" font-size="27" fill="#a3abb5">tails</text>
+</svg>

@@ -31,12 +31,14 @@ None.
 ## Install
 
 1. Copy [`etf-levels.pine`](etf-levels.pine). On GitHub, use **Copy raw file**.
-2. On TradingView, open the **Pine Editor**, then **Open → New indicator**, select all, paste.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Indicator**.
+   Select all, paste.
 3. **Save**, then **Add to chart**.
 
 ## What it leaves out on purpose
 
-Nothing to leave out: this is a utility.
+Nothing to leave out: this is a utility. There is no paid version of it
+([what the paid files add to our other free scripts](https://proea.app/en/from-github?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=etf-levels_compare#etf-levels)).
 
 ## Related reading
 

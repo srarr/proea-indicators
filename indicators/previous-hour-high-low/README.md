@@ -46,7 +46,8 @@ None. The script marks the chart; it doesn't watch for the next close.
 ## Install
 
 1. Copy [`previous-hour-high-low.pine`](previous-hour-high-low.pine). On GitHub, use **Copy raw file**.
-2. On TradingView, open the **Pine Editor**, then **Open → New indicator**, select all, paste.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Indicator**.
+   Select all, paste.
 3. **Save**, then **Add to chart** on a 15-minute chart.
 
 ## What it leaves out on purpose
@@ -57,24 +58,25 @@ and both readings at once.
 
 ### Its full desk
 
-**Range Verdict Desk** reads the same hour and the same two readings, then adds the rest of the rule. It takes one
-attempt per hour, and none before a 250-candle warm-up. It reads only signal closes inside a New York window (08:00 to
-12:00 by default). It uses one reading at a time, two closes (the default) or back inside. And it freezes a reference
-plan at the signal close: a stop at least 1 × ATR(14) away, an objective at 2R, entry at the next open, out at the
-stop, the objective, the window's end or after 16 candles. It has a panel and plan alerts. It is one of 19 desks in
-**Pine Pro Library, $49 once**, each with its full Pine v6 source
-([see Range Verdict Desk](https://proea.app/en/pine-library/range-verdict?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_previous-hour-high-low_desk)).
+**Range Verdict Desk** reads the same hour and the same two readings, then gives one plan an hour. It reads closes only
+inside a New York window (08:00 to 12:00 by default), one reading at a time, after a 250-candle warm-up. It freezes the
+plan at the signal close: a stop at least 1 × ATR(14) away, an objective at 2R, entry at the next open, out at the stop,
+the objective, the window's end or after 16 candles. It has a panel and plan alerts, and no strategy file. It is one of
+19 desks in **Pine Pro Library, $49 once**, each with its full Pine v6 source.
+[See this file beside the paid one](https://proea.app/en/from-github?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=previous-hour-high-low_compare#previous-hour).
+
 **Range Verdict Pro** keeps the desk's rule and adds the game plan before the New York window, each plan's size for
 your risk, plain-English alerts, a board of eight markets and a strategy
-([see it](https://proea.app/en/premium-vault/range-verdict?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_previous-hour-high-low_pro)).
-It is in the **Complete Suite, $149 once**, with Pine Pro Library and ProEA's other paid tools
-([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_previous-hour-high-low_suite#suite)).
-7-day refund before you view, copy or download any file's full code.
+([see it](https://proea.app/en/premium-vault/range-verdict?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=previous-hour-high-low_pro)).
+It is $49 on its own, and in the **Complete Suite, $149 once**, with Pine Pro Library and ProEA's other paid tools
+([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=previous-hour-high-low_suite#suite)).
+7-day refund before you view, copy or download any file's full code; a broken or incomplete file is
+replaced or refunded at any time.
 
 ## Related reading
 
-- [1 hour candle strategy: the previous hour's high and low, read on 15-minute closes](https://proea.app/en/blog/previous-hour-high-low-strategy?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_previous-hour-high-low_strategy)
-- [The previous candle and hourly high low indicators on TradingView, code-read](https://proea.app/en/blog/best-previous-candle-high-low-indicator-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_previous-hour-high-low_roundup)
+- [1 hour candle strategy: the previous hour's high and low, read on 15-minute closes](https://proea.app/en/blog/previous-hour-high-low-strategy?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_previous-hour-high-low_strategy)
+- [The previous candle and hourly high low indicators on TradingView, code-read](https://proea.app/en/blog/best-previous-candle-high-low-indicator-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_previous-hour-high-low_roundup)
 
 ---
 

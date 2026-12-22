@@ -2,7 +2,7 @@
 // This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © ProEA
 // Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/risk-ticket/README.md
-// Full desk: https://proea.app/en/premium-vault/signal-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_risk-ticket_header
+// Full desk: https://proea.app/en/from-github?utm_source=github&utm_medium=pine_header&utm_campaign=proea_indicators&utm_content=risk-ticket#risk-ticket
 //
 // Risk Ticket [ProEA]: the size of one trade from the money you risk, and a daily loss lock line, on the chart's market.
 // One market at a time, the chart's own. It has no entries and no alerts, and it never places orders: you pick the

@@ -2,7 +2,7 @@
 // This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © ProEA
 // Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/opening-range-5-15-30/README.md
-// Full desk: https://proea.app/en/pine-library/opening-range-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_opening-range-5-15-30_header
+// Full desk: https://proea.app/en/pine-library/opening-range-desk?utm_source=github&utm_medium=pine_header&utm_campaign=proea_indicators&utm_content=ported_opening-range-5-15-30_header
 //
 // Opening Range 5/15/30 [ProEA]: the first 5, 15 and 30 minutes of a session as three opening ranges, each drawn from
 // its end to the session's end, with its height and the first close above and below it.

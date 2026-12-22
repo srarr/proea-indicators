@@ -18,6 +18,7 @@ body:
         - "RSI(2) Pullback (strategy)"
         - "Bollinger Reversion (strategy)"
         - "EMA Trend (strategy)"
+        - "Supertrend Strategy (strategy)"
         - "ICT Killzones & Levels (JSON alert)"
         - "ICT Levels Desk (MIT, JSON alert)"
         - "Another script's alert"

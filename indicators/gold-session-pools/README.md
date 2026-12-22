@@ -42,7 +42,8 @@ Swept high · Swept low
 ## Install
 
 1. Copy [`gold-session-pools.pine`](gold-session-pools.pine). On GitHub, use **Copy raw file**.
-2. On TradingView, open the **Pine Editor**, then **Open → New indicator**, select all, paste.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Indicator**.
+   Select all, paste.
 3. **Save**, then **Add to chart**.
 
 ## What it leaves out on purpose
@@ -51,7 +52,18 @@ No entries, stops or targets, no signals to trade: a sweep is where liquidity wa
 
 ### Its full desk
 
-**Gold Sweep Desk** is the full desk built on this script's rule: it adds the flip through the nearest opposing fair value gap, the plan (entry, stop, target, the 16:45 exit) and the record, and it carries one setup at a time, so it skips raids while a setup is open, where this script marks them all. It is one of 19 desks in **Pine Pro Library, $49 once**, each with its full Pine v6 source ([see Gold Sweep Desk](https://proea.app/en/pine-library/gold-sweep-desk?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=gold-session-pools_desk)). **Gold Sweep Desk Pro** ($49 on its own, [see it](https://proea.app/en/premium-vault/gold-sweep-desk?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=gold-session-pools_pro)) goes further, with the game plan, context checks, SMT with silver and the 8-market Radar; bought separately the two are $98, and both are in the Complete Suite, $149 once. The **Complete Suite, $149 once**, holds Pine Pro Library plus 12 tools with their source and all 8 PDF guides ([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=gold-session-pools_suite#suite)). 7-day refund before you view, copy or download the full code.
+**Gold Sweep Desk** waits after the sweep for a close through the nearest opposite fair value gap. Then it draws the plan
+(entry, stop, target, out by 16:45 New York) and keeps the record, with a strategy file beside it. It follows one setup
+at a time, so it skips raids while a setup is open, where this script marks them all. It is one of 19 desks in **Pine Pro
+Library, $49 once**, each with its full Pine v6 source.
+[See this file beside the paid one](https://proea.app/en/from-github?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=gold-session-pools_compare#gold).
+
+**Gold Sweep Desk Pro** ($49 on its own, [see it](https://proea.app/en/premium-vault/gold-sweep-desk?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=gold-session-pools_pro))
+goes further, with the game plan, context checks, SMT with silver and the 8-market Radar. Bought separately the two are
+$98; both are in the **Complete Suite, $149 once**, which holds Pine Pro Library plus 12 tools with their source and all
+8 PDF guides ([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=gold-session-pools_suite#suite)).
+7-day refund before you view, copy or download any file's full code; a broken or incomplete file is
+replaced or refunded at any time.
 
 ## Related reading
 

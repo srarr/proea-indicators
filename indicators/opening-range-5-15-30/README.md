@@ -62,7 +62,8 @@ close broke on that side: `ES1!: first close above the 5/15-minute opening range
 ## Install
 
 1. Copy [`opening-range-5-15-30.pine`](opening-range-5-15-30.pine). On GitHub, use **Copy raw file**.
-2. On TradingView, open the **Pine Editor**, then **Open → New indicator**, select all, paste.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Indicator**.
+   Select all, paste.
 3. **Save**, then **Add to chart**. A 1 or 5-minute chart draws all three ranges.
 
 ## What it leaves out on purpose
@@ -72,22 +73,25 @@ draws no trade and counts nothing.
 
 ### Its full desk
 
-**Opening Range Desk** is the full desk for the opening range: it previews targets inside the range before the
-breakout, gives the range's size in points and percent, and checks the breakout with a plan, filters and a volume
-check. It is one of 19 desks in **Pine Pro Library, $49 once**, each with its full Pine v6 source
-([see Opening Range Desk](https://proea.app/en/pine-library/opening-range-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_opening-range-5-15-30_desk)).
+**Opening Range Desk** plans the breakout of one range: entry on the close through or on a retest, a stop and two
+targets, shown inside the range before the breakout. Its checks are VWAP, EMA, volume, the gap and a range too small or
+too large for the day. A strategy file is beside it. It reads one window at a time, so keep this script to see 5, 15 and
+30 minutes at once. It is one of 19 desks in **Pine Pro Library, $49 once**, each with its full Pine v6 source.
+[See this file beside the paid one](https://proea.app/en/from-github?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=opening-range-5-15-30_compare#opening-range).
+
 **Opening Range Desk Pro** grades each breakout setup A, B or C, shows the key levels with the room in R, adds an
 8-market Radar and puts the whole plan in each alert
-([see it](https://proea.app/en/premium-vault/opening-range-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_opening-range-5-15-30_pro)).
-It is in the **Complete Suite, $149 once**, with Pine Pro Library and ProEA's other paid tools
-([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_opening-range-5-15-30_suite#suite)).
-7-day refund before you view, copy or download any file's full code.
+([see it](https://proea.app/en/premium-vault/opening-range-desk?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=opening-range-5-15-30_pro)).
+It is $49 on its own, and in the **Complete Suite, $149 once**, with Pine Pro Library and ProEA's other paid tools
+([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=opening-range-5-15-30_suite#suite)).
+7-day refund before you view, copy or download any file's full code; a broken or incomplete file is
+replaced or refunded at any time.
 
 ## Related reading
 
-- [Opening range breakout strategy: the rules, step by step](https://proea.app/en/blog/opening-range-breakout-strategy?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_opening-range-5-15-30_strategy)
-- [Initial balance vs opening range](https://proea.app/en/blog/initial-balance-vs-opening-range?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_opening-range-5-15-30_ib)
-- [The ORB indicators on TradingView, code-read](https://proea.app/en/blog/best-orb-indicator-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_opening-range-5-15-30_roundup)
+- [Opening range breakout strategy: the rules, step by step](https://proea.app/en/blog/opening-range-breakout-strategy?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_opening-range-5-15-30_strategy)
+- [Initial balance vs opening range](https://proea.app/en/blog/initial-balance-vs-opening-range?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_opening-range-5-15-30_ib)
+- [The ORB indicators on TradingView, code-read](https://proea.app/en/blog/best-orb-indicator-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_opening-range-5-15-30_roundup)
 
 ---
 

@@ -2,19 +2,39 @@
 // This source code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © ProEA
 // Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/fractal-model/README.md
-// Full desk: https://proea.app/en/pine-library/fractal-model-desk?utm_source=github&utm_medium=pine_header&utm_campaign=proea_indicators&utm_content=fractal-model
+// Full desk: https://proea.app/en/from-github?utm_source=github&utm_medium=pine_header&utm_campaign=proea_indicators&utm_content=fractal-model#fractal
 //
-// Fractal Model [ProEA]: the Fractal Model's skeleton on your chart, decided on closed candles.
+// Fractal Model [ProEA]: the Fractal Model on your chart from C1 to C4, decided on closed candles.
 // C1 is the last closed higher-timeframe candle. While the next one (C2) forms, a sweep of C1's high or low is marked,
 // then the CISD: the first chart close back through the open of the run of candles that made the swept extreme.
-// When C2 closes, a "C2" label marks a close strictly back inside C1's range after a sweep of one side only.
-indicator("Fractal Model [ProEA]", "Fractal Model", overlay = true, max_lines_count = 300, max_labels_count = 300)
+// When C2 closes, a "C2" label marks a close strictly back inside C1's range after a sweep of one side only. C2's swept
+// extreme becomes a level, watched through C3 and C4 until price trades past it.
+//
+// THE COIN LINE: do these setups reach C1's other side more often than a coin flip would?
+// Setup: C2 trades beyond exactly one side of C1 and closes back inside.
+// Reference: the open of the first chart candle after C2 closes.
+// Stop: C2's swept extreme. Target: C1's other side. A setup already at or beyond either is skipped.
+// Result: which of the two is touched first. Both in one candle counts as the stop. Open setups are shown apart.
+// Coin: the average of risk / (risk + reward).
+// Smallest gap this many setups could show: 2 x sqrt(sum of p(1-p)) / n, where p is each setup's risk / (risk + reward).
+// CISD: the first chart close, before C2 closes, back through the open of the run of candles that made the swept extreme.
+// It tests the C2 closure only: no bias, no point of interest, no costs. A count, not a backtest.
+indicator("Fractal Model [ProEA]", "Fractal Model", overlay = true, max_lines_count = 500, max_labels_count = 500, max_boxes_count = 20)
 
 autoTf   = input.bool(true, "Automatic higher timeframe", tooltip = "1m → 15m, 5m → 1H, 15m → 4H, 1H → 1D, 4H → 1W, above → 1M")
 manualTf = input.timeframe("60", "Higher timeframe when automatic is off")
 showC1   = input.bool(true, "Show C1's high and low")
 upCol    = input.color(#089981, "Bullish")
 dnCol    = input.color(#f23645, "Bearish")
+
+showHtf   = input.bool(true, "Show the last four higher-timeframe candles", group = "Candles and levels", tooltip = "Drawn to the right of price, with the one still forming as an outline. If they are cut off, widen the chart's right margin.")
+htfGap    = input.int(6, "Distance from price, in chart candles", minval = 2, maxval = 100, group = "Candles and levels")
+showStage = input.bool(true, "Show C3, C4 and C2's swept extreme", group = "Candles and levels")
+needCisd  = input.bool(false, "C3 and C4 alerts only when C2 had a CISD", group = "Alerts")
+sendJson  = input.bool(false, "Also send each event as JSON", group = "Alerts", tooltip = "One alert() per closed candle with the events in it. Create the alert on \"Any alert() function call\". It reports what happened and places no order.")
+showCoin  = input.bool(true, "Show the coin line", group = "Coin line", tooltip = "Standard candles only. The rule is written at the top of the code.")
+coinPos   = input.string("Bottom left", "Position", options = ["Bottom left", "Bottom right", "Top left", "Top right"], group = "Coin line")
+coinText  = input.string("Small", "Text size", options = ["Tiny", "Small", "Normal"], group = "Coin line")
 
 int chartSec = timeframe.in_seconds()
 string autoPick = chartSec <= 60 ? "15" : chartSec <= 300 ? "60" : chartSec <= 900 ? "240" : chartSec <= 3600 ? "1D" : chartSec <= 14400 ? "1W" : "1M"
@@ -23,8 +43,44 @@ if barstate.isfirst and timeframe.in_seconds(htf) <= chartSec
     runtime.error("Fractal Model: the higher timeframe must be above the chart's.")
 
 // Closed higher-timeframe candles only: an offset of [1] with lookahead on never reads a candle that is still forming.
-[pH1, pL1, pC1, pH2, pL2] = request.security(syminfo.tickerid, htf, [high[1], low[1], close[1], high[2], low[2]], lookahead = barmerge.lookahead_on)
+[pO1, pH1, pL1, pC1, pH2, pL2] = request.security(syminfo.tickerid, htf, [open[1], high[1], low[1], close[1], high[2], low[2]], lookahead = barmerge.lookahead_on)
 bool newHtf = ta.change(time(htf)) != 0
+
+// ---------- what the script remembers ----------
+
+type Candle
+    float o
+    float h
+    float l
+    float c
+
+// one C2 closure, watched through C3 and C4 and counted in the coin line
+type Setup
+    int   dir               // 1: C2 swept C1's low. -1: C2 swept C1's high
+    float extreme           // C2's swept extreme
+    float target            // C1's other side
+    bool  cisd              // the CISD came before C2 closed
+    float coin              // risk / (risk + reward) from the reference price
+    int   c2                // which higher-timeframe candle was C2, by its number
+    bool  held = true       // price has not traded past the extreme
+    line  level = na
+
+// one row of the coin line: setups that touched one side
+type Row
+    int   n = 0
+    int   reached = 0
+    float coin = 0.0        // sum of p
+    float spread = 0.0      // sum of p(1-p)
+
+method add(Row r, bool hit, float p) =>
+    r.n += 1
+    r.reached += hit ? 1 : 0
+    r.coin += p
+    r.spread += p * (1 - p)
+
+var array<Candle> closed4 = array.new<Candle>()     // the last four closed higher-timeframe candles, oldest first
+var Candle forming = na                             // the one still forming, built from this chart's closed candles
+var int htfNo = 0                                   // the forming candle's number, counted from the first one seen to open
 
 // The latest run of down-closing and of up-closing chart candles: the open of each run's first candle.
 var float downRunOpen = na
@@ -49,6 +105,19 @@ var bool bullCisd = false
 var bool bearCisd = false
 var line c1HighLine = na
 var line c1LowLine = na
+var label c1Tag = na
+
+// The setup whose C3 is forming, and the one whose C4 is forming.
+var Setup inC3 = na
+var Setup inC4 = na
+
+// The coin line: setups that touched neither side yet, and the three rows.
+var array<Setup> running = array.new<Setup>()
+var Row rowAll = Row.new()
+var Row rowCisd = Row.new()
+var Row rowPlain = Row.new()
+var int skipped = 0
+var int bothSides = 0
 
 bool evSweepLow = false
 bool evSweepHigh = false
@@ -56,6 +125,18 @@ bool evCisdBull = false
 bool evCisdBear = false
 bool evC2Bull = false
 bool evC2Bear = false
+bool evC3Bull = false
+bool evC3Bear = false
+bool evC4Bull = false
+bool evC4Bear = false
+bool evBrokeLow = false
+bool evBrokeHigh = false
+string events = ""                                  // this candle's events for the optional JSON alert
+
+eventJson(string name, int dir, float level, bool cisd) =>
+    '{"event":"' + name + '","side":"' + (dir > 0 ? "bullish" : "bearish") + '","level":' + str.tostring(level, format.mintick) + ',"cisd":' + (cisd ? "true" : "false") + '}'
+
+// ---------- closed candles only from here ----------
 
 if barstate.isconfirmed
     if newHtf
@@ -66,6 +147,34 @@ if barstate.isconfirmed
         if not na(pH2) and pH1 > pH2 and pL1 >= pL2 and pC1 < pH2 and pC1 > pL2
             evC2Bear := true
             label.new(bar_index, pH1, "C2", style = label.style_label_down, color = dnCol, textcolor = color.white, size = size.small, tooltip = "C2 swept C1's high and closed back inside C1")
+
+        // the setup whose C3 just closed moves on to C4 if C2's extreme held; a new C2 closure opens a new C3
+        inC4 := not na(inC3) and inC3.held ? inC3 : na
+        inC3 := na
+        if evC2Bull or evC2Bear
+            int dir = evC2Bull ? 1 : -1
+            float extreme = evC2Bull ? pL1 : pH1
+            float target = evC2Bull ? pH2 : pL2
+            float risk = dir * (open - extreme)
+            float reward = dir * (target - open)
+            inC3 := Setup.new(dir, extreme, target, evC2Bull ? bullCisd : bearCisd, risk / (risk + reward), htfNo)
+            if showStage
+                inC3.level := line.new(bar_index, extreme, bar_index, extreme, color = evC2Bull ? upCol : dnCol)
+            events += "," + eventJson("c2_closed", dir, extreme, inC3.cisd)
+            // the coin line counts it when this chart loaded all of C2 and the reference lies between stop and target
+            if htfNo > 0
+                if risk > 0 and reward > 0
+                    array.push(running, inC3)
+                else
+                    skipped += 1
+
+        // remember the candle that closed, start the one that opened
+        array.push(closed4, Candle.new(pO1, pH1, pL1, pC1))
+        if array.size(closed4) > 4
+            array.shift(closed4)
+        forming := Candle.new(open, high, low, close)
+        htfNo += 1
+
         sweepLow := na
         sweepHigh := na
         bullLine := na
@@ -75,6 +184,12 @@ if barstate.isconfirmed
         if showC1 and not na(pH1)
             c1HighLine := line.new(bar_index, pH1, bar_index, pH1, color = color.new(color.gray, 30), style = line.style_dotted)
             c1LowLine := line.new(bar_index, pL1, bar_index, pL1, color = color.new(color.gray, 30), style = line.style_dotted)
+            label.delete(c1Tag)
+            c1Tag := label.new(bar_index, pH1, "C1", style = label.style_label_right, color = color.new(color.gray, 100), textcolor = color.gray, size = size.small, tooltip = "C1: the last closed higher-timeframe candle's high and low")
+    else if not na(forming)
+        forming.h := math.max(forming.h, high)
+        forming.l := math.min(forming.l, low)
+        forming.c := close
     if showC1 and not na(c1HighLine)
         line.set_x2(c1HighLine, bar_index)
         line.set_x2(c1LowLine, bar_index)
@@ -97,13 +212,57 @@ if barstate.isconfirmed
     if not na(bullLine) and not bullCisd and close > bullLine
         bullCisd := true
         evCisdBull := true
+        events += "," + eventJson("cisd", 1, bullLine, true)
         line.new(bullLineBar, bullLine, bar_index, bullLine, color = upCol, width = 2)
         label.new(bar_index, bullLine, "CISD", style = label.style_label_left, color = color.new(upCol, 100), textcolor = upCol, size = size.small)
     if not na(bearLine) and not bearCisd and close < bearLine
         bearCisd := true
         evCisdBear := true
+        events += "," + eventJson("cisd", -1, bearLine, true)
         line.new(bearLineBar, bearLine, bar_index, bearLine, color = dnCol, width = 2)
         label.new(bar_index, bearLine, "CISD", style = label.style_label_left, color = color.new(dnCol, 100), textcolor = dnCol, size = size.small)
+
+    // C3 and C4: does C2's swept extreme hold? A trade strictly past it breaks it, a touch doesn't
+    for stage = 3 to 4
+        Setup s = stage == 3 ? inC3 : inC4
+        if not na(s) and s.held
+            color sideCol = s.dir > 0 ? upCol : dnCol
+            line.set_x2(s.level, bar_index)
+            if s.dir > 0 ? low < s.extreme : high > s.extreme
+                s.held := false
+                evBrokeLow := evBrokeLow or s.dir > 0
+                evBrokeHigh := evBrokeHigh or s.dir < 0
+                events += "," + eventJson("extreme_broken", s.dir, s.extreme, s.cisd)
+                if showStage
+                    label.new(bar_index, s.extreme, "", style = label.style_xcross, color = sideCol, size = size.tiny, tooltip = "Price traded past C2's swept extreme")
+            else if newHtf
+                if showStage
+                    label.new(bar_index, na, "C" + str.tostring(stage), yloc = s.dir > 0 ? yloc.abovebar : yloc.belowbar, style = label.style_none, textcolor = sideCol, size = size.small, tooltip = "C" + str.tostring(stage) + " opened and C2's swept extreme still holds")
+                if s.cisd or not needCisd
+                    evC3Bull := evC3Bull or (stage == 3 and s.dir > 0)
+                    evC3Bear := evC3Bear or (stage == 3 and s.dir < 0)
+                    evC4Bull := evC4Bull or (stage == 4 and s.dir > 0)
+                    evC4Bear := evC4Bear or (stage == 4 and s.dir < 0)
+                    events += "," + eventJson(stage == 3 ? "c3_open" : "c4_open", s.dir, s.extreme, s.cisd)
+
+    // the coin line: which side does each running setup touch first? Here a touch is enough, as a stop order would fill
+    if array.size(running) > 0
+        for i = array.size(running) - 1 to 0
+            Setup s = array.get(running, i)
+            bool stopped = s.dir > 0 ? low <= s.extreme : high >= s.extreme
+            bool touched = s.dir > 0 ? high >= s.target : low <= s.target
+            if stopped or touched
+                bool hit = touched and not stopped
+                bothSides += stopped and touched ? 1 : 0
+                rowAll.add(hit, s.coin)
+                if s.cisd
+                    rowCisd.add(hit, s.coin)
+                else
+                    rowPlain.add(hit, s.coin)
+                array.remove(running, i)
+
+    if sendJson and events != ""
+        alert('{"src":"FractalModel","symbol":"' + syminfo.prefix + ":" + syminfo.ticker + '","tf":"' + timeframe.period + '","htf":"' + htf + '","closed_at":"' + str.format_time(time_close, "yyyy-MM-dd'T'HH:mm:ss'Z'", "UTC") + '","close":' + str.tostring(close, format.mintick) + ',"places_order":false,"events":[' + str.substring(events, 1) + ']}', alert.freq_once_per_bar_close)
 
 plotshape(evSweepLow, "C1 low swept", shape.triangleup, location.belowbar, color.new(upCol, 40), size = size.tiny)
 plotshape(evSweepHigh, "C1 high swept", shape.triangledown, location.abovebar, color.new(dnCol, 40), size = size.tiny)
@@ -112,3 +271,89 @@ alertcondition(evCisdBull, "Bullish CISD after C1's low was swept", "{{ticker}}:
 alertcondition(evCisdBear, "Bearish CISD after C1's high was swept", "{{ticker}}: bearish CISD after C1's high was swept")
 alertcondition(evC2Bull, "C2 closed back inside C1 (bullish)", "{{ticker}}: C2 swept C1's low and closed back inside C1")
 alertcondition(evC2Bear, "C2 closed back inside C1 (bearish)", "{{ticker}}: C2 swept C1's high and closed back inside C1")
+alertcondition(evC3Bull, "C3 open, C2's low holds (bullish)", "{{ticker}}: C3 opened after C2 closed back inside C1, and C2's swept low holds")
+alertcondition(evC3Bear, "C3 open, C2's high holds (bearish)", "{{ticker}}: C3 opened after C2 closed back inside C1, and C2's swept high holds")
+alertcondition(evC4Bull, "C4 open, C2's low holds (bullish)", "{{ticker}}: C4 opened, and C2's swept low held through C3")
+alertcondition(evC4Bear, "C4 open, C2's high holds (bearish)", "{{ticker}}: C4 opened, and C2's swept high held through C3")
+alertcondition(evBrokeLow, "C2's swept low was broken", "{{ticker}}: price traded below C2's swept low")
+alertcondition(evBrokeHigh, "C2's swept high was broken", "{{ticker}}: price traded above C2's swept high")
+
+// ---------- drawn once per closed candle, beside price ----------
+
+bool redraw = barstate.islastconfirmedhistory or (barstate.isrealtime and barstate.isconfirmed)
+
+var array<box> bodies = array.new<box>()
+var array<line> wicks = array.new<line>()
+var array<label> names = array.new<label>()
+
+if showHtf and redraw and not na(forming)
+    while array.size(bodies) > 0
+        box.delete(array.pop(bodies))
+        line.delete(array.pop(wicks))
+        label.delete(array.pop(names))
+    // the names follow the newest setup still watched; with none, the last closed candle is C1 and the next one may be C2
+    Setup shown = not na(inC3) and inC3.held ? inC3 : not na(inC4) and inC4.held ? inC4 : na
+    int c2No = htfNo
+    if not na(shown)
+        c2No := shown.c2
+    int count = array.size(closed4)
+    for i = 0 to count
+        bool done = i < count
+        Candle k = done ? array.get(closed4, i) : forming
+        int x = bar_index + htfGap + i * 5
+        color side = k.c >= k.o ? upCol : dnCol
+        array.push(wicks, line.new(x + 1, k.h, x + 1, k.l, color = side))
+        array.push(bodies, box.new(x, math.max(k.o, k.c), x + 2, math.min(k.o, k.c), border_color = side, bgcolor = color.new(side, done ? 20 : 85)))
+        int nth = htfNo - count + i - c2No + 2
+        string tag = nth < 1 or nth > 4 ? "" : na(shown) and not done ? "C2?" : "C" + str.tostring(nth)
+        array.push(names, label.new(x + 1, k.h, tag, style = label.style_label_down, color = color.new(side, 100), textcolor = side, size = size.small, tooltip = done ? "Closed" : "Still forming, drawn from this chart's closed candles"))
+
+string corner = coinPos == "Bottom left" ? position.bottom_left : coinPos == "Bottom right" ? position.bottom_right : coinPos == "Top left" ? position.top_left : position.top_right
+string letters = coinText == "Tiny" ? size.tiny : coinText == "Small" ? size.small : size.normal
+var table coinTable = na
+
+write(table t, int col, int row, string txt, color ink) =>
+    table.cell(t, col, row, txt, text_color = ink, text_size = letters, text_halign = col == 0 ? text.align_left : text.align_right)
+
+// a line across all five columns; returns the next free row
+writeWide(table t, int row, string txt, color ink) =>
+    write(t, 0, row, txt, ink)
+    table.merge_cells(t, 0, row, 4, row)
+    row + 1
+
+if showCoin and redraw and chart.is_standard
+    table.delete(coinTable)
+    coinTable := table.new(corner, 5, 10, bgcolor = color.new(#131722, 10), frame_color = color.gray, frame_width = 1)
+    write(coinTable, 0, 0, timeframe.period + " → " + htf, color.silver)
+    write(coinTable, 1, 0, "Setups", color.silver)
+    write(coinTable, 2, 0, "Reached", color.silver)
+    write(coinTable, 3, 0, "Coin", color.silver)
+    write(coinTable, 4, 0, "Gap (smallest)", color.silver)
+    string inside = ""
+    string outside = ""
+    for i = 0 to 2
+        Row r = i == 0 ? rowAll : i == 1 ? rowCisd : rowPlain
+        string name = i == 0 ? "All setups" : i == 1 ? "With CISD" : "Without CISD"
+        write(coinTable, 0, i + 1, name, color.white)
+        write(coinTable, 1, i + 1, str.tostring(r.n), color.white)
+        if r.n >= 30
+            float reached = 100.0 * r.reached / r.n
+            float coin = 100.0 * r.coin / r.n
+            float smallest = 100.0 * 2 * math.sqrt(r.spread) / r.n
+            float gap = reached - coin
+            write(coinTable, 2, i + 1, str.tostring(reached, "0.0") + "%", color.white)
+            write(coinTable, 3, i + 1, str.tostring(coin, "0.0") + "%", color.white)
+            write(coinTable, 4, i + 1, (gap > 0 ? "+" : "") + str.tostring(gap, "0.0") + " (" + str.tostring(smallest, "0.0") + ")", color.white)
+            if math.abs(gap) <= smallest
+                inside += (inside == "" ? "" : ", ") + name
+            else
+                outside += (outside == "" ? "" : ", ") + name
+        else
+            write(coinTable, 2, i + 1, "under 30", color.gray)
+    int next = writeWide(coinTable, 4, "(smallest) = the smallest gap this many\nsetups could show, in points", color.silver)
+    if inside != ""
+        next := writeWide(coinTable, next, inside + ":\ntoo few to tell from a coin flip", color.white)
+    if outside != ""
+        next := writeWide(coinTable, next, outside + ":\nfurther from a coin flip than chance usually gives", color.white)
+    next := writeWide(coinTable, next, "Still open " + str.tostring(array.size(running)) + " · skipped " + str.tostring(skipped) + " · both in one candle " + str.tostring(bothSides), color.silver)
+    next := writeWide(coinTable, next, "Loaded bars, before costs. A count, not a backtest.", color.silver)

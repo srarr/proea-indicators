@@ -1,0 +1,24 @@
+//@version=6
+// This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
+// © ProEA
+// Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/rsi-50-is-ema-27/README.md
+//
+// RSI(14) above 50 and a close above the 27 EMA are the same signal. This counts the closed bars where they differ.
+// Background: blue while RSI(14) is above 50, orange while it isn't. Line: EMA(27). Nothing here is a trade signal.
+indicator("RSI 50 is EMA 27 [ProEA]", "RSI 50 = EMA 27", overlay = true)
+float rsi = ta.rsi(close, 14)
+float ema = ta.ema(close, 27)
+bool rsiYes = rsi > 50
+bool emaYes = (close - ema) / syminfo.mintick > 0 // close > ema, in ticks: Pine compares only nine decimals
+var int checked = 0
+var int differ = 0
+if barstate.isconfirmed and bar_index >= 400 // the first 400 bars are warm-up
+    checked += 1
+    differ += rsiYes == emaYes ? 0 : 1
+plot(ema, "EMA 27", chart.fg_color, 2)
+bgcolor(bar_index < 400 ? na : color.new(rsiYes ? color.blue : color.orange, 80), title = "RSI(14) above 50")
+var table tbl = table.new(position.top_right, 1, 1, chart.bg_color, chart.fg_color, 1)
+if barstate.islast
+    string result = "Bars checked " + str.tostring(checked) + ", disagreements " + str.tostring(differ)
+    string tooFew = "This chart has " + str.tostring(bar_index + 1) + " bars. The first 400 are warm-up: try a lower timeframe."
+    table.cell(tbl, 0, 0, checked > 0 ? result : tooFew, text_color = chart.fg_color)
