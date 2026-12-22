@@ -113,7 +113,7 @@ test("a name or a symbol from a stranger is only text: it runs nothing, draws no
   const r = act({ ...Object.fromEntries(names.map((n) => [`odd/${n}`, EXAMPLE])), "s.csv": `<b>P&L</b>,Symbol,Profit [x](https://evil.example)\n${rows}\n`, "m.csv": profits(40, (i) => `-,${i % 3 ? 50 : -40}`, "P&L note,Profit xmpp:me@evil.example") }, { FILE: "odd/*.csv\ns.csv\nm.csv", TRIES: 100, CARD: "true" }); // act() sees that no file x is there
   assert.deepEqual([r.status, r.json.files.length, r.json.files.filter((f) => f.error).length], [0, names.length + 2, 0]);
   assert.match(r.summary, /from the column Profit \[x\]\(https:\/\/evil\.example\)\.[^]*The file holds 20 <IMG and/);
-  const theirs = r.md.replace(/^<details>$|^<\/details>$|<summary><b>[A-Z ]+<\/b> |<\/summary>$|^\*\*[\w ,]+\*\*$|^\*\*[\w ,]+\.\*\*|^- |^## Kill Sheet$|^8 files.*$|\[How it counts.*$/gm, "").replace(/&#64;<wbr>|&#\d+;/g, "");
+  const theirs = r.md.replace(/^<details>$|^<\/details>$|<summary><b>[A-Z ]+<\/b> |<\/summary>$|^\*\*[\w ,]+\*\*$|^\*\*[\w ,]+\.\*\*|^- |^## Kill Sheet$|^\d files.*$|\[How it counts.*$/gm, "").replace(/&#64;<wbr>|&#\d+;/g, "");
   // GitHub makes a mail link of name@site even when the @ is an entity. A tag that shows nothing stands between them
   assert.match(r.md, /me&#64;<wbr>evil/); assert.doesNotMatch(r.md, /&#64;(?!<wbr>)/);
   assert.doesNotMatch(theirs, /[<>[\]*_`~|\\&#@:/]/);
