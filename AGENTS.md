@@ -19,7 +19,7 @@ trades), the overlap engine (which indicators say the same thing), small studies
 | `strategies/bot-stack/bot-stack.pine` and its `README.md` | Bot Stack: roles with one switch each, a unique-veto table, ATR stop, risk sizing, webhook alerts | MIT |
 | `strategies/<id>/<id>.pine` and its `README.md` for `donchian-breakout`, `rsi2-pullback`, `bollinger-reversion`, `ema-trend`, `supertrend-strategy` | Five classic strategies built like Bot Stack (2 × ATR(14) stop, 1% risk, a switch per role, the veto table, webhook alerts): textbook baselines to beat | MIT |
 | `strategies/README.md` | The index of the seven strategies and their webhook alert message | |
-| `ghost-days/` | Ghost Days: the reader (`prices.mjs`), the engine (`ghost.mjs`), what a trader knows about a market's hours (`desk.mjs`), the command line (`cli.mjs`), the page (`ghost-days.html`, packed by `build.mjs`), the picture it draws into `assets/` (`hero.mjs`), the study, its plan (`PREREG.md`), its numbers and its prices | MIT |
+| `ghost-days/` | Ghost Days: the reader (`prices.mjs`), the engine (`ghost.mjs`), what a trader knows about a market's hours (`desk.mjs`), the command line (`cli.mjs`), the page (`ghost-days.html`, packed by `build.mjs`), the pictures it draws into `assets/` (`hero.mjs`), the study, its plan (`PREREG.md`), its numbers (`study.json`, and `by-hour.json` for what the hour and a quiet or busy day change) and its prices | MIT |
 | `kill-sheet/` | The Kill Sheet: the reader (`reader.mjs`), the engine (`kill-sheet.mjs`), the command line (`cli.mjs`), the page (`kill-sheet.html`, packed by `build.mjs`), the pictures it draws into `assets/`, three studies and their numbers | MIT |
 | `overlap/` | The overlap engine: 21 yes/no signals (`signals.mjs`), the score and the command line (`overlap.mjs`), the numbers (`matrix.json`) and the pictures it draws into `assets/`. Its README documents the JSON | MIT |
 | `research/<study>/` | Small studies with their code and one command that makes the results again | MIT |
@@ -78,7 +78,7 @@ The workflow runs the compile check only. Run the others yourself after a change
   `matrix.json`. Copy them again after a change in `overlap/`.
 - After a change in `ghost-days/`: `node ghost-days/build.mjs`, `node ghost-days/hero.mjs`, then copy the files that
   `scripts/skills.test.mjs` names to `skills/ghost-days/scripts/`. After a change in `ghost.mjs` also
-  `node ghost-days/study.mjs --check`: the settings are frozen, so its numbers may not move.
+  `node ghost-days/study.mjs --check` and `node ghost-days/by-hour.mjs --check`: the settings are frozen, so their numbers may not move.
 - Ghost Days gives the odds of luck. It never says that a trade is good, and it has no opinion about direction.
 - After a change in `kill-sheet/`: `node kill-sheet/build.mjs`, `node kill-sheet/hero.mjs`, then copy `app.mjs`,
   `build.mjs`, `card.mjs`, `cli.mjs`, `kill-sheet.mjs`, `reader.mjs` and `words.mjs` to `skills/kill-sheet/scripts/`. A change to a
