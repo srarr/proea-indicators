@@ -94,7 +94,7 @@ export function path(total, X, Y, width) {
 const running = (x) => { let s = 0; return Float64Array.from(x, (v) => (s += v)); };
 const TOP = 10000, triesAt = (v) => Math.round(10 ** (v / 250)), placeOf = (n) => 250 * Math.log10(Math.max(1, n)); // the slider's 0 to 1000 is 1 to 10,000 tries
 
-const FILES = ".csv,.txt,.tsv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const FILES = ".csv,.txt,.tsv,.xlsx,.htm,.html,text/csv,text/plain,text/html,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 export function mount(root, options = {}) {
   const { example = null, home = "github.com/srarr/proea-indicators", offer = null, onEvent = () => {}, theme = null, heading = "h1", privacy = "Your trades stay on this page: it has no code that sends anything." } = options;
