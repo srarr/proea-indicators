@@ -81,7 +81,10 @@ Keep every one of these, in new scripts and in edits:
   `matrix.json`. Copy them again after a change in `overlap/`.
 - After a change in `kill-sheet/`: `node kill-sheet/build.mjs`, `node kill-sheet/hero.mjs`, then copy `app.mjs`,
   `build.mjs`, `card.mjs`, `cli.mjs`, `kill-sheet.mjs`, `reader.mjs`, `tries.mjs` and `words.mjs` to `skills/kill-sheet/scripts/`. A change to a
-  test or a line in the engine also needs `study.mjs`, `settings.mjs` and `real-prices.mjs` run again.
+  test or a line in the engine also needs `study.mjs`, `settings.mjs`, `real-prices.mjs` and `markets.mjs` run again.
+  `skills/kill-sheet/example/` holds copies of the two example files.
+- proea.app shows its own copy of the Kill Sheet, and the front page links to it. After a change in `kill-sheet/` that copy
+  is old until the site gets the new files. `node scripts/hosted.mjs` asks both the same questions (Playwright, network).
 - The Kill Sheet never scores and never promises: ALIVE means that this file didn't kill it. Where its kill line is named,
   its price is named too: how many of the edges that go away it misses.
 - The 18 lines on the front page are lines of `rsi-50-is-ema-27.pine`. Change the file first, then the page.

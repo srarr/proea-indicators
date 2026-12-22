@@ -9,6 +9,7 @@ and the proof for each.
 | A broker's file the Kill Sheet can't read | Send it, recipe 1. No code? [Send the header and two made-up rows](https://github.com/srarr/proea-indicators/issues/new?template=kill_sheet_file.yml) | A line or two and a test. The best first job here |
 | A picture, or a short page in your language | Send it, recipe 3 | It breaks nothing |
 | A script that breaks its README's rule | Send the fix, with the symbol, timeframe and candle | The rule is written, so we can both check it |
+| A way to make the Kill Sheet call luck ALIVE | [Tell us how you made it](https://github.com/srarr/proea-indicators/issues/new?template=break_it.yml) | We make 1,000 your way and publish the count, also when we can't repair it |
 | A bug, and no fix for it | [Report it](https://github.com/srarr/proea-indicators/issues/new?template=bug_report.yml). An alert that a receiver rejected has [its own form](https://github.com/srarr/proea-indicators/issues/new?template=strategy_webhook.yml) | The form asks for what we need to see it too |
 | A new indicator or strategy | [Ask first](https://github.com/srarr/proea-indicators/issues/new?template=script_request.yml), then recipe 2 | So that you don't write one that we can't take |
 | Another rule for a script, or another way for the Kill Sheet to count | [Ask first](https://github.com/srarr/proea-indicators/issues/new?template=rule_request.yml), with its source | People's charts and alerts depend on it. For the Kill Sheet, three studies must run again |

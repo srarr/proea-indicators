@@ -21,11 +21,15 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 - CONTRIBUTING: what to send directly, what to ask first and what is not open, and three recipes, each with the command that proves it. An issue form for a file the Kill Sheet can't read: it asks for the header row and two made-up rows, never for your trades. ROADMAP.md: what is open, by who can do it.
 - A page for each script that had none: ICT Levels Desk, Value Envelope, the closed-bar webhook template and `SafePreTradeCheck.mqh`.
 - GitHub runs the tests on every change: on Linux with Node 20, 22 and 24, and on Windows and macOS with Node 22.
+- **Break it:** what we know that makes the Kill Sheet wrong more often than 1 time in 20, with the rates, and a form for a way that we don't know yet.
+- An issue form to take a job from the roadmap, share a result or propose an idea.
+- `scripts/hosted.mjs`: asks the page at proea.app and the file here the same questions, and says when the answers differ.
 - `scripts/film.mjs` and `scripts/social.mjs`: the film on the front page and the picture that a shared link shows.
 
 ### Changed
 - README: one product first, three ways to start it, and what the test costs beside what it finds. The prices moved to `docs/free-or-paid.md`.
-- `overlap/`: plain names such as `macd` and `ema 20` work, and a wrong name gets the nearest right ones.
+- `overlap/`: plain names such as `ema 20` and `adx` work, `macd` asks which of its two rules you mean, and a wrong name gets the nearest right ones.
+- The command says one clear sentence for a folder, a missing file and a file it may not read, `-h` works everywhere, and `--card` takes only a name that ends in .svg.
 - SECURITY.md covers every part: what it reads, writes and sends, and how to pin the `npx` command to one commit.
 - The bug form names every part, and asks for a candle only for a script on a chart.
 - `LICENSE-MIT` holds the text for everything that isn't under MPL-2.0.

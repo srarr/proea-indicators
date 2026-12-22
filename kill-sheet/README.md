@@ -33,12 +33,14 @@ On the command line, with Node 20 or newer:
 
 ```
 git clone https://github.com/srarr/proea-indicators && cd proea-indicators
+node kill-sheet/cli.mjs example                                     # no file yet? our own list, and the five years after it
 node kill-sheet/cli.mjs trades.csv --tries 100                      # the sheet, in the terminal
 node kill-sheet/cli.mjs trades.csv --tries 300 --ideas 3            # 300 versions of 3 different ideas
 node kill-sheet/cli.mjs trades.csv --tries 100 --live live.csv      # how the live trades stand
 node kill-sheet/cli.mjs trades.csv --tries 100 --live live.csv --live-size 17%   # you trade 17% of the size ("read" takes what the files show)
 node kill-sheet/cli.mjs trades.csv --tries 100 --live statement.csv --live-symbol ES   # only the ES trades of a statement
 node kill-sheet/cli.mjs trades.csv --unseen                         # only the trades marked as out of sample
+node kill-sheet/cli.mjs trades.csv --tries 100 --max-loss 5000      # the size that fits the most you can lose (20% when the size grows with the account)
 node kill-sheet/cli.mjs trades.csv --tries 100 --html report.html   # the page above, with your trades in it
 node kill-sheet/cli.mjs trades.csv --card card.svg --json           # the picture, and every number
 ```
@@ -284,6 +286,23 @@ Every number is seeded: the same file gives the same sheet.
 - **Ten entries of one position, listed one by one with only the day of the close**, can't be joined when they were bought at different prices. Then the kill line stops 34.9% of the healthy ones.
 - The readers were tested on files we made in the layouts of TradingView, MetaTrader 5, Interactive Brokers and StrategyQuant, not on your export.
   If yours doesn't open or the total is wrong, open an issue and take the names and account numbers out of it first.
+
+## Break it
+
+Make lists of trades that you know have no edge, and see how often the sheet says ALIVE. It means to be wrong 1 time in 20.
+Each of these is a way to make it wrong more often. We found them ourselves, and nobody outside has checked us yet:
+
+| The way | ALIVE without an edge | Now |
+|---|--:|---|
+| Buy at random on prices that rise 9% a year | 36.9% | 4.4% since version 2.5.0, when the file has prices |
+| Buy ten stocks at once, each time | 11.4% | 0.2% since version 2.5.0, when the file has the times |
+| The same two, in a file of results alone | as before | **Open.** It can't be seen from there. The sheet warns you |
+| Win often and lose big, before the big loss came | up to 25.7% | **Open.** The sheet names that loss |
+| Double up after a loss | up to 12.2% | **Open.** The sheet warns you |
+
+Found another one, or a strategy with a real edge that it kills? [Tell us how you made it](https://github.com/srarr/proea-indicators/issues/new?template=break_it.yml).
+One file proves nothing, because 1 in 20 passes by design. We make 1,000 your way and publish the count here, with your
+name if you like, also when we can't repair it.
 
 ## Who did this before
 

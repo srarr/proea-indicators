@@ -20,6 +20,9 @@ node overlap/overlap.mjs rsi macd0 stoch --add cci       # what one more signal 
 node overlap/overlap.mjs rsi macd0 stoch --csv my.csv    # the same on your own bars
 ```
 
+Plain names work too: `"ema 20"`, `adx`, `stochastic`. The card then says which rule it took (`Read as`, or `read_as` with `--json`).
+`macd` and `bollinger` can each be two rules, so it asks which one you mean. A length that no signal has, such as `ema 21`, is refused.
+
 Node 20 or newer, nothing to install. Your price file stays on your computer: the code makes no network call. For the
 same answer inside TradingView, use the
 [Duplicate Indicator Finder](../indicators/duplicate-indicator-finder/README.md).
