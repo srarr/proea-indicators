@@ -22,8 +22,10 @@ would trade them, and then shows the rest. It is a fair test only when those tra
 the whole file, they were picked too: the best of 10 versions with no edge at all still made money in its last third 85% of the time.
 
 **Already live?** Add a second file with the trades since then. It says how often a strategy that still works does that badly,
-and how much of the kill line is used up. You don't have to trade the backtest's size. When the prices are in both files, it reads the share you
-trade and puts the trades back on the full size before it judges them. When they aren't, type it in.
+and how much of the kill line is used up. You don't have to trade the backtest's size. When the prices are in both files, each trade is
+put back on the full size by itself before it is judged, so starting small and growing changes nothing. What it can't read it asks for, and until
+you answer it gives no verdict: the size when your sizes change by design, the account when the strategy sizes from it, and which market is
+the strategy's when a broker's statement holds several.
 
 On the command line, with Node 20 or newer:
 
@@ -33,6 +35,7 @@ node kill-sheet/cli.mjs trades.csv --tries 100                      # the sheet,
 node kill-sheet/cli.mjs trades.csv --tries 300 --ideas 3            # 300 versions of 3 different ideas
 node kill-sheet/cli.mjs trades.csv --tries 100 --live live.csv      # how the live trades stand
 node kill-sheet/cli.mjs trades.csv --tries 100 --live live.csv --live-size 17%   # you trade 17% of the size
+node kill-sheet/cli.mjs trades.csv --tries 100 --live statement.csv --live-symbol ES   # only the ES trades of a statement
 node kill-sheet/cli.mjs trades.csv --unseen                         # only the trades marked as out of sample
 node kill-sheet/cli.mjs trades.csv --tries 100 --html report.html   # the page above, with your trades in it
 node kill-sheet/cli.mjs trades.csv --card card.svg --json           # the picture, and every number
@@ -49,10 +52,10 @@ This is the example in the picture: the best of 100 settings of one rule, $100,0
 | **Versions** | 35 | That many unrelated ideas, or about 1,186 settings of one, and luck usually does as well. In doubt from 3, or 7 |
 | **Cost** | $71 | That much more cost on the average trade, after 100 versions, and luck does as well. At $249 the profit is gone |
 | **Best trades** | 21 of 168 | Without its 21 best trades it made nothing |
-| **Kill line** | $49,620 | Switch it off after a fall of $49,620, or a slow one of $43,653 over 168 trades: too slow counts too. The backtest's own worst fall was $10,526 |
+| **Kill line** | $49,620 | Switch it off after a fall of $49,620, less $35.51 for each trade it lasts. So a slow fall of $43,653 over 168 trades crosses it too. The backtest's own worst fall was $10,526 |
 
 That kill line is more than the whole backtest made, and the sheet says so: 168 trades are too few for a sharp line. If the edge
-were gone today, it would catch it 2 times in 100. So the sheet also turns the most you can lose into a size: for about $10,000, trade 18% of it.
+were gone today, it would catch it 2 times in 100 and miss it the rest. So the sheet also turns the most you can lose into a size: for about $10,000, trade 18% of it.
 That leaves room for the trade that crosses the line, as large as the biggest loss in the file, $5,018. A larger one costs more.
 
 If the file has entry and exit prices, it also says how much of the result is only the market going your way.
@@ -64,7 +67,7 @@ promise. It means this file didn't kill it. DEAD means not proven. It doesn't me
 **We picked this example because it fools people.** On this pair and decade we looked at 256 settings of three rules.
 Counted as 256 versions of 3 ideas, luck does this well 43 times in 100. On all pairs and decades we looked at 11,008,
 and with those, even as only 3 ideas, it is DEAD: 97 times in 100. And the kill line did not stop it. It lost $16,418 in 68 trades, which used up 40% of the line. A strategy
-that still makes $71 a trade does that badly about 1 time in 15.
+that still works, after a backtest like this one, does that badly about 1 time in 15.
 
 ## How to count your versions
 
@@ -149,23 +152,25 @@ trades as the backtest had. The edges behind this table, in standard deviations 
 | 2 times that | 15.9% | 55.1% | 92.4% | 31.9% |
 | The 95% line of shuffled trades | 29.6% | 75.3% | 97.7% | 52.3% |
 | A flat line that is as patient | 5.9% | 35.3% | 83.9% | 16% |
-| One look at the average, at the end | 4.8% | 44.9% | 90.1% | 17.3% |
-| A look at the average after every trade | 18.3% | 65% | 95.3% | 29.8% |
+| One look at the average, at the end | 2.8% | 30.2% | 71.3% | 11.7% |
+| A look at the average after every trade | 12.7% | 47.5% | 81.9% | 21.3% |
 | **The kill line** | 4.6% | 39.5% | 85.9% | 16.6% |
 
 A line at the backtest's worst fall stops two in three of the strategies that are fine. The kill line stops 1 in 20 (10.9% for its
 worst kind) and catches a little more than a flat line that is as patient. Those are the strategies people trade. They passed a test, so they were a little
 lucky, and what comes next looks worse than the backtest. Over all healthy strategies, passed or not, the worst fall stops 51% and the kill line 2.5%. **It misses 61% of the edges that go away**, and most of those that
-fade slowly. One look at the average live trade, after as many trades as the backtest had, catches 44.9%: that is why the sheet
-shows both. But it is one look. Somebody who looks after every trade, and stops at the first result rarer than 1 in 50, stops 18.3% of the healthy ones, so
+fade slowly. The other way to look is at the average live trade. The sheet says how often a strategy that still works does that badly, and those odds
+hold: after sheets that said ALIVE, live results that it calls 1 in 10, 1 in 15 and 1 in 50 came 10.8%, 7.5% and 2.8% of the time. But that is one look. Somebody who
+looks after every trade, and stops at the first result rarer than 1 in 50, stops 12.7% of the healthy ones (24.4% of the worst kind), so
 the sheet calls such a result rare and never says to stop on it. Crossing the line says that something probably broke. Staying above it doesn't say that all is well.
 
 **With a weak edge it stops more.** When the edge was only one standard error of its own backtest, the strategies that still came out ALIVE were mostly lucky ones: the
 line stopped 9.5% of them while the edge was still there.
 
-**After a search it catches less.** For the best of 10 it caught 21.6% of the edges that went away, and for the best of 100 26.2%. It misses the other 78% and 74%. There is so
-little left to measure. The other way out is worse: hold the best of 100 to its backtest's pace, and 37.5% of the healthy ones cross the line
-(3.8% when the search is counted). The sheet says for your own file how often its line would catch a dead edge.
+**A search doesn't blind it, if you count.** On strategies of 150 trades with an edge of 0.12 that passed the test, it caught 30.9% of the edges that went away for one version,
+29.4% for the best of 10 and 29.6% for the best of 100, and it stopped 6.4%, 5.3% and 4.9% of the healthy ones. That is less than in the table, because the
+edge is thinner and the backtest shorter than most of it. Don't count, and hold the best of 100 to its backtest's own pace, and 41.1% of the healthy ones
+cross the line. The sheet says for your own file how often its line would catch a dead edge, and how often it would miss it.
 
 It holds for as many trades again as the backtest had. After twice that, 12% of the healthy ones have crossed it: draw a new sheet with
 all the trades before you get there. With 30 or 50 trades it stops 6.9% of the healthy ones instead of 1 in 20.
@@ -202,13 +207,18 @@ the results, so it still needs a test of its own.
   take" is one standard error of the average.
 - **Size.** If the size grows with the account, each trade counts as its share of the account, or the late years would
   decide everything. If not, it counts in money.
-- **One position in pieces.** Entries that close at the same moment in the same direction count as one trade.
+- **One position in pieces.** Entries that close at the same moment in the same direction count as one trade. In a broker's list, which has fills and
+  tickets, that means the same market and side, closed within five seconds, both open at once.
 - **The kill line.** The backtest is redrawn 2,000 times in short blocks, so streaks survive, with the average trade
   that the sheet expects. The limit on a fall gets smaller by half of that average with every trade the fall lasts (Page's
   CUSUM, with the textbook half), so an account that only stands still crosses it too, later. For one version it sits where 99% of the redraws stay above it, and from three tries on
   where 97% do: after a search the sheet has already taken the luck of the pick off the average. Both let about 1 healthy strategy in 20 cross. If the limit is more than you can lose, trade smaller.
-- **Live size.** What a trade made for each point the price went, live against the backtest, as a share of the account when the size follows it. It is used when the sizes in
-  both files are steady, and said. `--live-size` overrules it.
+- **Which trades are live.** A trade is the backtest's own when it closed at the same time with the same result. Every other one counts as live, also inside the
+  backtest's dates. The sheet says how many of those there are, because a backtest that has already seen those days draws a softer line.
+- **Live size.** The quantities in both files, times what one contract is worth in one beside the other, or else what a trade made for each point the price went. It compares units or money, whichever the
+  backtest kept steadier, so a market that doubled doesn't look like a position that doubled. `--live-size` overrules it, and then the sheet says so when the files show something else.
+- **Live odds.** One z-test between the live average and what the sheet expects, with the doubt in both. A backtest that passed as the only version was a little lucky,
+  a narrow pass more than a wide one, so its usual overshoot comes off first.
 - **How often the line catches.** The same redraws with the edge taken out, or turned around.
 - **The market's own move.** Each trade is compared with holding the same position for the same time at the market's
   average pace.
@@ -221,11 +231,11 @@ Every number is seeded: the same file gives the same sheet.
 - It doesn't know how many versions you tried. If you type 1, it believes you.
 - It judges the past on the trades in the file. A market that changes is not in it.
 - **A big loss that hasn't happened yet.** Systems that win often and lose big look fine until it comes. With one that wins 9 times in 10 and has no edge, the sheet said ALIVE up to 25.7% of the
-  time. No test can see a loss that isn't in the file. For such a file the sheet names the one loss that would take the whole profit, beside the biggest it has seen.
+  time. And its kill line stops 43% of the healthy ones, because one more big loss can cross it alone. No test can see a loss that isn't in the file. For such a file the sheet names the one loss that would take the whole profit, beside the biggest it has seen.
 - **Doubling up after a loss** breaks both halves. It calls luck an edge up to 12.2% of the time, and its kill line stops 39.8% of the healthy
   ones. The sheet warns when the size goes up after losses. With long good and bad spells it is 15.3% and 17.2%.
 - **Wild and calm weather that lasts** hardly touches the luck test (5%), but the kill line stops 11.8% of the healthy ones.
-- **Ten entries of one position, listed one by one with no times in the file**, can't be joined. Then the kill line stops 34.9% of the healthy ones.
+- **Ten entries of one position, listed one by one with only the day of the close**, can't be joined. Then the kill line stops 34.9% of the healthy ones.
 - The readers were tested on files we made in the layouts of TradingView, MetaTrader 5, Interactive Brokers and StrategyQuant, not on your export.
   If yours doesn't open or the total is wrong, open an issue and take the names and account numbers out of it first.
 

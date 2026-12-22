@@ -216,8 +216,9 @@ export function parseTrades(input) {
   const pick = money.find(([, i]) => share(i, (x) => bare(x)) >= 0.5) ?? money[0], P = pick[1];
   const at = {
     pnl: P, id: find(/^trade ?(?:#|number|no\.?|num\.?|id)?$/, /^(?:#|id|no\.?|n°|nr\.?|position|deal)$/, /^(?:n°|nr\.?|no\.?|#).*trade|trade.*(?:#|n°|id)$/), type: find(/^type$/, /^side$/, /^(?:buy|long)\/(?:sell|short)$/, /^market pos/, /^direction$/, /^action$/), signal: find(/^signal$/),
-    way: find(/^direction$/, /^entry$/), qty: find(/^(?:(?:position )?size(?: qty)?|contracts|quantity|qty\.?|volume|lots?|shares|units)$/), cum: find(/^cum.*(?:p ?& ?l|pnl|profit)(?!.*%)/), cumPct: find(/^cum.*(?:p ?& ?l|pnl|profit).*%/), status: find(/^(?:status|state)$/), sample: find(/^sample(?: type)?$/, /^is ?\/ ?oos$/),
+    way: find(/^direction$/, /^entry$/), qty: find(/^(?:(?:position )?size(?: qty)?|contracts|quantity|qty\.?|volume|lots?|shares|units)$/), cum: find(/^cum.*(?:p ?& ?l|pnl|profit)(?!.*%)/), cumPct: find(/^cum.*(?:p ?& ?l|pnl|profit).*%/), status: find(/^(?:status|state)$/), sample: find(/^sample(?: type)?$/, /^is ?\/ ?oos$/), sym: find(/^(?:symbol|ticker|instrument|market|pair|underlying|contract|product|security|asset)(?: name)?$/),
   };
+  if (at.sym >= 0 && share(at.sym, (x) => /[a-z]/i.test(String(x))) < 0.5) at.sym = -1; // a number is no name
   const twins = (re) => head.map((x, i) => (re.test(x) ? i : -1)).filter((i) => i >= 0), prices = twins(new RegExp(`^price(?: (?:${CODES}))?$`, "i"));
   at.priceIn = find(/^(?:entry|open|buy) ?price|^avg\.? entry/); at.priceOut = find(/^(?:exit|close|sell) ?price|^avg\.? exit/);
   if (at.priceIn < 0 && prices.length > 1) { at.priceIn = prices[0]; at.priceOut = prices.at(-1); }
@@ -366,13 +367,25 @@ export function parseTrades(input) {
     const side = long(r, at.type), qty = num(r, at.qty);
     let [a, b] = [time(r, at.in), time(r, at.out)], [p, q] = [num(r, at.priceIn), num(r, at.priceOut)], dir = deals && side ? -side : side;
     if (a !== null && b !== null && a > b && head.some((x) => /bought|buy/.test(x))) { [a, b] = [b, a]; [p, q] = [q, p]; dir = -1; } // sold first: a short
-    trades.push({ pnl: pnl + fee + owed, exit: b, entry: a, qty: qty === null ? null : Math.abs(qty), in: p, out: q, dir, ...(at.sample >= 0 ? { unseen: /^(?:oos|out)/i.test(String(r[at.sample] ?? "").trim()) } : {}) });
+    trades.push({ pnl: pnl + fee + owed, exit: b, entry: a, qty: qty === null ? null : Math.abs(qty), in: p, out: q, dir, ...(at.sym >= 0 ? { sym: rootOf(r[at.sym]) } : {}), ...(at.sample >= 0 ? { unseen: /^(?:oos|out)/i.test(String(r[at.sample] ?? "").trim()) } : {}) });
     owed = 0;
   }
   if (deals) warnings.push("The file lists deals. Each one that closes was read as a trade.");
   if (!trades.length) fail(sample ? `The column ${label} has no number Kill Sheet can read. Its first cell says: ${sample.slice(0, 40)}.` : "No closed trades found in the file.");
   if (bad) warnings.push(`${count(bad, "row")} left out, because the P&L can't be read${sample ? `: ${sample.slice(0, 30)}` : ""}.`);
   return done({ ...set, source: "csv", trades });
+}
+
+/**
+ * The market a symbol stands for, so that a roll into the next contract or another strike isn't another market:
+ * ESH6, "ES 03-26" and CME_MINI:ES1! are ES, and "SPY 240119C00470000" is SPY.
+ */
+const rootOf = (x) => { const t = String(x ?? "").trim().toUpperCase().replace(/^.*:/, "").split(/\s+/)[0].replace(/\d*!$/, ""); return (/^([A-Z]{1,6})\d{6}[CP]\d+$/.exec(t) ?? /^(\/?[A-Z\d]{1,4})[FGHJKMNQUVXZ]\d{1,2}$/.exec(t))?.[1] ?? t; };
+/** The markets in the list with the trades of each, the largest first; null when the file names one or none. */
+function marketsOf(trades) {
+  const n = new Map();
+  for (const t of trades) if (t.sym) n.set(t.sym, (n.get(t.sym) ?? 0) + 1);
+  return n.size > 1 ? [...n].sort((a, b) => b[1] - a[1]) : null;
 }
 
 /** Puts the trades in the order they closed. */
@@ -391,11 +404,20 @@ function done(set) {
   trades.forEach((t) => delete t.cum);
   // the trades that the file marks as out of sample: StrategyQuant writes that column
   const unseen = trades.filter((t) => t.unseen).length;
-  return { ...set, trades, unseen: unseen < trades.length ? unseen : 0 };
+  return { ...set, trades, unseen: unseen < trades.length ? unseen : 0, symbols: marketsOf(trades) };
 }
 
-/** Only the trades that the file marks as out of sample, or (`seen`) only the others. */
-export const sample = (set, seen = false) => ({ ...set, trades: set.trades.filter((t) => !t.unseen === seen), unseen: 0, start: null });
+/** Only one market's trades. */
+export const only = (set, symbol) => ({ ...set, trades: set.trades.filter((t) => t.sym === symbol), symbols: null });
+
+/**
+ * Only the trades that the file marks as out of sample, or (`seen`) only the others. `capital` is the account the file
+ * starts with; the trades that come before the first one kept have grown it.
+ */
+export function sample(set, seen = false, capital = null) {
+  const keep = set.trades.filter((t) => !t.unseen === seen), first = set.trades.indexOf(keep[0]), from = capital ?? set.start ?? set.capital;
+  return { ...set, trades: keep, unseen: 0, capital: from ? from + set.trades.slice(0, first).reduce((t, q) => t + q.pnl, 0) : null, start: null, symbols: marketsOf(keep) };
+}
 
 /* ---------- files ---------- */
 

@@ -10,7 +10,7 @@
 import { Worker, isMainThread, parentPort, workerData } from "node:worker_threads";
 import { readFileSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
-import { LIMITS, behind, bestOf, drawdown, killLine, luck, quantile, random, replays, shuffles, tail } from "./kill-sheet.mjs";
+import { LIMITS, behind, bestOf, drawdown, killLine, luck, oddsOf, quantile, random, replays, shuffles, tail } from "./kill-sheet.mjs";
 
 const OUT = new URL("./study.json", import.meta.url);
 const SIZES = [60, 100, 200, 500], FAMILY = [30, 60, 100, 200], TRIES = [1, 10, 100];
@@ -139,10 +139,11 @@ const LINE_NAMES = ["backtest", "double", "shuffle", "flat", "pace", "looks", "w
  * 1 time in 50.
  */
 /** The rarest that the live trades ever look when somebody looks after every trade, from the tenth on. */
-function rarest(live, own, n) { let s = 0, low = 1; for (let k = 1; k <= live.length; k++) { s += live[k - 1]; if (k >= 10) low = Math.min(low, tail((own.pace - s / k) / (own.spread * Math.sqrt(1 / k + 1 / n)))); } return low; }
+function rarest(live, own, n) { let s = 0, low = 1; for (let k = 1; k <= live.length; k++) { s += live[k - 1]; if (k >= 10) low = Math.min(low, oddsOf(own, s / k, k, n)); } return low; }
 function lineJob({ kind, n, edge: size, runs, seed }) {
   const R = random(seed), N = normal(R), zero = () => Object.fromEntries(STATES.map((k) => [k, Object.fromEntries(LINE_NAMES.map((m) => [m, 0]))])), hit = zero(), good = zero(), hard = HARD[kind], sd = hard ? spreadOf(hard, R) : SPREAD[kind];
   let drawn = 0, alive = 0;
+  const odds = SAID.map(() => 0);
   for (let k = 0; k < runs; k++) {
     const edge = size * sd, next = hard ? null : KINDS[kind].draw(N, R), whole = hard?.list(3 * n, N, R);
     let from = 0;
@@ -155,20 +156,23 @@ function lineJob({ kind, n, edge: size, runs, seed }) {
     const left = { healthy: () => 1, faded: () => 0, turned: () => -1, slow: (i) => 1 - i / n, half: (i) => (i < n / 2 ? 1 : 0), twice: () => 1 };
     for (const state of STATES) {
       const live = more(state === "twice" ? 2 * n : n, left[state]), fall = drawdown(live).worst, late = behind(live, own.climb).worst, mean = live.reduce((a, b) => a + b, 0) / live.length;
-      for (const m of LINE_NAMES) if (m === "looks" ? rarest(live, own, n) < LIMITS.pace : m === "pace" ? tail((own.pace - mean) / (own.spread * Math.sqrt(1 / live.length + 1 / n))) < LIMITS.pace : (m === "watch" || m === "sheet" ? late : fall) > lines[m]) { hit[state][m]++; if (sure) good[state][m]++; }
+      if (state === "healthy" && sure) SAID.forEach((one, i) => { if (oddsOf(own, mean, live.length, n) < 1 / one) odds[i]++; });
+      for (const m of LINE_NAMES) if (m === "looks" ? rarest(live, own, n) < LIMITS.pace : m === "pace" ? oddsOf(own, mean, live.length, n) < LIMITS.pace : (m === "watch" || m === "sheet" ? late : fall) > lines[m]) { hit[state][m]++; if (sure) good[state][m]++; }
     }
   }
   const share = (h, by) => Object.fromEntries(Object.entries(h).map(([k, o]) => [k, Object.fromEntries(Object.entries(o).map(([m, v]) => [m, v / by]))]));
-  return { drawn: drawn / runs, sure: alive / runs, ...share(hit, drawn), alive: share(good, alive >= 20 ? alive : NaN) };
+  return { drawn: drawn / runs, sure: alive / runs, ...share(hit, drawn), alive: share(good, alive >= 20 ? alive : NaN), odds: Object.fromEntries(SAID.map((one, i) => [one, alive >= 20 ? odds[i] / alive : NaN])) };
 }
+/** Live results that the sheet calls 1 in 10, 1 in 15 and 1 in 50: how often do they come after a sheet that said ALIVE? */
+const SAID = [10, 15, 50];
 const spreadOf = (h, R) => { const N = normal(R); let s = 0; for (let k = 0; k < 200; k++) s += sumSq(h.list(400, N, R)); return Math.sqrt(s / 80000); };
 /**
  * The best of 10 or 100 unrelated versions that all have the same real edge, traded on: how often is it stopped, with and
  * without its tries, and how often is it caught when the edge is gone?
  */
 function pickedJob({ kind, n, edge: size, tries, runs, seed }) {
-  const R = random(seed), hit = { counted: 0, ignored: 0, backtest: 0, faded: 0, turned: 0, watch: 0, looks: 0 };
-  let drawn = 0, said = 0, was = 0;
+  const R = random(seed), zero = () => ({ counted: 0, ignored: 0, backtest: 0, faded: 0, turned: 0, watch: 0, looks: 0 }), hit = zero(), good = zero();
+  let drawn = 0, sure = 0, said = 0, was = 0;
   for (let k = 0; k < runs; k++) {
     let best = null;
     for (let t = 0; t < tries; t++) {
@@ -179,18 +183,19 @@ function pickedJob({ kind, n, edge: size, tries, runs, seed }) {
     }
     const own = killLine(best.x, best.q, { count: tries, paths: 400, seed: k }), one = killLine(best.x, best.q, { count: 1, paths: 400, seed: k });
     if (!own) continue;
-    drawn++; said += own.pace / best.edge; was += best.q.mean / best.edge;
+    const passed = bestOf(best.q.p, tries) < LIMITS.level, add = (what) => { hit[what]++; if (passed) good[what]++; };
+    drawn++; if (passed) sure++; said += own.pace / best.edge; was += best.q.mean / best.edge;
     const live = Float64Array.from({ length: n }, () => best.next() + best.edge), less = (by) => live.map((v) => v - by * best.edge);
-    if (behind(live, own.climb).worst > own.line) hit.counted++;
-    if (behind(live, own.climb).worst > own.watch) hit.watch++;
-    if (rarest(live, own, n) < LIMITS.pace) hit.looks++;
-    if (behind(live, one.climb).worst > one.line) hit.ignored++;
-    if (drawdown(live).worst > drawdown(best.x).worst) hit.backtest++;
-    if (behind(less(1), own.climb).worst > own.line) hit.faded++;
-    if (behind(less(2), own.climb).worst > own.line) hit.turned++;
+    if (behind(live, own.climb).worst > own.line) add("counted");
+    if (behind(live, own.climb).worst > own.watch) add("watch");
+    if (rarest(live, own, n) < LIMITS.pace) add("looks");
+    if (behind(live, one.climb).worst > one.line) add("ignored");
+    if (drawdown(live).worst > drawdown(best.x).worst) add("backtest");
+    if (behind(less(1), own.climb).worst > own.line) add("faded");
+    if (behind(less(2), own.climb).worst > own.line) add("turned");
   }
   if (drawn < 20) drawn = NaN;
-  return { drawn: (drawn || 0) / runs, ...Object.fromEntries(Object.entries(hit).map(([k, v]) => [k, v / drawn])), said: said / drawn, was: was / drawn };
+  return { drawn: (drawn || 0) / runs, ...Object.fromEntries(Object.entries(hit).map(([k, v]) => [k, v / drawn])), alive: Object.fromEntries(Object.entries(good).map(([k, v]) => [k, sure >= 20 ? v / sure : NaN])), said: said / drawn, was: was / drawn };
 }
 
 /** Many versions without an edge, the best one picked on all of its trades: how often does its last third make money? */
@@ -212,7 +217,7 @@ if (!isMainThread) {
   Object.keys(KINDS).forEach((kind, i) => {
     SIZES.forEach((n, j) => jobs.push({ what: "luck", kind, n, runs: RUNS.luck * f, few: RUNS.monteCarlo * f, seed: 1000 + i * 10 + j, load: n * 1200 }));
     LINES.forEach(([n, edge], j) => jobs.push({ what: "line", kind, n, edge, runs: RUNS.line * f, seed: 2000 + i * 10 + j, load: n * 2000 }));
-    if (!check) { FAMILY.forEach((n, j) => [10, 100].forEach((tries) => jobs.push({ what: "family", kind, n, tries, runs: RUNS.family, seed: 3000 + i * 10 + j + tries, load: n * tries }))); SHORT.forEach(([n, edge], j) => jobs.push({ what: "line", set: "short", kind, n, edge, runs: RUNS.line, seed: 6000 + i * 10 + j, load: n * 2000 })); WEAK.forEach(([n, edge], j) => jobs.push({ what: "line", set: "weak", kind, n, edge, runs: 2 * RUNS.line, seed: 8000 + i * 10 + j, load: n * 4000 })); [10, 100].forEach((tries) => { jobs.push({ what: "picked", kind, n: 150, edge: 0.12, tries, runs: tries > 10 ? RUNS.search : RUNS.line, seed: 4000 + i + tries * 10, load: 3e4 * tries }); jobs.push({ what: "third", kind, n: 150, tries, runs: RUNS.line, seed: 9000 + i + tries * 10, load: 1e3 * tries }); }); jobs.push({ what: "picked", set: "weak", kind, n: 150, edge: 0.03, tries: 10, runs: RUNS.line, seed: 9500 + i, load: 3e5 }); }
+    if (!check) { FAMILY.forEach((n, j) => [10, 100].forEach((tries) => jobs.push({ what: "family", kind, n, tries, runs: RUNS.family, seed: 3000 + i * 10 + j + tries, load: n * tries }))); SHORT.forEach(([n, edge], j) => jobs.push({ what: "line", set: "short", kind, n, edge, runs: RUNS.line, seed: 6000 + i * 10 + j, load: n * 2000 })); WEAK.forEach(([n, edge], j) => jobs.push({ what: "line", set: "weak", kind, n, edge, runs: 2 * RUNS.line, seed: 8000 + i * 10 + j, load: n * 4000 })); [1, 10, 100].forEach((tries) => { jobs.push({ what: "picked", kind, n: 150, edge: 0.12, tries, runs: tries > 10 ? RUNS.search : 2 * RUNS.line, seed: 4000 + i + tries * 10, load: 3e4 * tries + 3e5 }); if (tries > 1) jobs.push({ what: "third", kind, n: 150, tries, runs: RUNS.line, seed: 9000 + i + tries * 10, load: 1e3 * tries }); }); jobs.push({ what: "picked", set: "weak", kind, n: 150, edge: 0.03, tries: 10, runs: RUNS.line, seed: 9500 + i, load: 3e5 }); }
   });
   if (!check) Object.keys(HARD).forEach((kind, i) => { [100, 400].forEach((n, j) => jobs.push({ what: "hard", kind, n, runs: RUNS.hard, seed: 5000 + i * 10 + j, load: n })); ROUGH.forEach(([n, edge], j) => jobs.push({ what: "line", set: "hard", kind, n, edge, runs: RUNS.line, seed: 7000 + i * 10 + j, load: n * 2000 })); });
   jobs.sort((a, b) => b.load - a.load);
@@ -233,11 +238,11 @@ if (!isMainThread) {
   const summary = {
     luck: Object.fromEntries(["sheet", "t", "redraw", "shuffle"].map((m) => [m, { alarm: mean(all.luck, (r) => r.alarm[m]), worstAlarm: worst(all.luck, (r) => r.alarm[m]), found: mean(all.luck, (r) => r.found[m]), worstFound: Math.min(...all.luck.map((r) => r.found[m])) }])),
     tries: Object.fromEntries(TRIES.map((t) => [t, { alive: mean(all.luck, (r) => r.found[`alive${t}`]), dead: mean(all.luck, (r) => r.found[`dead${t}`]) }])),
-    line: lineRates(all.line, (r) => r.alive), every: lineRates(all.line, (r) => r),
+    odds: Object.fromEntries(SAID.map((one) => [one, mean(all.line, (r) => r.odds[one])])), line: lineRates(all.line, (r) => r.alive), every: lineRates(all.line, (r) => r),
   };
   if (!check) {
     summary.family = Object.fromEntries([10, 100].map((t) => { const list = all.family.filter((r) => r.tries === t); return [t, { alive: mean(list, (r) => r.alive), worst: worst(list, (r) => r.alive) }]; }));
-    summary.picked = Object.fromEntries([10, 100].map((t) => [t, Object.fromEntries(["drawn", "counted", "ignored", "backtest", "faded", "turned", "watch", "looks", "said", "was"].map((k) => [k, mean(all.picked.filter((r) => r.tries === t), (r) => r[k])]))]));
+    summary.picked = Object.fromEntries([1, 10, 100].map((t) => { const list = all.picked.filter((r) => r.tries === t), of = (keys, get) => Object.fromEntries(keys.map((k) => [k, mean(list, (r) => get(r)[k])])), hits = ["counted", "ignored", "backtest", "faded", "turned", "watch", "looks"]; return [t, { ...of(["drawn", ...hits, "said", "was"], (r) => r), alive: of(hits, (r) => r.alive) }]; }));
     summary.short = lineRates(all.short, (r) => r.alive).sheet; summary.weak = lineRates(all.weak, (r) => r.alive).sheet;
     summary.faint = Object.fromEntries(["drawn", "said", "was"].map((k) => [k, mean(all.faint, (r) => r[k])])); summary.third = Object.fromEntries([10, 100].map((t) => [t, mean(all.third.filter((r) => r.tries === t), (r) => r.good)])); summary.rough = Object.fromEntries(Object.keys(HARD).map((k) => [k, lineRates(all.rough.filter((r) => r.kind === k), (r) => r.alive).sheet]));
     summary.hard = Object.fromEntries(Object.keys(HARD).map((k) => [k, worst(all.hard.filter((r) => r.kind === k), (r) => r.alarm)]));

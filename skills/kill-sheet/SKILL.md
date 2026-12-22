@@ -39,13 +39,9 @@ node "${CLAUDE_SKILL_DIR}/scripts/cli.mjs" trades.csv --tries 100 --ideas 1
 `${CLAUDE_SKILL_DIR}` is the folder this file is in. If your app doesn't fill it in, write that folder's path yourself.
 
 - `--live live.csv`: the trades since it went live. Says how far they are from the kill line.
-- `--live-size 17%`: the share of the backtest's size they trade, when the files don't show it. `--live-capital 10000`: the account when it went live, when the size grows with it.
-- `--unseen`: only the trades that the file marks as out of sample.
-- `--live-size 17%`: the share of the backtest's size they trade, when the files don't show it. `--live-capital 10000`: the account when it went live, when the size grows with it.
-- `--unseen`: only the trades that the file marks as out of sample.
-- `--live-size 17%`: the share of the backtest's size they trade, when the files don't show it. `--live-capital 10000`: the account when it went live, when the size grows with it.
-- `--unseen`: only the trades that the file marks as out of sample.
-- `--live-size 17%`: the share of the backtest's size they trade, when the files don't show it. `--live-capital 10000`: the account when it went live, when the size grows with it.
+- `--live-size 17%`: the share of the backtest's size they trade, when the files don't show it. Write the % sign: a tenth is `10%`.
+- `--live-capital 10000`: the account when it went live, when the size grows with it.
+- `--live-symbol ES`: only that market, when the live file holds several. `--symbol ES` does the same for the backtest.
 - `--unseen`: only the trades that the file marks as out of sample.
 - `--html report.html`: one page they can open and drag. Offer it: it shows more than you can say.
 - `--card card.svg`: a picture of the result.
@@ -61,7 +57,8 @@ It needs Node 20 or newer. No Node? Say so, and point to `kill-sheet.html` in th
 3. What kills it: versions, cost, best trades. Is one of them close to their real life, such as their own cost per trade? Say that first.
 4. The kill line, and how often it would catch a dead edge in this file. When the script says not to count on it, say that. If the limit is
    more than they can lose, the size is too big: ask what the most is, and the page (`--html`) turns it into a size. That size is about right, not a guarantee: a loss larger than any in the file costs more.
-5. With live trades: the size the script used (ask what share of the backtest's size they trade, if it doesn't say), how often a strategy that still works does this badly, then how much of the kill line is used up.
+5. With live trades: when the script asks for the size, the account or the market, ask the human and run it again. Don't fill in a guess, and give no verdict before that.
+   Then the size it used, how often a strategy that still works does this badly, then how much of the kill line is used up.
    "That is rare" is a reason to check fills, costs and rules, not to stop. Only the kill line says to switch it off.
 6. When the script says it wins often and loses big: say it first. The loss that matters may not be in the file.
 7. Every warning the script printed, and what this can't see: a fall inside an open trade, fills, repainting.
@@ -71,8 +68,8 @@ Take every number from the output. Three rules for the words:
 - **ALIVE is not "it works".** It means that this file didn't kill it. Never call a strategy profitable, safe or proven from this.
 - **DEAD is not "it can't work".** It means luck does as well more often than not after that search, or that no profit is left.
 - **The kill line** rarely stops a healthy strategy (about 1 in 20 in our tests, over as many trades as the backtest had), and it misses
-  61% of the edges that go away, 78% after a search of 10. Not crossing it proves nothing. Say both when you give it. It doesn't
-  hold for a strategy that doubles its size after a loss.
+  61% of the edges that go away. Not crossing it proves nothing. Say both when you give it. It doesn't hold for a strategy that doubles its size after a
+  loss, or for one that wins often and loses big: there it stopped 40% and 43% of the healthy ones.
 
 Don't shuffle the order of the trades to test for luck. Shuffling keeps the average trade, so it can't tell. It only answers how deep
 the falls could have been.
@@ -93,8 +90,8 @@ Expect about $71 a trade, not $249. Give or take $111.
 ✕ Without its 21 best trades of 168, it made nothing
 ✕ One loss of $41,804 that isn't in the file. The biggest in it is $5,018
 
-Kill line: switch it off after a fall of $49,620, or a slow one of $43,653 over 168 trades. It holds for the next 168 trades.
-If the edge were gone today, this line would catch it 2 times in 100 within the next 168 trades. Don't count on it here: the backtest is too thin for a sharp line. Compare the average live trade with $71 too, and trade smaller.
+Kill line: switch it off after a fall of $49,620, less $35.51 for each trade it lasts. So a slow fall of $43,653 over 168 trades crosses it too. It holds for the next 168 trades.
+If the edge were gone today, this line would catch it 2 times in 100 within the next 168 trades, and miss it the other 98. It is a rough guide for a strategy that wins often and loses big: in our tests it stopped 43 in 100 healthy ones, because one more big loss can cross it. Don't count on it here: the backtest is too thin for a sharp line. Compare the average live trade with $71 too, and trade smaller.
 Its worst fall in the backtest was $10,526. A strategy that still works falls past that at least 81 times in 100.
 
 LIVE  68 trades since: −$16,418, or −$241 a trade. Expect $71. A strategy that still works, after a backtest like this one, does this badly about 1 time in 15. It has used up 40% of the kill line.

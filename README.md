@@ -21,11 +21,11 @@ No score. What it takes to kill it, and what is left. For the backtest above:
 | **Versions** | 35 | That many unrelated ideas, or about 1,186 settings of one, and luck usually does as well |
 | **Cost** | $71 | That much more cost a trade, after 100 versions, and luck does as well. At $249 the profit is gone |
 | **Best trades** | 21 of 168 | Without those 21, it made nothing |
-| **Kill line** | $49,620 | Switch it off after a fall that deep. That is more than the whole backtest made: 168 trades are too few for a sharp line, and the sheet says so. To lose about $10,000 at most, trade 18% of the size |
+| **Kill line** | $49,620 | Switch it off after a fall that deep, less $35.51 for each trade it lasts. That is more than the whole backtest made: 168 trades are too few for a sharp line, and the sheet says so. To lose about $10,000 at most, trade 18% of the size |
 
 What we measured, on strategies whose truth we knew and then on real prices:
 
-- **Stopping at the backtest's worst fall switches off 64.2% of the strategies that passed the test and are fine.** The kill line stops 4.6%. It has a price: it misses 61% of the edges that go away, and 78% after a search of 10.
+- **Stopping at the backtest's worst fall switches off 64.2% of the strategies that passed the test and are fine.** The kill line stops 4.6%. It has a price: it misses 61% of the edges that go away.
 - **The best of 10 equal strategies showed 2.0 times the edge it had.** What the sheet said to expect was 0.93 of it.
 - **Shuffling the order of your trades, which some tools call Monte Carlo, can't tell luck from skill.** It found 5.8% of the real edges. This sheet found 70.2%, for one version. A plain t-test does that part as well. It doesn't count your search.
 - **On real dollar rates it was still too hopeful.** 115 best-of-many backtests showed 3.95% a year. The sheet expected 1.22%. The next five years gave 0.24%.
@@ -274,7 +274,7 @@ Count what you tried. The best of 100 worthless strategies looks good, and one t
 <details>
 <summary><b>When should I stop trading a strategy?</b></summary>
 
-Not at the backtest's worst fall: in our tests 64.2% of the healthy strategies that had passed the luck test fell past it. The Kill Sheet's kill line is a limit on the fall that gets smaller the longer the fall lasts, so a strategy that only stands still crosses it in the end too. About 1 in 20 healthy strategies cross it over as many trades as the backtest had. Crossing it says something probably broke. Staying above it does not say all is well: it misses 61% of the edges that go away, and 78% after a search of 10. So the sheet also says how often a strategy that still works does as badly as your live trades. Traded smaller than the backtest? It puts the trades back on the full size first.
+Not at the backtest's worst fall: in our tests 64.2% of the healthy strategies that had passed the luck test fell past it. The Kill Sheet's kill line is a limit on the fall that gets smaller the longer the fall lasts, so a strategy that only stands still crosses it in the end too. About 1 in 20 healthy strategies cross it over as many trades as the backtest had. Crossing it says something probably broke. Staying above it does not say all is well: it misses 61% of the edges that go away. So the sheet also says how often a strategy that still works does as badly as your live trades. Traded smaller than the backtest? It puts each trade back on the full size first.
 </details>
 
 <details>

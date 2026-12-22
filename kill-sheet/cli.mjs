@@ -5,27 +5,27 @@
 //
 //   node kill-sheet/cli.mjs trades.xlsx --tries 100 [--ideas 1] [--live live.csv] [--html report.html] [--card card.svg]
 //                                       [--json] [--capital 100000] [--size money|account] [--live-size 17%]
-//                                       [--live-capital 10000] [--unseen]
+//                                       [--live-capital 10000] [--unseen] [--symbol ES] [--live-symbol ES]
 //
 // The file is TradingView's strategy report (.xlsx) or its List of trades (.csv), any table with a P&L column, or one
 // number a line. --tries is every version you looked at, --ideas how many different ideas were among them. --live is a
 // second file with the trades since it went live; --live-size is the share of the backtest's size you trade, when the
 // files don't show it, and --live-capital the account when it went live. --unseen judges only the trades that the file
-// marks as out of sample. Node 20+, no dependencies, no network. The report opens from disk.
+// marks as out of sample. --symbol and --live-symbol take one market out of a file that holds several. Node 20+, no dependencies, no network. The report opens from disk.
 import { readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { html } from "./build.mjs";
 import { cardSvg } from "./card.mjs";
 import { killSheet, liveOf, vitals } from "./kill-sheet.mjs";
-import { KillSheetError, readBytes, sample } from "./reader.mjs";
+import { KillSheetError, only, readBytes, sample } from "./reader.mjs";
 import { catchWords, expectWords, fallWords, killLines, lineWords, liveWords, moneyWords, plural, rareWords, versionsWords, whyWords } from "./words.mjs";
 
-const HELP = "Usage: node kill-sheet/cli.mjs trades.csv --tries 100 [--ideas 1] [--live live.csv] [--html report.html] [--card card.svg] [--json] [--capital 100000] [--size money|account] [--live-size 17%] [--live-capital 10000] [--unseen]";
+const HELP = "Usage: node kill-sheet/cli.mjs trades.csv --tries 100 [--ideas 1] [--live live.csv] [--html report.html] [--card card.svg] [--json] [--capital 100000] [--size money|account] [--live-size 17%] [--live-capital 10000] [--unseen] [--symbol ES] [--live-symbol ES]";
 const args = process.argv.slice(2), files = [], opts = {};
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === "--json" || a === "--help" || a === "--unseen") opts[a.slice(2)] = true;
-  else if (["--tries", "--ideas", "--live", "--capital", "--size", "--html", "--card", "--live-size", "--live-capital"].includes(a)) { if (args[i + 1] === undefined || args[i + 1].startsWith("--")) fail(`${a} needs a value.`); opts[a.slice(2)] = args[++i]; } else if (a.startsWith("-")) fail(`Unknown option ${a}.`); else files.push(a);
+  else if (["--tries", "--ideas", "--live", "--capital", "--size", "--html", "--card", "--live-size", "--live-capital", "--symbol", "--live-symbol"].includes(a)) { if (args[i + 1] === undefined || args[i + 1].startsWith("--")) fail(`${a} needs a value.`); opts[a.slice(2)] = args[++i]; } else if (a.startsWith("-")) fail(`Unknown option ${a}.`); else files.push(a);
 }
 function fail(words) { console.error(`${words}\n${HELP}`); process.exit(2); }
 if (opts.help) { console.log(HELP); process.exit(0); }
@@ -34,19 +34,24 @@ const [tries, ideas] = ["tries", "ideas"].map((k) => { const v = opts[k] === und
 const capital = opts.capital === undefined ? null : Number(opts.capital), size = opts.size ?? "auto";
 if (capital !== null && !(capital > 0)) fail("--capital needs an amount above 0.");
 if (!["auto", "money", "account"].includes(size)) fail("--size is money or account.");
-const share = opts["live-size"] === undefined ? null : Number(opts["live-size"].replace(/%$/, "")) / 100, account = opts["live-capital"] === undefined ? null : Number(opts["live-capital"]);
+const typed = opts["live-size"], share = typed === undefined ? null : Number(typed.replace(/%$/, "")) / 100, account = opts["live-capital"] === undefined ? null : Number(opts["live-capital"]);
 if (share !== null && !(share > 0)) fail("--live-size needs a percentage above 0, such as 17%.");
+if (share !== null && !/%$/.test(typed) && share <= 0.01) fail(`--live-size is a percentage. Did you mean ${Number((10000 * share).toPrecision(4))}%? Write it with the sign: --live-size ${Number((10000 * share).toPrecision(4))}%`);
+if (share > 10) fail("--live-size is more than ten times the backtest's size. It is a percentage: 100% is the size of the backtest.");
 if (account !== null && !(account > 0)) fail("--live-capital needs an amount above 0.");
 if (ideas > tries) fail("--ideas can't be more than --tries.");
 
 const open = async (f) => { try { return await readBytes(readFileSync(f)); } catch (e) { if (e instanceof KillSheetError || e.code) { console.error(e.code === "ENOENT" ? `There is no file ${f}.` : e.message); process.exit(1); } throw e; } };
 const counted = opts.tries !== undefined || !!opts.unseen;
 let set = await open(files[0]);
-if (opts.unseen) { if (!set.unseen) { console.error("No trade in this file is marked as out of sample."); process.exit(1); } set = sample(set); }
-const after = opts.live ? await open(opts.live) : null;
-const sheet = killSheet(set, { tries, ideas, capital, size }), name = basename(files[0]).replace(/\.(csv|txt|tsv|xlsx)$/i, ""), v = vitals(sheet, { tries, ideas }), live = after && liveOf(sheet, after, sheet.line, { size: share, account }), ask = !counted && v.state === "alive";
+const market = (file, flag) => { const want = opts[flag]?.toUpperCase(), have = file.symbols?.map(([name]) => name) ?? []; if (want && !have.includes(want)) { console.error(`--${flag} ${opts[flag]}: ${have.length ? `the file holds ${have.slice(0, 20).join(", ")}` : "the file holds one market, or names none"}.`); process.exit(1); } return want ?? null; };
+const symbol = market(set, "symbol");
+if (symbol) set = only(set, symbol);
+if (opts.unseen) { if (!set.unseen) { console.error("No trade in this file is marked as out of sample."); process.exit(1); } set = sample(set, false, capital); }
+const after = opts.live ? await open(opts.live) : null, liveSymbol = after && (market(after, "live-symbol") ?? (symbol && after.symbols?.some(([name]) => name === symbol) ? symbol : null));
+const sheet = killSheet(set, { tries, ideas, capital: opts.unseen ? null : capital, size }), name = basename(files[0]).replace(/\.(csv|txt|tsv|xlsx)$/i, ""), v = vitals(sheet, { tries, ideas }), live = after && liveOf(sheet, after, sheet.line, { size: share, account, symbol: liveSymbol }), ask = !counted && v.state === "alive";
 
-if (opts.html) writeFileSync(opts.html, html({ example: { name, set, after, liveSize: share, liveCapital: account, tries: counted ? tries : undefined, ideas, capital, size, lede: `${tries > 1 ? `Made as the best of ${versionsWords(tries, ideas)}. ` : ""}Drag it until it dies.` } }, `Kill Sheet: ${name}`));
+if (opts.html) writeFileSync(opts.html, html({ example: { name, set, after, liveSize: share, liveCapital: account, liveSymbol, tries: counted ? tries : undefined, ideas, capital: opts.unseen ? null : capital, size, lede: `${tries > 1 ? `Made as the best of ${versionsWords(tries, ideas)}. ` : ""}Drag it until it dies.` } }, `Kill Sheet: ${name}`));
 if (opts.card) writeFileSync(opts.card, cardSvg(sheet, { name, home: "github.com/srarr/proea-indicators", counted, live }));
 if (opts.json) {
   const { x, base, best, market, luck, line, quiet, ...rest } = sheet;
@@ -62,7 +67,7 @@ if (opts.json) {
     set.unseen ? `${plural(set.unseen, "trade")} of ${set.trades.length.toLocaleString("en-US")} ${set.unseen === 1 ? "is" : "are"} marked as out of sample. Judge ${set.unseen === 1 ? "it" : "them"} alone, as one version: --unseen` : null, "",
     ...killLines(sheet).map((l) => `${paint("31", "✕")} ${l}`), "",
     lineWords(sheet), sheet.line ? catchWords(sheet, sheet.line) : null, sheet.line ? `Its worst fall in the backtest was ${fallWords(sheet, sheet.drawdown.backtest)}. A strategy that still works falls past that at least ${Math.round(100 * sheet.line.past)} times in 100.` : null,
-    live ? `\n${paint("1", "LIVE")}  ${liveWords(sheet, live)}${live.notes.length ? `\nAbout the live file: ${live.notes.join(" ")}` : ""}` : null,
+    live ? `\n${paint("1", "LIVE")}  ${liveWords(sheet, live)}${live.ask && live.ask !== "currency" ? ` Here: ${{ symbol: `--live-symbol ${live.symbols?.[0][0]}`, account: "--live-capital 10000", size: "--live-size 50%" }[live.ask]}` : ""}${live.notes.length ? `\nAbout the live file: ${live.notes.join(" ")}` : ""}` : null,
     sheet.market && Math.abs(sheet.market.gift) > 0.03 * Math.abs(sheet.net) ? `${cash(sheet.market.gift, true)} of the result is the market's own move.` : null,
-    sheet.warnings.length ? `\nAbout the file: ${sheet.warnings.join(" ")}` : null, opts.html ? `\nReport: ${opts.html}` : null, opts.card ? `Picture: ${opts.card}` : null, ""].filter((l) => l !== null).join("\n"));
+    sheet.warnings.length ? `\nAbout the file: ${sheet.warnings.join(" ")}${sheet.symbols ? ` To judge one of them: --symbol ${sheet.symbols[0][0]}` : ""}` : null, opts.html ? `\nReport: ${opts.html}` : null, opts.card ? `Picture: ${opts.card}` : null, ""].filter((l) => l !== null).join("\n"));
 }
