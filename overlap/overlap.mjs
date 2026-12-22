@@ -248,63 +248,85 @@ export function rank(ids, table = shipped()) {
 
 // ── Names as people write them ───────────────────────────────────────────────────────────────────────────────────
 
-// What each signal is called elsewhere, without spaces and signs. Only names for the same rule: a stand-in is a choice.
+// What each signal is called elsewhere, as `bare` writes it. Only names for the same rule: a stand-in is a choice.
 const CALLED = {
-  rsi: "rsi rsi14 rsi50 relativestrengthindex", stoch: "stoch stochastic stochastics stoch14 stochastic14 stochasticoscillator stochk percentk percentk14 williams williamsr williamsr14 williamspercentr williamspercentr14 percentr percentr14 willr",
+  rsi: "rsi rsi14 rsi50 relativestrengthindex", stoch: "stoch stochastic stochastics stoch14 stochastic14 stochasticoscillator stochk stochastick stochpercentk stochasticpercentk percentk percentk14 williams williamsr williamsr14 williamspercentr williamspercentr14 percentr percentr14 willr",
   cci: "cci cci20 commoditychannelindex", pctb: "pctb percentb bollingerb bollingerpercentb bollingerbandspercentb bbpercentb bbpercent sma20 20sma bollingermiddle",
-  macd0: "macd0 macdzero macdline macd12260 macd122690 ema1226", macdsig: "macdsig macdsignal macd1226signal macd12269signal macdcross macdhist macdhistogram", mom: "mom momentum mom10 momentum10 roc10", ao: "ao awesome awesomeoscillator awesomeosc",
-  supertrend: "supertrend supertrend310 supertrend103", kijun: "kijun kijunsen kijun26 ichimokukijun", di: "di dmi di14 dmi14 didi plusdi directionalmovement", psar: "psar sar parabolic parabolicsar", ha: "ha heikinashi heikenashi",
-  mcginley: "mcginley mcginleydynamic mcginley14 mcginleydynamic14", ema20: "ema20 20ema", ema50: "ema50 50ema", sma200: "sma200 200sma", ema9x21: "ema9x21 ema921 921ema", ema20x50: "ema20x50 ema2050 2050ema",
-  adx25: "adx25 adx adx14 adx1425", bbw: "bbw bbwidth bandwidth bollingerwidth bollingerbandwidth bollingerbandswidth",
+  macd0: "macd0 macdzero macd12260 macd122690 ema1226 ema12x26 ema12xema26", macdsig: "macdsig macdsignal macdxsignal macd1226signal macd1226xsignal macd12269signal macd12269xsignal macdcross macdsignalcross macdhist macdhistogram", mom: "mom momentum mom10 momentum10 roc10", ao: "ao awesome awesomeoscillator awesomeosc",
+  supertrend: "supertrend supertrend310 supertrend103", kijun: "kijun kijunsen kijun26 ichimokukijun", di: "di dmi di14 dmi14 didi dixdi plusdi directionalmovement", psar: "psar sar parabolic parabolicsar", ha: "ha heikinashi heikenashi",
+  mcginley: "mcginley mcginleydynamic mcginley14 mcginleydynamic14", ema20: "ema20 20ema", ema50: "ema50 50ema", sma200: "sma200 200sma", ema9x21: "ema9x21 ema921 921ema ema9xema21 9emax21ema ema921cross 921emacross", ema20x50: "ema20x50 ema2050 2050ema ema20xema50 20emax50ema ema2050cross 2050emacross",
+  adx25: "adx25 adx adx14 adx1425 adxx25 adx14x25", bbw: "bbw bbwidth bandwidth bollingerwidth bollingerbandwidth bollingerbandswidth",
 };
-const NAMED = new Map(Object.entries(CALLED).flatMap(([id, names]) => names.split(" ").map((name) => [name, id])));
+/**
+ * "RSI (14) above 50" as rsi14, "Close > EMA(20)" as ema20, "MACD above 0" as macd0, "EMA 20 > EMA 50" as ema20xema50. A level or a
+ * comparison that no rule here has stays in the word, so it fits no signal: rsix30, macdbelow0.
+ */
+const bare = (words) => words.toLowerCase().replace(/\bcross(?:es|ed|ing|over)\b/g, "cross").replace(/\b(?:its|the|line|day|period)\b/g, "").replace(/\b(?:(exponential|simple) )?moving averages?\b/g, (_, kind = "") => `${kind[0] ?? ""}ma`)
+  .replace(/^\s*(?:close|price)\s*(?:above\b|over\b|>)/, "").replace(/(?:\bcross\s*)?(?:\babove\b|\bover\b|>)\s*(0|zero|0?\.5|[-−]?50)\s*$/, (all, level) => (/50/.test(level) ? /rsi|stoch|williams|%[rk]/ : /5/.test(level) ? /%b|pctb/ : /macd|cci|ao|awesome|mom|roc/).test(words.toLowerCase()) ? (/macd/i.test(words) ? "0" : "") : all)
+  .replace(/<|\b(?:below|under)\b/g, "below").replace(/\bcross\s*(?:above\b|over\b|>)|\bcross\b(?=\s*\S)|\babove\b|\bover\b|>/g, "x").replace(/%/g, "percent").replace(/[^a-z0-9]/g, "");
+const NAMED = new Map([...Object.entries(CALLED).flatMap(([id, names]) => names.split(" ").map((name) => [name, id])), ...SIGNALS.flatMap(({ id, rule }) => [rule, rule.replace(/ \(the [^()]*(?:\([^()]*\)[^()]*)*\)$/, "")].map((words) => [bare(words), id]))]);
 // A name that says no rule yet, and the signals it can be.
 const CHOICES = new Map([["macd macd1226 macd12269", "macd0 macdsig"], ["bollinger bollingerband bollingerbands bb bbands bb20 bb202 bollinger20 bollingerbands20 bollingerbands202", "pctb bbw"],
-  ["ema ma average movingaverage", "ema20 ema50 sma200 ema9x21 ema20x50"], ["sma", "pctb sma200"], ["roc rateofchange", "mom"], ["ichimoku ichimokucloud", "kijun"]].flatMap(([names, ids]) => names.split(" ").map((name) => [name, ids.split(" ")])));
-/** "RSI (14) above 50" as rsi14, "Close > EMA(20)" as ema20, "MACD above 0" as macd0. */
-const bare = (words) => words.toLowerCase().replace(/^(close|price)\s*(above|over|>)/, "").replace(/(above|over|>)\s*(0|zero|[-−]?50)\s*$/, (all, _, level) => (!/50/.test(level) ? (/macd/i.test(words) ? "0" : "") : /rsi|stoch|williams|%/i.test(words) ? "" : all)).replace(/\b(above|over|its|the|line)\b/g, "").replace(/%/g, "percent").replace(/[^a-z0-9]/g, "");
+  ["ema ma average", "ema20 ema50 sma200 ema9x21 ema20x50"], ["emacross macross", "ema9x21 ema20x50"], ["sma", "pctb sma200"], ["roc rateofchange", "mom"], ["ichimoku ichimokucloud", "kijun"]].flatMap(([names, ids]) => names.split(" ").map((name) => [name, ids.split(" ")])));
+const meant = (name) => (NAMED.has(name) ? [NAMED.get(name)] : CHOICES.get(name));
 /** How many letters to change, add or drop to turn one word into the other. */
 function apart(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, j) => j);
   for (let i = 1; i <= a.length; i++) row = row.reduce((next, up, j) => (next.push(j ? Math.min(up + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) : i), next), []);
   return row[b.length];
 }
-/** The signals nearest to a name that none of them has, at most three. An average goes by its length. */
-function near(name) {
-  const length = Number(/^(?:e?ma|sma)(\d{1,3})$|^(\d{1,3})(?:e?ma|sma)$/.exec(name)?.slice(1).find(Boolean));
-  if (length > 0) return [["ema20", 20], ["ema50", 50], ["sma200", 200]].sort((a, b) => Math.abs(Math.log(a[1] / length)) - Math.abs(Math.log(b[1] / length))).slice(0, 2).map(([id]) => id);
-  const far = IDS.map((id) => [Math.min(...CALLED[id].split(" ").map((n) => apart(n, name) / Math.max(n.length, name.length))), id]);
-  return far.filter(([share]) => share <= 0.4).sort((a, b) => a[0] - b[0]).slice(0, 3).map(([, id]) => id);
+/** The signals nearest to words that name none of them, at most three: an average by its length, then a name inside the words, then a name written almost like it. */
+function near(phrase) {
+  const letters = (name) => name.replace(/\d/g, ""), name = bare(phrase.slice(0, 80)), numbers = phrase.match(/\d+/g) ?? [], only = (ids) => [...new Set(ids)].slice(0, 3);
+  if (/^(?:[es]?ma)?x?[es]?ma(?:cross)?$/.test(letters(name)) && numbers.length) {
+    if (numbers.length > 1) return ["ema9x21", "ema20x50"];
+    const length = Math.max(1, Number(numbers[0]));
+    return [["ema20", 20], ["ema50", 50], ["sma200", 200]].sort((a, b) => Math.abs(Math.log(a[1] / length)) - Math.abs(Math.log(b[1] / length))).slice(0, 2).map(([id]) => id);
+  }
+  const words = phrase.split(/[\s/+&|;]+/).slice(0, 12), inside = [];
+  for (let i = 0; i < words.length; ) {
+    let size = 3, ids; // "volume above average" is not about an average of the price
+    const at = () => { const n = bare(words.slice(i, i + size).join(" ")); return /^(?:[es]?ma|average)$/.test(letters(n)) ? meant(NAMED.has(n) ? n : "") : meant(n) ?? meant(letters(n)); };
+    while (size && !(ids = at())) size--;
+    inside.push(...(ids ?? []));
+    i += size || 1;
+  }
+  if (inside.length) return only(inside);
+  const like = letters(name), all = [...[...NAMED].map(([n, id]) => [n, [id]]), ...CHOICES].map(([n, ids]) => [letters(n), ids]).filter(([n]) => n);
+  return only(like ? all.map(([n, ids]) => [apart(n, like) / Math.max(n.length, like.length), ids]).filter(([share]) => share <= 0.4).sort((a, b) => a[0] - b[0]).flatMap(([, ids]) => ids) : []);
 }
 const ruleOf = (id) => SIGNALS.find((s) => s.id === id).rule;
 const listed = (ids) => ids.map((id) => `  ${id.padEnd(11)}${ruleOf(id)}`).join("\n");
 
+const NUMBER = /^\(?[-−]?[\d\s.,]+\)?$/, OPEN = /^(?:[<>=]+|above|over|below|under|at|cross\w*|day|period)$/i; // a word that can't end a name
 /**
  * The signals that names mean, one string or several: [{ typed, id }] in their order. A comma ends a name and a space may
  * not, so the longest run of words that is a name counts as one: ema 20, bollinger width, RSI (14). A name that fits no signal, or
  * more than one, is an error that lists the ones to choose from.
  */
 export function named(names) {
-  const list = [names].flat(), found = [], unknown = (name, close) => { throw new Error(`Unknown signal "${name.slice(0, 40)}".${close.length ? ` Near it:\n${listed(close)}` : ""}`); };
-  // in quotes it is one indicator, and not one of these: the RSI put through a Stochastic
-  const mix = list.flatMap((words) => words.split(",")).find((words) => /\S\s+rsi/i.test(words) && /^stoch(astic)?rsi/.test(bare(words)));
-  if (mix) unknown(mix.trim(), ["stoch", "rsi"]);
-  for (const group of list.map((words) => (/\s/.test(words) ? `,${words},` : words)).join(" ").replace(/\s(?:and|&|\+)\s/gi, ",").match(/(?:\([^)]*\)?|[^,(])+/g) ?? []) {
-    const words = group.match(/(?:\([^)]*\)?|[^\s(])+/g) ?? [];
-    while (words.length) {
-      let size = Math.min(6, words.length), name;
-      const run = () => words.slice(0, size).join(" ");
-      while (size && !NAMED.has(name = bare(run())) && !CHOICES.has(name)) size--;
-      const number = () => /^\(?[\d\s.,]+\)?$/.test(words[size] ?? "");
-      if (!size || number()) { // a number left over is a length or a level that no signal here has: ema 21, rsi above 70
-        size ||= 1;
-        while (number()) size++;
-        unknown(run(), near(bare(run())));
+  const found = [], phrases = [];
+  const unknown = (name) => { const close = near(name); throw new Error(`Unknown signal "${name.slice(0, 40)}".${close.length ? ` Near it:\n${listed(close)}` : ""}`); };
+  // words in quotes belong together, and words side by side may: ema 20
+  for (const text of [names].flat()) { const quoted = /\s/.test(text.trim()), last = phrases.at(-1); if (!quoted && last && !last.quoted) last.text += ` ${text}`; else phrases.push({ text, quoted }); }
+  for (const { text, quoted } of phrases) for (const group of text.replace(/\s(?:and|plus|with|vs|&|\+|\||\/(?!\s*\d))\s|;|(?<=[\w)])[+&](?=[a-z])/gi, ",").match(/(?:\([^)]*\)?|[^,(])+/g) ?? []) {
+    const words = group.match(/(?:\([^)]*\)?|[^\s(])+/g) ?? [], run = (i, size) => words.slice(i, i + size).join(" ");
+    // in quotes it is one indicator, and not one of these: the RSI put through a Stochastic
+    if (quoted && /^stoch(?:astic)?rsi/.test(bare(group))) unknown(group.trim());
+    for (let i = 0, last = 0; i < words.length; ) {
+      let size = i === 0 && words.length > 6 && meant(bare(group)) ? words.length : Math.min(6, words.length - i);
+      while (size && !meant(bare(run(i, size)))) size--;
+      const next = words[i + size] ?? "";
+      if (!size || NUMBER.test(next) || OPEN.test(next)) { // what is left over is a length, a level or a side that no signal here has: ema 21, rsi above 70, macd below 0
+        let end = i + (size || 1);
+        while (end < words.length && (NUMBER.test(words[end]) || OPEN.test(words[end]) || OPEN.test(words[end - 1]) || (end === i + 1 && NUMBER.test(words[i])))) end++;
+        unknown(quoted && !i && words.length <= 6 ? run(0, words.length) : run(quoted && !size ? last : i, end - (quoted && !size ? last : i)));
       }
-      const typed = run(), id = NAMED.get(name);
-      if (!id) throw new Error(`"${typed}" can be ${CHOICES.get(name).length > 1 ? "one of these. Give the one you use" : "more than one signal. This is the one measured here"}:\n${listed(CHOICES.get(name))}`);
-      found.push({ typed, id });
-      words.splice(0, size);
+      const typed = run(i, size), ids = meant(bare(typed));
+      if (!NAMED.has(bare(typed))) throw new Error(`"${typed}" can be ${ids.length > 1 ? "one of these. Give the one you use" : "more than one signal. This is the one measured here"}:\n${listed(ids)}`);
+      found.push({ typed, id: ids[0] });
+      last = i;
+      i += size;
     }
   }
   return found;

@@ -6,7 +6,7 @@
 //   npx -y github:srarr/proea-indicators mcp       how an agent's app starts it
 //   node mcp/server.mjs                            the same from a clone
 //
-// One file, Node 20+, no dependencies, no key, no account. It makes no network call and answers as often as you ask. It
+// Node 20+, no dependencies, no key, no account. It makes no network call and answers as often as you ask. It
 // reads the files it is given, and writes two kinds: the count of versions, and a report where you ask for one.
 // It speaks MCP 2026-07-28 (no handshake) and the four revisions before it (initialize).
 import { execFile } from "node:child_process";
@@ -15,6 +15,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { typedNumber } from "../kill-sheet/tries.mjs";
 
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const VERSION = JSON.parse(readFileSync(here("../package.json"), "utf8")).version;
@@ -82,7 +83,9 @@ function table(p, k, fresh = false) {
   if (odd(f)) throw new Refused(`${k}: only ${TABLES.slice(0, -1).join(", ")} and ${TABLES.at(-1)} files are opened.`);
   let real; try { real = realpathSync(f); } catch { if (fresh) return f; throw new Refused(`There is no file ${f}.${k === "file" ? " No list yet? Call this with example: true. In TradingView, the Strategy Report's List of trades tab has a Download button." : ""}`); }
   if (odd(real)) throw new Refused(`${k}: ${f} is a link to a file that is not a table.`);
-  if (statSync(real).isDirectory()) throw new Refused(`${k}: ${f} is a folder. Give one file in it.`);
+  const what = statSync(real);
+  if (what.isDirectory()) throw new Refused(`${k}: ${f} is a folder. Give one file in it.`);
+  if (!what.isFile()) throw new Refused(`${k}: ${f} is not a file that can be read to its end.`);
   return f;
 }
 const writable = (folder) => { try { accessSync(folder, constants.W_OK); return true; } catch { return false; } };
@@ -91,13 +94,13 @@ const countFile = (p) => (p ? table(p, "count_file", true) : join(dirname(proces
 
 /** What an argument has to be, in words. */
 const wants = (p) => ({ string: "text", boolean: "true or false", integer: `a whole number from ${p.minimum}`, number: "a number above 0", array: `a list of ${p.minItems} to ${p.maxItems} names` })[p.type];
-/** The argument as its type, when it came as another one: "100", 5000 for text, "rsi, macd0" or a list written as text. */
+/** The argument as its type, when it came as another one: "100", "$5,000", 5000 for text, "rsi, macd0" or a list written as text. */
 function meant(v, { type }) {
   if (type === "string") return typeof v === "number" ? String(v) : v;
   if (typeof v !== "string") return v;
   const w = v.trim();
   if (type === "boolean") return { true: true, false: false }[w.toLowerCase()] ?? v;
-  if (type !== "array") return w === "" ? v : Number.isNaN(Number(w)) ? v : Number(w);
+  if (type !== "array") { const n = typedNumber(w, type === "integer"); return Number.isNaN(n) ? v : n; }
   try { return JSON.parse(w); } catch { return w.split(/,(?![^(]*\))/).map((x) => x.trim()).filter(Boolean); }
 }
 /** The arguments, checked against the tool's own schema, so that the words an agent gets back say what to change. An empty one was left out. */

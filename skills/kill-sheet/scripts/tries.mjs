@@ -12,6 +12,12 @@ export const TRIES_FILE = "kill-sheet-tries.csv";
 export const HEAD = "time,idea,version,count";
 const cell = (words) => { const w = String(words ?? "").replace(/[\r\n]+/g, " ").trim(); return /[",]/.test(w) || /^[=+\-@]/.test(w) ? `"${(/^[=+\-@]/.test(w) ? `'${w}` : w).replace(/"/g, '""')}"` : w; };
 
+/** A number as people type it: 100000, 100,000 or $5,000. NaN for anything else. A count has no dot: 5.000 is five thousand to many people, and five to the rest. */
+export function typedNumber(words, whole = false) {
+  const w = String(words).trim().replace(/^[$€£]\s*/, ""), n = Number(/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(w) ? w.replace(/,/g, "") : w);
+  return w === "" || !Number.isFinite(n) || (whole && /\./.test(w)) ? NaN : n;
+}
+
 /** One row of the file. `now` is a Date. */
 export function tryRow({ version, idea = "", count = 1 }, now) {
   if (!String(version ?? "").trim()) throw new Error("Say what this version was, for example \"RSI 14 over 50, stop 2 ATR\".");

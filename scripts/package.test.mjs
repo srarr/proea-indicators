@@ -47,6 +47,7 @@ test("the packed files alone run every command from an empty folder", (t) => {
     assert.match(r.stdout, words, args.join(" "));
   }
   assert.match(run("example", "--max-loss", "5000").stdout, /^\nOur example, not your file: [\s\S]*With 100 versions[\s\S]*^SIZE {2}The most you can lose: \$5,000\.[\s\S]*^LIVE {2}68 trades since/m);
+  if (process.platform !== "win32") { const r = spawnSync("sh", ["-c", `"$0" "$1" | true`, process.execPath, main], { cwd: empty, encoding: "utf8" }); assert.equal(r.stderr, ""); } // a reader that has seen enough is no error
   assert.match(run("overlap", "ema 20", "macd").stderr, /^"macd" can be one of these\.[\s\S]*^Usage: kill-sheet overlap rsi/m);
   assert.match(run("overlap", "rsi", "--csv", "none.csv").stderr, /^There is no file none\.csv\./);
   const list = spawnSync(process.execPath, [main, "mcp"], { cwd: empty, encoding: "utf8", input: '{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n' });

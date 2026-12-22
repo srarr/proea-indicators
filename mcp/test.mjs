@@ -145,8 +145,10 @@ test("a wrong argument comes back as words an agent can act on", async (t) => {
 test("an argument that came as another type is taken for what it means, and an empty one was left out", async (t) => {
   const plain = await ask("kill_sheet", { file: BACKTEST, tries: 100, max_loss: "5000" });
   assert.equal(plain.bad, false, plain.words);
-  for (const args of [{ tries: "100", max_loss: 5000 }, { tries: " 100 ", max_loss: "5000", live_file: "", symbol: null, unseen: "false", json: "false" }]) assert.deepEqual(await ask("kill_sheet", { file: BACKTEST, ...args }), plain);
+  for (const args of [{ tries: "100", max_loss: 5000 }, { tries: "100", max_loss: "$5,000" }, { tries: " 100 ", max_loss: "5000", live_file: "", symbol: null, unseen: "false", json: "false" }]) assert.deepEqual(await ask("kill_sheet", { file: BACKTEST, ...args }), plain);
   assert.equal(JSON.parse((await ask("kill_sheet", { file: BACKTEST, tries: "2", json: "true" })).words).counted, true);
+  assert.match((await ask("kill_sheet", { file: BACKTEST, tries: "1,000", capital: "$100,000" })).words, /With 1,000 versions/);
+  assert.match((await ask("kill_sheet", { file: BACKTEST, tries: "5.000" })).words, /tries is not right: it needs a whole number from 1, and it got "5\.000"\./); // five, or five thousand?
   const stack = await ask("duplicate_indicators", { signals: ["rsi", "macd0", "ema20"] });
   assert.match(stack.words, /^3 indicators/);
   for (const signals of ["rsi, macd0, ema20", '["rsi","macd0","ema20"]']) assert.deepEqual(await ask("duplicate_indicators", { signals }), stack);
@@ -174,6 +176,7 @@ test("only tables are opened, and an error repeats nothing of a file that is not
     for (const file of [put("id_rsa", secret), put(".env", `KEY=${secret}`), put("notes.csv.bak", secret), join(cwd, "not there")]) { const r = await ask(name, { ...more, [key]: file }); assert.ok(r.bad); assert.match(r.words, only, `${name} ${key} ${file}`); }
   mkdirSync(join(cwd, "folder.csv")); assert.match((await ask("kill_sheet", { file: join(cwd, "folder.csv") })).words, /is a folder\. Give one file in it\./);
   try { symlinkSync(join(cwd, "id_rsa"), join(cwd, "link.csv")); assert.match((await ask("kill_sheet", { file: join(cwd, "link.csv") })).words, /is a link to a file that is not a table/); } catch (e) { if (e.code !== "EPERM") throw e; } // Windows asks for a right to make one
+  if (process.platform !== "win32") { execFileSync("mkfifo", [join(cwd, "pipe.csv")]); assert.match((await ask("kill_sheet", { file: join(cwd, "pipe.csv") })).words, /is not a file that can be read to its end/); } // it would wait for ever
   // a table by its name only: one file for each way the reader words what it found
   const hidden = { "passwd.csv": `root:${secret}:0:0:root:/root:/bin/bash\ndaemon:x:1:1\n`, "env.txt": `KEY=${secret}\nOTHER=${secret}\n`, "wide.csv": `date,PnL\n2020-01-01,1,${secret}\n2020-01-02,1,${secret}\n`, "words.csv": `PnL\n${secret}\n${secret}\n`, "both.csv": `note,Profit,Loss\n${secret},5,6\n${secret},7,8\n`,
     "key.csv": `-----BEGIN KEY-----\n${secret}/${secret}\n`, "quote.csv": `PnL,note\n1,"${secret}\n`, "line.tsv": `${secret} profit and more words\nnothing\n`, "page.html": `<html><title>${secret}</title><body>${secret}</body></html>`,
