@@ -8,7 +8,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
 /** The modules as one script: their imports go, their exports become plain names. */
-const pack = () => ["reader.mjs", "kill-sheet.mjs", "words.mjs", "card.mjs", "app.mjs"].map((f) => `{const M=globalThis.KS??={};\n${read(f).replace(/^import \{([^}]+)\} from "\.\/[^"]+";$/gm, "const {$1}=M;").replace(/^export ((?:async )?(?:const|function|class)) (\w+)/gm, "$1 $2").trimEnd()}\nObject.assign(M,{${[...read(f).matchAll(/^export (?:async )?(?:const|function|class) (\w+)/gm)].map((m) => m[1]).join(",")}});}`).join("\n");
+const pack = () => ["reader.mjs", "kill-sheet.mjs", "words.mjs", "card.mjs", "app.mjs"].map((f) => `{const M=globalThis.KS??={};\n${read(f).replace(/^import \{([^}]+)\} from "\.\/[^"]+";$/gm, "const {$1}=M;").replace(/^export ((?:async )?(?:const|function\*?|class)) (\w+)/gm, "$1 $2").trimEnd()}\nObject.assign(M,{${[...read(f).matchAll(/^export (?:async )?(?:const|function\*?|class) (\w+)/gm)].map((m) => m[1]).join(",")}});}`).join("\n");
 
 export const EXAMPLE = {
   name: "AUD/USD, Bollinger reversion, 1990 to 1999", tries: 100, lede: "Real prices, $100,000 in each trade, interest not counted. We tried 100 settings on ten years and kept the best one.",
