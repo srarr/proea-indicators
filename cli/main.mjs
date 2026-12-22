@@ -33,6 +33,7 @@ const HELP = `Drag your backtest until it dies.
   ${me} trades.csv --help            every option
 
 It reads TradingView's List of trades (CSV or XLSX), MetaTrader's reports (HTML or XLSX), NinjaTrader, and any table with a profit column.
+It also reads daily returns or an equity curve, a date and a number in each row. Add the prices of its market: --prices spy.csv
 In TradingView, open the Strategy Report, the List of trades tab, and press Download. Your file stays on this computer.`;
 
 /** Runs one of the repository's own scripts with the same arguments, screen and exit code. */

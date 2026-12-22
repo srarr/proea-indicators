@@ -7,6 +7,8 @@
 import { LIMITS, chanceOf, judged, killSheet, lining, liveOf, luckyMean, noEdge, sizeFor, together, turns, versionsFor, vitals } from "./kill-sheet.mjs";
 import { cardSvg } from "./card.mjs";
 import { only, parseTrades, readBytes, sample } from "./reader.mjs";
+import { asCurve } from "./returns.mjs";
+import { curvePage } from "./returns-page.mjs";
 import { adviceWords, askWords, chanceWords, costPoint, day, expectWords, fallWords, inHundred, lineWords, liveWords, moneyWords, nowWords, paceWords, plural, rareWords, ratesWords, readWords, revealWords, shareText, slowWords, stampWords, turnedWords, usedUp, versionsWords, whole, whyWords } from "./words.mjs";
 
 export const CSS = `
@@ -118,7 +120,7 @@ export function mount(root, options = {}) {
   root.classList.add("ks");
   // the page writes English. chinese() from zh.mjs, when it is given, puts a switch at the top and turns what is written here
   if (language !== "en" && !chinese) throw new Error("Another language than English needs chinese, from zh.mjs.");
-  const tongue = chinese?.(root, { language, changed: (to) => { if (sheet) { draw(); settle(); } onEvent("language", { language: to }); } }) ?? null;
+  const tongue = chinese?.(root, { language, changed: (to) => { if (sheet) { draw(); settle(); } months.redraw(); onEvent("language", { language: to }); } }) ?? null;
   if (theme) root.dataset.theme = theme;
 
   const picker = (label, then) => { const i = el("input", { type: "file", accept: FILES, class: "ks-sr", tabindex: -1, "aria-label": label }); i.addEventListener("change", () => { then(i.files?.[0]); i.value = ""; }); return i; };
@@ -133,7 +135,8 @@ export function mount(root, options = {}) {
   const open = button("Open your trades", "ks-main", () => input.click()), kill = button("▶ Kill it for me", "", () => play());
   // under the chart, and inside its box once something was revealed: there it stays in sight on a phone
   const share = el("div", { class: "ks-row ks-share" }, sends() ? button("Share", "ks-main", sharePicture) : null, button("Save the picture", "", savePicture), button("Copy the result", "", copyResult));
-  root.replaceChildren(el("div", { class: "ks-in" }, tongue?.bar, intro0, el("div", { class: "ks-top" }, name, el("div", { class: "ks-row" }, open, input, inputLive, kill)), busy, err, big, lede, el("div", { class: "ks-grid" }, el("div", { class: "ks-left" }, stage, share, next), panel), kills, todo, panels, more, live));
+  const grid = el("div", { class: "ks-grid" }, el("div", { class: "ks-left" }, stage, share, next), panel), months = curvePage({ el, svg, path, picker, button, share, say: (words) => say(words), home, privacy, root, onEvent, head: (about, title, under) => { name.replaceChildren(el("b", {}, "Kill Sheet"), about); big.textContent = title; lede.textContent = under; } });
+  root.replaceChildren(el("div", { class: "ks-in" }, tongue?.bar, intro0, el("div", { class: "ks-top" }, name, el("div", { class: "ks-row" }, open, input, inputLive, kill)), busy, err, big, lede, grid, kills, todo, panels, more, months.box, live));
 
   root.addEventListener("dragover", (e) => { e.preventDefault(); root.classList.add("ks-drop"); });
   root.addEventListener("dragleave", (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove("ks-drop"); });
@@ -141,7 +144,7 @@ export function mount(root, options = {}) {
   const resize = new ResizeObserver(() => { if (!sheet) return; root.style.setProperty("--pin", `${stage.offsetHeight}px`); draw(); });
   resize.observe(stage);
 
-  async function read(f, isLive = false) {
+  async function read(f, isLive = false, column = null) {
     if (!f) return;
     const first = ++reads, late = () => first !== reads; // the last file opened is the one that counts
     try {
@@ -149,14 +152,15 @@ export function mount(root, options = {}) {
       // a screen reader finds the live trades' file box while the example is on the sheet: they are never held to its line
       if (isLive && ours()) throw new Error("Open your backtest first. The sheet still shows our example, and your live trades can't be judged by it.");
       if (f.size > 1e5) await working("Reading your trades...");
-      const trades = await readBytes(new Uint8Array(await f.arrayBuffer()));
+      const trades = await readBytes(new Uint8Array(await f.arrayBuffer()), isLive ? null : (q) => asCurve(q, { column }));
       if (late()) return;
+      if (trades.curve) { load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx|html?)$/i, "") }); whole1 = null; onEvent("file", { months: months.get().months, state: months.get().state }); return; }
       if (trades.trades.length > 1000) await working(`Reading ${plural(trades.trades.length, "trade")}...`);
       if (late()) return;
       if (isLive) { after = trades; shown = true; liveSize = liveAccount = liveSymbol = null; if (whole1) file = { ...file, ask: null }; fit(); writeNext(); draw(); if (sheet.alive) say(liveWords(sheet, held(), heldTo)); next.querySelector("button")?.focus({ preventScroll: true }); onEvent("live", { trades: trades.trades.length }); return; }
       whole1 = null; load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx|html?)$/i, "") });
       onEvent("file", { trades: sheet.trades, state: vitals(sheet).state });
-    } catch (e) { if (late()) return; if (isLive) { next.querySelector(".ks-err")?.remove(); next.append(el("p", { class: "ks-err", role: "alert" }, e.message)); } else { err.textContent = `${e.message}${!file ? "" : ours() ? " The sheet below is still our example." : ` The sheet below is still ${file.name || "the file before"}.`}`; err.hidden = false; err.scrollIntoView?.({ block: "nearest" }); } onEvent("error", {}); } finally { if (!late()) busy.hidden = true; }
+    } catch (e) { if (late()) return; if (isLive) { next.querySelector(".ks-err")?.remove(); next.append(el("p", { class: "ks-err", role: "alert" }, e.message)); } else { err.textContent = `${e.message}${!file ? "" : ours() ? " The sheet below is still our example." : ` The sheet below is still ${file.name || "the file before"}.`}`; err.hidden = false; if (e.columns) err.append(el("span", { class: "ks-row", style: "margin-top:8px" }, ...e.columns.slice(0, 12).map((c) => button(c, "", () => read(f, false, c))))); err.scrollIntoView?.({ block: "nearest" }); } onEvent("error", {}); } finally { if (!late()) busy.hidden = true; }
   }
   let reads = 0;
   /** Says what is going on, and waits until it is on the screen: the work after it leaves no room to draw. */
@@ -173,6 +177,10 @@ export function mount(root, options = {}) {
   }
   function load(trades, about) {
     stop();
+    if (trades.curve) months.open(trades, about); else months.close(); // a file of months has a part of the page to itself
+    for (const n of [grid, kills, panels, more]) n.hidden = !!trades.curve;
+    if (trades.curve) { clearTimeout(later); turn++; view = after = null; shown = false; file = about; err.hidden = todo.hidden = kill.hidden = intro0.hidden = true; return; }
+    if (share.parentNode !== stage) stage.after(share);
     err.hidden = true; view = null; shown = false;
     set = trades; file = about;
     after = about.after ?? null; liveSize = about.liveSize ?? null; liveAccount = about.liveCapital ?? null; liveSymbol = about.liveSymbol ?? null;
@@ -547,6 +555,7 @@ export function mount(root, options = {}) {
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** Drags each slider to its death, lets go, and puts everything back the way it was. */
   function play() {
+    if (months.is()) return;
     stop();
     const s = sheet, k = { ...knobs, cost: 0, best: 0, market: false }, one = { ...k, tries: 1 }, dead = s.tries?.settings.dead ? Math.ceil(versionsFor(s.tries.ideas.dead, Math.min(k.ideas, s.tries.ideas.dead))) : null;
     const steps = [dead && dead <= TOP ? (f) => ({ ...one, tries: triesAt(Math.ceil((placeOf(dead) + 1) * f)) }) : null, (f) => ({ ...one, cost: s.cost.profit * 1.004 * f }), (f) => ({ ...one, best: Math.ceil(s.best.count * f) })].filter(Boolean);
@@ -566,6 +575,7 @@ export function mount(root, options = {}) {
 
   /** What is copied, saved and shared: the backtest as tested, judged with the versions that were set, and what was revealed after it. It waits for the kill line, because a picture without one would say that there is none. */
   async function result() {
+    if (months.is()) return months.result();
     const k = plain(knobs), mine = sheet, about = file; let l;
     while ((l = lineFor(k, 24)) === undefined) { await pause(); if (sheet !== mine) return result(); }
     const s = judged(mine, { ...k, line: l }), q = shown && after ? held(l) : null, own = !about.ask || whole1;
@@ -576,7 +586,7 @@ export function mount(root, options = {}) {
     b.words ??= b.textContent; b.style.minWidth ||= `${b.offsetWidth}px`; b.textContent = words; clearTimeout(b.back); if (!done) return;
     say(`${words}.`); b.back = setTimeout(() => { b.textContent = b.words; b.style.minWidth = ""; }, 1800);
   }
-  const toldOf = (s, about) => { const words = shareText(s, about); return tongue?.share(words, about.name) ?? words; };
+  const toldOf = (s, about) => { const words = about.post ?? shareText(s, about); return tongue?.share(words, about.name) ?? words; };
   async function copyResult(b) {
     const [s, about] = await result(), words = toldOf(s, about); let done = true;
     try { await navigator.clipboard.writeText(words); } catch { const t = el("textarea", {}, words); root.append(t); t.select(); done = document.execCommand("copy"); t.remove(); b.focus({ preventScroll: true }); }
@@ -622,7 +632,7 @@ export function mount(root, options = {}) {
     stop = end;
   }
 
-  const setOf = (q) => (typeof q === "string" ? parseTrades(q) : q);
-  if (example) { load(setOf(example.set ?? example.csv), { ...example, after: example.after ? setOf(example.after) : null }); intro(knobs.tries); }
-  return { load: (text, about = {}) => load(setOf(text), { name: "", ...about }), play, set: (id, v) => { stop(); knobs[id] = v; if (id === "tries" || id === "ideas") counted = true; draw(); settle(); }, get: () => ({ ...knobs, state: vitals(sheet, knobs).state }), destroy: () => { stop(); clearTimeout(later); clearTimeout(ahead); turn++; reads++; resize.disconnect(); tongue?.off(); root.replaceChildren(); } };
+  const setOf = (q) => (typeof q === "string" ? asCurve(q) ?? parseTrades(q) : q);
+  if (example) { load(setOf(example.set ?? example.csv), { ...example, after: example.after ? setOf(example.after) : null }); if (knobs) intro(knobs.tries); }
+  return { load: (text, about = {}) => load(setOf(text), { name: "", ...about }), play, set: (id, v) => { if (months.is()) return months.set(id, v); stop(); knobs[id] = v; if (id === "tries" || id === "ideas") counted = true; draw(); settle(); }, get: () => (months.is() ? months.get() : { ...knobs, state: vitals(sheet, knobs).state }), destroy: () => { stop(); clearTimeout(later); clearTimeout(ahead); turn++; reads++; months.destroy(); resize.disconnect(); tongue?.off(); root.replaceChildren(); } };
 }

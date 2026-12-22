@@ -21,15 +21,16 @@ const cut = (words, size, room) => clip(String(words), (t) => wide(t, size) <= r
  * page (stampOf). `reveal` is what the page has just shown: the trades that were kept back, from liveOf(), with `lead` and
  * `how` naming them. They stand behind a line in a colour of their own, and the headline says what they made, a gain as
  * plainly as a loss. Trades since it went live are drawn the same way. `say` puts the words into the language `lang`.
+ * `curve` brings the words for a file that has no trades (curveCard in returns.mjs).
  */
-export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best = 0, market = 0, counted = true, live = null, reveal = null, say = (words) => words, lang = "en" } = {}) {
+export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best = 0, market = 0, counted = true, live = null, reveal = null, curve = null, say = (words) => words, lang = "en" } = {}) {
   const c = LOOK[dark ? "dark" : "light"], out = [], W = 1200, H = 630, { tries, ideas, count } = s.asked, knobs = { tries, ideas }, q = stampOf(s, { counted, live }), { v, open } = q, stamp = say(q.word), w = [...stamp].reduce((t, ch) => t + (HAN.test(ch) ? 36 : 21), 48);
   const text = (x, y, size, fill, english, more = "", room = Infinity) => { const words = say(english), w = wide(words, size) * (/font-weight="7|font-weight="8/.test(more) ? 1.06 : 1), fit = Math.min(size, (size * room) / w); out.push(`<text x="${x}" y="${y}" font-size="${Number(fit.toFixed(1))}" fill="${fill}"${more}>${esc(words)}</text>`); return Math.min(w, room); };
   const cash = (v, plus, small) => moneyWords(v, s.currency, plus, small), bold = ' font-weight="750"', end = ' text-anchor="end"';
   const late = reveal ?? (open && !open.ask && open.trades ? { ...open, lead: `The ${plural(open.trades, "trade")} since it went live`, how: "live" } : null);
   text(48, 62, 26, c.soft, cut(say(`KILL SHEET${name ? `  ·  ${name.replace(/\.(csv|txt|tsv|xlsx|html?)$/i, "")}` : ""}`), 26, W - 48 - w - 48 - 40), ' font-weight="650" letter-spacing="0.5"');
   const key = (x, y, fill) => out.push(`<rect x="${x}" y="${y}" width="34" height="7" rx="3.5" fill="${fill}"/>`);
-  if (late) { key(48, 108, c.you); text(96, 126, 44, c.ink, `${plural(s.trades, "trade")}: ${cash(s.net, true)}.`, bold, 540); key(48, 164, c.next); text(96, 182, 44, c.ink, `${late.lead}: ${cash(late.net, true)}.`, bold, 1056); } else text(48, 124, 54, c.ink, `${plural(s.trades, "trade")}, ${cash(s.net, true)}`, bold, 590);
+  if (late) { key(48, 108, c.you); text(96, 126, 44, c.ink, `${plural(s.trades, "trade")}: ${cash(s.net, true)}.`, bold, 540); key(48, 164, c.next); text(96, 182, 44, c.ink, `${late.lead}: ${cash(late.net, true)}.`, bold, 1056); } else text(48, 124, 54, c.ink, curve?.head ?? `${plural(s.trades, "trade")}, ${cash(s.net, true)}`, bold, 590);
   const as = (q) => (s.compounding ? s.start * Math.expm1(q) : q), run = (x, from = 0) => { let t = from; return Array.from(x, (q) => (t += q)); }, own = run(s.x), mine = own.map(as), next = late && run(late.x, own.at(-1)).map(as);
   // luck's typical best after this search
   let luck = null;
@@ -58,13 +59,13 @@ export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best =
   }
   out.push(`<rect x="${W - 48 - w}" y="34" width="${w}" height="58" rx="10" fill="none" stroke="${c[q.tone]}" stroke-width="4"/>`);
   text(W - 48 - w / 2, 75, 34, c[q.tone], q.word, ' font-weight="800" letter-spacing="2" text-anchor="middle"');
-  text(W - 48, 122, 21, c.soft, v.chance !== null && s.alive ? `${q.ask ? "Versions not counted. As the only one, luck" : `${versionsWords(tries, ideas)}: luck`} does this well ${chanceWords(v.chance)}` : whyWords(s, v, knobs), end, 490);
-  const hope = s.alive ? expectWords(s, s.line) ?? (v.state === "alive" ? rareWords(s)?.replace(/^.*?: o/, "O").replace(/\. The biggest.*/, "") : null) : null;
+  text(W - 48, 122, 21, c.soft, curve ? curve.why : v.chance !== null && s.alive ? `${q.ask ? "Versions not counted. As the only one, luck" : `${versionsWords(tries, ideas)}: luck`} does this well ${chanceWords(v.chance)}` : whyWords(s, v, knobs), end, 490);
+  const hope = curve ? curve.expect : s.alive ? expectWords(s, s.line) ?? (v.state === "alive" ? rareWords(s)?.replace(/^.*?: o/, "O").replace(/\. The biggest.*/, "") : null) : null;
   const expect = q.crossed ? `At ${reveal ? "" : "live "}trade ${q.crossed.toLocaleString("en-US")} it passed its kill line` : q.waits ? `The live trades aren't judged yet. ${q.waits}` : q.lags ? `${reveal ? "Results" : "Live trades"} this bad come ${chanceWords(open.like).replace(/^1 time/, "about 1 time")} while it works` : q.held && s.alive ? (reveal && !q.used && hope ? hope : late ? `${usedUp(open)}% of the kill line is used up` : stampWords(s, open)) : hope;
   if (expect) text(late ? 48 : W - 48, late ? 526 : 152, 23, c.ink, expect, `${late ? "" : end} font-weight="700"`, late ? 1104 : 560);
   // what kills it, in three columns that never touch, or in one line under the trades that came after
-  const big = (n) => (n > 10000 ? "10,000+" : n.toLocaleString("en-US")), more = costPoint(s), dies = s.alive ? "It dies at" : "There is no profit to kill";
-  const kills = !s.alive ? [["0", "versions: dead on arrival"]] : [s.tries ? [big(s.tries.ideas.dead), `ideas, or ${s.tries.settings.dead > 10000 ? "over 10,000" : `about ${big(s.tries.settings.dead)}`} settings`] : ["?", { trades: "too few trades to test", wins: "too few wins to test", losses: "too few losses to test" }[s.luck.why] ?? "nothing to test"], [cash(more.at, false, true), more.luck || s.cost.dead > 0 ? "more cost a trade" : "more cost, and no profit"], [big(s.best.count), `best ${s.best.count === 1 ? "trade" : "trades"} of ${s.trades.toLocaleString("en-US")} missed`]];
+  const big = (n) => (n > 10000 ? "10,000+" : n.toLocaleString("en-US")), more = curve ? null : costPoint(s), dies = curve ? curve.dies : s.alive ? "It dies at" : "There is no profit to kill";
+  const kills = curve?.kills ?? (!s.alive ? [["0", "versions: dead on arrival"]] : [s.tries ? [big(s.tries.ideas.dead), `ideas, or ${s.tries.settings.dead > 10000 ? "over 10,000" : `about ${big(s.tries.settings.dead)}`} settings`] : ["?", { trades: "too few trades to test", wins: "too few wins to test", losses: "too few losses to test" }[s.luck.why] ?? "nothing to test"], [cash(more.at, false, true), more.luck || s.cost.dead > 0 ? "more cost a trade" : "more cost, and no profit"], [big(s.best.count), `best ${s.best.count === 1 ? "trade" : "trades"} of ${s.trades.toLocaleString("en-US")} missed`]]);
   if (late) { text(48, 562, 23, c.dead, dies, ' font-weight="700"'); if (s.alive) text(172, 562, 23, c.soft, kills.map((k) => k.join(" ")).join("  ·  ").replace("? too", "too"), "", 980); } else {
     text(48, 458, 24, c.dead, dies, ' font-weight="700"');
     kills.forEach(([n, words], i) => { const x = 48 + i * 372; text(x, 524, 58, c.ink, n, bold, 340); text(x, 558, 23, c.soft, words, "", 345); });

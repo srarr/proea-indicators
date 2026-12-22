@@ -1,6 +1,6 @@
 ---
 name: kill-sheet
-description: "Finds what kills a trading backtest, from its list of trades: how often luck does as well after a search of that size, what a trade is still worth, what size fits the most you can lose, and when to switch it off. Counts the versions you or the agent tried, and holds live trades to the kill line. Runs on this computer with Node, no account and no network. Use when someone shares a TradingView List of trades (CSV or XLSX), a MetaTrader 5 export or any trade list, asks whether a backtest is overfit, lucky or real, asks for a Monte Carlo test, asks when to stop a live strategy, or after an optimization. Not a forecast and not a way to find a strategy."
+description: "Finds what kills a trading backtest, from its list of trades: how often luck does as well after a search of that size, what a trade is still worth, what size fits the most you can lose, and when to switch it off. Counts the versions you or the agent tried, and holds live trades to the kill line. Runs on this computer with Node, no account and no network. Use when someone shares a TradingView List of trades (CSV or XLSX), a MetaTrader 5 export, any trade list, or daily returns or an equity curve from Python, asks whether a backtest is overfit, lucky or real, asks for a Monte Carlo test, asks when to stop a live strategy, or after an optimization. Not a forecast and not a way to find a strategy."
 argument-hint: "[trades.csv, and how many versions of how many ideas were tried]"
 license: MIT
 ---
@@ -58,6 +58,8 @@ node "${CLAUDE_SKILL_DIR}/scripts/cli.mjs" trades.csv --tries 100 --ideas 1
 - `--live-symbol ES`: only that market, when the live file holds several. `--symbol ES` does the same for the backtest.
 - `--unseen`: only the trades that the file marks as out of sample.
 - `--max-loss 5000`: the size that keeps the most they can lose under that sum. When the size grows with the account, write a share of it: `20%`.
+- `--prices spy.csv`: only for a file of daily returns or an equity curve, as Python backtests save it: the market it traded, a date and a close in each row.
+  Such a file is counted in months, and it is never ALIVE without those prices. Ask for them. `--column "RSI"` picks one strategy when the file holds several.
 - `--html report.html`: one page they can open and drag. Offer it: it shows more than you can say.
 - `--card card.svg`: a picture of the result, as SVG. For a PNG, open the page and press "Save the picture".
 - `--json`: every number, for your own checks.
