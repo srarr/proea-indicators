@@ -37,8 +37,8 @@ const EXPORT = "In TradingView, open the Strategy Report, the List of trades tab
 const HELP = `Usage: ${ME} trades.csv --tries 100
        ${ME} example    our own example, when you have no file yet
 
-The file is TradingView's List of trades (CSV or XLSX), a MetaTrader 5 or NinjaTrader export, any table with a profit
-column, or one profit a line. ${EXPORT}
+The file is TradingView's List of trades (CSV or XLSX), a MetaTrader 4 or 5 report (HTML or XLSX), a NinjaTrader export,
+any table with a profit column, or one profit a line. ${EXPORT}
 
 How many you tried
   --tries 100              every version you looked at, the ones you threw away too
@@ -149,7 +149,7 @@ if (opts.unseen) { if (!set.unseen) stop("No trade in this file is marked as out
 const after = opts.live ? await open(opts.live) : null, liveSymbol = after && (market(after, "live-symbol") ?? (symbol && after.symbols?.some(([name]) => name === symbol) ? symbol : null));
 const draw = (whole) => { const s = killSheet(set, { tries, ideas, capital: opts.unseen ? null : capital, size, whole }); return [s, after && liveOf(s, after, s.line, { size: share, account, symbol: liveSymbol })]; };
 let whole = false, [sheet, live] = draw(false); if (live?.ask === "whole") { whole = true; [sheet, live] = draw(true); } // the live file has whole positions, so the backtest is read that way too
-const name = basename(files[0]).replace(/\.(csv|txt|tsv|xlsx)$/i, ""), v = vitals(sheet, { tries, ideas }), ask = !counted && v.state === "alive";
+const name = basename(files[0]).replace(/\.(csv|txt|tsv|xlsx|html?)$/i, ""), v = vitals(sheet, { tries, ideas }), ask = !counted && v.state === "alive";
 /** The most you can lose, turned into a size: the sum, the number and the words of the page. */
 const fit = most === null ? null : (() => {
   const line = sheet.line, unit = ofAccount ? "share of the account" : "money", told = { most: ofAccount ? most / 100 : most, unit, size: null, trade: null };

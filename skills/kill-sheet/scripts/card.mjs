@@ -26,7 +26,7 @@ export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best =
   const text = (x, y, size, fill, words, more = "", room = Infinity) => { const w = wide(words, size) * (/font-weight="7|font-weight="8/.test(more) ? 1.06 : 1), fit = Math.min(size, (size * room) / w); out.push(`<text x="${x}" y="${y}" font-size="${Number(fit.toFixed(1))}" fill="${fill}"${more}>${esc(words)}</text>`); return Math.min(w, room); };
   const cash = (v, plus, small) => moneyWords(v, s.currency, plus, small), bold = ' font-weight="750"', end = ' text-anchor="end"';
   const late = reveal ?? (open && !open.ask && open.trades ? { ...open, lead: `The ${plural(open.trades, "trade")} since it went live`, how: "live" } : null);
-  text(48, 62, 26, c.soft, cut(`KILL SHEET${name ? `  ·  ${name.replace(/\.(csv|txt|tsv|xlsx)$/i, "")}` : ""}`, 26, W - 48 - w - 48 - 40), ' font-weight="650" letter-spacing="0.5"');
+  text(48, 62, 26, c.soft, cut(`KILL SHEET${name ? `  ·  ${name.replace(/\.(csv|txt|tsv|xlsx|html?)$/i, "")}` : ""}`, 26, W - 48 - w - 48 - 40), ' font-weight="650" letter-spacing="0.5"');
   const key = (x, y, fill) => out.push(`<rect x="${x}" y="${y}" width="34" height="7" rx="3.5" fill="${fill}"/>`);
   if (late) { key(48, 108, c.you); text(96, 126, 44, c.ink, `${plural(s.trades, "trade")}: ${cash(s.net, true)}.`, bold, 540); key(48, 164, c.next); text(96, 182, 44, c.ink, `${late.lead}: ${cash(late.net, true)}.`, bold, 1056); } else text(48, 124, 54, c.ink, `${plural(s.trades, "trade")}, ${cash(s.net, true)}`, bold, 590);
   const as = (q) => (s.compounding ? s.start * Math.expm1(q) : q), run = (x, from = 0) => { let t = from; return Array.from(x, (q) => (t += q)); }, own = run(s.x), mine = own.map(as), next = late && run(late.x, own.at(-1)).map(as);

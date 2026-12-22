@@ -32,7 +32,7 @@ const HELP = `Drag your backtest until it dies.
   ${me} mcp                          the same tools for Claude, Codex, Gemini and other agents, over stdio
   ${me} trades.csv --help            every option
 
-It reads TradingView's List of trades (CSV or XLSX), MetaTrader 5, NinjaTrader, and any table with a profit column.
+It reads TradingView's List of trades (CSV or XLSX), MetaTrader's reports (HTML or XLSX), NinjaTrader, and any table with a profit column.
 In TradingView, open the Strategy Report, the List of trades tab, and press Download. Your file stays on this computer.`;
 
 /** Runs one of the repository's own scripts with the same arguments, screen and exit code. */

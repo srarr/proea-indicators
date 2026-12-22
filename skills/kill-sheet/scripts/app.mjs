@@ -148,7 +148,7 @@ export function mount(root, options = {}) {
       if (trades.trades.length > 1000) await working(`Reading ${plural(trades.trades.length, "trade")}...`);
       if (late()) return;
       if (isLive) { after = trades; shown = true; liveSize = liveAccount = liveSymbol = null; if (whole1) file = { ...file, ask: null }; fit(); writeNext(); draw(); if (sheet.alive) say(liveWords(sheet, held(), heldTo)); next.querySelector("button")?.focus({ preventScroll: true }); onEvent("live", { trades: trades.trades.length }); return; }
-      whole1 = null; load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx)$/i, "") });
+      whole1 = null; load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx|html?)$/i, "") });
       onEvent("file", { trades: sheet.trades, state: vitals(sheet).state });
     } catch (e) { if (isLive) { next.querySelector(".ks-err")?.remove(); next.append(el("p", { class: "ks-err", role: "alert" }, e.message)); } else { err.textContent = `${e.message}${!file ? "" : ours() ? " The sheet below is still our example." : ` The sheet below is still ${file.name || "the file before"}.`}`; err.hidden = false; err.scrollIntoView?.({ block: "nearest" }); } onEvent("error", {}); } finally { if (!late()) busy.hidden = true; }
   }

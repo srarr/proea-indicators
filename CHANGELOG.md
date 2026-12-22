@@ -6,7 +6,9 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 
 ### Fixed
 - **ALIVE no longer rewards a market that only rose.** Until now, a coin that says when to buy could pass on a rising market: on made-up prices that rise 9% a year, 36.9% of such backtests were called ALIVE. Now it is 4.4%. When the file has prices, ALIVE needs the luck test twice: on the trades as they stand, and with the market's own move taken out. Trades that ran at the same time count as one stretch, so ten stocks bought on one good day are not ten tests. The price: more real edges that only buy end IN DOUBT. A sheet that you made with an earlier version can change from ALIVE to IN DOUBT, never to DEAD. Both tables: `kill-sheet/README.md`, "A market that rose".
-- **A List of trades in another language is read right.** A Chinese TradingView file gave the running total as the profit, and counted each trade twice. Now the reader finds the columns by what is in them, in any language, and says which one it took as the profit.
+- **A List of trades in another language is read right.** A Chinese TradingView file gave the running total as the profit, and counted each trade twice. Now the reader finds the columns by what is in them, in any language, and says which one it took as the profit. A short or filtered list is read right or turned away with one sentence.
+- A log of entries and exits keeps its break-even trades, and each exit finds its own entry. Exchange fills with the fee booked in the P&L are read this way too.
+- Kill Sheet page: hiding the last third of a file whose first part lost money left no way to show it again.
 - The server at proea.app answers 5 tool calls in 24 hours for one network without an account. The pages and skills here still said 10.
 - The README checks compared paths in a way that fails on Windows.
 
@@ -14,7 +16,11 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 - **One command:** `npx github:srarr/proea-indicators` plays the example in the terminal. With `trades.csv --tries 100` it judges yours, `overlap rsi macd` compares indicators, and `mcp` starts the server below. Nothing else is installed.
 - **The Kill Sheet as a local MCP server** (`mcp/`), MIT: six tools for Claude Code, Codex, Gemini CLI and other apps. It runs on your computer, needs no key and sends nothing. The Claude Code plugin has it in it.
 - **A count that an agent keeps.** `tried "RSI 14 over 50" --idea rsi`, or the server's `log_version`, writes each version down in a small CSV. The sheet then judges the winner by all of them.
-- **What now:** one sentence after the verdict, in the command and its JSON.
+- **What now:** one next step after the verdict, on the page, in the command and in its JSON. It never tells you to trade.
+- **MetaTrader's web pages.** Kill Sheet reads the reports that MetaTrader 4 and 5 save as `.htm` or `.html`, from the tester or the account history. Any other web page gets a sentence that says what to do.
+- **A picture that tells the end.** After "Show the next five years" or "Show the last 40 trades", the saved picture and the copied text carry what came next, a gain as plainly as a loss. The buttons stand under the chart, and a phone that can share a picture gets a Share button.
+- A fee in its own column comes off the profit when the prices and sizes prove that it isn't in yet, or when the file is from TopstepX or QuantConnect, and the sheet says so. Where it can't be proven, the warning stays.
+- More files say which way a trade went: Tradovate, Sierra Chart, backtesting.py, Bybit, Freqtrade and vectorbt. A file that was cut off, a list with missing trade numbers and a report whose trades don't add up to its own total each get a warning.
 - `--max-loss` in the command: the size at which the kill line costs what you can lose.
 - **The short front page in seven more languages:** Chinese, Japanese, Korean, Spanish, Portuguese, Russian and Thai (`docs/readme/`). A test holds every number and command to the English page.
 - `kill-sheet/markets.mjs`: how often luck passes in a rising market, and how many real edges the second test costs.
@@ -27,6 +33,9 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 - `scripts/film.mjs` and `scripts/social.mjs`: the film on the front page and the picture that a shared link shows.
 
 ### Changed
+- Kill Sheet page: one line says what the page is, until you open your own file. The cost that kills a strategy is one number, with your search counted, on the page, the picture and in the command. The kill line's panel keeps its two main sentences and folds the rest. The copied text fits in one post.
+- Kill Sheet page: a list of 5,000 trades no longer freezes a slow phone for seconds with no sign of work. The page says that it is reading, draws the chart, and then finds the kill line. No number changed.
+- The reader is faster: 20,000 TradingView trades took 0.46 seconds instead of 1.04 in our run.
 - README: one product first, three ways to start it, and what the test costs beside what it finds. The prices moved to `docs/free-or-paid.md`.
 - `overlap/`: plain names such as `ema 20` and `adx` work, `macd` asks which of its two rules you mean, and a wrong name gets the nearest right ones.
 - The command says one clear sentence for a folder, a missing file and a file it may not read, `-h` works everywhere, and `--card` takes only a name that ends in .svg.

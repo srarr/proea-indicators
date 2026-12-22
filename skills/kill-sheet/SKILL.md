@@ -17,7 +17,7 @@ that it is ours, not theirs. Then ask for the path of their own list, and give t
 
 > In TradingView, open the Strategy Report, the List of trades tab, and press Download.
 
-A MetaTrader 5 export works too, and so does any table with a P&L column, or one number a line. Don't ask them to paste a long file
+A report that MetaTrader 4 or 5 saved (HTML or XLSX) works too, and so does any table with a P&L column, or one number a line. Don't ask them to paste a long file
 into the chat. You will see the script's output, so your app's provider does too. The file stays where it is.
 
 ## 1. Count the versions
