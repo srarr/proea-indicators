@@ -218,6 +218,7 @@ Other apps: https://github.com/srarr/proea-indicators/blob/main/mcp/README.md`;
 /** Reads one message a line and writes one answer a line, until the other side closes. */
 export function serve(input = process.stdin, output = process.stdout, command = undefined) {
   if (input.isTTY) console.error(`${howTo(command)}\n\nIt is running now and waits for an app. Ctrl+C stops it.`);
+  output.on("error", (e) => { if (e.code === "EPIPE") process.exit(0); throw e; }); // the app is gone, so nobody is left to answer
   const cancelled = new Set();
   let last = Promise.resolve(); // the count file has one writer at a time
   createInterface({ input, crlfDelay: Infinity }).on("line", (line) => {
