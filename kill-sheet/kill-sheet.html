@@ -2534,7 +2534,7 @@ color:var(--ink);background:var(--bg);font:16px/1.5 system-ui,-apple-system,"Seg
 .ks ul{margin:8px 0 0;padding-left:20px;font-size:15px}.ks a{color:var(--you)}.ks a.ks-btn{color:var(--ink)}.ks a.ks-main{color:var(--bg)}
 .ks-note{font-size:13px;color:var(--soft);margin-top:8px}.ks-panels{align-items:start}.ks-live{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px}.ks-live label{display:flex;align-items:center;gap:8px}.ks-live select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:6px;padding:5px 6px;min-height:32px}.ks-live .ks-num::placeholder{color:var(--soft)}.ks-err{color:var(--dead);font-weight:600;margin-top:10px}.ks-after .ks-err{margin:0;flex-basis:100%}
 .ks-drop{outline:3px dashed var(--you);outline-offset:-6px}
-.ks[lang^=zh]{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",Arial,sans-serif}.ks[lang^=zh] :is(.ks-big,.ks-kill b,.ks-state b){letter-spacing:0}.ks[lang^=zh] *{text-wrap:wrap}
+.ks[lang^=zh]{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",Arial,sans-serif}.ks[lang^=zh] :is(.ks-big,.ks-kill b,.ks-state b){letter-spacing:0}.ks[lang^=zh] :is(.ks-big,.ks-what,.ks-state span,.ks-panel h2){text-wrap:wrap}
 .ks-tongue{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:flex-end;margin:-8px 0 10px;font-size:13px;color:var(--soft)}.ks-tongue div{display:flex}.ks-tongue button{font:inherit;font-size:13px;font-weight:600;line-height:1;color:var(--soft);background:none;border:1px solid var(--line);padding:8px 12px;min-height:32px;cursor:pointer}.ks-tongue button:first-child{border-radius:8px 0 0 8px}.ks-tongue button:last-child{border-radius:0 8px 8px 0;border-left:0}.ks-tongue button[aria-pressed=true]{color:var(--ink);background:var(--panel)}
 .ks-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (max-width:900px){.ks-knobs input,.ks-after button{scroll-margin-top:calc(var(--pin,360px) + 12px)}.ks-grid{grid-template-columns:minmax(0,1fr);gap:12px}.ks-left{display:contents}.ks-after{order:3;margin:0}.ks-knobs{order:2}.ks-share{margin:0}.ks-left>.ks-share,.ks-after[data-ask]{order:1}.ks-stage .ks-share{margin-top:8px;gap:6px}.ks-stage .ks-share .ks-btn{flex:1 1 auto;padding:12px 6px}.ks-stage{position:sticky;top:0;z-index:2;padding:8px;border-radius:0 0 12px 12px}.ks-state{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:104px;padding:6px 12px;margin-bottom:6px}.ks-state b{font-size:17px}.ks-state span{font-size:14px;line-height:1.3}.ks-key{height:40px;overflow:hidden}.ks-stage[data-after] .ks-key{height:21px}.ks-kills{grid-template-columns:repeat(2,minmax(0,1fr))}.ks-panels{grid-template-columns:minmax(0,1fr)}}
@@ -3158,9 +3158,9 @@ const SAYS = [
   ["Reading {n} trade(s)...", "正在读取 {n} 笔交易…"],
 
   /* the example */
-  ["Real prices, {m} in each trade, interest not counted.", "真实行情，每笔 {m}，没有计算利息。"],
+  ["Real prices, {m} in each trade, interest not counted.", "真实行情，每笔仓位 {m}，没有计算利息。"],
   ["We tried {n} settings on ten years and kept the best one.", "我们在十年行情上试了 {n} 组参数，只留下最好的一组。"],
-  ["Then we ran it on the five years it had never seen.", "然后，我们让它跑它从没见过的后五年。"],
+  ["Then we ran it on the five years it had never seen.", "然后，我们让它去跑从没见过的后五年。"],
   ["Show the next five years", "看看后五年"],
   ["The next five years: {m}, or {m2} a trade.", "后五年：{m}，也就是每笔 {m2}。"],
   ["The backtest said {m} a trade and for {n} versions the sheet said to expect about {m2}.", "回测说每笔赚 {m}；按 {n} 个版本来算，这张表预期每笔大约 {m2}。"],
@@ -3181,13 +3181,14 @@ const SAYS = [
   ["How many versions did you try?", "你试过多少个版本？"],
   ["If this was the only one, luck does this well {o}.", "如果只试过这一个，光靠运气，{o}能做到这么好。"],
   ["At {n}, luck usually does as well.", "试到 {n} 个，运气通常就能做得一样好。"],
-  ["At (live|hidden) trade {n} it passed its kill line.", "到第 {n} 笔，它越过了停用线。"],
+  ["At live trade {n} it passed its kill line.", "到实盘第 {n} 笔，它越过了停用线。"],
+  ["At hidden trade {n} it passed its kill line.", "到隐藏部分的第 {n} 笔，它越过了停用线。"],
   ["At trade {n} it passed its kill line.", "到第 {n} 笔，它越过了停用线。"],
   ["Switch it off.", "停掉它。"],
   ["(Live trades|Results) this bad come {o} while it still works.", "如果它仍然有效，{o}会差到这个地步。"],
   ["(Live trades|Results) this bad come {o} while it works.", "如果它仍然有效，{o}会差到这个地步。"],
   ["Check the fills, the costs and the rules.", "检查成交、成本和规则。"],
-  ["The live trades aren't judged yet.", "实盘交易还没有判断。"],
+  ["The live trades aren't judged yet.", "还没有对实盘交易下判断。"],
   ["The backtest alone: {t}.", "单看回测：{t}。"],
   ["The backtest alone: {t}, if this was your only version.", "单看回测：{t}，前提是你只试过这一个版本。"],
   ["Live: {n} trade(s), {m}.", "实盘：{n} 笔交易，{m}。"],
@@ -3251,13 +3252,13 @@ const SAYS = [
   ["This backtest now", "现在的回测"],
   ["This backtest", "这个回测"],
   ["One strategy with no edge", "一个没有优势的策略"],
-  ["The best of {n} with no edge", "{n} 个没有优势的里最好的"],
+  ["The best of {n} with no edge", "{n} 个没有优势的版本里最好的"],
   ["The usual best of {v} with no edge", "{v}都没有优势时，通常最好的那个"],
   ["As tested", "原来的回测"],
   ["Live trades", "实盘交易"],
-  ["Then, never seen before", "之后，从未见过"],
-  ["Then, hidden until now", "之后，此前隐藏"],
-  ["Then, out of sample", "之后，样本外"],
+  ["Then, never seen before", "之后（从未见过）"],
+  ["Then, hidden until now", "之后（此前隐藏）"],
+  ["Then, out of sample", "之后（样本外）"],
   ["Share", "分享"],
   ["Save the picture", "保存图片"],
   ["Copy the result", "复制结果"],
@@ -3285,14 +3286,14 @@ const SAYS = [
   ["If a builder wrote the rules, type the same number in both boxes.", "如果规则是自动生成的，两个框里填同一个数。"],
   ["How many different ideas were they?", "它们来自多少个不同的思路？"],
   ["What if each trade cost more?", "如果每笔成本再高一点？"],
-  ["Slippage, spread, fees, a late fill.", "滑点、点差、手续费、成交慢了。"],
+  ["Slippage, spread, fees, a late fill.", "滑点、点差、手续费、成交延迟。"],
   ["Added to what the backtest already charged.", "在回测已经扣掉的成本之上再加。"],
   ["What if you missed the best trades?", "如果错过了最好的几笔？"],
   ["A holiday, a rejected order, a sleepless night.", "休假、被拒的订单、没睡好的一晚。"],
   ["This one is about profit only.", "这一条只看利润。"],
   ["{n} of {n2}", "{n2} 笔里的 {n} 笔"],
   ["doubt {m}", "存疑 {m}"],
-  ["dead {m}", "死 {m}"],
+  ["dead {m}", "死在 {m}"],
   ["Take out the market's own move ({m})", "去掉市场本身的涨跌（{m}）"],
   ["The markets moved while the trades ran.", "持仓期间，这些品种本身也在涨跌。"],
   ["The market went up {n}% from the first trade to the last.", "从第一笔到最后一笔，市场涨了 {n}%。"],
@@ -3354,7 +3355,7 @@ const SAYS = [
   ["For a fair line, cut the backtest at the day it went live.", "要让停用线公平，请把回测截止到开始实盘的那天。"],
   ["Without dates the sheet can't tell which trades are new, so all {n} are taken as live.", "没有日期，分不清哪些是新的交易，所以 {n} 笔全部算作实盘。"],
   ["No trade is left.", "一笔也没剩下。"],
-  ["Give a file with trades that closed after the backtest.", "请给一个包含回测之后平仓交易的文件。"],
+  ["Give a file with trades that closed after the backtest.", "请换一个文件，里面要有回测结束之后才平仓的交易。"],
   ["{n} trade(s) since, in {w}.", "之后有 {n} 笔交易，货币是 {w}。"],
   ["The backtest is in {w}, so they can't be compared.", "回测的货币是 {w}，没法比较。"],
   ["{n} trade(s) since: {m}.", "之后有 {n} 笔交易：{m}。"],
@@ -3367,7 +3368,7 @@ const SAYS = [
   ["The backtest lists the parts of a position as trades of their own, and this file doesn't.", "回测把一笔持仓的各个部分列成单独的交易，而这个文件没有。"],
   ["They read as {m} of the backtest's size.", "看上去仓位是回测的 {m}。"],
   ["They read as {m} to {m2} of the backtest's size.", "看上去仓位是回测的 {m} 至 {m2}。"],
-  ["Is that what you trade?", "你实际就是这样交易的吗？"],
+  ["Is that what you trade?", "你的实盘就是这个仓位吗？"],
   ["The live file has about {m} a trade and the backtest {m2}, and there are too few trades to tell what one of them is worth.", "实盘文件每笔约 {m}，回测每笔 {m2}，但交易太少，看不出一个单位值多少钱。"],
   ["The live file has about {m} a trade and the backtest {m2}, and there are no prices to tell what one of them is worth.", "实盘文件每笔约 {m}，回测每笔 {m2}，但没有价格，看不出一个单位值多少钱。"],
   ["There are too few trades to read their size from.", "交易太少，读不出仓位。"],
@@ -3414,13 +3415,13 @@ const SAYS = [
   ["No line", "没有停用线"],
   ["Too few trades, wins or losses to draw one.", "交易、盈利或亏损的笔数太少，画不出来。"],
   ["No edge is left to hold it to.", "已经没有优势可以对照。"],
-  ["Don't start it.", "不要启动它。"],
+  ["Don't start it.", "不要让它上实盘。"],
 
   /* one next step */
   ["What now?", "接下来怎么办？"],
   ["First count your versions: every setting you looked at, also the ones you threw away.", "先数一数你的版本：看过的每一组参数都算，扔掉的也算。"],
   ["Without that number there is no verdict.", "没有这个数，就没有结论。"],
-  ["Leave it.", "放下它。"],
+  ["Leave it.", "放弃它。"],
   ["If you change the rule, that is one more version: keep the count.", "如果你改了规则，那就又多一个版本：继续计数。"],
   ["Don't trade it because of this file.", "不要因为这份文件就去交易它。"],
   ["Write the rule down and stop changing it.", "把规则写下来，不再改动。"],
@@ -3433,7 +3434,7 @@ const SAYS = [
   ["Write the kill line down before the first live trade, and start at a size at which you can take that loss.", "在第一笔实盘交易之前就把停用线写下来，并且用你亏得起的仓位开始。"],
 
   /* luck's hill */
-  ["The best of many versions is a lucky one", "从许多版本里挑出的最好一个，是运气好的一个"],
+  ["The best of many versions is a lucky one", "许多版本里最好的，是运气好的那个"],
   ["What the best of your search makes when none of it has an edge, with these same trades.", "如果你试过的版本全都没有优势，用这些同样的交易，最好的那个会是什么成绩。"],
   ["What luck makes in {v}.", "{v}光靠运气能做出的成绩。"],
   ["It does as well as this backtest {o}.", "运气{o}能做得和这个回测一样好。"],
@@ -3453,20 +3454,20 @@ const SAYS = [
   ["Usual worst fall of the next {n} trade(s), while it still works", "如果它仍然有效，接下来 {n} 笔里通常的最大回撤"],
   ["The kill line", "停用线"],
   ["Over the next {n} trade(s) it stops a strategy that still works {o}.", "在接下来的 {n} 笔里，一个仍然有效的策略，{o}会被它误停。"],
-  ["If the edge were gone today, it would catch it {o} and miss it the other {n}.", "如果优势今天就消失，它{o}能抓到，另外 {n} 次会漏掉。"],
-  ["If the edge were gone today, it would catch it {o} and miss it nearly every time.", "如果优势今天就消失，它{o}能抓到，几乎每次都会漏掉。"],
-  ["If the edge were gone today, it would catch it {o} and miss it hardly ever.", "如果优势今天就消失，它{o}能抓到，几乎不会漏掉。"],
+  ["If the edge were gone today, it would catch it {o} and miss it the other {n}.", "如果优势今天就消失，这条线{o}能抓到，另外 {n} 次会漏掉。"],
+  ["If the edge were gone today, it would catch it {o} and miss it nearly every time.", "如果优势今天就消失，这条线{o}能抓到，几乎每次都会漏掉。"],
+  ["If the edge were gone today, it would catch it {o} and miss it hardly ever.", "如果优势今天就消失，这条线{o}能抓到，几乎不会漏掉。"],
   ["More about this line", "关于这条线的更多说明"],
   ["The limit is more than the whole backtest made.", "这个幅度比整个回测赚的还多。"],
-  ["Don't count on it here: the backtest is too thin for a sharp line.", "在这里不要指望它：回测太薄弱，画不出清楚的线。"],
+  ["Don't count on it here: the backtest is too thin for a sharp line.", "在这里不要指望它：回测太单薄，画不出清楚的线。"],
   ["Compare the average live trade with {m} too, and trade smaller.", "还要拿实盘平均每笔和 {m} 比一比，并且把仓位做小。"],
   ["It wins often and loses big.", "它经常赢，但一亏就是大亏。"],
   ["The line stopped {n} to {n2} in {n3} healthy ones like that in our tests, and {n4} in {n5} when a loss as large as {n6} wins was still to come.", "在我们的测试里，这类健康的策略每 {n3} 个有 {n} 至 {n2} 个被这条线停掉；如果还有一笔相当于 {n6} 次盈利的大亏没出现，每 {n5} 个就有 {n4} 个。"],
   ["This file can't say which yours is.", "这份文件说不出你的是哪一种。"],
   ["Too slow counts too.", "太慢也算。"],
-  ["The limit shrinks by {m} a trade, half of what a trade should make, so {n} trade(s) that add nothing cross it too.", "这个幅度每笔减少 {m}，也就是每笔应赚金额的一半，所以连续 {n} 笔不赚钱也会越线。"],
+  ["The limit shrinks by {m} a trade, half of what a trade should make, so {n} trade(s) that add nothing cross it too.", "这个幅度每笔减少 {m}，也就是每笔应赚金额的一半，所以连续 {n} 笔合起来没赚钱，也会越线。"],
   ["The limit shrinks by {m} a trade, half of what a trade should make, so a slow fall of {m2} over {n} trade(s) crosses it too.", "这个幅度每笔减少 {m}，也就是每笔应赚金额的一半，所以在 {n} 笔里慢慢回撤 {m2} 也会越线。"],
-  ["If the edge turned against you by as much, it would catch it {o}.", "如果优势变成同样大的劣势，它{o}能抓到。"],
+  ["If the edge turned against you by as much, it would catch it {o}.", "如果优势变成同样大的劣势，这条线{o}能抓到。"],
   ["It stops more healthy ones when their edge is weak, and far more when they double up after a loss or run in long spells.", "优势弱的时候，它会误停更多健康的策略；如果亏损后加倍，或者连赢连亏拖得很长，误停的还要多得多。"],
   ["Many people stop at the backtest's worst fall.", "很多人用回测的最大回撤当停用线。"],
   ["A strategy that still makes {m} a trade falls past it at least {n} times in {n2} over as many trades again.", "一个每笔仍然赚 {m} 的策略，再做同样多笔，每 {n2} 次至少有 {n} 次会跌破它。"],
@@ -3477,8 +3478,8 @@ const SAYS = [
   ["The most you can lose, in % of the account", "你最多能亏多少，占账户的 %"],
   ["The most you can lose, in {w}", "你最多能亏多少，单位 {w}"],
   ["The size in this file already fits.", "这个文件里的仓位已经合适。"],
-  ["Trade {m} of the size in this file, and expect about {m2} a trade.", "用这个文件里仓位的 {m}，预期每笔大约 {m2}。"],
-  ["Trade less than {m} of the size in this file, and expect about {m2} a trade.", "用不到这个文件里仓位的 {m}，预期每笔大约 {m2}。"],
+  ["Trade {m} of the size in this file, and expect about {m2} a trade.", "仓位用这个文件里的 {m}，预期每笔大约 {m2}。"],
+  ["Trade less than {m} of the size in this file, and expect about {m2} a trade.", "仓位要小于这个文件里的 {m}，预期每笔大约 {m2}。"],
   ["That leaves room for the trade that crosses the line, as large as the biggest loss so far.", "这已经给越线的那一笔留了余地，按到目前为止最大的一笔亏损算。"],
   ["A larger one costs more.", "如果那一笔更大，亏得也更多。"],
 
@@ -3503,7 +3504,7 @@ const SAYS = [
   ["Worst fall in the backtest", "回测里的最大回撤"],
   ["What a trade should still make, give or take", "每笔应该还能赚多少，上下浮动"],
   ["Kill line, and the watch line that {n} healthy strategy in {n2} passes", "停用线，以及每 {n2} 个健康策略里有 {n} 个会越过的预警线"],
-  ["The kill line catches an edge that is gone, one that turned", "停用线能抓到：优势消失，优势反转"],
+  ["The kill line catches an edge that is gone, one that turned", "停用线能抓到多少：优势消失时，优势反转时"],
   ["{o}, {o2}", "{o}，{o2}"],
   ["{m}, {m2}", "{m}，{m2}"],
   ["{n}, {n2}, {n3}", "{n}，{n2}，{n3}"],
@@ -3544,7 +3545,7 @@ const SAYS = [
   ["On our real prices the strategies that said IN DOUBT lost money on average in the next five years, and the ALIVE ones made about a third of what they had shown.", "在我们用的真实行情上，被判 IN DOUBT（存疑）的策略在之后五年平均亏钱，ALIVE（活着）的大约只赚到回测所显示的三分之一。"],
   ["Whether it will make money.", "它以后会不会赚钱。"],
   ["ALIVE means that luck does this well less than {n} time in {n2} after your search.", "ALIVE（活着）表示：把你试过的都算进去之后，光靠运气，每 {n2} 次不到 {n} 次能做到这么好。"],
-  ["DEAD means at least half of the time, or no profit is left.", "DEAD（死了）表示至少有一半的机会，或者利润已经不剩。"],
+  ["DEAD means at least half of the time, or no profit is left.", "DEAD（死了）表示：光靠运气，至少有一半的机会能做到这么好，或者已经没有利润。"],
   ["IN DOUBT is what lies between, and files with too little to tell.", "IN DOUBT（存疑）是两者之间，以及内容太少、看不出来的文件。"],
   ["ALIVE is no promise: this file did not kill it, and nothing more.", "ALIVE（活着）不是保证：只表示这份文件没能杀死它，仅此而已。"],
   ["Your trades stay on this page: it has no code that sends anything.", "你的交易只留在这个页面里：它没有任何往外发送数据的代码。"],
@@ -3579,7 +3580,9 @@ const SAYS = [
   ["{m} more cost, and no profit", "每笔再多 {m} 成本，利润就没了"],
   ["best trade(s) of {n} missed", "笔最好的交易被错过（共 {n} 笔）"],
   ["{n} best trade(s) of {n2} missed", "错过 {n2} 笔里最好的 {n} 笔"],
-  ["too few (trades|wins|losses) to test", "笔数太少，没法检验"],
+  ["too few trades to test", "交易太少，没法检验"],
+  ["too few wins to test", "盈利的交易太少，没法检验"],
+  ["too few losses to test", "亏损的交易太少，没法检验"],
   ["nothing to test", "没什么可检验的"],
   ["Kill line: a fall of {m}", "停用线：回撤 {m}"],
   ["No score. Just what kills it.", "不打分，只说什么会杀死它。"],
@@ -3591,12 +3594,12 @@ const SAYS = [
   ["If this was the only one: luck does this well {o}.", "如果只试过这一个：光靠运气，{o}能做到这么好。"],
   ["{n} trade(s), {m}, with the market's own move in it.", "{n} 笔交易，{m}，包含市场本身的涨跌。"],
   ["{n} trade(s), {m} as tested.", "{n} 笔交易，{m}，按原来的回测。"],
-  ["Not judged yet.", "还没有判断。"],
+  ["Not judged yet.", "还没有下判断。"],
   ["a fall of {m}, less {m2} for each trade it lasts", "回撤 {m}，回撤每多拖一笔就减少 {m2}"],
   ["Kill line: switch it off after a fall of {m}, less {m2} for each trade it lasts.", "停用线：回撤达到 {m} 就停掉它，回撤每多拖一笔，这个幅度减少 {m2}。"],
-  ["So {n} trade(s) that add nothing cross it too.", "所以连续 {n} 笔不赚钱也会越线。"],
+  ["So {n} trade(s) that add nothing cross it too.", "所以连续 {n} 笔合起来没赚钱，也会越线。"],
   ["So a slow fall of {m} over {n} trade(s) crosses it too.", "所以在 {n} 笔里慢慢回撤 {m} 也会越线。"],
-  ["{n} trade(s) that add nothing cross it too", "连续 {n} 笔不赚钱也会越线"],
+  ["{n} trade(s) that add nothing cross it too", "连续 {n} 笔合起来没赚钱，也会越线"],
   ["a slow fall of {m} over {n} trade(s) crosses it too", "在 {n} 笔里慢慢回撤 {m} 也会越线"],
   ["It holds for the next {n} trade(s).", "它适用于接下来的 {n} 笔。"],
   ["If the edge were gone today, this line would catch it {o} within the next {n} trade(s), and miss it the other {n2}.", "如果优势今天就消失，在接下来的 {n} 笔里，这条线{o}能抓到，另外 {n2} 次会漏掉。"],
@@ -3675,7 +3678,7 @@ const SAYS = [
   ["Export the whole list.", "请导出完整的清单。"],
   ["Each trade stands on two rows in this file.", "这个文件里每笔交易占两行。"],
   ["One of them was read.", "只读取其中一行。"],
-  ["Commission and swap were taken into the profit.", "佣金和隔夜利息已经算进盈亏。"],
+  ["Commission and swap were taken into the profit.", "手续费和隔夜利息已经算进盈亏。"],
   ["The losses were read from the column {w}.", "亏损取自“{w}”这一列。"],
   ["The cost that stands on the row that opens a trade was taken into its profit.", "开仓那一行上的成本，已经算进这笔交易的盈亏。"],
   ["{n} trade(s) opened before the file starts, so the entry isn't known.", "有 {n} 笔交易在文件开始之前就开仓了，所以不知道进场情况。"],
@@ -3756,7 +3759,7 @@ const STAMPS = { ALIVE: "ALIVE（活着）", "ALIVE?": "ALIVE?（活着？）", 
 
 const N = "\\d[\\d,]*\\+?", MONEY = "[+−-]?(?:[$€£¥₹]\\s?)?\\d[\\d,]*(?:\\.\\d+)?(?:e[+-]?\\d+)?[KM]?(?:%(?: of the account)?| [A-Z]{3,5}\\b)?";
 const ODDS = `almost every time|less than 1 time in ${N}|${N} times in ${N}|(?:about )?1 time in (?:over a million|${N})`;
-const HOLES = { n: N, m: MONEY, d: "\\d{1,2} [A-Z][a-z]{2,4} \\d{4}", o: ODDS, v: `${N} versions?(?: of ${N} ideas?)?`, t: "ALIVE\\??|IN DOUBT|DEAD|alive|in doubt|dead", w: ".+?", l: ".+?", y: ".+?" };
+const HOLES = { n: N, m: MONEY, d: "\\d{1,2} [A-Z][a-z]{2,4} \\d{4}", o: ODDS, v: `${N} versions?(?: of ${N} ideas?)?`, t: "ALIVE\\??|IN DOUBT|DEAD|alive|in doubt|dead", w: "[\\s\\S]+?", l: "[\\s\\S]+?", y: "[\\s\\S]+?" };
 /** What stands in a hole, in Chinese. Only its words change. */
 const FILL = {
   m: (x) => (x.endsWith(" of the account") ? `账户的 ${x.slice(0, -15)}` : x),
@@ -3769,10 +3772,14 @@ const FILL = {
   t: (x) => STAMPS[x.toUpperCase()],
   w: (x) => OURS[x] ?? x,
   l: (x) => x.split(/, | and /).join("、"),
-  y: (x) => x.split(/, | and /).map((q) => q.replace(/^(\S+) (.+)$/, "$2 $1 笔")).join("、"),
+  y: (x) => x.split(/(?:, | and )(?=\d[\d,]* )/).map((q) => q.replace(/^(\S+) (.+)$/, "$2（$1 笔）")).join("、"), // 40 ES and 20 600519
 };
 const FULL = "[，。：；！？、（）“”…]", ends = new RegExp(`${FULL}$`), starts = new RegExp(`^${FULL}`);
-/** One row of SAYS as an expression that starts where it is asked to. Words from the file at its start stay inside one sentence. */
+/**
+ * One row of SAYS as an expression that starts where it is asked to. A label ends where its text does, so a market called
+ * Share stays one. The name of a file takes all there is, and words from the file at the start of a row stay inside one
+ * sentence, unless `far` lets them go on.
+ */
 const RULES = SAYS.map(([en, zh]) => {
   const names = [], stop = en.endsWith(".") && !en.endsWith("..."), body = (stop ? en.slice(0, -1) : en).split(/(\{\w+\}|\([^()]*\|[^()]*\)|\(s\))/).map((part) => {
     if (part === "(s)") return "s?";
@@ -3780,11 +3787,20 @@ const RULES = SAYS.map(([en, zh]) => {
     const hole = /^\{((\w)\d*)\}$/.exec(part);
     if (!hole) return plain(part).replace(/ /g, "\\s+");
     names.push(hole[1]);
-    return `(${"wly".includes(hole[2]) && names.length === 1 && en.startsWith("{") ? "(?:(?![.?!] [A-Z]).)+?" : HOLES[hole[2]]})`;
+    return `(${"wly".includes(hole[2]) && names.length === 1 && en.startsWith("{") ? "(?:(?![.?!] [A-Z])[\\s\\S])+?" : HOLES[hole[2]]})`;
   }).join("");
-  return { re: new RegExp(`^(?:${body})${stop ? "(?:\\.(?=\\s|$)|$)" : /\{w\d*\}$/.test(en) ? "$" : "(?=\\s|$)"}`), names, zh, stop, en, free: /^\{[wly]/.test(en), first: /^[^{(]{3}/.exec(en)?.[0] ?? "" };
+  const named = /^(?:· |KILL SHEET · |Kill Sheet: |The sheet below is still )\{w\}/.test(en), end = named ? `${stop ? "\\.?" : ""}$` : stop ? "(?:\\.(?=\\s|$)|$)" : /[?:.]$/.test(en) ? "(?=\\s|$)" : "(?=\\s+·\\s|\\s*$)", free = /^\{[wly]/.test(en);
+  const open = !named && /\{[wl]\d*\}\.$/.test(en);
+  return { re: new RegExp(`^(?:${body})${end}`, open ? "d" : ""), far: free ? new RegExp(`^(?:${body.replace("(?:(?![.?!] [A-Z])[\\s\\S])", "[\\s\\S]")})${end}`) : null, names, zh, stop, en, free, open, first: /^[^{(]{3}/.exec(en)?.[0] ?? "" };
 }).sort((a, b) => a.free - b.free);
 function plain(words) { return words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+
+const begins = (words) => RULES.some((r) => words.startsWith(r.first) && r.re.test(words));
+/** Words from the file at the end of a row can hold full stops of their own ("n. a.", "Comm. USD"): the row goes on until another one begins, or to the end of the text. */
+function whole(m, rest) {
+  const [at] = m.indices.at(-1), stops = [...rest.slice(at + 1).matchAll(/\.(?=\s|$)/g)].map((q) => at + 1 + q.index), to = stops.find((i) => i + 1 >= rest.trimEnd().length || begins(rest.slice(i + 1).trimStart())) ?? rest.length;
+  return [rest.slice(0, to + 1), ...m.slice(1, -1), rest.slice(at, to)];
+}
 
 /** Which rows were used, for the test: one that never is has gone stale. */
 const used = new Set();
@@ -3802,7 +3818,10 @@ function zh(text) {
     let best = null, size = 0, rule = null;
     // the longest one, and one that starts with any words only when no other fits
     for (const r of RULES) if (rest.startsWith(r.first) && (!r.free || !best)) { const m = r.re.exec(rest); if (m && m[0].length > size) { best = m; size = m[0].length; rule = r; } }
+    if (!best) for (const r of RULES) if (r.far && (best = r.far.exec(rest))) { rule = r; break; }
+    if (best && rule.open) best = whole(best, rest);
     if (best) {
+      size = best[0].length;
       hit = true; used.add(rule.en);
       const said = rule.zh.replace(/\{((\w)\d*)\}(?=(.)?)/g, (_, name, kind, next) => { const x = best[rule.names.indexOf(name) + 1], v = FILL[kind]?.(x) ?? x; return x === "almost every time" && /[能会]/.test(next ?? "") ? `${v}都` : v; });
       add((rule.stop && !best[0].endsWith(".") ? said.replace(/。$/, "") : said).replace(/([\u4e00-\u9fff]) 账户的/g, "$1账户的"));
@@ -3855,7 +3874,7 @@ function chinese(root, { language = null, changed = () => {} } = {}) {
   const read = (list) => { for (const m of list) if (!bar.contains(m.target)) { if (m.type === "childList") m.addedNodes.forEach(walk); else if (m.type === "attributes") named(m.target, m.attributeName); else words(m.target); } seen.takeRecords(); };
   const make = (tag, more, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(more)) n.setAttribute(k, v); n.append(...kids); return n; };
   const pick = (to, label, lang) => { const b = make("button", { type: "button", lang }, label); b.addEventListener("click", () => turn(to)); return b; };
-  const zhButton = pick(true, "中文", "zh-CN"), enButton = pick(false, "English", "en"), note = make("span", { class: "ks-machine", lang: "zh-CN" }, "中文由机器翻译，还没有母语者检查过。", make("a", { href: TELL, target: "_blank", rel: "noopener" }, "发现哪句不对？请告诉我们"));
+  const zhButton = pick(true, "中文", "zh-CN"), enButton = pick(false, "English", "en"), note = make("span", { class: "ks-machine", lang: "zh-CN" }, "中文由机器翻译，还没有母语者检查过。", make("a", { href: TELL, target: "_blank", rel: "noopener" }, "有错请告诉我们"));
   const bar = make("div", { class: "ks-tongue" }, note, make("div", { role: "group", "aria-label": "语言 / Language" }, zhButton, enButton));
   const mark = () => { root.setAttribute("lang", on ? "zh-CN" : "en"); zhButton.setAttribute("aria-pressed", on); enButton.setAttribute("aria-pressed", !on); note.hidden = !on; };
   const turn = (to) => { if (to === on) return; read(seen.takeRecords()); on = to; mark(); walk(root); seen.takeRecords(); changed(on ? "zh" : "en"); };
