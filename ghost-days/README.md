@@ -28,6 +28,7 @@ git clone https://github.com/srarr/proea-indicators && cd proea-indicators
 node ghost-days/cli.mjs prices.csv --stop 20 --target 40              # from the last bar, long
 node ghost-days/cli.mjs prices.csv --short --stop 21520 --target 21440 --cost 1 --until 15:55
 node ghost-days/cli.mjs prices.csv --at "2026-12-18 10:15" --stop 20 --target 40   # any past minute
+node ghost-days/cli.mjs prices.csv --stop 20 --target 40 --hours      # the same trade at every hour of your day
 node ghost-days/cli.mjs prices.csv --stop 20 --target 40 --html out.html           # the page, with your prices in it
 ```
 
@@ -61,9 +62,18 @@ textbook, a wider one away from it.
 | 21:00 | **4** | 3 | **12** | 13 |
 
 **Fewer hits doesn't mean less money.** Before costs the average trade came to 0.01R to 0.03R at every hour: late in the day more trades just end in between. What the clock and the day change is how
-far price still gets. [`by-hour.mjs`](by-hour.mjs) counts all of this again.
+far price still gets. Most of that small plus is bookkeeping. A stop is booked at its line, and the bar that hits it often closes further on. Book it at that close, and an average of
+0.02R becomes 0.01R. [`by-hour.mjs`](by-hour.mjs) counts all of this again.
 
-These are coins that never close, and midnight UTC is our choice of an end. Your market has other hours. That is why the page draws the first table for your file, your stop and every hour of your day.
+These are coins that never close, and midnight UTC is our choice of an end. Your market has other hours. So the page draws the table for your file, your stop and target, and every hour of your day,
+with how far 1 in 3 got under each hour. This is its example, ETH on its last 250 days:
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/ghost-days-hours-dark.svg">
+    <img src="../assets/ghost-days-hours-light.svg" width="100%" alt="Same trade. Target first: 32 in 100 at 01:00, 1 at 23:00. The same trade on ETH entered at every hour of the day, over 250 real days, flat by midnight UTC. At 02:00 the target came first 30 times in 100, and 1 in 3 got 1.7R or further. At 10:00 the target came first 27 times in 100, and 1 in 3 got 1.6R or further. At 14:00 the target came first 25 times in 100, and 1 in 3 got 1.5R or further. At 18:00 the target came first 12 times in 100, and 1 in 3 got 1.0R or further. At 21:00 the target came first 7 times in 100, and 1 in 3 got 0.7R or further. Before costs no hour stood out: the average stayed within 0.09R of even, as luck alone does over 23 hours. The missing hits did not turn into stops: those got rarer too, and more trades ended in between.">
+  </picture>
+</p>
 
 ## Does it work? One exam, taken once
 

@@ -8,8 +8,9 @@ Swaps on a public chain are public records. No exchange and no data vendor stand
 | `btc.bin.gz` | WBTC/USDC on Arbitrum | `0x0e4831319a50228b9e450861297ab92dee15b44f` | 1,079, 2024-01-08 to 2026-12-21 |
 | `arb.bin.gz` | ARB/USDC on Arbitrum | `0xb0f6ca40411360c03d41c5ffc5f179b8403cdcf8` | 1,289, 2023-06-12 to 2026-12-21 |
 | `demo.bin.gz` | WETH/USDC again, the newest days: the page's example | | 345, 2026-01-11 to 2026-12-21 |
+| `demo-btc.bin.gz` | WBTC/USDC again, the newest days: its second example | | 345, 2026-01-11 to 2026-12-21 |
 
-`demo-grade.json` is the report card of the example, worked out by `build.mjs` so the page has it at once.
+The `-grade.json` and `-hours.json` files are the examples' report cards and the same trade at every hour, worked out by `build.mjs` so the page has them at once.
 
 **How they were read.** The `Swap` events of each pool through a public node. The last price of every block that had a swap, put into 5-minute bars. A bar opens where the
 last one closed. A bar without a swap repeats the last price. On Arbitrum the time of a block is read at every 5,000th block and drawn as a straight line between.

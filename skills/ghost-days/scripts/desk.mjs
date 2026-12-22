@@ -5,9 +5,11 @@
 //   const S = openFile(readPrices(text), { now: Date.now() });   // line(), and what a trader knows about the hours of a market
 //   const T = odds(moment(S), { side: "long", stop: 8, target: 16 });   // ticket(), and the widest of its three margins
 //
+//   for (const x of byHour(S, { stop: 0.2, target: 0.4 })) ...           // the same trade at every hour, and what came
+//
 // openFile() adds to S: `mins` (how long a day is: 390 when seven 1-hour bars end at 16:00), `early` ({ d, mins } when the newest
 // day is a half day), `cut` (the price of a newest bar that was left out), `doubt` (that bar may have closed: ask the person).
-import { fitter, GhostError, line, moment, RULES, season, ticket, timeOf } from "./ghost.mjs";
+import { fitter, GhostError, line, moment, RULES, season, ticket, timeOf, usualRange } from "./ghost.mjs";
 
 const DAY = 864e5, HOUR = 36e5, MIN = 6e4;
 const dayName = (t) => new Date(t).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).replace("Sept", "Sep");
@@ -110,9 +112,50 @@ export function gradeTimes(S) {
   if (!S.bell) return null; const from = S.bell + Math.round(30 / S.tf) - 1, to = Math.min(S.M - 4, S.bell + Math.round(330 / S.tf) - 1); return [...new Set(Array.from({ length: 6 }, (_, i) => Math.round(from + ((to - from) * i) / 5)))];
 }
 
-/** What came after day d, bar k of the file: 1 target first, -1 stop first, 0 neither. Up and down are log distances. */
-function came(S, d, k, len, up, down, long) {
-  const a = d * S.M + k, c = S.C[a]; for (let i = 1; i <= len; i++) { const hi = S.H[a + i] - c, lo = c - S.L[a + i]; if ((long ? lo : hi) >= down) return -1; if ((long ? hi : lo) >= up) return 1; } return 0;
+/**
+ * What came after bar `a` of the file, in at most `len` bars: { end: 1 target first, -1 stop first, 0 neither, r: the result in R
+ * before costs, both: one bar touched both lines, past: how much better the line is than the close of the bar that touched it }. Up
+ * and down are log distances. As in ticket(): a bar that touches both is the stop, a line that is jumped fills at the bar's open, and
+ * what reached neither counts at its closing price.
+ */
+function came(S, a, len, up, down, long) {
+  const c = S.C[a], s = long ? 1 : -1, out = (i, end, r, both) => ({ end, r, both, past: r - (s * (S.C[i] - c)) / down });
+  for (let i = a + 1; i <= a + len; i++) {
+    const hi = S.H[i] - c, lo = c - S.L[i], won = (long ? hi : lo) >= up;
+    if ((long ? lo : hi) >= down) return out(i, -1, -Math.max(1, (s * (c - S.O[i])) / down), won);
+    if (won) return out(i, 1, (up / down) * Math.max(1, (s * (S.O[i] - c)) / up), false);
+  }
+  return { end: 0, r: (s * (Math.exp(S.C[a + len] - c) - 1)) / down, both: false, past: 0 };
+}
+/** How far a trade went its way before its stop or the end, in R. The bar that touches the stop does not count: in it the stop is taken to come first. */
+export function gotTo(S, a, len, down, long) {
+  const c = S.C[a]; let far = 0;
+  for (let i = a + 1; i <= a + len; i++) { const hi = S.H[i] - c, lo = c - S.L[i]; if ((long ? lo : hi) >= down) break; const x = long ? hi : lo; if (x > far) far = x; }
+  return far / down;
+}
+/** What 1 in 3 of these reached or passed, with the two values its 95% margin from whole weeks allows. `far`: [R, week] of each trade. */
+function oneInThree(far) {
+  const xs = far.map(([r]) => r).sort((a, b) => a - b), at = (p) => xs[Math.min(xs.length - 1, Math.max(0, Math.floor(p * xs.length)))], third = at(2 / 3), weeks = new Map();
+  for (const [r, w] of far) { let z = weeks.get(w); if (!z) weeks.set(w, (z = [0, 0])); z[0] += +(r >= third); z[1]++; }
+  const give = byWeek([...weeks.values()])[1]; return { third, thirdGive: [at(2 / 3 - give), at(2 / 3 + give)] };
+}
+/** The last day of the file on which a trade of `len` bars after bar k was over. A last day that still runs is left out, as in grade(). */
+function lastOver(S, k, len) {
+  const back = Math.ceil((k + len + 1) / S.M) - 1, runs = S.last.k < S.M - 1; return S.n - 1 - back - (runs && (!back || (k + len) % S.M > S.last.k) ? 1 : 0);
+}
+/** A mean with its 95% margin from whole weeks, because days next to each other are alike. `weeks`: for each week [sum, how many]. */
+function byWeek(weeks) { let s = 0, n = 0, v = 0; for (const [x, m] of weeks) { s += x; n += m; } const is = s / n; for (const [x, m] of weeks) v += (x - is * m) ** 2; return [is, (1.96 * Math.sqrt(v)) / n]; }
+/** The weeks of several times added up: { week: [sum, how many] }. */
+function together(rows) { const all = new Map(); for (const x of rows) for (const [w, [s, n]] of x) { const z = all.get(w) ?? [0, 0]; all.set(w, [z[0] + s, z[1] + n]); } return all; }
+/** How much more one group of times made than another, with its margin. The same weeks stand on both sides, so they are compared week by week. */
+function apart(A, B) { const [a, b] = [A, B].map(together), [[p], [q]] = [a, b].map((x) => byWeek([...x.values()])), n = [a, b].map((x) => [...x.values()].reduce((s, z) => s + z[1], 0)); let v = 0; for (const w of new Set([...a.keys(), ...b.keys()])) { const [s, m] = a.get(w) ?? [0, 0], [t, k] = b.get(w) ?? [0, 0]; v += ((s - p * m) / n[0] - (t - q * k) / n[1]) ** 2; } return { mean: p - q, give: 1.96 * Math.sqrt(v) }; }
+/**
+ * How much wider than 1.96 a margin must be when `n` averages are looked at at once and none of them may stray by luck, 95 times in
+ * 100: Student's t for that many weeks, at 5% shared among them. With 23 hours and a year of weeks that is 1.7 times as wide.
+ */
+export function wider(n, weeks) {
+  const p = 0.025 / n, u = Math.sqrt(-2 * Math.log(p)), z = u - (2.515517 + 0.802853 * u + 0.010328 * u * u) / (1 + 1.432788 * u + 0.189269 * u * u + 0.001308 * u ** 3), f = Math.max(4, weeks - 1);
+  return ((z + (z ** 3 + z) / (4 * f) + (5 * z ** 5 + 16 * z ** 3 + 3 * z) / (96 * f * f)) / 1.96) * Math.sqrt(weeks / (weeks - 1));
 }
 /**
  * A report card for one trade: on each of the last days, at the same clock time, the odds of a stop and a target that were the same
@@ -120,11 +163,11 @@ function came(S, d, k, len, up, down, long) {
  * came, give, k } in parts of 1, or { days } when there are too few.
  */
 export function* proof(V, { stop, target }, { most = 250 } = {}) {
-  const { S, k, len } = V, a = V.usual * V.price, ps = stop / a, pt = target / a, back = Math.ceil((k + len + 1) / S.M) - 1, end = S.n - 1 - back - (S.last.k < S.M - 1 && !back ? 1 : 0), first = Math.max(RULES.month + RULES.minDays + back, end - most + 1), fit = fitter(S, k, len), rows = [];
+  const { S, k, len } = V, a = V.usual * V.price, ps = stop / a, pt = target / a, back = Math.ceil((k + len + 1) / S.M) - 1, end = lastOver(S, k, len), first = Math.max(RULES.month + RULES.minDays + back, end - most + 1), fit = fitter(S, k, len), rows = [];
   for (let d = first; d <= end; d++) {
     if (!S.whole && !S.real[d * S.M + k]) continue; let v; try { v = moment(S, { d, k, len, fit }); } catch (e) { if (e instanceof GhostError) continue; throw e; }
-    const u = v.usual * v.price, s = ps * u, t = pt * u; if (!(s < 0.9 * v.price && t < 0.9 * v.price)) continue;
-    for (const side of ["long", "short"]) { const T = ticket(v, { side, stop: s, target: t }), long = side === "long", up = Math.abs(Math.log(1 + (long ? t : -t) / v.price)), down = Math.abs(Math.log(1 - (long ? s : -s) / v.price)); rows.push([d, T.target, came(S, d, k, len, up, down, long) > 0 ? 1 : 0]); }
+    const up = pt * v.usual, down = ps * v.usual, away = (x) => v.price * Math.abs(Math.exp(x) - 1);
+    for (const side of ["long", "short"]) { const long = side === "long", T = ticket(v, { side, stop: away(long ? -down : down), target: away(long ? up : -up) }); rows.push([d, T.target, came(S, d * S.M + k, len, up, down, long).end > 0 ? 1 : 0]); }
     yield null;
   }
   const days = rows.length / 2; if (days < 60) return void (yield { days });
@@ -132,4 +175,57 @@ export function* proof(V, { stop, target }, { most = 250 } = {}) {
   const block = Math.max(5, Math.ceil((2 * len) / S.M)), weeks = new Map(); let said = 0, hit = 0; for (const [, p, y] of rows) { said += p; hit += y; } said /= rows.length; hit /= rows.length;
   for (const [d, p, y] of rows) { const w = Math.floor(d / block); weeks.set(w, (weeks.get(w) ?? 0) + (y - p) - (hit - said)); } let v = 0; for (const z of weeks.values()) v += z * z;
   yield { days, said, came: hit, give: (1.96 * Math.sqrt(v)) / rows.length, k };
+}
+
+/** The clock times of byHour(): [{ k, len, at }], the bar at whose close the trade is entered, its bars to the end, the clock then. */
+export function hoursOf(S, { until = "", all = false, over = false } = {}) {
+  if (S.whole) return []; const { M, tf } = S, long = S.mins ?? M * tf, from = S.own ? (timeOf(S, S.n - 1, 0) % DAY) / MIN : (S.open * tf) % 1440, closes = (k) => Math.min((k + 1) * tf, long);
+  // the bar that ends the trade: the last one of the day, or the last one that is over by `until`, as barsUntil() in words.mjs has it
+  const off = until ? ((((+until.slice(0, 2) * 60 + +until.slice(3) - from) % 1440) + 1440) % 1440 || 1440) : long, stop = off >= long ? M : Math.floor(off / tf);
+  // every full hour round the clock; every half hour of a day session, and of a market that shuts for the night
+  const session = !!S.bell && !all, step = session || long < 960 ? 30 : 60, out = [];
+  for (let k = session ? S.bell - 1 : 0; k < (session ? Math.min(M, S.bell - 1 + 390 / tf) : M); k++) {
+    const m = from + closes(k), next = k < M - 1 ? from + closes(k + 1) : Infinity; if (Math.ceil(m / step - 1e-9) * step >= next) continue; // the last bar that is over by each of these times
+    let len = stop - 1 - k, left = closes(stop - 1) - closes(k); if (len <= 0 && over) { len += M; left += 1440; }
+    if (len > 0 && left >= 60) out.push({ k, len, at: hourOf(m * MIN) });
+  }
+  return over ? out.sort((a, b) => b.len - a.len) : out;
+}
+/**
+ * The same trade at every hour, and what came: on each of the last `most` days, long and short, entered at the close of the bar that
+ * ends at that time and followed bar by bar to the same end, the close or `until`. No forecast in it. `stop` and `target` are parts of
+ * the usual day as it was known at that minute, in log distance: the study's own rule, so on its days this gives the numbers of study.json.
+ * A future is counted in its day session, with `all` round the clock. `over`: with an `until` that lies on the next day.
+ * Yields null while it works, then { days, from, to, stop, target, until, over, all, times, few, sum, gap }: for each time { at, k, len, days,
+ * trades, target, stop, neither } in parts of 1, `mean` in R before costs, `give` (the 95% margins of these four) and `counts`. `third` is
+ * how far 1 in 3 of them got before the stop, in R and whatever the target, and `thirdGive` its margin: [from, to]. Times
+ * with fewer than 60 days are in `few` and not in `times`.
+ *
+ * What the averages can bear: `sure` is the margin of `mean` when all these times and their sum are looked at at once, for whoever asks
+ * whether one of them stands out. `close` ({ mean, sure }) is the same average when a trade that touched a line is booked at the close of that bar and
+ * not at the line. On bars whose directions were flipped by a coin a tight stop keeps its plus, and booked at that close it is gone (ETH
+ * and BTC, stop 0.026 to 0.2 of a day: 0.00 to 0.02R left of up to 0.40R), so that plus is how the bars are read. `sum` has `mean`,
+ * `give`, `sure` and `close` of all trades together, and `beyond`: how far behind the stop, in R, the bars that touched it closed.
+ * `gap` is the average of the third of the times with the longest way to go less that of the third with the shortest.
+ */
+export function* byHour(S, { stop, target, until = "", most = 250, all = false, over = false }) {
+  const KEYS = ["target", "stop", "neither", "mean"], week = new Set(Array.from({ length: Math.min(30, S.n) }, (_, i) => new Date(timeOf(S, S.n - 1 - i, 0)).getUTCDay())).size || 5;
+  // The first 62 days only teach, as in the study. A file with fewer than 250 days to count gives them up, but for the 14 of the usual day
+  const lead = Math.max(RULES.range, Math.min(RULES.month + RULES.minDays, S.n - 250));
+  const rows = hoursOf(S, { until, all, over }).map((x) => { const end = lastOver(S, x.k, x.len); return { ...x, end, first: Math.max(lead, end - most + 1), days: 0, n: { target: 0, stop: 0, neither: 0, both: 0 }, far: [], weeks: [...KEYS, "close"].map(() => new Map()) }; });
+  let beyond = 0; const a = Math.min(...rows.map((x) => x.first)), b = Math.max(...rows.map((x) => x.end));
+  for (let d = a; d <= b; d++) {
+    const u = usualRange(S, d), up = target * u, down = stop * u, w = Math.floor(d / week);
+    for (const x of rows) {
+      if (d < x.first || d > x.end || !S.real[d * S.M + x.k]) continue; x.days++;
+      for (const long of [true, false]) { const { end, r, both, past } = came(S, d * S.M + x.k, x.len, up, down, long), kind = end > 0 ? 0 : end < 0 ? 1 : 2; x.n[KEYS[kind]]++; if (both) x.n.both++; if (end < 0) beyond += past; x.far.push([gotTo(S, d * S.M + x.k, x.len, down, long), w]); x.weeks.forEach((_, i) => { let z = x.weeks[i].get(w); if (!z) x.weeks[i].set(w, (z = [0, 0])); z[0] += i === 4 ? r - past : i === 3 ? r : +(i === kind); z[1]++; }); }
+    }
+    yield null;
+  }
+  const full = rows.filter((x) => x.days >= 60).sort((p, q) => q.len - p.len), third = Math.round(full.length / 3), all5 = (i, xs = full) => xs.map((x) => x.weeks[i]), one = (i) => (full.length ? byWeek([...together(all5(i)).values()]) : [0, 0]), [mean, close] = [one(3), one(4)];
+  const all1 = wider(full.length + 1, new Set(full.flatMap((x) => [...x.weeks[3].keys()])).size), times = full.map((x) => { const wide = wider(full.length + 1, x.weeks[3].size), shut = byWeek([...x.weeks[4].values()]), m = KEYS.map((_, i) => byWeek([...x.weeks[i].values()])), pick = (i) => Object.fromEntries(KEYS.map((key, j) => [key, m[j][i]])); return { at: x.at, k: x.k, len: x.len, days: x.days, trades: 2 * x.days, ...pick(0), give: pick(1), sure: m[3][1] * wide, close: { mean: shut[0], sure: shut[1] * wide }, ...oneInThree(x.far), counts: x.n }; });
+  yield {
+    days: Math.max(0, ...rows.map((x) => x.days)), from: rows.length ? timeOf(S, Math.max(0, a), S.bell) : 0, to: rows.length ? timeOf(S, Math.max(0, b), S.bell) : 0, stop, target, until, over, all: !!S.bell && !!all, times, few: rows.filter((x) => x.days < 60).map((x) => x.at),
+    sum: { mean: mean[0], give: mean[1], sure: mean[1] * all1, close: { mean: close[0], sure: close[1] * all1 }, beyond: beyond / Math.max(1, rows.reduce((s, x) => s + x.n.stop, 0)) }, gap: third ? apart(all5(3, full.slice(0, third)), all5(3, full.slice(-third))) : { mean: 0, give: 0 },
+  };
 }

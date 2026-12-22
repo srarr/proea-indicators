@@ -14,11 +14,11 @@
 // lookCss(), taken from the element it stands in. The time axis ends a little after most ghosts have landed; what comes later
 // stands in one last column.
 import { after, field, ghost, timeOf } from "./ghost.mjs";
-import { bothShort, clockName, clockWords, dayWords, endName, give, oddsOf, oddsWords, plural, priceWords, textbook, tidy, timeAfter, whenWords } from "./words.mjs";
+import { bothShort, clockName, clockWords, dayWords, endName, give, oddsOf, oddsWords, plural, priceWords, ratioWords, textbook, tidy, timeAfter, whenWords } from "./words.mjs";
 
 export const LOOK = {
-  dark: { bg: "#0a0d12", panel: "#12171f", line: "#29313c", hair: "#171d26", ink: "#f2f5f8", soft: "#a9b2be", faint: "#7c8795", target: "#2b9ff5", stop: "#f26a2e", none: "#a3adba", up: "#ffffff", down: "#76828f", tag: "#0a0d12" },
-  light: { bg: "#fbfaf7", panel: "#f1efe9", line: "#d9d6cd", hair: "#ebe9e2", ink: "#14171c", soft: "#525a66", faint: "#626a77", target: "#096bb4", stop: "#c24311", none: "#666e7a", up: "#ffffff", down: "#14171c", tag: "#ffffff" },
+  dark: { bg: "#0a0d12", panel: "#12171f", line: "#29313c", hair: "#171d26", ink: "#f2f5f8", soft: "#a9b2be", faint: "#7c8795", target: "#2b9ff5", stop: "#f26a2e", none: "#a3adba", up: "#ffffff", down: "#76828f", tag: "#0a0d12", dim: "62%" },
+  light: { bg: "#fbfaf7", panel: "#f1efe9", line: "#d9d6cd", hair: "#ebe9e2", ink: "#14171c", soft: "#525a66", faint: "#626a77", target: "#096bb4", stop: "#c24311", none: "#666e7a", up: "#ffffff", down: "#14171c", tag: "#ffffff", dim: "70%" },
 };
 /** The colours as CSS variables for one class: the system's choice, or data-theme on that element. */
 export const lookCss = (cls) => { const v = (t) => Object.entries(LOOK[t]).map(([k, c]) => `--${k}:${c}`).join(";"); return `${cls}{${v("light")};color-scheme:light}@media (prefers-color-scheme:dark){${cls}:not([data-theme=light]){${v("dark")};color-scheme:dark}}${cls}[data-theme=dark]{${v("dark")};color-scheme:dark}`; };
@@ -80,11 +80,12 @@ const NOTHING = { end: "neither", bar: 0, whole: false, r: 0, both: false };
  * costs, counted like ticket().worth: a line that is jumped fills at the bar's open, both: one bar touched both lines }
  */
 export function race(V, { side = "long", stop, target }) {
+  const HIT = 1e-9; // a bar that touches a line to the tick has touched it, whatever the last digit of its logarithm says
   const { S, p0, price, len } = V, a = V.d * S.M + V.k, long = side !== "short", n = after(V).length;
   const up = Math.abs(Math.log(long ? 1 + target / price : 1 - target / price)), down = Math.abs(Math.log(long ? 1 - stop / price : 1 + stop / price));
   for (let i = 1; i <= n; i++) {
-    const hi = S.H[a + i] - p0, lo = p0 - S.L[a + i], jump = (long ? 1 : -1) * (S.O[a + i] - p0), won = (long ? hi : lo) >= up;
-    if ((long ? lo : hi) >= down) return { end: "stop", bar: i, whole: true, r: -Math.max(1, -jump / down), both: won };
+    const hi = S.H[a + i] - p0, lo = p0 - S.L[a + i], jump = (long ? 1 : -1) * (S.O[a + i] - p0), won = (long ? hi : lo) >= up - HIT;
+    if ((long ? lo : hi) >= down - HIT) return { end: "stop", bar: i, whole: true, r: -Math.max(1, -jump / down), both: won };
     if (won) return { end: "target", bar: i, whole: true, r: (target / stop) * Math.max(1, jump / up), both: false };
   }
   return n ? { end: "neither", bar: n, whole: n >= len, r: ((Math.exp(S.C[a + n] - p0) - 1) * price * (long ? 1 : -1)) / stop, both: false } : NOTHING;
@@ -200,7 +201,7 @@ export function picture(root, { theme = null, rail = true, note = true, percent 
   const label = (p) => (percent ? pct(p) : priceWords(p, st.V.S.digits));
   const tick = () => Math.max(st.V.S.tick || 0, 10 ** -st.V.S.digits), inTicks = () => tick() > 1.5 * 10 ** -st.V.S.digits, snap = (p) => tidy(Math.round(p / tick()) * tick(), st.V.S.digits);
   /** The small words on a tag: R for the target, how far away for the stop. */
-  const tagWords = (k) => { const { V, T } = st, away = Math.abs(st[k] - V.price); if (narrow || (percent && k === "stop")) return k === "target" ? "Target" : "Stop"; if (k === "target") return `Target ${T.ratio.toFixed(1)}R`; const f = away / V.price; return inTicks() && !percent ? `Stop ${Math.round(away / tick()).toLocaleString("en-US")} ticks` : `Stop ${(100 * f).toFixed(f < 0.001 ? 2 : 1)}%`; };
+  const tagWords = (k) => { const { V, T } = st, away = Math.abs(st[k] - V.price); if (narrow || (percent && k === "stop")) return k === "target" ? "Target" : "Stop"; if (k === "target") return `Target ${ratioWords(T.ratio)}R`; const f = away / V.price; return inTicks() && !percent ? `Stop ${Math.round(away / tick()).toLocaleString("en-US")} ticks` : `Stop ${(100 * f).toFixed(f < 0.001 ? 2 : 1)}%`; };
   function tagWide() { b2.font = `700 ${narrow ? 12 : 13.5}px ${FONT}`; let w = Math.max(...[st.V.price, st.stop, st.target].map((p) => b2.measureText(label(p)).width)); if (!narrow) { b2.font = `600 11.5px ${FONT}`; w = Math.max(w, ...["target", "stop"].map((k) => b2.measureText(tagWords(k)).width)); } return Math.ceil(w); }
   function look() { const cs = getComputedStyle(box); for (const k of Object.keys(LOOK.dark)) col[k] = cs.getPropertyValue(`--${k}`).trim() || LOOK.dark[k]; col.dark = parseInt(col.bg.slice(1, 3), 16) < 128; col.by = [col.target, col.none, col.stop]; }
   function layout() {

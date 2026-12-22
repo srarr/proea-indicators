@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { unpack } from "./chain.mjs";
 import { line, moment, ticket } from "./ghost.mjs";
-import { examWords, heroWords, ODDS, REACH } from "./hero.mjs";
+import { examWords, heroWords, hoursWords, ODDS, REACH } from "./hero.mjs";
 import { byHour, tables } from "./study.mjs";
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8"), flat = (s) => s.replace(/\s+/g, " "), all = JSON.parse(read("study.json")), M = Object.values(all), in100 = (x) => Math.round(100 * x);
@@ -39,7 +39,7 @@ test("the picture shows the study's numbers, and its words stand under both READ
   // that it is up to date: node ghost-days/hero.mjs --check (it plays the study's trades again, about 15 seconds)
   assert.deepEqual(ODDS.map((x) => x[0]), [at(2), at(14), at(21)]); for (const o of ODDS) assert.equal(o[0] + o[1] + o[2], 100);
   for (const mode of ["light", "dark"]) { const svg = read(`../assets/ghost-days-${mode}.svg`); for (const [n] of ODDS) assert.ok(svg.includes(`>${n}</text>`), String(n)); }
-  assert.ok(read("README.md").includes(`alt="${heroWords()}"`) && read("../README.md").includes(`alt="${heroWords()}"`) && read("../README.md").includes(`alt="${examWords()}"`));
+  assert.ok(read("README.md").includes(`alt="${heroWords()}"`) && read("../README.md").includes(`alt="${heroWords()}"`) && read("../README.md").includes(`alt="${examWords()}"`) && read("README.md").includes(`alt="${hoursWords()}"`));
   for (const mode of ["light", "dark"]) { const svg = read(`../assets/ghost-days-exam-${mode}.svg`); for (const r of M) for (const k of ["worstMiss", "worstMissShuffled"]) assert.ok(svg.includes(`>${(100 * r[k]).toFixed(1)}</text>`), k); }
 });
 test("60 days give the margin the README names", () => {

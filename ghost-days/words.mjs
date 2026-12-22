@@ -4,8 +4,8 @@
 //
 // One unit everywhere: 33 in 100. The three odds are always whole numbers that add up to 100 (`hundred`). What the page and
 // the command line must do alike stands here too: which bar a time means, how long a trade runs, where its lines lie.
-import { lines, timeOf } from "./ghost.mjs";
-import { barsOf, fromUtc, minutesOf } from "./desk.mjs";
+import { lines, timeOf, usualRange } from "./ghost.mjs";
+import { barsOf, fromUtc, hoursOf, minutesOf } from "./desk.mjs";
 
 export const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 export const priceWords = (v, digits = 2) => v.toLocaleString("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -166,7 +166,9 @@ export function cameHeadline(T, V, at) {
  * Do the ghosts lose more than luck explains? Only then the page prints their result. In theory luck comes out even before costs,
  * long and short, and what is counted above that is how tight stops are counted, not money. So no plus is printed as a result.
  */
-export const loses = (mean, give) => mean < 0 && -mean > Math.max(give, 0.05);
+export const loses = (mean, give) => mean < 0 && !evenly(mean, give);
+/** About even: closer to zero than its margin, or than 0.05R. */
+export const evenly = (mean, give) => Math.abs(mean) <= Math.max(give, 0.05);
 const down = (T) => loses(T.mean, T.meanGive), costs = (T) => (T.costR < 0.005 ? "under 0.01R" : `${T.costR.toFixed(2)}R`);
 /** The ghosts' own result: money in the first view, so nobody can say that luck makes any. */
 export const meanWords = (T) => (down(T) ? `The average ghost loses ${Math.abs(T.mean).toFixed(2)}R ${T.costR > 0 ? "after your costs" : "before costs"}, give or take ${T.meanGive.toFixed(2)}.` : T.costR > 0 ? `Luck comes out about even before costs, and yours take ${costs(T)} of every trade.` : "Before costs luck comes out about even.");
@@ -191,6 +193,116 @@ export const didWords = (T, end) => { const n = oddsWords(T, "<1")[end]; return 
 /** Ghosts that opened beyond a line. */
 export const jumpWords = (T) => { let n = 0; for (let i = 0; i < T.outs.length; i++) if (T.outs[i] > 0 ? T.worth[i] > T.ratio + 1e-9 : T.outs[i] < 0 && T.worth[i] < -1 - 1e-9) n++; return n ? `${plural(n, "ghost")} jumped over a line. Stops and targets that are jumped fill at the open.` : ""; };
 export const spokenOdds = (T) => { const o = oddsWords(T); return `Stop first ${o.stop} in 100, target first ${o.target} in 100, neither ${o.neither} in 100.`; };
+
+// ---- the same trade at every hour, from byHour() in desk.mjs
+/**
+ * What byHour() is asked for a ticket: the stop and the target as parts of the usual day, and the same end. A ticket nobody touched
+ * is a part of the day (`part`) and a number of R; one that was typed or dragged comes as distances in price.
+ */
+export function hourTicket(V, { stop = null, target = null, part = partNow(V), R = 2, until = "", over: past = false, all = false } = {}) {
+  const { S } = V, u = V.usual * V.price, own = stop !== null || S.tick > 0.04 * part * u, z = own ? ticketAt(V, stop !== null ? { stop, target: target ?? R * stop } : { part, R }) : null, over = !!until && (past || V.k + V.len >= S.M);
+  return { stop: z ? (V.price - z.stop) / u : part, target: z ? (z.target - V.price) / u : R * part, until, over, all: all || !hoursOf(S, { until, over }).length };
+}
+/** The end of these trades in words: midnight UTC, the close, 15:55. */
+export const hoursEnd = (S, H) => { const x = H.times[0]; return x ? endName({ S, d: S.last.d - 1, k: x.k, len: x.len }, { until: !!H.until }).replace(/ on .+$/, "") : H.until || "the close"; };
+/** What the steps between the times are called. */
+export const hourUnit = (xs) => (xs.every((x) => /:00$/.test(x.at)) ? "hour" : xs.every((x) => /:[03]0$/.test(x.at)) ? "half hour" : "entry time");
+/**
+ * One hour as whole numbers that add up to 100: { target, stop, neither }. The target stands on its column, beside its count, so it is
+ * always its own share rounded; the other two share what is left. The columns, the table, the pictures and the words all use this.
+ */
+export function hourOdds(x) { const target = Math.round(100 * x.target + 1e-9), left = 100 - target, stop = Math.max(0, Math.round(100 * x.stop + (left - 100 * x.stop - 100 * x.neither) / 2)); return { target, stop, neither: left - stop }; }
+/** The same as words, "<1" where some trades did it, but fewer than 1 in 200. */
+export const hourSays = (x, few = "under 1") => { const o = hourOdds(x); for (const k in o) o[k] = !o[k] && x.counts[k] ? few : String(o[k]); return o; };
+/** The target at the first hour, at the one you stand at (`me`, "14:00") and at the last: parts as in headline(). */
+export function hoursLine(xs, me = null) {
+  if (xs.every((x) => !x.counts.target)) return [["This target never came first, at any of these hours."]];
+  const list = [...new Set([xs[0], xs.find((x) => x.at === me) ?? xs[0], xs.at(-1)])], parts = [["The target came first "]];
+  list.forEach((x, i) => { const n = hourSays(x).target; parts.push([`${n} ${times(n)}${i ? "" : " in 100"}`, "target"], [`${i ? "" : " when entered"} at ${x.at}${x.at === me ? ", where you stand" : ""}${i === list.length - 1 ? "." : list.length > 2 || x.at === me ? ", " : " "}${i === list.length - 2 ? "and " : ""}`]); });
+  return parts;
+}
+const far = ({ mean, sure }) => (Math.abs(mean) > Math.max(sure, 0.05) ? Math.sign(mean) : 0);
+/** The hours whose average came out below even by more than luck explains, and the ones above it. A plus has to stand when the trades are booked at the close of the bar as well. */
+const lowHours = (H) => H.times.filter((x) => far(x) < 0), highHours = (H) => H.times.filter((x) => far(x) > 0 && far(x.close) > 0);
+/**
+ * What the averages of these hours can bear, before costs:
+ * "even": every hour is about even by the page's own rule. "calm": some are not, but no further off than luck brings when that many
+ * hours are looked at at once. "low": some hours, or all together, lost more than luck explains. "booked": they lie above even
+ * because of how the stop is booked: at its line, while the bars that touched it closed beyond it. Booked at those closes they are
+ * even. The same is said, before anything about a plus, where that booking alone makes more than the 0.05R that count as even. "odd": above even, and not
+ * for that reason. In none of them is a plus given as a result: the table has the raw count.
+ */
+export function hoursKind(H) {
+  const { times: xs, sum } = H, more = sum.mean - sum.close.mean, low = lowHours(H).length || far(sum) < 0; if (more > 0.05 && !low) return "booked"; if (highHours(H).length || (far(sum) > 0 && far(sum.close) > 0)) return "odd";
+  if ((far(sum) > 0 || xs.some((x) => far(x) > 0)) && more >= Math.max(0.02, sum.mean / 2)) return "booked";
+  return low ? "low" : xs.every((x) => evenly(x.mean, x.give.mean)) ? "even" : "calm";
+}
+/** The other half of it: what the average made before costs, and where the missing hits went. Each part only where this file shows it. */
+export function hoursMoney(H) {
+  const { times: xs, sum, gap } = H, by = (f) => xs.reduce((a, b) => (f(b) > f(a) ? b : a)), size = (x) => Math.abs(x.mean), n = xs.length, unit = hourUnit(xs), units = plural(n, unit), kind = hoursKind(H), at = (list) => (list.length === n ? (n > 1 ? `at all ${units}` : "") : `at ${list.length} of ${units}`), rest = "That is how these days ran, not what luck pays.";
+  const off = [...lowHours(H), ...(kind === "odd" ? highHours(H) : [])], worst = off.reduce((a, b) => (a && size(a) >= size(b) ? a : b), null), most = (Math.ceil(100 * size(by(size)) - 1e-9) / 100).toFixed(2);
+  const money = {
+    even: () => `Before costs the average came out about even${n > 1 ? ` at every ${unit}` : ""}.`,
+    calm: () => (n > 1 ? `Before costs no ${unit} stood out: the average stayed within ${most}R of even, as luck alone does over ${units}.` : `Before costs the average came out within ${most}R of even, as luck alone does.`),
+    low: () => (!off.length ? `Before costs all ${units} together came out ${Math.abs(sum.mean).toFixed(2)}R a trade below even, give or take ${sum.give.toFixed(2)}.` : `Before costs the average came out below even ${at(off)}${n > 1 ? ", by up to" : "by"} ${size(worst).toFixed(2)}R a trade, give or take ${worst.give.mean.toFixed(2)}${off.length < n ? ", and about even at the others" : ""}.`),
+    booked: () => `No average is given: the stop is booked at its line, but the bars that hit it closed ${sum.beyond.toFixed(2)}R beyond it on average.`,
+    odd: () => (off.length ? `Before costs the average was further from even than luck explains${n > 1 ? ` ${at(off)}` : ""}. ${rest}` : `Before costs all ${units} together were further from even than luck explains. ${rest}`),
+  }[kind]();
+  // more trades end in between, and that takes from the targets and from the stops
+  const hi = by((x) => x.target), lo = by((x) => -x.target), drop = hi.target - lo.target, open = lo.neither - hi.neither, sure = Math.max(...xs.map((x) => x.give.target)), same = kind === "even" && Math.abs(gap.mean) <= gap.give;
+  const why = drop >= 0.05 && open >= drop ? (same ? "Fewer hits is not less money: more trades just end in between." : hi.stop - lo.stop >= 0.02 ? "The missing hits did not turn into stops: those got rarer too, and more trades ended in between." : "Where the hits are few, more trades end in between.") : flatHours(H, sure, drop) ? "The hour hardly matters for this trade: almost every one is over before the end." : "";
+  return [money, why].filter(Boolean).join(" ");
+}
+const flatHours = ({ times: xs }, sure = Math.max(...xs.map((x) => x.give.target)), drop = Math.max(...xs.map((x) => x.target)) - Math.min(...xs.map((x) => x.target))) => xs.length > 1 && drop <= 2 * sure && xs.every((x) => x.neither < 0.05);
+/** The answer as a headline, for the picture people post: the first hour and the last, whatever they say. */
+export function hoursHead(H) {
+  const xs = H.times, [a, b] = [xs[0], xs.at(-1)].map((x) => hourSays(x, "<1").target), hour = hourUnit(xs) === "entry time" ? "entry time" : "hour";
+  return xs.every((x) => !x.counts.target) ? "Same trade. This target never came first." : flatHours(H) ? `Same trade. The ${hour} hardly matters.` : `Same trade. Target first: ${a} in 100 at ${xs[0].at}${xs.length > 1 ? `, ${b} at ${xs.at(-1).at}` : ""}.`;
+}
+/** The margins in words. The target has its own, the other two can be less sure. */
+export function hoursGive(H) { const top = (k) => Math.max(1, ...H.times.map((x) => Math.round(100 * x.give[k]))), t = top("target"), rest = Math.max(top("stop"), top("neither")); return t === rest ? `Give or take ${t} in 100.` : `Target first is give or take ${t} in 100, the other two up to ${rest}.`; }
+export const hoursGiveTarget = (H) => Math.max(1, ...H.times.map((x) => Math.round(100 * x.give.target)));
+/** One hour's average in words. As in the sentence above, a plus is never given as a result. */
+export function hourMean(x, H) {
+  const kind = hoursKind(H), m = Math.abs(x.mean).toFixed(2);
+  if (kind === "booked") return "No average: price ran past the stop in the bars that hit it.";
+  if (evenly(x.mean, x.give.mean)) return "The average came out about even before costs.";
+  return !lowHours(H).includes(x) && !highHours(H).includes(x) ? `The average was ${m}R from even before costs, no more than luck does over ${plural(H.times.length, hourUnit(H.times))}.` : x.mean < 0 ? `The average came out ${m}R below even before costs, give or take ${x.give.mean.toFixed(2)}.` : "The average was further from even than luck explains.";
+}
+/** What the raw averages in the table are, and what they are not. */
+export function hoursRaw(H) {
+  const { sum, times: xs } = H, kind = hoursKind(H), high = kind === "booked" || (sum.mean > 0 && sum.mean - sum.close.mean >= 0.02);
+  return ["The average is a raw count in R, before costs, long and short together, with every stop booked at its line.", high ? `Booked at the close of the bar that hit it, all of them together come to ${rWords(sum.close.mean)}, not ${rWords(sum.mean)}: the rest is bookkeeping, not money.` : "", xs.length > 7 ? "One average in 20 lies outside its margin by luck alone." : ""].filter(Boolean).join(" ");
+}
+/** A number of R: 2.0, and 0.04 for a target far smaller than its stop. */
+export const ratioWords = (R) => R.toFixed(R < 0.095 ? 2 : 1);
+/** How far 1 in 3 of an hour's trades got before the stop: "1.5R", and with its margin "1.5R (1.3 to 1.7)". */
+export const reachWords = (x) => `${ratioWords(x.third)}R`;
+export const reachGive = (x) => `${reachWords(x)} (${x.thirdGive.map(ratioWords).join(" to ")})`;
+export const reachNote = "The last row is how far 1 in 3 of the trades got before the stop, whatever target you set.";
+/** The trade in words: "Stop 23.4 (0.20 of a usual day), target 2.0R, flat by midnight UTC". `away` is the stop in price, today. */
+export const hoursTrade = (S, H, away = "") => `Stop ${away ? `${away} (${H.stop.toFixed(2)} of a usual day)` : `${H.stop.toFixed(2)} of a usual day`}, target ${ratioWords(H.target / H.stop)}R, flat by ${hoursEnd(S, H)}`;
+/** How many days were counted: "250 real days", or "104 to 242 real days" where some hours have fewer bars. */
+export const hoursDays = (H) => { const a = H.times.map((x) => x.days), lo = Math.min(...a), hi = Math.max(...a); return `${lo < hi ? `${lo} to ` : ""}${plural(hi, "real day")}`; };
+/** The days that were counted: "16 Apr to 21 Dec 2026". */
+export const hoursSpan = (H) => { const [a, b] = [H.from, H.to].map((t) => dayWords(t)); return `${a.slice(-4) === b.slice(-4) ? a.slice(0, -5) : a} to ${b}`; };
+/** Is the rest of this day quieter or livelier, against its usual day, than the past days were at the same minute? -1, 1, or 0. */
+export function moodOf(V) { const { S, past, by, usual } = V, a = Array.from(past, (j, i) => (by[i] * usualRange(S, j)) / usual).sort((x, y) => x - y), m = a[a.length >> 1]; return m < 0.95 ? -1 : m > 1.05 ? 1 : 0; }
+/**
+ * Why the odds of this one moment (`T`) are not the number in the column of its hour. Two trades of different length come first: in the
+ * evening the odds of a market that never closes run to the next midnight. Nothing when they agree or when you stand between two hours.
+ */
+export function hoursGap(V, T, H, where = "The picture above says") {
+  const x = H.times.find((y) => y.k === V.k); if (!x) return ""; const here = oddsWords(T).target, mine = hourSays(x).target, says = `${where} ${here}`;
+  if (x.len !== V.len) return `${says}, for a trade that runs ${leftWords(V)}, to ${endName(V, { until: !!H.until })}. The one at ${x.at} here runs ${leftWords({ S: V.S, d: V.S.last.d - 1, k: x.k, len: x.len })}.`;
+  if (here === mine) return ""; const mood = moodOf(V), d = T.target - x.target;
+  return mood && d * mood > 0 && Math.abs(d) >= 0.02 ? `${says}, because it is about this one day, and that one looks ${mood < 0 ? "quieter" : "livelier"} than usual. This counts ${x.days} days of all kinds.` : `${says}: it is about this one day. This counts ${x.days} days of all kinds.`;
+}
+/** Hours that could not be counted, and bars that hold both lines. */
+export function hoursNote(H) {
+  const sum = (f) => H.times.reduce((s, x) => s + f(x), 0), both = sum((x) => x.counts.both), all = sum((x) => x.trades), n = H.few.length;
+  return [n ? `Fewer than 60 days have a bar at ${n > 3 ? `${n} of the hours` : H.few.join(" and ")}, so ${n > 1 ? "they are" : "it is"} left out.` : "", both >= 0.03 * all ? `${both.toLocaleString("en-US")} of the ${all.toLocaleString("en-US")} trades touched both lines in one bar and count as stops. Smaller bars would tell.` : ""].filter(Boolean).join(" ");
+}
 
 // ---- the report card
 const ROWS = [["quiet", "quiet days"], ["middle", "days in between"], ["busy", "busy days"]], WHAT = ["target first", "stop first", "neither"];

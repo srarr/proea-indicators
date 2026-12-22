@@ -3,15 +3,22 @@
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 //
-// And the small still picture of the exam: assets/ghost-days-exam-{light,dark}.svg, from study.json.
+// And the small still picture of the exam: assets/ghost-days-exam-{light,dark}.svg, from study.json. And the page's own picture of its
+// example, the same trade at every hour: assets/ghost-days-hours-{light,dark}.svg, from data/demo-hours.json.
 //
 //   node ghost-days/hero.mjs            writes all four (about 15 seconds)
 //   node ghost-days/hero.mjs --check    fails when a file is not what the code gives
 //
 // Plain SVG and CSS keyframes, no script. With "reduce motion" on, it stands still on the whole day.
 import { readFileSync, writeFileSync } from "node:fs";
+import { gunzipSync } from "node:zlib";
+import { DEMO } from "./build.mjs";
+import { hoursCardOf, hoursSvg } from "./card.mjs";
+import { unpack } from "./chain.mjs";
+import { openFile } from "./desk.mjs";
 import { grade, GRADE, line, moment } from "./ghost.mjs";
 import { byHour, FROM, prices } from "./study.mjs";
+import { hoursDays, hoursHead, hoursMoney, hourSays, reachWords } from "./words.mjs";
 
 const HOURS = [2, 14, 21], STOP = 0.2, RATIO = 2, N = 100, DAY = 24, UTC = (h) => `${String(h).padStart(2, "0")}:00`;
 const table = byHour(JSON.parse(readFileSync(new URL("study.json", import.meta.url), "utf8")), STOP, RATIO);
@@ -127,12 +134,17 @@ ${body}
 `;
 }
 
+/** The page's own picture of its example at every hour, and the alt text of ghost-days/README.md. */
+const HOURS_OF = JSON.parse(readFileSync(new URL("data/demo-hours.json", import.meta.url), "utf8")), DEMO_S = () => openFile({ ...unpack(gunzipSync(readFileSync(new URL("data/demo.bin.gz", import.meta.url))), { join: DEMO.join }), name: DEMO.name });
+export const hoursWords = () => { const n = (w) => { const x = HOURS_OF.times.find((y) => y.at === w); return `At ${w} the target came first ${hourSays(x).target} times in 100, and 1 in 3 got ${reachWords(x)} or further.`; }; return `${hoursHead(HOURS_OF)} The same trade on ETH entered at every hour of the day, over ${hoursDays(HOURS_OF)}, flat by midnight UTC. ${["02:00", "10:00", "14:00", "18:00", "21:00"].map(n).join(" ")} ${hoursMoney(HOURS_OF)}`; };
+export const hours = (mode) => hoursSvg(hoursCardOf(DEMO_S(), HOURS_OF, { name: DEMO.name, home: "github.com/srarr/proea-indicators" }), { theme: mode });
+
 if (process.argv[1]?.endsWith("hero.mjs")) {
   const check = process.argv.includes("--check"), trades = pick();
   let same = true;
-  for (const [name, out] of ["light", "dark"].flatMap((mode) => [[`ghost-days-${mode}`, hero(mode, trades)], [`ghost-days-exam-${mode}`, exam(mode)]])) {
+  for (const [name, out] of ["light", "dark"].flatMap((mode) => [[`ghost-days-${mode}`, hero(mode, trades)], [`ghost-days-exam-${mode}`, exam(mode)], [`ghost-days-hours-${mode}`, hours(mode)]])) {
     const file = new URL(`../assets/${name}.svg`, import.meta.url);
     if (check) same &&= readFileSync(file, "utf8") === out; else { writeFileSync(file, out); console.log(`${name}.svg: ${Math.round(out.length / 1024)} KB`); }
   }
-  if (check) { console.log(same ? "The four pictures are up to date." : "A picture is out of date: run node ghost-days/hero.mjs"); process.exitCode = same ? 0 : 1; }
+  if (check) { console.log(same ? "The six pictures are up to date." : "A picture is out of date: run node ghost-days/hero.mjs"); process.exitCode = same ? 0 : 1; }
 }

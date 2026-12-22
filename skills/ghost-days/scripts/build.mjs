@@ -2,13 +2,18 @@
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 //
-//   node ghost-days/build.mjs            writes ghost-days.html, and the example's report card (data/demo-grade.json, for a site that mounts the page)
-//   node ghost-days/build.mjs --check    fails when one of the two is not what the sources give
+//   node ghost-days/build.mjs            writes ghost-days.html, and for a site that mounts the page what the examples show at once:
+//                                        their report cards (data/demo-grade.json, data/demo-btc-grade.json) and the same trade at
+//                                        every hour (data/demo-hours.json, data/demo-btc-hours.json)
+//   node ghost-days/build.mjs --check    fails when one of these is not what the sources give
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { gunzipSync } from "node:zlib";
-import { unpack } from "./chain.mjs";
-import { openFile } from "./desk.mjs";
-import { grade } from "./ghost.mjs";
+import { gunzipSync, gzipSync } from "node:zlib";
+import { ruleMoments } from "./app.mjs";
+import { pack as packPrices, unpack } from "./chain.mjs";
+import { byHour, openFile } from "./desk.mjs";
+import { grade, moment } from "./ghost.mjs";
+import { barAt, hourTicket, lengthAt } from "./words.mjs";
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
 const FILES = ["ghost.mjs", "prices.mjs", "chain.mjs", "desk.mjs", "words.mjs", "picture.mjs", "card.mjs", "app.mjs"];
@@ -18,13 +23,16 @@ const safe = (v) => JSON.stringify(v).replace(/</g, "\\u003c").replace(/\u2028/g
 
 /** The example: ETH read from the public chain, 5-minute bars joined to 15. Costs of 0.1% of the price, in and out. */
 export const DEMO = { name: "ETH/USD", join: 3, cost: 0.001 };
+/** All the examples: their prices and what was worked out before are data/<file>.bin.gz, -grade.json and -hours.json. */
+export const DEMOS = [{ ...DEMO, short: "ETH", file: "demo" }, { ...DEMO, name: "BTC/USD", short: "BTC", file: "demo-btc" }];
 
 /**
  * The page as one file. `prices` is base64 of gzip: the packed chain format (`join`), or JSON { tf, clock, digits, notes, bars:
  * [[t, o, h, l, c], ...] } with `json: true`. `own` is true for a reader's own file: it opens on its last bar.
- * `grade` is the report card, worked out before: then the page has it at once.
+ * `grade` is the report card and `hours` the same trade at every hour, worked out before: then the page has them at once.
+ * `more`: other examples in the same form, each with its `short` name. They are opened when they are pressed.
  */
-export function html({ prices, name, join = 1, json = false, cost = null, own = false, start = null, grade: known = null }, title = "Ghost Days: how often does price get there when your entry knows nothing?") {
+export function html({ more = [], ...one }, title = "Ghost Days: how often does price get there when your entry knows nothing?") {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -41,13 +49,13 @@ export function html({ prices, name, join = 1, json = false, cost = null, own = 
 <script>
 ${pack().replace(/<\/script/gi, "<\\/script")}
 {const style=document.createElement("style");style.textContent=GD.CSS;document.head.append(style);
-const about=${safe({ name, join, json, cost, own, start, grade: known })},packed=${safe(prices)};
-const demo=async()=>{
+const all=${safe([one, ...more].map(({ name, short = null, join = 1, json = false, cost = null, own = false, start = null, grade: known = null, hours = null, prices }) => ({ name, short, join, json, cost, own, start, grade: known, hours, prices })))};
+const open=async({prices:packed,...about})=>{
   const bytes=new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(packed),(c)=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   let set;if(about.json){const j=JSON.parse(new TextDecoder().decode(bytes));set={...j,bars:j.bars.map(([t,o,h,l,c])=>({t,o,h,l,c}))};}else set=GD.unpack(bytes,{join:about.join});
-  return {name:about.name,set:{...set,name:about.name},cost:about.cost,own:about.own,grade:about.grade,moments:about.start?[about.start]:about.own?[{at:Infinity}]:GD.ruleMoments(set)};
+  return {name:about.name,set:{...set,name:about.name},cost:about.cost,own:about.own,grade:about.grade,hours:about.hours,moments:about.start?[about.start]:about.own?[{at:Infinity}]:GD.ruleMoments(set)};
 };
-globalThis.ghostDays=GD.mount(document.getElementById("ghost-days"),{demo,loop:/[?&]loop\\b/.test(location.search)});}
+globalThis.ghostDays=GD.mount(document.getElementById("ghost-days"),{...(all.length>1?{demos:all.map((x)=>({name:x.short,load:()=>open(x)}))}:{demo:()=>open(all[0])}),loop:/[?&]loop\\b/.test(location.search)});}
 </script>
 </body>
 </html>
@@ -57,13 +65,25 @@ globalThis.ghostDays=GD.mount(document.getElementById("ghost-days"),{demo,loop:/
 /** A report card as the page needs it: without its single forecasts, in ten decimals. */
 export const slim = ({ rows, ...g }) => JSON.parse(JSON.stringify(g, (k, v) => (typeof v === "number" ? +v.toFixed(10) : v)));
 
+/** The bars the page shows, in the same form: its 5-minute steps hold the joined bar and then nothing, which packs into half the room. */
+function joined(bytes, join) {
+  const { tick, start } = JSON.parse(new TextDecoder().decode(bytes.subarray(0, bytes.indexOf(10)))), { bars } = unpack(bytes, { join }), out = packPrices(bars.flatMap((b) => [b, ...Array.from({ length: join - 1 }, () => ({ o: b.c, h: b.c, l: b.c, c: b.c }))]), { tick, start });
+  if (JSON.stringify(unpack(out, { join }).bars) !== JSON.stringify(bars)) throw new Error("The joined bars are not the same bars."); return gzipSync(out, { level: 9 });
+}
+/** A page with its prices taken out of the gzip: other versions of Node pack the same bytes in another way. */
+const plain = (page) => page.replace(/"prices":"([^"]+)"/g, (_, z) => createHash("sha256").update(gunzipSync(Buffer.from(z, "base64"))).digest("hex"));
+/** What an example shows at once: its report card, and its opening trade at every hour. */
+export function ready(bytes, join) {
+  const set = unpack(bytes, { join }), S = openFile(set), at = barAt(S, ruleMoments(set)[0].at); let g, h; for (g of grade(S, { replays: 200 })); for (h of byHour(S, hourTicket(moment(S, { ...at, len: lengthAt(S, at) })))); return { grade: slim({ ...g, tf: S.tf, bell: false }), hours: slim(h) };
+}
+
 if (process.argv[1]?.endsWith("build.mjs")) {
-  const bytes = readFileSync(new URL("data/demo.bin.gz", import.meta.url)), S = openFile(unpack(gunzipSync(bytes), { join: DEMO.join })); let g; for (g of grade(S, { replays: 200 }));
-  const card = slim({ ...g, tf: S.tf, bell: false }), made = { "ghost-days.html": html({ ...DEMO, prices: bytes.toString("base64"), grade: card }), "data/demo-grade.json": `${JSON.stringify(card)}\n` };
+  const all = DEMOS.map(({ file, ...d }) => { const bytes = gunzipSync(readFileSync(new URL(`data/${file}.bin.gz`, import.meta.url))); return { file, ...d, prices: joined(bytes, d.join).toString("base64"), ...ready(bytes, d.join) }; }), [one, ...more] = all.map(({ file, ...d }) => d);
+  const made = { "ghost-days.html": html({ ...one, more }), ...Object.fromEntries(all.flatMap(({ file, grade: g, hours }) => [[`data/${file}-grade.json`, `${JSON.stringify(g)}\n`], [`data/${file}-hours.json`, `${JSON.stringify(hours)}\n`]])) };
   for (const [file, out] of Object.entries(made)) {
     const old = existsSync(new URL(file, import.meta.url)) ? read(file) : "";
     if (!process.argv.includes("--check")) { writeFileSync(new URL(file, import.meta.url), out); console.log(`${file}: ${Math.ceil(out.length / 1024)} KB`); }
-    else if (old === out) console.log(`${file} is up to date.`);
+    else if (plain(old) === plain(out)) console.log(`${file} is up to date.`);
     else { console.log(`${file} is out of date: run node ghost-days/build.mjs`); process.exitCode = 1; }
   }
 }

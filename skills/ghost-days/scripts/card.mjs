@@ -3,10 +3,11 @@
 // SPDX-License-Identifier: MIT
 //
 //   cardSvg(cardOf(V, T, { side, stop, target, name, home, grade }), { theme: "dark", animate: true })
+//   hoursSvg(hoursCardOf(S, H, { name, home }), { theme: "dark" })   // H is what byHour() in desk.mjs gives
 //
 // No script, no font from elsewhere. Under reduced motion the picture stands still from the start.
 import { after, ghost } from "./ghost.mjs";
-import { barWords, bothShort, cameHeadline, clockName, endName, give, gradeCard, headline, meanWords, momentWords, oddsOf, plural, priceWords, rWords, textbook, whenWords } from "./words.mjs";
+import { barWords, bothShort, cameHeadline, clockName, endName, give, gradeCard, headline, hourSays, hoursDays, hoursEnd, hoursGiveTarget, hoursHead, hoursMoney, hoursSpan, hoursTrade, hourUnit, meanWords, momentWords, oddsOf, oddsWords, plural, priceWords, ratioWords, reachWords, rWords, textbook, whenWords } from "./words.mjs";
 import { FONT, LOOK, allOut, anyLate, axisEnd, pileShape, typical } from "./picture.mjs";
 
 const esc = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -99,7 +100,7 @@ export function cardSvg(q, { theme = "dark", animate = false } = {}) {
   const landed = shape.more[0] + shape.more[1], nowW = wide(q.now, 20), base2 = BOTTOM + 27, nowX = Math.max(NOW, LEFT + nowW / 2); text(nowX, base2, 20, c.soft, q.now, { a: "middle", room: 420 });
   if (late) { text(XL, base2, 20, c.soft, `${landed.toLocaleString("en-US")} later, to ${q.end}`, { room: EDGE - XL }); if (XE - wide(q.edge, 20) - 24 > nowX + nowW / 2) text(XE, base2, 20, c.faint, q.edge, { a: "end" }); } else if (end < len && !q.out) { text(CLOSE + 10, base2, 20, c.soft, `to ${q.end}`, { room: EDGE - CLOSE - 10 }); if (CLOSE - wide(q.edge, 20) - 30 > nowX + nowW / 2) text(CLOSE - 8, base2, 20, c.faint, q.edge, { a: "end" }); } else text(CLOSE, base2, 20, c.soft, q.out ? `all out by ${q.out}` : q.end, { a: "middle", room: 2 * (EDGE - CLOSE) });
   // the words below
-  const deal = `${short ? "Short" : "Long"} ${px(q.price)}, target ${q.ratio.toFixed(1)}R. ${q.mean}`, days = `${q.range} (${shape.dots ? "hollow" : "pale"}), ${q.give}`, homeW = q.home ? wide(q.home, 20) + 24 : 0;
+  const deal = `${short ? "Short" : "Long"} ${px(q.price)}, target ${ratioWords(q.ratio)}R. ${q.mean}`, days = `${q.range} (${shape.dots ? "hollow" : "pale"}), ${q.give}`, homeW = q.home ? wide(q.home, 20) + 24 : 0;
   text(LEFT, q.grade ? 603 : 614, 22, c.ink, deal, { w: 600, room: ROOM }); if (q.grade) text(LEFT, 631, 20, c.soft, q.grade, { room: ROOM });
   text(LEFT, q.grade ? 658 : 648, 20, c.soft, days, { room: ROOM - homeW }); if (q.home) text(EDGE, q.grade ? 658 : 648, 20, c.soft, q.home, { a: "end", room: 360 });
   const move = animate ? `<style>.p{animation:p .5s both}.g{animation:g .18s both}.s{transform-box:fill-box;transform-origin:0 0;animation:s ${n1(main)}s linear both}@keyframes p{0%{stroke:${c.ink};opacity:.55}}@keyframes g{0%{opacity:0}}@keyframes s{${Array.from({ length: 11 }, (_, i) => `${i * 10}%{transform:scaleX(${((i / 10) ** EASE).toFixed(3)})}`).join("")}}@media (prefers-reduced-motion:reduce){.p,.g,.s{animation:none}}</style>` : "";
@@ -119,4 +120,30 @@ export function drillSvg(q, { theme = "dark" } = {}) {
   text(LEFT, 552, 32, c.ink, q.words, { w: 700, room: ROOM }); wrap(q.more ?? "", 21, ROOM).forEach((s, i) => s && text(LEFT, 588 + 27 * i, 21, c.soft, s, { room: ROOM }));
   const note = `${q.cost > 0 ? "After costs." : "Before costs."} Real past days, date and market hidden.`; text(LEFT, 652, 20, c.soft, note, { room: 640 }); if (q.home) text(EDGE, 652, 20, c.soft, q.home, { a: "end", room: 420 });
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" font-family="${face}"><title>${esc(`Beat the ghosts: ${mine}. ${theirs}`)}</title><rect width="${W}" height="${H}" fill="${c.bg}"/>${out.join("")}</svg>`;
+}
+
+/** The same trade at every hour, as plain data. `away` is the stop in price, in words. */
+export function hoursCardOf(S, H, { name = "", home = "", away = "" } = {}) {
+  const clock = clockName(S), end = hoursEnd(S, H), R = H.target / H.stop;
+  return {
+    name, home, bars: barWords(S.tf), head: hoursHead(H), days: `${hoursDays(H)}, ${hoursSpan(H)}`, unit: hourUnit(H.times), ratio: R, end: `${end}${clock && !end.includes(clock) && !/^the close/.test(end) ? ` ${clock}` : ""}`, clock, book: 100 / (1 + R), give: hoursGiveTarget(H), trade: hoursTrade(S, H, away), money: hoursMoney(H),
+    times: H.times.map((x) => ({ at: x.at, target: 100 * x.target, neither: 100 * x.neither, stop: 100 * x.stop, words: hourSays(x, "<1").target, far: reachWords(x) })),
+  };
+}
+export function hoursSvg(q, { theme = "dark" } = {}) {
+  const c = LOOK[theme === "light" ? "light" : "dark"], W = 1200, H = 675, out = [], text = (...a) => out.push(line(...a)), top = 190, u = 2.8, n = q.times.length, x1 = 1000, w = Math.min(92, (x1 - LEFT) / n), right = LEFT + n * w, bar = w * 0.78, hour = q.unit === "entry time" ? "time" : "hour";
+  const rest = `${q.bars} bars · ${q.days}`; text(LEFT, 52, 23, c.soft, `Ghost Days · ${q.name ? `${cut(q.name, 23, ROOM - wide(`Ghost Days · , ${rest}`, 23, 600), 600)}, ` : ""}${rest}`, { w: 600, room: ROOM });
+  text(LEFT, 102, 45, c.ink, q.head, { w: 700, room: ROOM });
+  text(LEFT, 141, 25, c.soft, `How often in 100 a ${ratioWords(q.ratio)}R target came first, by the ${hour} you enter. Flat by ${q.end}.`, { w: 600, room: ROOM });
+  // 2.8 px are 1 in 100: blue hangs from the top, orange stands on the ground, what ended in between is what is left. The blue is the story, so the orange is dimmed, down to 3 to 1 against the ground
+  const size = Math.min(30, w * 0.6), hop = Math.ceil(64 / w), y = (v) => top + v * u, rows = { [c.target]: "", [c.none]: "", [c.stop]: "" };
+  q.times.forEach((x, i) => { const a = LEFT + i * w + (w - bar) / 2; let v = 0; for (const [k, col] of [["target", c.target], ["neither", c.none], ["stop", c.stop]]) { if (x[k]) rows[col] += `M${n1(a)} ${n1(y(v))}h${n1(bar)}v${n1(x[k] * u)}h-${n1(bar)}z`; v += x[k]; } text(LEFT + (i + 0.5) * w, top - 10, size, c.ink, x.words, { a: "middle", w: 700 }); if (i % hop === 0) { text(LEFT + (i + 0.5) * w, y(100) + 25, 20, c.soft, x.at, { a: "middle" }); text(LEFT + (i + 0.5) * w, y(100) + 52, 20, c.ink, x.far, { a: "middle", w: 700 }); } });
+  out.push(...Object.entries(rows).map(([col, d]) => `<path d="${d}" fill="${col}"${col === c.none ? ' opacity=".32"' : col === c.stop ? ` opacity="${parseFloat(c.dim) / 100}"` : ""}/>`));
+  const at = y(q.book), x0 = right + 14, room = EDGE - x0, last = q.times.at(-1), mid = y(last.target + last.neither / 2) + 8, book = clamp(at + 7, top + 44, y(100) - 28); out.push(`<path d="M${LEFT} ${n1(at)}H${n1(right + 8)}" stroke="${c.ink}" stroke-width="2" stroke-dasharray="7 6"/>`);
+  text(x0, top + 16, 22, c.target, "Target first", { w: 700, room }); text(x0, book, 20, c.soft, `No clock: ${Math.round(q.book)}`, { room }); if (q.times.some((x) => x.neither)) text(x0, clamp(Math.abs(mid - book) < 27 ? (mid >= book ? book + 27 : book - 27) : mid, top + 44, y(100) - 27), 22, c.soft, "Neither", { w: 700, room }); text(x0, y(100) - 1, 22, c.stop, "Stop first", { w: 700, room }); text(x0, y(100) + 52, 20, c.ink, "1 in 3 got", { w: 600, room });
+  // the other half of it, large: a sentence a line, or all of it over three lines when it has more to say
+  const money = q.money.split(/(?<=\.) (?=[A-Z])/), two = [money[0], money.slice(1).join(" ")], big = Math.min(23, ...two.map((x) => (23 * ROOM) / (wide(x, 23, 600) || 1))), short = big >= 19.5, rows3 = short ? two : q.money.split(" ").reduce((all, w) => { const x = `${all.at(-1)} ${w}`.trim(); return wide(x, 20, 600) <= ROOM ? [...all.slice(0, -1), x] : [...all, w]; }, [""]), low = short ? 626 : 632;
+  rows3.forEach((x, i) => { if (x) text(LEFT, short ? 561 + 30 * i : 551 + 26 * i, short ? big : 20, c.ink, x, { w: 600, room: ROOM }); });
+  text(LEFT, low, 20, c.soft, `${q.trade}. Long and short together, target first give or take ${q.give} in 100.`, { room: ROOM }); text(LEFT, low + 28, 20, c.soft, `What came, not a forecast.${q.clock ? ` Times are ${q.clock.replace(/^on /, "")}.` : ""} No clock: 1 ÷ (1 + R).`, { room: 660 }); if (q.home) text(EDGE, low + 28, 20, c.soft, q.home, { a: "end", room: 420 });
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" font-family="${face}"><title>${esc(`Ghost Days: a ${ratioWords(q.ratio)}R target came first ${q.times.map((x) => `${x.words} times in 100 at ${x.at}`).join(", ")}`)}</title><rect width="${W}" height="${H}" fill="${c.bg}"/>${out.join("")}</svg>`;
 }

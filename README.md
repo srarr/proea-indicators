@@ -28,6 +28,8 @@ Drop in your chart's data from TradingView, MetaTrader, NinjaTrader or Sierra Ch
   </a>
 </p>
 
+Under it stands the same trade **at every hour of your day**: how often your target came first, and how far 1 in 3 got before the stop. Press an hour, and you stand there.
+
 Then press **Beat the ghosts**: ten days from your file with the date hidden. You choose long, short or pass.
 
 ## Were the odds right?
