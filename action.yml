@@ -9,7 +9,7 @@ inputs:
     description: The list of trades. A path, a pattern such as exports/*.csv, or several of them, one a line.
     required: true
   tries:
-    description: Every version you looked at, such as 100, or the CSV that counts them. Without it the verdict is NOT COUNTED.
+    description: Every version you looked at, such as 100, or the CSV that counts them. Without it a file that would pass reads NOT COUNTED.
     default: ""
   max-loss:
     description: The most you can lose, to get the size that fits it. Money, such as 5000, or a share of the account, such as 20%.
