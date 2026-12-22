@@ -125,6 +125,8 @@ export function mount(root, options = {}) {
   async function read(f, isLive = false) {
     if (!f) return;
     try {
+      // a screen reader finds the live trades' file box while the example is on the sheet: they are never held to its line
+      if (isLive && file.ask && !whole1) throw new Error("Open your backtest first. The sheet still shows our example, and your live trades can't be judged by it.");
       const trades = await readBytes(new Uint8Array(await f.arrayBuffer()));
       if (isLive) { after = trades; shown = true; liveSize = liveAccount = liveSymbol = null; if (whole1) file = { ...file, ask: null }; fit(); writeNext(); draw(); if (sheet.alive) say(liveWords(sheet, held(), heldTo)); next.querySelector("button")?.focus({ preventScroll: true }); onEvent("live", { trades: trades.trades.length }); return; }
       whole1 = null; load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx)$/i, "") });
