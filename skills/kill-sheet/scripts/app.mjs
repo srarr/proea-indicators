@@ -67,6 +67,8 @@ color:var(--ink);background:var(--bg);font:16px/1.5 system-ui,-apple-system,"Seg
 .ks ul{margin:8px 0 0;padding-left:20px;font-size:15px}.ks a{color:var(--you)}.ks a.ks-btn{color:var(--ink)}.ks a.ks-main{color:var(--bg)}
 .ks-note{font-size:13px;color:var(--soft);margin-top:8px}.ks-panels{align-items:start}.ks-live{display:flex;flex-wrap:wrap;gap:8px 16px;font-size:14px}.ks-live label{display:flex;align-items:center;gap:8px}.ks-live select{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--soft);border-radius:6px;padding:5px 6px;min-height:32px}.ks-live .ks-num::placeholder{color:var(--soft)}.ks-err{color:var(--dead);font-weight:600;margin-top:10px}.ks-after .ks-err{margin:0;flex-basis:100%}
 .ks-drop{outline:3px dashed var(--you);outline-offset:-6px}
+.ks[lang^=zh]{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",Arial,sans-serif}.ks[lang^=zh] :is(.ks-big,.ks-kill b,.ks-state b){letter-spacing:0}.ks[lang^=zh] *{text-wrap:wrap}
+.ks-tongue{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:flex-end;margin:-8px 0 10px;font-size:13px;color:var(--soft)}.ks-tongue div{display:flex}.ks-tongue button{font:inherit;font-size:13px;font-weight:600;line-height:1;color:var(--soft);background:none;border:1px solid var(--line);padding:8px 12px;min-height:32px;cursor:pointer}.ks-tongue button:first-child{border-radius:8px 0 0 8px}.ks-tongue button:last-child{border-radius:0 8px 8px 0;border-left:0}.ks-tongue button[aria-pressed=true]{color:var(--ink);background:var(--panel)}
 .ks-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (max-width:900px){.ks-knobs input,.ks-after button{scroll-margin-top:calc(var(--pin,360px) + 12px)}.ks-grid{grid-template-columns:minmax(0,1fr);gap:12px}.ks-left{display:contents}.ks-after{order:3;margin:0}.ks-knobs{order:2}.ks-share{margin:0}.ks-left>.ks-share,.ks-after[data-ask]{order:1}.ks-stage .ks-share{margin-top:8px;gap:6px}.ks-stage .ks-share .ks-btn{flex:1 1 auto;padding:12px 6px}.ks-stage{position:sticky;top:0;z-index:2;padding:8px;border-radius:0 0 12px 12px}.ks-state{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:104px;padding:6px 12px;margin-bottom:6px}.ks-state b{font-size:17px}.ks-state span{font-size:14px;line-height:1.3}.ks-key{height:40px;overflow:hidden}.ks-stage[data-after] .ks-key{height:21px}.ks-kills{grid-template-columns:repeat(2,minmax(0,1fr))}.ks-panels{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px) and (max-height:640px){.ks-stage{position:relative}}
@@ -107,13 +109,16 @@ const pause = () => new Promise((then) => setTimeout(then));
 const sends = () => { try { return navigator.canShare({ files: [new File([""], "kill-sheet.png", { type: "image/png" })] }); } catch { return false; } };
 
 export function mount(root, options = {}) {
-  const { what = WHAT, example = null, home = "github.com/srarr/proea-indicators", offer = null, onEvent = () => {}, theme = null, heading = "h1", privacy = "Your trades stay on this page: it has no code that sends anything." } = options;
+  const { what = WHAT, example = null, home = "github.com/srarr/proea-indicators", offer = null, onEvent = () => {}, theme = null, heading = "h1", language = "en", chinese = null, privacy = "Your trades stay on this page: it has no code that sends anything." } = options;
   // `knobs` is what the person set. `view` stands in for it while something moves by itself, and is thrown away after.
   // `counted` is false until somebody says how many versions there were: a file alone can't earn a green stamp.
   let set, sheet, knobs, counted = true, most = null, view = null, file, after = null, shown = false, lucky = [], line = null, heldTo = null, lines = new Map(), turn = 0, whole1 = null, liveSize = null, liveAccount = null, liveSymbol = null, stop = () => {}, later = 0;
   /** The live trades as they stand: on the size, the account and the market that were given, or that the files show. */
   const held = (to = heldTo) => liveOf(sheet, after, to, { size: liveSize, account: liveAccount, symbol: liveSymbol });
   root.classList.add("ks");
+  // the page writes English. chinese() from zh.mjs, when it is given, puts a switch at the top and turns what is written here
+  if (language !== "en" && !chinese) throw new Error("Another language than English needs chinese, from zh.mjs.");
+  const tongue = chinese?.(root, { language, changed: (to) => { if (sheet) { draw(); settle(); } onEvent("language", { language: to }); } }) ?? null;
   if (theme) root.dataset.theme = theme;
 
   const picker = (label, then) => { const i = el("input", { type: "file", accept: FILES, class: "ks-sr", tabindex: -1, "aria-label": label }); i.addEventListener("change", () => { then(i.files?.[0]); i.value = ""; }); return i; };
@@ -124,11 +129,11 @@ export function mount(root, options = {}) {
   const stateWord = el("b"), stateWhy = el("span"), state = el("div", { class: "ks-state" }, stateWord, stateWhy), live = el("p", { class: "ks-sr", "aria-live": "polite" });
   const key = el("div", { class: "ks-key" }), chart = svg("svg", { role: "img" }), stage = el("div", { class: "ks-stage" }, state, chart, key);
   const panel = el("div", { class: "ks-knobs" }), next = el("div", { class: "ks-after", hidden: true }), kills = el("div", { class: "ks-kills" }), todo = el("p", { class: "ks-todo", hidden: true }), panels = el("div", { class: "ks-panels" }), more = el("div");
-  const button = (words, cls, act) => { const b = el("button", { type: "button", class: `ks-btn ${cls}` }, words); b.addEventListener("click", () => act(b)); return b; };
+  const button = (words, cls, act) => { const b = el("button", { type: "button", class: `ks-btn ${cls}` }, words); b.words = words; b.addEventListener("click", () => act(b)); return b; };
   const open = button("Open your trades", "ks-main", () => input.click()), kill = button("▶ Kill it for me", "", () => play());
   // under the chart, and inside its box once something was revealed: there it stays in sight on a phone
   const share = el("div", { class: "ks-row ks-share" }, sends() ? button("Share", "ks-main", sharePicture) : null, button("Save the picture", "", savePicture), button("Copy the result", "", copyResult));
-  root.replaceChildren(el("div", { class: "ks-in" }, intro0, el("div", { class: "ks-top" }, name, el("div", { class: "ks-row" }, open, input, inputLive, kill)), busy, err, big, lede, el("div", { class: "ks-grid" }, el("div", { class: "ks-left" }, stage, share, next), panel), kills, todo, panels, more, live));
+  root.replaceChildren(el("div", { class: "ks-in" }, tongue?.bar, intro0, el("div", { class: "ks-top" }, name, el("div", { class: "ks-row" }, open, input, inputLive, kill)), busy, err, big, lede, el("div", { class: "ks-grid" }, el("div", { class: "ks-left" }, stage, share, next), panel), kills, todo, panels, more, live));
 
   root.addEventListener("dragover", (e) => { e.preventDefault(); root.classList.add("ks-drop"); });
   root.addEventListener("dragleave", (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove("ks-drop"); });
@@ -259,7 +264,7 @@ export function mount(root, options = {}) {
     const told = () => { const t = tell(), size = next.querySelector("#ks-live-size"); size.value = typed(); size.placeholder = hint(t); offer(t); draw(); say(liveWords(sheet, t, heldTo)); };
     const box = (id, words, value, shown0, most, then) => {
       const i = el("input", { type: "number", class: "ks-num", id, min: 0, max: most, step: "any", inputmode: "decimal", value, placeholder: shown0 });
-      i.addEventListener("change", () => { const v = Number(i.value), far = most && v > most; i.setCustomValidity(far ? "100 is the size of the backtest. The most is 1,000." : ""); if (far) return void i.reportValidity(); then(v > 0 ? v : null); told(); });
+      i.addEventListener("change", () => { const v = Number(i.value), far = most && v > most, much = "100 is the size of the backtest. The most is 1,000."; i.setCustomValidity(far ? tongue?.say(much) ?? much : ""); if (far) return void i.reportValidity(); then(v > 0 ? v : null); told(); });
       return el("label", { for: id }, words, i);
     };
     const pick = q.symbols && el("select", { id: "ks-live-symbol" }, el("option", { value: "" }, "choose"), ...q.symbols.slice(0, 40).map(([name, n]) => el("option", { value: name, selected: name === liveSymbol }, `${name} (${n.toLocaleString("en-US")})`)), el("option", { value: "*", selected: liveSymbol === "*" }, "all of them"));
@@ -571,8 +576,9 @@ export function mount(root, options = {}) {
     b.words ??= b.textContent; b.style.minWidth ||= `${b.offsetWidth}px`; b.textContent = words; clearTimeout(b.back); if (!done) return;
     say(`${words}.`); b.back = setTimeout(() => { b.textContent = b.words; b.style.minWidth = ""; }, 1800);
   }
+  const toldOf = (s, about) => { const words = shareText(s, about); return tongue?.share(words, about.name) ?? words; };
   async function copyResult(b) {
-    const words = shareText(...(await result())); let done = true;
+    const [s, about] = await result(), words = toldOf(s, about); let done = true;
     try { await navigator.clipboard.writeText(words); } catch { const t = el("textarea", {}, words); root.append(t); t.select(); done = document.execCommand("copy"); t.remove(); b.focus({ preventScroll: true }); }
     flash(b, done ? "Copied" : "Can't copy"); if (done) onEvent("copy", {});
   }
@@ -580,9 +586,9 @@ export function mount(root, options = {}) {
   let made = {}, ahead = 0;
   /** The card as a PNG, 2400 × 1260, kept while it says the same: a phone shares only what is ready soon after the tap. */
   async function picture() {
-    const [s, about] = await result(), art = cardSvg(s, { ...about, dark: getComputedStyle(root).getPropertyValue("--bg").trim() !== "#fff" });
+    const [s, about] = await result(), art = cardSvg(s, { ...about, ...tongue?.card(), dark: getComputedStyle(root).getPropertyValue("--bg").trim() !== "#fff" });
     if (made.art !== art) made = { art, png: paint(art) };
-    return [await made.png, shareText(s, about)];
+    return [await made.png, toldOf(s, about)];
   }
   async function paint(art) {
     const img = new Image(), c = document.createElement("canvas"); c.width = 2400; c.height = 1260;
@@ -618,5 +624,5 @@ export function mount(root, options = {}) {
 
   const setOf = (q) => (typeof q === "string" ? parseTrades(q) : q);
   if (example) { load(setOf(example.set ?? example.csv), { ...example, after: example.after ? setOf(example.after) : null }); intro(knobs.tries); }
-  return { load: (text, about = {}) => load(setOf(text), { name: "", ...about }), play, set: (id, v) => { stop(); knobs[id] = v; if (id === "tries" || id === "ideas") counted = true; draw(); settle(); }, get: () => ({ ...knobs, state: vitals(sheet, knobs).state }), destroy: () => { stop(); clearTimeout(later); clearTimeout(ahead); turn++; reads++; resize.disconnect(); root.replaceChildren(); } };
+  return { load: (text, about = {}) => load(setOf(text), { name: "", ...about }), play, set: (id, v) => { stop(); knobs[id] = v; if (id === "tries" || id === "ideas") counted = true; draw(); settle(); }, get: () => ({ ...knobs, state: vitals(sheet, knobs).state }), destroy: () => { stop(); clearTimeout(later); clearTimeout(ahead); turn++; reads++; resize.disconnect(); tongue?.off(); root.replaceChildren(); } };
 }

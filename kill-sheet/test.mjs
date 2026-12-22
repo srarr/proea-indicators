@@ -13,13 +13,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { mount } from "./app.mjs";
 import { EXAMPLE, html } from "./build.mjs";
 import { cardSvg } from "./card.mjs";
 import { csv } from "./demo.mjs";
 import { heroWords } from "./hero.mjs";
 import { LIMITS, behind, bestOf, chanceOf, drawdown, judged, killLine, killSheet, lineOf, lining, liveOf, luck, luckyMean, quiet, random, replays, separate, shuffles, sizeFor, standsAt, tail, together, triesTo, turns, versionsFor, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, MAX_TRADES, only, parseTrades, readBytes, sample } from "./reader.mjs";
+import { browser } from "./stand-in.mjs";
 import { askWords, catchWords, chanceWords, costPoint, expectWords, killLines, limitWords, lineWords, liveWords, moneyWords, nowWords, postLength, rareWords, shareText, slowWords, stampWords, usedUp, versionsWords, whyWords } from "./words.mjs";
 
 const at = (f) => fileURLToPath(new URL(f, import.meta.url)), read = (f) => readFileSync(at(f), "utf8");
@@ -740,42 +740,6 @@ test("the page is what the sources give, holds the example, and can't reach the 
 
 /* ---------- the page at work, in a stand-in for a browser ---------- */
 
-/** Enough of a document for app.mjs: elements, attributes, text, events and the few selectors it uses. It lays nothing out. */
-function browser(t) {
-  const camel = (k) => `data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, seen = { copied: [], pictures: [], downloads: 0, shared: [], busy: [] };
-  class Text { constructor(words) { this.textContent = String(words); } remove() { this.parentNode?.drop(this); } }
-  class El {
-    childNodes = []; attrs = new Map(); on = {}; parentNode = null; clientWidth = 600; offsetWidth = 120; offsetHeight = 300;
-    style = { setProperty() {} }; classList = { add: (c) => this.setAttribute("class", `${this.className} ${c}`), remove: (c) => this.setAttribute("class", this.className.split(" ").filter((q) => q !== c).join(" ")) };
-    dataset = new Proxy({}, { get: (_, k) => this.attrs.get(camel(k)), set: (_, k, v) => (this.attrs.set(camel(k), String(v)), true), deleteProperty: (_, k) => (this.attrs.delete(camel(k)), true) });
-    constructor(tag) { this.tag = tag; }
-    get className() { return this.attrs.get("class") ?? ""; } get id() { return this.attrs.get("id") ?? ""; } get children() { return this.childNodes.filter((n) => n instanceof El); } get isConnected() { return this === body || !!this.parentNode?.isConnected; }
-    get hidden() { return this.attrs.has("hidden"); } set hidden(v) { this.toggleAttribute("hidden", !!v); } get open() { return this.attrs.has("open"); } set open(v) { this.toggleAttribute("open", !!v); }
-    get value() { return this.own ?? this.attrs.get("value") ?? ""; } set value(v) { this.own = String(v ?? ""); }
-    get textContent() { return this.childNodes.map((n) => n.textContent).join(""); } set textContent(v) { this.replaceChildren(...(v === "" ? [] : [v])); if (this.className === "ks-busy") seen.busy.push(String(v)); }
-    setAttribute(k, v) { this.attrs.set(k, String(v)); } getAttribute(k) { return this.attrs.get(k) ?? null; } toggleAttribute(k, on = !this.attrs.has(k)) { if (on) this.attrs.set(k, ""); else this.attrs.delete(k); }
-    drop(n) { this.childNodes = this.childNodes.filter((q) => q !== n); n.parentNode = null; } remove() { this.parentNode?.drop(this); }
-    put(at, list) { for (const k of list) { const n = k instanceof El || k instanceof Text ? k : new Text(k); n.remove(); n.parentNode = this; this.childNodes.splice(at++, 0, n); } }
-    append(...list) { this.put(this.childNodes.length, list); } after(...list) { this.parentNode.put(this.parentNode.childNodes.indexOf(this) + 1, list); } replaceChildren(...list) { for (const n of this.childNodes) n.parentNode = null; this.childNodes = []; this.append(...list); }
-    contains(n) { return n === this || this.children.some((k) => k.contains(n)); } all() { return this.children.flatMap((k) => [k, ...k.all()]); }
-    fits(one) { const [, tag, rest] = one.match(/^(\w*)(.*)$/s); return (!tag || this.tag === tag) && [...rest.matchAll(/([.#])([\w-]+)|\[([\w-]+)(?:=([^\]]+))?\]/g)].every(([, kind, name, key, v]) => (kind === "." ? this.className.split(" ").includes(name) : kind === "#" ? this.id === name : v === undefined ? this.attrs.has(key) : this.attrs.get(key) === v)); }
-    querySelectorAll(sel) { const path = sel.split(" "); return this.all().filter((n) => { if (!n.fits(path.at(-1))) return false; let up = n.parentNode; for (const one of path.slice(0, -1).reverse()) { while (up && !up.fits(one)) up = up.parentNode; if (!up) return false; up = up.parentNode; } return true; }); }
-    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; }
-    addEventListener(k, f) { (this.on[k] ??= []).push(f); } fire(k, e = {}) { for (const f of this.on[k] ?? []) f({ preventDefault() {}, ...e }); } click() { if (this.tag === "a") seen.downloads++; this.fire("click"); } focus() { document.activeElement = this; } select() {} setCustomValidity() {} reportValidity() {}
-    getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, height: 0 }; }
-    getContext() { return { drawImage() {} }; } toBlob(then) { then(new Blob(["png"], { type: "image/png" })); }
-  }
-  const body = new El("body"), document = { createElement: (tag) => new El(tag), createElementNS: (_, tag) => new El(tag), activeElement: null, execCommand: () => true }, still = class { observe() {} disconnect() {} };
-  const fakes = { document, ResizeObserver: still, IntersectionObserver: still, matchMedia: () => ({ matches: true }), innerHeight: 844, requestAnimationFrame: (f) => setTimeout(() => f(performance.now())), cancelAnimationFrame: clearTimeout, getComputedStyle: () => ({ getPropertyValue: () => "#fff" }),
-    navigator: { clipboard: { writeText: async (w) => { seen.copied.push(w); } }, canShare: (d) => d.files?.[0]?.type === "image/png", share: async (d) => { seen.shared.push(d); } }, Image: class { set src(v) { seen.pictures.push(decodeURIComponent(v)); setTimeout(() => this.onload()); } } };
-  const was = Object.fromEntries(Object.keys(fakes).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
-  for (const [k, value] of Object.entries(fakes)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
-  const root = new El("main"), app = (body.append(root), mount(root, { example: { ...EXAMPLE, csv: EX, after: NEXT }, home: "home.example" }));
-  t.after(() => { app.destroy(); for (const k of Object.keys(fakes)) if (was[k]) Object.defineProperty(globalThis, k, was[k]); else delete globalThis[k]; });
-  const words = (sel) => root.querySelector(sel)?.textContent.replaceAll("\u2060", "") ?? null, button = (re) => root.querySelectorAll("button").find((b) => re.test(b.textContent)), until = async (f, what) => { for (let i = 0; i < 2000; i++) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 5)); } assert.fail(`never happened: ${what}`); };
-  const open = async (text, name = "mine.csv") => { const i = root.querySelector("input[type=file]"), was = `${words(".ks-name")}|${words(".ks-err")}`; i.files = [{ name, size: text.length, arrayBuffer: async () => new TextEncoder().encode(text).buffer }]; root.querySelector(".ks-err").textContent = ""; i.fire("change"); await until(() => `${words(".ks-name")}|${words(".ks-err")}` !== was && (words(".ks-err") || root.querySelector(".ks-err").hidden) && root.querySelector(".ks-busy").hidden, `opening ${name}`); };
-  return { root, words, button, until, open, seen, settled: () => until(() => /When to switch it off|made no profit/.test(root.textContent) && !/Drawing your trades again/.test(root.textContent) && root.querySelector(".ks-kills").style.visibility !== "hidden", "the kill line") };
-}
 const list = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("\n");
 
 test("a stranger reads what the page is, sees the next five years and takes them along", async (t) => {

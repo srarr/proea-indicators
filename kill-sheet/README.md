@@ -14,6 +14,10 @@ and when to switch it off. No score.
 and open it with the network off. Nothing to install, no account. The file has no code that sends anything, and its own policy blocks
 background requests. The site counts that the sheet was used, and sends nothing from your trades.
 
+**In Chinese.** The downloaded page starts in Chinese (简体中文) when your browser asks for it, and a switch at the top changes the language. The
+numbers are the same in both. A machine wrote the Chinese and no native reader has checked it yet. If a sentence is wrong,
+[tell us](https://github.com/srarr/proea-indicators/issues/new/choose). The command line answers in English.
+
 **Give it your trades.** On TradingView, open the strategy's report and download the **List of trades** as CSV, or the
 whole report as XLSX. Its names can be in any language. MetaTrader 4 and 5 save a report as a web page (`.htm` or `.html`), from the
 tester or the account history: drop it in as it is. An Interactive Brokers statement, a NinjaTrader export and most journals work too, and so does one
@@ -344,8 +348,9 @@ and has a Pine block. Use pypbo when you kept the results of every version: it c
 | `reader.mjs` | Reads the trade list: CSV, XLSX, MetaTrader's web pages and others, with a warning for each guess it makes |
 | `kill-sheet.mjs` | The engine: `killSheet(parseTrades(text), { tries: 100 })`. No dependencies, no Node imports |
 | `cli.mjs` | The command line |
+| `zh.mjs` | The Chinese for each sentence of the page. A page of your own gets it with `mount(root, { language: null, chinese })`; without the two options it stays English |
 | `study.mjs`, `settings.mjs`, `real-prices.mjs`, `markets.mjs`, `industries.mjs` | The five studies, and their numbers in `.json`. The last one downloads its prices, and `industries.md` has its design |
 | `example/` | The picture's trades, and the five years after. `node kill-sheet/demo.mjs` writes them |
-| `test.mjs` | `node kill-sheet/test.mjs` checks all of it, this page's numbers too |
+| `test.mjs`, `zh.test.mjs` | `node kill-sheet/test.mjs` checks all of it, this page's numbers too. `node kill-sheet/zh.test.mjs` checks that no sentence is left in English and that both languages show the same numbers |
 
 MIT, © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.). Trading involves substantial risk of loss. This is a test of a file, not financial advice.

@@ -213,7 +213,7 @@ test("the tools' schemas are strict and only the two that write say so", () => {
 });
 
 test("nothing the server runs can reach the network", () => {
-  for (const f of ["mcp/server.mjs", "cli/main.mjs", "cli/demo.mjs", "overlap/overlap.mjs", "overlap/signals.mjs", ...["build", "card", "cli", "kill-sheet", "reader", "tries", "words"].map((n) => `kill-sheet/${n}.mjs`)]) {
+  for (const f of ["mcp/server.mjs", "cli/main.mjs", "cli/demo.mjs", "overlap/overlap.mjs", "overlap/signals.mjs", ...["build", "card", "cli", "kill-sheet", "reader", "tries", "words", "zh"].map((n) => `kill-sheet/${n}.mjs`)]) {
     assert.ok(existsSync(join(ROOT, f)));
     assert.doesNotMatch(readFileSync(join(ROOT, f), "utf8"), /\bfetch\(|node:https?"|node:net"|node:dgram"|node:tls"|XMLHttpRequest|WebSocket\(/, f);
   }
