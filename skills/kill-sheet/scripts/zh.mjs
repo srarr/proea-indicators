@@ -647,6 +647,7 @@ export const SAYS = [
   ["No sheet with a profit and loss column.", "没有哪个工作表里有盈亏列。"],
   ["The workbook has: {w}.", "工作簿里有：“{w}”。"],
   ["This .xlsx is damaged.", "这个 .xlsx 已损坏。"],
+  ["Reading .xlsx needs Node 20.12 or newer. Update Node, or save the list of trades as CSV.", "读取 .xlsx 需要 Node 20.12 或更新的版本。请更新 Node，或者把交易清单存成 CSV。"],
   ["This workbook is too large.", "这个工作簿太大了。"],
 
   /* daily returns and equity curves. A month is 个月 here and never 笔交易: what the reader says about such a file */

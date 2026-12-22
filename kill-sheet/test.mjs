@@ -914,6 +914,26 @@ test("the command line for a stranger: what to type next, our example, and one s
   if (!open) assert.match(cli("locked.csv").stderr, /^locked\.csv can't be opened: you have no permission to read it\.\n$/); // root and Windows may read it all the same
 });
 
+test("a file from somebody else can't write to the terminal, or put a command into the line to type", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "kill sheet ")); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cli = (...a) => spawnSync(process.execPath, [at("cli.mjs"), ...a], { encoding: "utf8", cwd: dir }), put = (f, w) => writeFileSync(join(dir, f), w), rows = (name) => Array.from({ length: 80 }, (_, i) => `${name(i)},${stamp(i)},${i % 5 ? 30 : -60}`).join("\n"), all = (r) => r.stdout + r.stderr;
+  put("head.csv", "Date,\x1b]52;c;Y3Vy\x07note,Amount\n2024-01-01,a,1\n"); put("sym.csv", `Symbol,Close time,PnL\n${rows((i) => (i % 2 ? "ES;$(TOUCH X)" : "\x1b[2JYM"))}`);
+  put("two.csv", `Date,$(touch pwned),b\n${Array.from({ length: 80 }, (_, i) => `${stamp(i).slice(0, 10)},0.01,-0.01`).join("\n")}`); put("count.csv", "idea,version\n\x1b[31mred,1\nplain,2\n");
+  for (const a of [["head.csv"], ["sym.csv", "--tries", "1"], ["two.csv"], ["tries", "--tries-from", "count.csv"]]) assert.doesNotMatch(all(cli(...a)), /[\x00-\x08\x0b-\x1f\x7f-\x9f]/, a.join(" "));
+  assert.match(all(cli("two.csv")), /Here: --column and its name\n/); assert.match(cli("sym.csv", "--tries", "1").stdout, /To judge one of them: --symbol \S+/); assert.doesNotMatch(cli("sym.csv", "--tries", "1").stdout, /--symbol \S*\$/);
+});
+
+test("an option that a command doesn't use is an error, and a count is taken from plain text only", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "kill sheet ")); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const cli = (...a) => spawnSync(process.execPath, [at("cli.mjs"), ...a], { encoding: "utf8", cwd: dir }), ex = at("example/aud-usd-best-of-100.csv");
+  for (const [a, words] of [[["tried", "a grid", "--tries", "100"], /^--tries belongs to a list of trades\. Here it is --count/], [["tried", "x", "--html", "r.html"], /^--html doesn't belong to tried\./], [["tries", "--count", "3"], /^--count doesn't belong to tries\./], [[ex, "--live-size", "17%"], /^--live-size belongs to --live live\.csv/], [[ex, "--live-symbol", "ES"], /^--live-symbol belongs to --live/]]) { const r = cli(...a); assert.equal(r.status, 2, a.join(" ")); assert.match(r.stderr, words); }
+  assert.ok(!existsSync(join(dir, "kill-sheet-tries.csv")), "nothing was written down");
+  for (const [f, w] of [["runs.xlsx", "PK\x03\x04\nx\ny"], ["runs.html", "<table>\n<tr>\n"], ["runs.csv", Buffer.from("\uFEFFa,b\n1,2\n", "utf16le")]]) { writeFileSync(join(dir, f), w); const r = cli(ex, "--tries-from", f); assert.equal(r.status, 1); assert.match(r.stderr, /is no plain CSV, so its rows can't be counted/); }
+  // a long count comes out whole through a pipe, and a version's own words can't become a spreadsheet's formula
+  writeFileSync(join(dir, "many.csv"), `idea,version\n${Array.from({ length: 5000 }, (_, i) => `idea number ${i},1`).join("\n")}`); assert.equal(JSON.parse(cli("tries", "--tries-from", "many.csv", "--json").stdout).ideas, 5000);
+  cli("tried", "RSI 14;=1+1", "--idea", "b"); assert.match(readFileSync(join(dir, "kill-sheet-tries.csv"), "utf8"), /,b,"RSI 14, =1\+1",1\n$/);
+});
+
 test("--max-loss gives the size that the page gives, in the page's own words", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "kill sheet ")); t.after(() => rmSync(dir, { recursive: true, force: true }));
   const cli = (...a) => spawnSync(process.execPath, [at("cli.mjs"), ...a], { encoding: "utf8", cwd: dir }), ex = at("example/aud-usd-best-of-100.csv"), said = cli(ex, "--tries", "100", "--max-loss", "10000").stdout.match(/^SIZE {2}(.+)$/m)[1];

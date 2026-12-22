@@ -14,6 +14,9 @@ export class KillSheetError extends Error {}
 const fail = (words) => { throw new KillSheetError(words); };
 const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
 
+/** Text without the codes that a terminal would act on: a file from somebody else may hold them. NUL stays, it tells a table from another file. */
+export const still = (words) => words.replace(/[\u0001-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, "");
+
 /* ---------- numbers and dates ---------- */
 
 const CODES = "USD|EUR|GBP|JPY|CHF|AUD|CAD|NZD|INR|THB|IDR|SGD|HKD|CNY|CNH|KRW|TWD|BRL|MXN|ZAR|TRY|RUB|PLN|SEK|NOK|DKK|CZK|HUF|ILS|AED|SAR|MYR|PHP|VND|FDUSD|USDT|USDC|BUSD|DAI|BTC|ETH|BNB|SOL";
@@ -388,7 +391,7 @@ function metaTrader(raw) {
 /** Whether a sheet holds MetaTrader's list under names in another language. */
 const mtAbroad = (rows) => rows.slice(0, 3000).some((r) => r.some(isStamp) && r.some(isSide)) && !rows.some((r) => ["time", "symbol", "type"].every((n) => r.some((x) => tidy(x) === n)));
 const SIGNS = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", minus: "-", ndash: "-" };
-const decoded = (s) => (s.includes("&") ? s.replace(/&(?:#x([\da-f]{1,6})|#(\d{1,7})|([a-z]{2,6}));/gi, (all, hex, dec, name) => { const n = hex ? parseInt(hex, 16) : +dec; return name ? SIGNS[name.toLowerCase()] ?? all : n < 0x110000 ? String.fromCodePoint(n) : all; }) : s).replace(/\s+/g, " ").trim();
+const decoded = (s) => still(s.includes("&") ? s.replace(/&(?:#x([\da-f]{1,6})|#(\d{1,7})|([a-z]{2,6}));/gi, (all, hex, dec, name) => { const n = hex ? parseInt(hex, 16) : +dec; return name ? SIGNS[name.toLowerCase()] ?? all : n < 0x110000 ? String.fromCodePoint(n) : all; }) : s).replace(/\s+/g, " ").trim();
 /** The rows of the tables in a web page. It goes through the text once, from left to right, so no page can make it hang. */
 function tableRows(text) {
   const rows = [], raw = /<\/(?:style|script|title|textarea)/gi;
@@ -882,6 +885,7 @@ export async function readBytes(bytes, other = null) {
   // Excel's plain CSV on Windows is not UTF-8, and says so by breaking
   if ((b[0] === 0xff && b[1] === 0xfe) || (b[0] && b[2] && !b[1] && !b[3] && b.length > 3)) text = new TextDecoder("utf-16le").decode(b); else if (b[0] === 0xfe && b[1] === 0xff) text = new TextDecoder("utf-16be").decode(b);
   else try { text = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { text = new TextDecoder("windows-1252").decode(b); }
+  text = still(text);
   if (/^[\s\uFEFF]*<\?xml/i.test(text) && !/<html/i.test(text.slice(0, 2000))) fail("This is an XML file, not a list of trades. Save the list as CSV or XLSX.");
   if (/^[\s\uFEFF]*<(?:!|\?xml|(?:html|head|body|meta|title|link|style|script|table|t[rdh]|div|center|p|span|font|h[1-6]|section|main)[\s>])/i.test(text)) return page(text);
   if (text.slice(0, 2000).includes("\0")) fail("This is not a text file. Save the list of trades as CSV or XLSX.");
@@ -890,7 +894,7 @@ export async function readBytes(bytes, other = null) {
 
 async function workbook(b, other) {
   const files = await unzip(b), xml = (f) => files.get(f)?.() ?? null, tag = (name) => new RegExp(`<(?:\\w+:)?${name}(?=[\\s>/])([^>]*?)(?:/>|>([\\s\\S]*?)</(?:\\w+:)?${name}>)`, "g");
-  const plain = (s) => s.replace(/<[^>]+>/g, "").replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&#x([\da-f]+);/gi, (_, d) => String.fromCodePoint(parseInt(d, 16))).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+  const plain = (s) => still(s.replace(/<[^>]+>/g, "").replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&#x([\da-f]+);/gi, (_, d) => String.fromCodePoint(parseInt(d, 16))).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&"));
   const attr = (s, name) => new RegExp(`(?:^|\\s)(?:\\w+:)?${name}="([^"]*)"`).exec(s)?.[1] ?? null;
   const book = await xml("xl/workbook.xml"), rels = await xml("xl/_rels/workbook.xml.rels");
   if (!book || !rels) fail("This .xlsx can't be read. Save the list of trades as CSV.");
@@ -911,7 +915,7 @@ async function workbook(b, other) {
         next = i + 1;
         if (i > 200) continue;
         while (out.length < i) out.push("");
-        out[i] = t === "s" ? words[+v] ?? "" : t === "inlineStr" ? [...(c[2] ?? "").matchAll(tag("t"))].map((q) => plain(q[2] ?? "")).join("") : t === null || t === "n" ? (v === null ? "" : /e/i.test(v) ? Number(Number(v).toFixed(12)) : Number(v)) : plain(v ?? "");
+        out[i] = t === "s" ? words[+v] ?? "" : t === "inlineStr" ? [...(c[2] ?? "").matchAll(tag("t"))].map((q) => plain(q[2] ?? "")).join("") : t === null || t === "n" ? (!v?.trim() || !Number.isFinite(Number(v)) ? v ?? "" : /e/i.test(v) ? Number(Number(v).toFixed(12)) : Number(v)) : plain(v ?? "");
       }
       return skipped ? [[""], out] : [out];
     }));
@@ -951,9 +955,17 @@ async function unzip(b) {
     const [how, size, full, n, x, c, from] = [d.getUint16(at + 10, true), d.getUint32(at + 20, true), d.getUint32(at + 24, true), d.getUint16(at + 28, true), d.getUint16(at + 30, true), d.getUint16(at + 32, true), d.getUint32(at + 42, true)];
     const name = new TextDecoder().decode(b.subarray(at + 46, at + 46 + n));
     files.set(name, async () => {
-      if ((room += full) > 2e8) fail("This workbook is too large. Save the list of trades as CSV.");
+      const long = how === 0 ? size : full;
+      if ((room += long) > 2e8) fail("This workbook is too large. Save the list of trades as CSV.");
       const start = from + 30 + d.getUint16(from + 26, true) + d.getUint16(from + 28, true), data = b.subarray(start, start + size);
-      const raw = how === 0 ? data : new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).arrayBuffer());
+      const raw = new Uint8Array(long), damaged = "This .xlsx is damaged. Save the list of trades as CSV.";
+      let n = 0;
+      // set() throws when more comes out than the file says, so a false size can't fill the memory
+      try {
+        const parts = (how === 0 ? new Blob([data]).stream() : new Blob([data]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).getReader();
+        for (let p; !(p = await parts.read()).done; n += p.value.length) raw.set(p.value, n);
+      } catch (e) { fail(e.code === "ERR_INVALID_ARG_VALUE" ? "Reading .xlsx needs Node 20.12 or newer. Update Node, or save the list of trades as CSV." : damaged); }
+      if (n !== long) fail(damaged);
       return new TextDecoder().decode(raw);
     });
     at += 46 + n + x + c;

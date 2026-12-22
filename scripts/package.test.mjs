@@ -29,7 +29,7 @@ test("the packed files alone run every command from an empty folder", (t) => {
   const at = process.env.npm_execpath, [npm, ...own] = at ? [process.execPath, at] : ["npm"];
   const [{ filename, size, files }] = JSON.parse(execFileSync(npm, [...own, "pack", "--json", "--pack-destination", box], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
   t.diagnostic(`${files.length} files, ${Math.round(size / 1024)} KB packed`);
-  assert.ok(size < 400 * 1024);
+  assert.ok(size < 400 * 1024); assert.ok(files.some((f) => f.path === "LICENSE-MIT")); // the licence that the packed code names
   execFileSync("tar", ["-xzf", filename], { cwd: box });
   const main = join(box, "package", pack.bin["kill-sheet"]), run = (...args) => spawnSync(process.execPath, [main, ...args], { cwd: empty, encoding: "utf8", env: { ...process.env, npm_command: "" } });
   const demo = run();

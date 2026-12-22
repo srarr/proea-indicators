@@ -336,7 +336,8 @@ export function named(names) {
 
 /** Bars from CSV text with a header row: TradingView's Export chart data, an MT5 export, or time,open,high,low,close. */
 export function parseCsv(text) {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim() !== "");
+  // without the codes that a terminal would act on: the file may come from somebody else
+  const lines = text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, "").replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim() !== "");
   if (lines.length < 2) throw new Error("The file has no bars. It needs a line that names the columns, and one line for each bar.");
   const mark = ["\t", ";", ","].find((m) => lines[0].split(m).length >= 4);
   const split = (line) => line.split(mark).map((v) => v.trim().replace(/^"|"$/g, ""));

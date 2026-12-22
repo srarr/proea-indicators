@@ -50,7 +50,7 @@ function files(line) {
     let list = []; try { list = readdirSync(dir || ".", { withFileTypes: true }); } catch {}
     if (part === "**") { step(dir, rest); for (const e of list) if (e.isDirectory() && ![".git", "node_modules"].includes(e.name)) step(`${dir}${e.name}/`, [part, ...rest]); return; }
     const like = new RegExp(`^${part.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*+/g, "[^]*").replace(/\?/g, "[^]")}$`);
-    for (const e of list) if (like.test(e.name)) { if (rest.length) { if (e.isDirectory()) step(`${dir}${e.name}/`, rest); } else if (e.isFile() && TABLE.test(e.name) && e.name !== TRIES_FILE && `${dir}${e.name}` !== counts) found.add(`${dir}${e.name}`); }
+    for (const e of list) if (like.test(e.name)) { if (rest.length) { if (e.isDirectory()) step(`${dir}${e.name}/`, rest); } else if ((e.isFile() || e.isSymbolicLink()) && TABLE.test(e.name) && e.name !== TRIES_FILE && `${dir}${e.name}` !== counts) found.add(`${dir}${e.name}`); }
   };
   step("", line.replace(/(^|\/)\*\*$/, "$&/*").split("/"));
   return found.size ? [...found].sort() : [line];

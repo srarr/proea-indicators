@@ -42,7 +42,7 @@ and how much of the kill line is used up. You don't have to trade the backtest's
 show it (no prices, a stop that sets the size, several markets), it asks. It also asks for the account when the strategy sizes from it, and for the market when a
 statement holds several. Until you answer there is no verdict, because a wrong size switches off a healthy strategy or hides a dead one.
 
-On the command line, with Node 20 or newer:
+On the command line, with Node 20 or newer (20.12 for an Excel file):
 
 ```
 git clone https://github.com/srarr/proea-indicators && cd proea-indicators

@@ -20,14 +20,14 @@
 // second file with the trades since it went live; --live-size is the share of the backtest's size you trade, asked for
 // unless both files show the same one ("read" takes what they show), and --live-capital the account when it went live. --unseen judges only the trades that the file
 // marks as out of sample. --max-loss turns the most you can lose into a size: money, or a share of the account such as 20% when the size
-// grows with it. --symbol and --live-symbol take one market out of a file that holds several, and --live-symbol "*" takes them all. Node 20+, no dependencies, no network. The report opens from disk.
+// grows with it. --symbol and --live-symbol take one market out of a file that holds several, and --live-symbol "*" takes them all. Node 20+ (20.12 for .xlsx), no dependencies, no network. The report opens from disk.
 import { appendFileSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { html } from "./build.mjs";
 import { cardSvg } from "./card.mjs";
 import { killSheet, liveOf, sizeFor, vitals } from "./kill-sheet.mjs";
-import { KillSheetError, only, readBytes, sample } from "./reader.mjs";
+import { KillSheetError, only, readBytes, sample, still } from "./reader.mjs";
 import { asCurve, asPrices, curveCard, curveCatch, curveExpect, curveFall, curveHead, curveJson, curveLine, curveMarket, curveNow, curveSheet, curveVersions, curveWhy } from "./returns.mjs";
 import { HEAD, TRIES_FILE, countTries, tryRow, typedNumber } from "./tries.mjs";
 import { catchWords, expectWords, fallWords, killLines, lineWords, liveWords, moneyWords, nowWords, paceWords, plural, rareWords, versionsWords, whyWords } from "./words.mjs";
@@ -78,6 +78,8 @@ for (let i = 0; i < args.length; i++) {
 }
 function fail(words) { console.error(`${words}\nUsage: ${ME} trades.csv --tries 100    (--help shows every option)`); process.exit(2); }
 const stop = (words) => { console.error(words); process.exit(1); };
+/** The end of a command that said all it has to say. A pipe takes 64 KB at a time, so it waits until the last of it is out. */
+const done = async () => { await new Promise((out) => process.stdout.write("", out)); process.exit(0); };
 if (opts.help) { console.log(HELP); process.exit(0); }
 /** Why a file can't be opened, in a sentence. */
 const closed = (e, f) => ({ ENOENT: `There is no file ${f}.`, ENOTDIR: `There is no file ${f}.`, EACCES: `${f} can't be opened: you have no permission to read it.`, EPERM: `${f} can't be opened: you have no permission to read it.` }[e.code] ?? `${f} can't be read (${e.code}).`);
@@ -85,6 +87,8 @@ const bytesOf = (f) => {
   if (statSync(f, { throwIfNoEntry: false })?.isDirectory()) { let inside; try { inside = readdirSync(f).find((n) => /^[^.~].*\.(csv|xlsx)$/i.test(n) && n !== TRIES_FILE); } catch {} stop(`${f} is a folder. Give one file${inside ? `, such as ${join(f, inside)}` : " in it"}.`); }
   try { return readFileSync(f); } catch (e) { stop(`${closed(e, f)}${e.code === "ENOENT" && f === files[0] ? ` No list yet? ${ME} example shows the sheet on ours. ${EXPORT}` : ""}`); }
 };
+/** A word of the file inside a command to type: in quotes where it has a space, and not at all where a shell would read more than a name in it. */
+const quoted = (word, instead) => (/^[\p{L}\p{N}_ .@%+=:,\/#()&'-]+$/u.test(word) ? `"${word}"` : instead), typable = (word, instead) => (/^[\p{L}\p{N}_.@%+=:,\/-]+$/u.test(word) ? word : quoted(word, instead));
 const AGENT = Boolean(process.env.KILL_SHEET_AGENT); // mcp/server.mjs runs this for an agent
 /** For an agent, an error repeats no line of the file: it may be a file that nobody meant to show. The reader quotes after a colon, so that goes, and a line that is still there takes the whole sentence with it. */
 function own(words, bytes) {
@@ -94,9 +98,15 @@ function own(words, bytes) {
 }
 /** Writes a file, or says in a sentence why it can't. For an agent never over one that is there. */
 const save = (file, words, write = (f, w) => writeFileSync(f, w, { flag: AGENT ? "wx" : "w" })) => { try { write(file, words); } catch (e) { stop(e.code === "ENOENT" ? `There is no folder ${dirname(file)}.` : `${file} can't be written${e.code === "EISDIR" ? ": it is a folder" : e.code === "EEXIST" ? ": it exists" : ` (${e.code})`}.`); } };
-const tally = (file) => { const bytes = bytesOf(file); try { return countTries(bytes.toString("utf8")); } catch (e) { stop(`${file}: ${own(e.message, bytes)}`); } };
+const tally = (file) => {
+  const bytes = bytesOf(file), text = bytes.toString("utf8");
+  if (/^(?:PK|\s*<)/.test(text) || text.includes("\0")) stop(`${file} is no plain CSV, so its rows can't be counted. Save it as CSV (UTF-8) first.`);
+  try { return countTries(text); } catch (e) { stop(`${file}: ${own(e.message, bytes)}`); }
+};
 const soFar = (c) => `${versionsWords(c.tries, c.ideas)}`;
 if (files[0] === "tried" || files[0] === "tries") {
+  const odd = Object.keys(opts).find((k) => !["tries-from", "json", ...(files[0] === "tried" ? ["idea", "count"] : [])].includes(k));
+  if (odd) fail(odd === "tries" ? "--tries belongs to a list of trades. Here it is --count: how many versions this line stands for." : `--${odd} doesn't belong to ${files[0]}.`);
   const file = opts["tries-from"] ?? TRIES_FILE;
   if (files[0] === "tried") {
     if (files.length !== 2) fail('Say what this version was, in quotes: tried "RSI 14 over 50, stop 2 ATR" --idea rsi');
@@ -108,7 +118,7 @@ if (files[0] === "tried" || files[0] === "tries") {
   if (files[0] === "tries" && !existsSync(file)) { console.log(`No version written down yet. ${AGENT ? "log_version" : `${ME} tried "what it was" --idea "its idea"`} starts the count in ${file}.`); process.exit(0); }
   const c = tally(file);
   console.log(opts.json ? JSON.stringify(c, null, 2) : [`${soFar(c)} so far, in ${file}.`, ...(files[0] === "tries" && c.names.length > 1 ? c.names.slice(0, 20).map(([name, n]) => `  ${String(n).padStart(6)}  ${name || "(no idea named)"}`) : []), c.again && files[0] === "tries" ? `${plural(c.again, "repeat")} of the same version not counted again.` : null].filter(Boolean).join("\n"));
-  process.exit(0);
+  await done();
 }
 if (opts.idea !== undefined || opts.count !== undefined) fail('--idea and --count belong to: tried "what this version was".');
 if (!args.length) {
@@ -143,11 +153,13 @@ if (share !== null && share !== "read" && !(share > 0)) fail('--live-size needs 
 if (share !== null && !/%$/.test(typed) && share <= 0.01) fail(`--live-size is a percentage. Did you mean ${Number((10000 * share).toPrecision(4))}%? Write it with the sign: --live-size ${Number((10000 * share).toPrecision(4))}%`);
 if (share > 10) fail("--live-size is more than ten times the backtest's size. It is a percentage: 100% is the size of the backtest.");
 if (account !== null && !(account > 0)) fail("--live-capital needs an amount above 0.");
+const lone = opts.live === undefined && ["live-size", "live-capital", "live-symbol"].find((k) => opts[k] !== undefined);
+if (lone) fail(`--${lone} belongs to --live live.csv, the trades since it went live.`);
 if (ideas > tries) fail("--ideas can't be more than --tries.");
 const most = opts["max-loss"] === undefined ? null : typedNumber(opts["max-loss"].replace(/%$/, "")), ofAccount = most !== null && /%$/.test(opts["max-loss"]);
 if (most !== null && !(most > 0 && !(ofAccount && most >= 100))) fail("--max-loss needs an amount above 0, such as 5000, or a share of the account below 100%, such as 20%.");
 
-const open = async (f, other) => { const bytes = bytesOf(f); try { return await readBytes(bytes, other); } catch (e) { if (e.columns) stop(AGENT ? `The file holds ${e.columns.length} strategies. Give a file with a date and one of them.` : `${e.message} Here: --column "${e.columns[0]}"`); if (e instanceof KillSheetError) stop(own(e.message, bytes)); throw e; } };
+const open = async (f, other) => { const bytes = bytesOf(f); try { return await readBytes(bytes, other); } catch (e) { if (e.columns) stop(AGENT ? `The file holds ${e.columns.length} strategies. Give a file with a date and one of them.` : `${e.message} Here: --column ${quoted(e.columns[0], "and its name")}`); if (e instanceof KillSheetError) stop(own(e.message, bytes)); throw e; } };
 const counted = opts.tries !== undefined || !!opts.unseen;
 let set = await open(files[0], (q) => asCurve(q, { column: opts.column ?? null, capital }));
 if (set.curve) await months(set);
@@ -160,7 +172,7 @@ if (opts.unseen) { if (!set.unseen) stop("No trade in this file is marked as out
 const after = opts.live ? await open(opts.live) : null, liveSymbol = after && (market(after, "live-symbol") ?? (symbol && after.symbols?.some(([name]) => name === symbol) ? symbol : null));
 const draw = (whole) => { const s = killSheet(set, { tries, ideas, capital: opts.unseen ? null : capital, size, whole }); return [s, after && liveOf(s, after, s.line, { size: share, account, symbol: liveSymbol })]; };
 let whole = false, [sheet, live] = draw(false); if (live?.ask === "whole") { whole = true; [sheet, live] = draw(true); } // the live file has whole positions, so the backtest is read that way too
-const name = basename(files[0]).replace(/\.(csv|txt|tsv|xlsx|html?)$/i, ""), v = vitals(sheet, { tries, ideas }), ask = !counted && v.state === "alive";
+const name = still(basename(files[0]).replace(/\.(csv|txt|tsv|xlsx|html?)$/i, "")), v = vitals(sheet, { tries, ideas }), ask = !counted && v.state === "alive";
 /** The most you can lose, turned into a size: the sum, the number and the words of the page. */
 const fit = most === null ? null : (() => {
   const line = sheet.line, unit = ofAccount ? "share of the account" : "money", told = { most: ofAccount ? most / 100 : most, unit, size: null, trade: null };
@@ -188,10 +200,10 @@ if (opts.json) {
     ...killLines(sheet).map((l) => `${paint("31", "✕")} ${l}`), "",
     lineWords(sheet), sheet.line ? catchWords(sheet, sheet.line) : null, sheet.line ? `Its worst fall in the backtest was ${fallWords(sheet, sheet.drawdown.backtest)}. A strategy that still works falls past that at least ${Math.round(100 * sheet.line.past)} times in 100.` : null,
     fit ? `\n${paint("1", "SIZE")}  The most you can lose: ${ofAccount ? `${most}% of the account` : cash(most)}. ${fit.say}` : null,
-    live ? `\n${paint("1", "LIVE")}  ${liveWords(sheet, live)}${live.ask && live.ask !== "currency" ? ` Here: ${{ symbol: `--live-symbol ${live.symbols?.[0][0]}, or --live-symbol "*" when all of them are`, account: "--live-capital 10000", size: live.why === "mixed" ? "--live-size 100% with such a list" : live.why === null ? `--live-size read if that is right, or your own, such as --live-size 50%` : "--live-size 100%, or your own, such as --live-size 50%" }[live.ask]}` : ""}${live.notes.length ? `\nAbout the live file: ${live.notes.join(" ")}` : ""}` : null,
+    live ? `\n${paint("1", "LIVE")}  ${liveWords(sheet, live)}${live.ask && live.ask !== "currency" ? ` Here: ${{ symbol: `--live-symbol ${typable(live.symbols?.[0][0], "and its name")}, or --live-symbol "*" when all of them are`, account: "--live-capital 10000", size: live.why === "mixed" ? "--live-size 100% with such a list" : live.why === null ? `--live-size read if that is right, or your own, such as --live-size 50%` : "--live-size 100%, or your own, such as --live-size 50%" }[live.ask]}` : ""}${live.notes.length ? `\nAbout the live file: ${live.notes.join(" ")}` : ""}` : null,
     sheet.market && Math.abs(sheet.market.gift) > 0.03 * Math.abs(sheet.net) ? `${cash(sheet.market.gift, true)} of the result is the market's own move.` : null,
     ask || live ? null : `\n${paint("1", "WHAT NOW")}  ${nowWords(v)}`,
-    sheet.warnings.length ? `\nAbout the file: ${sheet.warnings.join(" ")}${sheet.symbols ? ` To judge one of them: --symbol ${sheet.symbols[0][0]}` : ""}` : null, opts.html ? `\nReport: ${opts.html}` : null, opts.card ? `Picture: ${opts.card}` : null, example && !AGENT ? `\nNow yours: ${ME} trades.csv --tries 100` : null, ""].filter((l) => l !== null).join("\n"));
+    sheet.warnings.length ? `\nAbout the file: ${sheet.warnings.join(" ")}${sheet.symbols ? ` To judge one of them: --symbol ${typable(sheet.symbols[0][0], "and its name")}` : ""}` : null, opts.html ? `\nReport: ${opts.html}` : null, opts.card ? `Picture: ${opts.card}` : null, example && !AGENT ? `\nNow yours: ${ME} trades.csv --tries 100` : null, ""].filter((l) => l !== null).join("\n"));
 }
 
 /** A file of returns or an equity curve: the same report, counted in months, and then the command is done. */
@@ -202,7 +214,7 @@ async function months(curve) {
   if (most !== null && !ofAccount) fail("--max-loss is a share of the account here, such as --max-loss 20%.");
   const prices = opts.prices ? await open(opts.prices, asPrices) : curve.bench; let s;
   try { s = curveSheet(curve, { prices, tries, ideas }); } catch (e) { if (e instanceof KillSheetError) stop(e.message); throw e; }
-  const name = basename(files[0]).replace(/\.(csv|txt|tsv|xlsx|html?)$/i, ""), v = vitals(s, { tries, ideas }), ask = !counted && v.state === "alive", line = s.line, f = most === null ? null : sizeFor(s, line, most / 100);
+  const name = still(basename(files[0]).replace(/\.(csv|txt|tsv|xlsx|html?)$/i, "")), v = vitals(s, { tries, ideas }), ask = !counted && v.state === "alive", line = s.line, f = most === null ? null : sizeFor(s, line, most / 100);
   const fit = most === null ? null : f === null ? "No size keeps it there, because there is no kill line to stop at." : `${f >= 1 ? "The size in this file already fits." : `What fits is ${f < 0.01 ? "less than 1%" : `${Math.floor(100 * f)}%`} of the size in this file. Expect about ${paceWords(s, f * line.pace)} a month. That leaves room for the month that crosses the line, as bad as the worst so far. A worse one costs more.`}${counted ? "" : " That holds if this was your only version. If you tried more, count them first, and expect less."}`;
   if (opts.html) save(opts.html, html({ example: { name, ...(opts.prices ? { set: { ...curve, bench: null }, prices: { ...prices, file: basename(opts.prices) } } : { set: curve }), most: most ?? undefined, tries: counted ? tries : undefined, ideas } }, `Kill Sheet: ${name}`));
   if (opts.card) save(opts.card, cardSvg(s, { name, home: "github.com/srarr/proea-indicators", counted, curve: curveCard(s, { counted }) }));
@@ -216,5 +228,5 @@ async function months(curve) {
       curveLine(s), line ? curveCatch(s, line) : null, s.alive ? curveFall(s) : null, fit ? `\n${paint("1", "SIZE")}  The most you can lose: ${most}% of the account. ${fit}` : null,
       ask || v.by === "prices" ? null : `\n${paint("1", "WHAT NOW")}  ${curveNow(v, curve.every)}`, s.warnings.length ? `\nAbout the file: ${s.warnings.join(" ")}` : null, opts.html ? `\nReport: ${opts.html}` : null, opts.card ? `Picture: ${opts.card}` : null, ""].filter((l) => l !== null).join("\n"));
   }
-  process.exit(0);
+  await done();
 }

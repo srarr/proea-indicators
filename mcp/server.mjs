@@ -10,7 +10,7 @@
 // reads the files it is given, and writes two kinds: the count of versions, and a report where you ask for one.
 // It speaks MCP 2026-07-28 (no handshake) and the four revisions before it (initialize).
 import { execFile } from "node:child_process";
-import { accessSync, constants, existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { accessSync, constants, existsSync, lstatSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { dirname, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -33,7 +33,7 @@ const TRADES = {
   example: { type: "boolean", description: "Instead of a file: true shows our own example, for a human who has no file yet." },
   tries: whole("Every version that was looked at before this one was kept, the dropped ones too. An optimizer's run counts as every combination it ran. Leave it out when nobody knows: the answer then says NOT COUNTED."),
   ideas: whole("How many different ideas those versions came from. A new number in the same rule is a version, another reason to enter or another market is an idea. When you wrote the rules yourself, every rule is an idea."),
-  tries_from: text("Instead of tries: a table with one row for each version, such as an optimizer's results."),
+  tries_from: text("Instead of tries: a CSV with one row for each version, such as an optimizer's results."),
   max_loss: text('The most the human can lose, to get the size that fits it: money, such as "5000", or a share of the account, such as "20%", when the size grows with it.'),
   live_file: text("Trades since it went live, to hold to the kill line."),
   live_size: text('The share of the backtest\'s size that is traded live, such as "17%". Ask the human. "read" takes what the files show, only after they agreed.'),
@@ -82,16 +82,17 @@ const TABLES = [".csv", ".tsv", ".txt", ".htm", ".html", ".xlsx"];
 function table(p, k, fresh = false) {
   const f = path(p), odd = (name) => !TABLES.includes(extname(name).toLowerCase());
   if (odd(f)) throw new Refused(`${k}: only ${TABLES.slice(0, -1).join(", ")} and ${TABLES.at(-1)} files are opened.`);
-  let real; try { real = realpathSync(f); } catch { if (fresh) return f; throw new Refused(`There is no file ${f}.${k === "file" ? " No list yet? Call this with example: true. In TradingView, the Strategy Report's List of trades tab has a Download button." : ""}`); }
+  let real; try { real = realpathSync(f); } catch { if (lstatSync(f, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Refused(`${k}: ${f} is a link that leads nowhere.`); if (fresh) return f; throw new Refused(`There is no file ${f}.${k === "file" ? " No list yet? Call this with example: true. In TradingView, the Strategy Report's List of trades tab has a Download button." : ""}`); }
   if (odd(real)) throw new Refused(`${k}: ${f} is a link to a file that is not a table.`);
   const what = statSync(real);
   if (what.isDirectory()) throw new Refused(`${k}: ${f} is a folder. Give one file in it.`);
   if (!what.isFile()) throw new Refused(`${k}: ${f} is not a file that can be read to its end.`);
   return f;
 }
-const writable = (folder) => { try { accessSync(folder, constants.W_OK); return true; } catch { return false; } };
+// Windows says yes to that question for a folder it protects, so there it is tried
+const writable = (folder) => { try { if (process.platform === "win32") rmSync(mkdtempSync(join(folder, ".kill-sheet-")), { recursive: true }); else accessSync(folder, constants.W_OK); return true; } catch { return false; } };
 /** The count stands in the folder the server runs in. A desktop app may start it in one that can't be written. */
-const countFile = (p) => (p ? table(p, "count_file", true) : join(dirname(process.cwd()) !== process.cwd() && writable(process.cwd()) ? process.cwd() : homedir(), COUNT));
+const countFile = (p) => table(p ?? join(dirname(process.cwd()) !== process.cwd() && writable(process.cwd()) ? process.cwd() : homedir(), COUNT), "count_file", true);
 
 /** What an argument has to be, in words. */
 const wants = (p) => ({ string: "text", boolean: "true or false", integer: `a whole number from ${p.minimum}`, number: "a number above 0", array: `a list of ${p.minItems} to ${p.maxItems} names` })[p.type];
@@ -125,11 +126,11 @@ async function sheet(a, more = []) {
   let folder = null, file = a.example ? "example" : a.file === undefined ? null : table(a.file, "file");
   const live = a.live_file === undefined ? null : table(a.live_file, "live_file"), from = a.tries_from === undefined ? null : table(a.tries_from, "tries_from");
   if (file === null) { folder = mkdtempSync(join(tmpdir(), "kill-sheet-")); file = join(folder, "trades.csv"); writeFileSync(file, a.trades); }
-  const prices = a.prices === undefined ? null : table(a.prices, "prices"), args = [file, ...more], counted = countFile();
+  const prices = a.prices === undefined ? null : table(a.prices, "prices"), args = [file, ...more], counted = from === null && a.tries === undefined && !a.unseen && !a.example ? countFile() : null;
   const add = (flag, v) => { if (v !== undefined) args.push(flag, String(v)); };
   add("--tries", a.tries); add("--ideas", a.ideas); add("--capital", a.capital); add("--symbol", a.symbol); add("--live-symbol", a.live_symbol); add("--live-size", a.live_size); add("--live-capital", a.live_capital); add("--max-loss", a.max_loss); add("--live", live ?? undefined); add("--prices", prices ?? undefined);
   if (a.unseen) args.push("--unseen");
-  if (from !== null) args.push("--tries-from", from); else if (a.tries === undefined && !a.unseen && !a.example && existsSync(counted)) args.push("--tries-from", counted);
+  if (from !== null) args.push("--tries-from", from); else if (counted !== null && existsSync(counted)) args.push("--tries-from", counted);
   try { return await run("../kill-sheet/cli.mjs", args); } finally { if (folder) rmSync(folder, { recursive: true, force: true }); }
 }
 
@@ -224,14 +225,16 @@ export function serve(input = process.stdin, output = process.stdout, command = 
   if (input.isTTY) console.error(`${howTo(command)}\n\nIt is running now and waits for an app. Ctrl+C stops it.`);
   output.on("error", (e) => { if (e.code === "EPIPE") process.exit(0); throw e; }); // the app is gone, so nobody is left to answer
   const cancelled = new Set();
-  let last = Promise.resolve(); // the count file has one writer at a time
+  let last = Promise.resolve(); // what reads or writes the count file goes in the order it came, so a sheet knows every version logged before it
   createInterface({ input, crlfDelay: Infinity }).on("line", (line) => {
     if (!line.trim()) return;
     let message;
     try { message = JSON.parse(line); } catch { output.write(`${JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })}\n`); return; }
+    // a batch is part of revision 2025-03-26: its answers come back together
+    if (Array.isArray(message) && message.length) { last = last.then(async () => { const all = []; for (const m of message) { const said = await answer(m); if (said) all.push(said); } if (all.length) output.write(`${JSON.stringify(all)}\n`); }); return; }
     if (message?.method === "notifications/cancelled") { cancelled.add(message.params?.requestId); return; }
-    const reply = async () => { const said = await answer(message); if (said && !cancelled.delete(message.id)) output.write(`${JSON.stringify(said)}\n`); };
-    if (message?.params?.name === "log_version") last = last.then(reply); else reply();
+    const reply = async () => { const said = await answer(message); if (said && !cancelled.delete(message?.id)) output.write(`${JSON.stringify(said)}\n`); };
+    if (["log_version", "kill_sheet", "kill_sheet_report", "count_versions"].includes(message?.params?.name)) last = last.then(reply); else reply();
   });
 }
 

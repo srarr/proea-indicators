@@ -14,6 +14,10 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 - Kill Sheet page: hiding the last third of a file whose first part lost money left no way to show it again.
 - Live or hidden trades were called "at or above" the pace to expect when they made less than it. Now the sheet says so only when it is true, on the page and in the command.
 - The server at proea.app answers 5 tool calls in 24 hours for one network without an account. The pages and skills here still said 10.
+- In the command, `tried "a grid" --tries 100` wrote down one version instead of 100. An option that a command doesn't use is now an error, also `--live-size` without `--live`.
+- `--tries-from` counted the lines of any file, an Excel workbook's too. It now takes plain text only.
+- A file from somebody else can't send codes to your terminal any more, or put a shell command into the option that the sheet suggests.
+- An Excel file that is damaged, or that lies about its size, gets a sentence. On Node before 20.12, which can't open `.xlsx`, the sentence says so. An empty profit cell in a workbook is no trade that made 0.
 - The README checks compared paths in a way that fails on Windows.
 
 ### Added
@@ -35,7 +39,7 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 - `kill-sheet/markets.mjs`: how often luck passes in a rising market, and how many real edges the second test costs.
 - CONTRIBUTING: what to send directly, what to ask first and what is not open, and three recipes, each with the command that proves it. An issue form for a file the Kill Sheet can't read: it asks for the header row and two made-up rows, never for your trades. ROADMAP.md: what is open, by who can do it.
 - A page for each script that had none: ICT Levels Desk, Value Envelope, the closed-bar webhook template and `SafePreTradeCheck.mqh`.
-- GitHub runs the tests on every change: on Linux with Node 20, 22 and 24, and on Windows and macOS with Node 22.
+- GitHub runs the tests on every change: on Linux with Node 20.12, 22 and 24, and on Windows and macOS with Node 22.
 - **Break it:** what we know that makes the Kill Sheet wrong more often than 1 time in 20, with the rates, and a form for a way that we don't know yet.
 - An issue form to take a job from the roadmap, share a result or propose an idea.
 - `scripts/hosted.mjs`: asks the page at proea.app and the file here the same questions, and says when the answers differ.

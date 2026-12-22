@@ -113,6 +113,8 @@ test("a wrong input is one sentence, and an unreadable file repeats none of its 
   const secret = join(box, "credentials"), link = join(box, "link.csv");
   writeFileSync(secret, "1\n2\nhunter2\n"); symlinkSync(secret, link);
   assert.match(act({}, { FILE: link }).log, /::error title=Kill Sheet::.*link\.csv is not opened: only \.csv/);
+  // a pattern finds a table at the end of a link as well: a gate that skips a file in silence is open
+  mkdirSync(join(box, "linked")); symlinkSync(link, join(box, "linked", "a.csv")); assert.match(act({}, { FILE: `${join(box, "linked").replaceAll("\\", "/")}/*.csv` }).log, /a\.csv is not opened: only \.csv/); rmSync(join(box, "linked"), { recursive: true });
   // the file with the count is found without being named, so a link there gets the same answer
   const start = ["bash", "-c", `ln -s "${secret}" kill-sheet-tries.csv && "${process.execPath}" "${join(ROOT, "scripts/action.mjs")}"; s=$?; rm kill-sheet-tries.csv; exit $s`], hidden = act({ "a.csv": EXAMPLE }, { FILE: "a.csv" }, { start });
   assert.equal(hidden.status, 1); assert.match(hidden.log, /::error title=Kill Sheet::kill-sheet-tries\.csv is not opened: only \.csv/);

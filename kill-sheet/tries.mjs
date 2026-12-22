@@ -8,9 +8,12 @@
 //
 // It is a CSV in the folder you work in, kill-sheet-tries.csv: time,idea,version,count. A script can add its own rows.
 // Any table with one row for each version works too, such as an optimizer's results. No network, no Node imports here.
+import { still } from "./reader.mjs";
+
 export const TRIES_FILE = "kill-sheet-tries.csv";
 export const HEAD = "time,idea,version,count";
-const cell = (words) => { const w = String(words ?? "").replace(/[\r\n]+/g, " ").trim(); return /[",]/.test(w) || /^[=+\-@]/.test(w) ? `"${(/^[=+\-@]/.test(w) ? `'${w}` : w).replace(/"/g, '""')}"` : w; };
+// a spreadsheet that splits at semicolons would find a cell of its own behind one, and run it when it starts with =
+const cell = (words) => { const w = String(words ?? "").replace(/[\r\n]+/g, " ").replace(/\s*[;\t]\s*/g, ", ").trim(); return /[",]/.test(w) || /^[=+\-@]/.test(w) ? `"${(/^[=+\-@]/.test(w) ? `'${w}` : w).replace(/"/g, '""')}"` : w; };
 
 /** A number as people type it: 100000, 100,000 or $5,000. NaN for anything else. A count has no dot: 5.000 is five thousand to many people, and five to the rest. */
 export function typedNumber(words, whole = false) {
@@ -27,7 +30,7 @@ export function tryRow({ version, idea = "", count = 1 }, now) {
 
 /** A CSV as rows of cells. The separator is the one that splits the first line most. */
 function rowsOf(text) {
-  const clean = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"), top = clean.slice(0, clean.indexOf("\n") < 0 ? clean.length : clean.indexOf("\n"));
+  const clean = still(text).replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n"), top = clean.slice(0, clean.indexOf("\n") < 0 ? clean.length : clean.indexOf("\n"));
   const sep = [",", ";", "\t"].map((s) => [top.split(s).length, s]).sort((a, b) => b[0] - a[0])[0][1], rows = [];
   let row = [], word = "", quoted = false;
   for (let i = 0; i <= clean.length; i++) {

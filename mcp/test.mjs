@@ -72,9 +72,29 @@ test("a client of the 2026-07-28 revision needs no handshake", async () => {
   assert.equal((await send("tools/list", { _meta: { "io.modelcontextprotocol/protocolVersion": MODERN[0] } })).error.code, -32602);
 });
 
+test("a sheet knows every version that was logged before it, also when an agent sends both at once", async (t) => {
+  const { by } = await talk([use(1, "log_version", { version: "a grid", idea: "rsi", count: 5000 }), use(2, "kill_sheet", { file: BACKTEST }), use(3, "count_versions"), use(4, "log_version", { version: "one more", idea: "rsi" })], folder(t));
+  assert.match(said(by[2]), /With 5,000 versions/); assert.match(said(by[3]), /^5,000 versions so far/); assert.match(said(by[4]), /^5,001 versions so far/);
+});
+
+test("a batch, as revision 2025-03-26 has it, gets its answers together", async (t) => {
+  const { lines, code } = await talk([JSON.stringify([{ jsonrpc: "2.0", id: 1, method: "ping" }, { jsonrpc: "2.0", method: "notifications/initialized" }, { jsonrpc: "2.0", id: 2, method: "ping" }])], folder(t));
+  assert.deepEqual(lines, [[{ jsonrpc: "2.0", id: 1, result: {} }, { jsonrpc: "2.0", id: 2, result: {} }]]); assert.equal(code, 0);
+});
+
+test("the count file that stands in the folder is no way to another file", { skip: process.platform === "win32" && "a link needs a right of its own on Windows" }, async (t) => {
+  const f = folder(t), own = join(f, "work"), other = join(f, "secret"); mkdirSync(own); mkdirSync(other); writeFileSync(join(other, "id"), "a\nb\nc\n");
+  symlinkSync(join(other, "id"), join(own, "kill-sheet-tries.csv"));
+  const a = await talk([use(1, "count_versions"), use(2, "kill_sheet", { file: BACKTEST }), use(3, "kill_sheet", { file: BACKTEST, tries: 100 })], own);
+  assert.match(said(a.by[1]), /is a link to a file that is not a table/); assert.ok(a.by[2].result.isError); assert.match(said(a.by[3]), /With 100 versions/);
+  rmSync(join(own, "kill-sheet-tries.csv")); symlinkSync(join(other, "new.csv"), join(own, "kill-sheet-tries.csv"));
+  const b = await talk([use(1, "log_version", { version: "x", idea: "y" })], own);
+  assert.match(said(b.by[1]), /is a link that leads nowhere/); assert.deepEqual(readdirSync(other), ["id"]);
+});
+
 test("a broken message gets an error and the next one still gets its answer", async (t) => {
-  const { lines, by } = await talk(["not json", "[]", { id: 4, method: "resources/list" }, use(5, "no_such_tool"), use(6, "list_signals")], folder(t));
-  assert.deepEqual(lines.filter((l) => l.id === null).map((l) => l.error.code).sort(), [-32600, -32700].sort());
+  const { lines, by } = await talk(["not json", "null", "[]", { id: 4, method: "resources/list" }, use(5, "no_such_tool"), use(6, "list_signals")], folder(t));
+  assert.deepEqual(lines.filter((l) => l.id === null).map((l) => l.error.code).sort(), [-32600, -32600, -32700].sort());
   assert.equal(by[4].error.code, -32601);
   assert.equal(by[5].error.code, -32602);
   assert.equal(said(by[6]).split("\n").length, 21);
