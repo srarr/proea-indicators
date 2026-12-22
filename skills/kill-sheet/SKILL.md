@@ -1,6 +1,6 @@
 ---
 name: kill-sheet
-description: "Finds what kills a trading backtest, from its list of trades: how often luck does as well after a search of that size, what a trade is still worth, how many versions, how much more cost and how many missed winners it takes, and when to switch it off. Also counts the versions you or the agent tried, and holds live trades to the kill line. Runs on this computer with Node, no account and no network. Use when someone shares a TradingView List of trades (CSV or XLSX), a MetaTrader 5 export or any trade list, asks whether a backtest is overfit, lucky, curve fitted or real, asks for a Monte Carlo test of a strategy, asks when to stop a live strategy, or after an optimization that tried many settings. Not a forecast and not a way to find a strategy."
+description: "Finds what kills a trading backtest, from its list of trades: how often luck does as well after a search of that size, what a trade is still worth, what size fits the most you can lose, and when to switch it off. Counts the versions you or the agent tried, and holds live trades to the kill line. Runs on this computer with Node, no account and no network. Use when someone shares a TradingView List of trades (CSV or XLSX), a MetaTrader 5 export or any trade list, asks whether a backtest is overfit, lucky or real, asks for a Monte Carlo test, asks when to stop a live strategy, or after an optimization. Not a forecast and not a way to find a strategy."
 argument-hint: "[trades.csv, and how many versions of how many ideas were tried]"
 license: MIT
 ---
@@ -12,9 +12,13 @@ computer and sends nothing.
 
 **The human's file:** $ARGUMENTS (or the trades they shared, when this loaded on its own)
 
-Nothing shared yet? Ask in one line for the trade list. On TradingView, the strategy's report has the **List of trades** as CSV and the
-whole report as XLSX. MetaTrader 5 exports and any table with a P&L column work, and so does one number a line. Don't ask them to
-paste a long file into the chat: ask for its path. You will see the script's output, so your app's provider does too. The file stays where it is.
+Nothing shared yet? Offer the example first, so that they see an answer now: `node "${CLAUDE_SKILL_DIR}/scripts/cli.mjs" example`. Say
+that it is ours, not theirs. Then ask for the path of their own list, and give them this line:
+
+> In TradingView, open the Strategy Report, the List of trades tab, and press Download.
+
+A MetaTrader 5 export works too, and so does any table with a P&L column, or one number a line. Don't ask them to paste a long file
+into the chat. You will see the script's output, so your app's provider does too. The file stays where it is.
 
 ## 1. Count the versions
 
@@ -53,8 +57,9 @@ node "${CLAUDE_SKILL_DIR}/scripts/cli.mjs" trades.csv --tries 100 --ideas 1
 - `--live-capital 10000`: the account when it went live, when the size grows with it.
 - `--live-symbol ES`: only that market, when the live file holds several. `--symbol ES` does the same for the backtest.
 - `--unseen`: only the trades that the file marks as out of sample.
+- `--max-loss 5000`: the size that keeps the most they can lose under that sum. When the size grows with the account, write a share of it: `20%`.
 - `--html report.html`: one page they can open and drag. Offer it: it shows more than you can say.
-- `--card card.svg`: a picture of the result.
+- `--card card.svg`: a picture of the result, as SVG. For a PNG, open the page and press "Save the picture".
 - `--json`: every number, for your own checks.
 - `--capital 100000`: the account it started with, when the size grows with the account and the file doesn't say.
 
@@ -66,7 +71,7 @@ It needs Node 20 or newer. No Node? Say so, and point to `kill-sheet.html` in th
 2. What to expect from a trade now, with its "give or take", next to what the backtest said.
 3. What kills it: versions, cost, best trades. Is one of them close to their real life, such as their own cost per trade? Say that first.
 4. The kill line, and how often it would catch a dead edge in this file. When the script says not to count on it, say that. If the limit is
-   more than they can lose, the size is too big: ask what the most is, and the page (`--html`) turns it into a size. That size is about right, not a guarantee: a loss larger than any in the file costs more.
+   more than they can lose, the size is too big: ask what the most is, and `--max-loss` turns it into a size. That size is about right, not a guarantee: a loss larger than any in the file costs more.
 5. With live trades: when the script asks for the size, the account or the market, ask the human and run it again. Don't fill in a guess, and give no verdict before that.
    When it says what the files read as, show the human that number and ask if it is what they trade. Use `--live-size read` only after a yes.
    Then the size it used, how often a strategy that still works does this badly, then how much of the kill line is used up.
@@ -89,8 +94,8 @@ If you change the strategy and test it again, that is one more version. Add it t
 
 ## A worked example
 
-The repository's example is the best of 100 settings on ten years of the Australian dollar, and then the five years after them. The run is
-`cli.mjs aud-usd-best-of-100.csv --tries 100 --live aud-usd-the-next-five-years.csv`:
+The example is the best of 100 settings on ten years of the Australian dollar, and then the five years after them. `cli.mjs example` runs
+`cli.mjs aud-usd-best-of-100.csv --tries 100 --live aud-usd-the-next-five-years.csv`, on the files in `example/`:
 
 ```text
 IN DOUBT  With 100 versions, luck does this well 1 time in 5.
