@@ -14,11 +14,12 @@
 // home (the address on the saved card), privacy (a sentence about the reader's file), offer ({ under(element) } gives one quiet
 // element under the result), onEvent(event, about), loop (true: the six seconds for a recording, again and again). No request
 // leaves the page, and no event carries a number from the file. The reader's ticket for each market name is kept in this
-// browser's localStorage ("ghost-days"), nothing else is.
+// browser's localStorage ("ghost-days"), and the file itself in its IndexedDB when the reader presses Keep. Nothing else is stored. `now` (a
+// function, for tests) says what time it is.
 import { GRADE, GhostError, grade, moment, reach, RULES, summary } from "./ghost.mjs";
-import { byHour, gradeTimes, halfDayClose, hoursOf, odds, openFile, proof } from "./desk.mjs";
+import { byHand, byHour, gradeTimes, halfDayClose, hoursOf, odds, openFile, proof } from "./desk.mjs";
 import { PriceError, readPrices } from "./prices.mjs";
-import { barAt, barsUntil, barWords, betterWords, bothWords, cameHeadline, clockEffect, clockName, clockWords, costWords, countedWords, dayClose, dayWords, didWords, endName, flatFile, give, gradeLine, gradeShort, headline, hourMean, hourSays, hoursDays, hoursGap, hoursGive, hoursLine, hoursMoney, hoursNote, hoursRaw, hoursSpan, hoursTrade, hourTicket, hundred, inHundred, jumpWords, kindWords, lastsWords, leftWords, lengthAt, linePrice, linesNow, loses, luckWords, marketName, meanWords, missWords, momentWords, needShort, needWords, neverCloses, oddsOf, oddsWords, painWords, plural, priceWords, proofLine, proofShort, ratioWords, reachGive, reachNote, reachWords, rawMean, rivalWords, rootName, rowStart, rWords, sameTape, shareWords, snap, spokenOdds, textbook, ticketAt, tickWords, tidy, timeAfter, tooFlat, tooShort, untilText, whenWords } from "./words.mjs";
+import { barAt, barsUntil, barWords, betterWords, bothWords, cameHeadline, clockEffect, clockName, clockWords, costWords, countedWords, dayClose, dayWords, didWords, endName, flatFile, give, gradeLine, gradeShort, handAt, handWords, headline, hourMean, hourSays, hoursDays, hoursGap, hoursGive, hoursLine, hoursMoney, hoursNote, hoursRaw, hoursSpan, hoursTrade, hourTicket, hundred, inHundred, jumpWords, kindWords, lastsWords, leftWords, lengthAt, linePrice, linesNow, loses, luckWords, marketName, meanWords, missWords, momentWords, needShort, needWords, neverCloses, nowOn, oddsOf, oddsWords, painWords, plural, priceWords, proofLine, proofShort, ratioWords, reachGive, reachNote, reachWords, rawMean, rivalWords, rootName, rowStart, rWords, sameTape, shareWords, snap, spokenOdds, textbook, ticketAt, tickWords, tidy, timeAfter, tooFlat, tooShort, untilText, whenWords } from "./words.mjs";
 import { FONT, lookCss, picture, PICTURE_CSS, race } from "./picture.mjs";
 import { cardOf, cardSvg, drillSvg, hoursCardOf, hoursSvg } from "./card.mjs";
 
@@ -62,6 +63,7 @@ const INNER = `
 .gd-f input,.gd-f select,.gd-num{font:600 14.5px/1 ${FONT};font-variant-numeric:tabular-nums;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;height:36px;padding:0 10px;width:118px}
 input::placeholder{color:var(--soft);opacity:1}
 .gd-f input[aria-invalid=true]{border-color:var(--stop)}.gd-f [data-c=stop],.gd-f [data-c=target]{color:var(--ink)}.gd-f [data-c=stop] i,.gd-f [data-c=target] i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;background:var(--stop)}.gd-f [data-c=target] i{background:var(--target)}
+.gd-hand{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.gd-hand p{flex:1 1 260px;font-size:13px;line-height:18px;color:var(--soft);align-self:flex-end;min-height:36px;display:flex;align-items:center}.gd-hand p[data-bad]{color:var(--ink);font-weight:600}
 .gd-end{margin-left:auto;display:flex;gap:10px;padding-top:18px}.gd-end .gd-main{min-width:176px}
 .gd-need{color:var(--soft);font-size:13px;white-space:nowrap}.gd-first[data-old]>:is(.gd-h,.gd-facts,.gd-pic,.gd-ticket){opacity:.32}
 .gd-err{border-left:3px solid var(--stop);padding-left:10px;font-weight:600;font-size:14.5px;margin-top:10px}
@@ -110,6 +112,7 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:600;width:fit-content
 .gd-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .gd-short{display:none}:is(.gd-seg,.gd-mk)[data-wait]{opacity:.5;cursor:progress}.gd-mk{display:flex;flex:none;margin:0 -9px}.gd-mk .gd-link{padding:0 9px;font-size:14px}.gd-where .gd-link:after{inset:0 0 -20px}.gd-mk [aria-pressed=true]{text-decoration:none;font-weight:700}.gd-mk [aria-pressed=false]{color:var(--soft)}
 @container (max-width:1200px){.gd-need{display:none}}
+@container (min-width:1300.1px) and (max-width:1418px){.gd-ticket{column-gap:9px}.gd-day .gd-seg button{padding:0 9px}.gd-ticket .gd-f input,.gd-ticket .gd-f select{max-width:112px}.gd-end{gap:8px}.gd-end .gd-btn{padding:0 10px}}
 @container (max-width:1300px){.gd-first{min-height:660px}.gd-ticket{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.gd-f{min-width:0;order:2}.gd-side,.gd-day,.gd-end{order:1}.gd-f input,.gd-f select{width:100%}.gd-ticket>.gd-day{grid-column:span 2}.gd-end{grid-column:span 2;margin:0}.gd-end .gd-btn{flex:1;min-width:0;padding:0 10px}.gd-f .gd-seg button{flex:1;padding:0 8px}}
 @container (max-width:900px){.gd-facts p:first-child .gd-long{display:none}.gd-facts p+p{min-height:2.9em}.gd-brand .gd-long,.gd-f small .gd-long{display:none}.gd-end .gd-btn:first-child{flex:0 0 auto}.gd-end .gd-main{min-width:0}}
 @container (max-width:1000px){.gd-three{grid-template-columns:repeat(2,minmax(0,1fr))}.gd-three>.gd-lb,.gd-three>.gd-kept{grid-column:1/-1;grid-row:auto}.gd-tm{grid-template-columns:minmax(0,1fr)}.gd-grade{grid-template-columns:minmax(0,1fr);gap:22px}.gd-grade svg{max-width:460px}.gd-bar .gd-seg button{padding:0 10px;font-size:13px}.gd-days button,.gd-days i{font-size:10.5px}}
@@ -117,7 +120,7 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:600;width:fit-content
 .gd-brand span,.gd-long,.gd-bar .gd-seg,.gd-bar .gd-back{display:none}.gd-where{display:flex}.gd-short{display:inline}.gd-btn,.gd-seg,.gd-f .gd-seg{height:40px}.gd-icon{width:40px}.gd-btn{padding:0 12px}.gd-seg button{padding:0 10px;font-size:13px}.gd-h{font-size:22px;line-height:1.18;margin:6px 0 5px}
 .gd-facts{margin:0 0 8px}.gd-facts p{font-size:13.5px;line-height:19px}.gd-facts p+p{min-height:0}
 .gd-ticket{gap:8px;margin-top:8px;order:4;grid-template-columns:repeat(6,minmax(0,1fr))}.gd-ticket>.gd-f{grid-column:span 2}.gd-ticket>.gd-side,.gd-ticket>.gd-day{grid-column:span 3}.gd-day small,.gd-side small:not([data-last]){display:none}.gd-end{grid-column:1/-1;padding:0}.gd-f input,.gd-f select{height:40px;font-size:16px;padding:0 8px}
-.gd-three{grid-template-columns:minmax(0,1fr);gap:24px}.gd-how{columns:1}.gd-dpic{height:clamp(250px,calc(100svh - 330px),380px);margin:0 -4px}.gd-drill{padding:12px;gap:10px}.gd-days button,.gd-days i{font-size:0}.gd-sum{grid-template-columns:minmax(0,1fr)}.gd-sec{padding:22px 0 24px}.gd-tell{font-size:15px;line-height:22px;min-height:44px}.gd-drill{scroll-margin-bottom:36px}.gd-drill[data-phase=idle] .gd-tell{min-height:0}.gd-dbtns{flex-direction:column;align-items:stretch}.gd-drill:not([data-phase=idle],[data-phase=end]) .gd-set{display:none}.gd-dbtns .gd-btn{flex:1;height:46px}.gd-dbtns kbd{display:none}.gd-big{font-size:34px}
+.gd-hand{order:5;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.gd-hand .gd-f input{width:100%;padding:0 6px}.gd-hand .gd-f{order:0}.gd-hand :is(.gd-btn,p){grid-column:1/-1}.gd-hand p{min-height:0}.gd-three{grid-template-columns:minmax(0,1fr);gap:24px}.gd-how{columns:1}.gd-dpic{height:clamp(250px,calc(100svh - 330px),380px);margin:0 -4px}.gd-drill{padding:12px;gap:10px}.gd-days button,.gd-days i{font-size:0}.gd-sum{grid-template-columns:minmax(0,1fr)}.gd-sec{padding:22px 0 24px}.gd-tell{font-size:15px;line-height:22px;min-height:44px}.gd-drill{scroll-margin-bottom:36px}.gd-drill[data-phase=idle] .gd-tell{min-height:0}.gd-dbtns{flex-direction:column;align-items:stretch}.gd-drill:not([data-phase=idle],[data-phase=end]) .gd-set{display:none}.gd-dbtns .gd-btn{flex:1;height:46px}.gd-dbtns kbd{display:none}.gd-big{font-size:34px}
 .gd-grade th{font-size:12px;line-height:15px;padding-left:8px}.gd-grade td{font-size:13px;padding-left:8px}.gd-grade td span{padding:0 .1em}.gd-lines td{height:41px;padding-top:0;padding-bottom:0}.gd-lines td button{min-height:40px}summary{padding:10px 0}
 .gd-hpic{--u:3px;--top:22px;grid-template-columns:minmax(0,1fr)}.gd-hlabs{display:none}.gd-hc{line-height:20px}.gd-hc>span{margin:0 9%}.gd-hc>small{font-size:11.5px}.gd-hc>em{font-size:11.5px}.gd-hme{font-size:12px;padding:0 5px}.gd-hbook{right:0}.gd-hkey{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:12px;line-height:18px;color:var(--soft);margin-top:8px}.gd-hkey i{display:inline-block;width:9px;height:9px;margin-right:5px;background:currentColor}.gd-hkey i[data-c=none]{color:color-mix(in srgb,var(--none) 45%,var(--bg))}.gd-hkey i[data-c=stop]{color:color-mix(in srgb,var(--stop) var(--dim),var(--bg))}.gd-hkey i:not([data-c]){width:16px;height:0;border-top:1.5px dashed var(--ink);background:none;vertical-align:3px}.gd-hfoot .gd-row{width:100%}.gd-hfoot .gd-btn:first-of-type{flex:1}.gd-hours td,.gd-hours th{padding-left:8px;font-size:12.5px}.gd-hours .gd-hhead .gd-seg{height:40px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -144,16 +147,26 @@ export function ruleMoments(set) {
 /** The text of a file, whatever its encoding: MetaTrader writes UTF-16. */
 export function decode(bytes) { const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes); const zeros = b.subarray(0, 400).reduce((s, v, i) => s + (v === 0 && i % 2 ? 1 : 0), 0); return new TextDecoder(b[0] === 0xff && b[1] === 0xfe ? "utf-16le" : b[0] === 0xfe && b[1] === 0xff ? "utf-16be" : zeros > 60 ? "utf-16le" : "utf-8").decode(b); }
 
-/** The tickets this browser remembers, one for each market name. Nothing else is stored. A browser that allows no storage just forgets. */
+/** The tickets this browser remembers, one for each market name. A browser that allows no storage just forgets. */
 const KEPT = "ghost-days", kept = {
   all() { try { return JSON.parse(localStorage.getItem(KEPT)) ?? {}; } catch { return {}; } },
   put(x) { try { const n = Object.keys(x); if (n.length) localStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(n.slice(-40).map((k) => [k, x[k]])))); else localStorage.removeItem(KEPT); return true; } catch { return false; } },
+};
+/** The one price file a reader asked to keep, in this browser's IndexedDB: tomorrow only today's price is missing. */
+const shelf = {
+  open: () => new Promise((ok, no) => { const q = indexedDB.open(KEPT, 1); q.onupgradeneeded = () => q.result.createObjectStore("file"); q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error); }),
+  async ask(way, f) { const db = await shelf.open(); try { return await new Promise((ok, no) => { const t = db.transaction("file", way), q = f(t.objectStore("file")); t.oncomplete = () => ok(q.result); t.onerror = t.onabort = () => no(t.error); }); } finally { db.close(); } },
+  put({ bars, ...set }, name, kept) { const p = new Float64Array(5 * bars.length); bars.forEach((b, i) => p.set([b.t, b.o, b.h, b.l, b.c], 5 * i)); return shelf.ask("readwrite", (s) => s.put({ name, kept, set, bars: p }, "one")); },
+  /** { name, kept, set }, or nothing. A browser that doesn't answer is not waited for. */
+  async get() { try { if (indexedDB.databases && !(await indexedDB.databases()).some((d) => d.name === KEPT)) return null; const f = await Promise.race([shelf.ask("readonly", (s) => s.get("one")), new Promise((r) => setTimeout(r, 700))]); if (!f?.bars?.length) return null; const p = f.bars, bars = Array.from({ length: p.length / 5 }, (_, i) => ({ t: p[5 * i], o: p[5 * i + 1], h: p[5 * i + 2], l: p[5 * i + 3], c: p[5 * i + 4] })); return { name: f.name, kept: f.kept, set: { ...f.set, bars } }; } catch { return null; } },
+  drop: () => new Promise((ok, no) => { const q = indexedDB.deleteDatabase(KEPT); q.onsuccess = ok; q.onerror = q.onblocked = no; }),
 };
 
 export function mount(root, options = {}) {
   const { demo = null, theme = null, heading = "h1", home = "github.com/srarr/proea-indicators", privacy = "Your prices stay in this page. It has no code that sends anything.", offer = null, onEvent = () => {}, loop = false } = options;
   /** The example's markets. One: its moments stand in the bar. More: the markets do, and each opens on its first moment. */
   const shops = [...(demo ? [{ name: "", load: typeof demo === "function" ? demo : () => demo }] : []), ...(options.demos ?? [])], many = () => shops.length > 1; let shop = 0, asked = 0;
+  const clockNow = options.now ?? Date.now; let base = null, stored = false; // the file as it is: S is the same with one more day behind it when today was typed by hand
   let S = null, V = null, T = null, G = null, dead = false, mine = false, name = "", example = null, chosen = -1, at = null, revealed = false, tellTimer = 0, looping = 0, handle = null, forgot = false;
   /**
    * The trade. Until a line is touched the stop is a part of the usual day (`part`, or null for a fifth, less late in the day) and the target a number of R, so both follow you
@@ -174,10 +187,14 @@ export function mount(root, options = {}) {
   const side = el("div", { class: "gd-seg", role: "group", "aria-label": "Side" }, ["long", "short"].map((s) => el("button", { type: "button", "data-s": s, onclick: () => { if (t.side !== s) { turn(s); keep(); onEvent("drag", { line: "side" }); } } }, s === "long" ? "Long" : "Short")));
   const box = { stop: num("stop"), target: num("target"), cost: num("cost"), until: num("until", { inputmode: "text" }), most: el("select", { onchange: () => { t.most = +box.most.value || Infinity; keep(); again(); } }) }, hint = Object.fromEntries(Object.keys(box).map((k) => [k, el("small")]));
   const show = btn("Show what happened", "gd-main", () => (P.at && !P.at.bar ? walk(-1) : reveal())), rerun = btn("Run again", "", () => { P.reveal(false, 0); revealed = false; words(); P.run(); onEvent("play", {}); });
-  const dayNow = el("small"), prev = el("button", { type: "button", "aria-label": "Previous day", onclick: () => walk(-1) }, "‹"), next = el("button", { type: "button", "aria-label": "Next day", onclick: () => walk(1) }, "›"), dayBox = el("div", { class: "gd-f gd-day" }, el("span", { class: "gd-long" }, "Day"), el("div", { class: "gd-seg", role: "group", "aria-label": "Day" }, prev, next, el("button", { type: "button", "aria-label": "Any past day", onclick: anyDay }, "Random")), dayNow);
+  // today, typed by hand
+  const handIn = Object.fromEntries(["price", "high", "low", "clock"].map((k) => [k, el("input", { type: "text", inputmode: k === "clock" ? "text" : "decimal", autocomplete: "off", spellcheck: "false", onkeydown: (e) => { if (e.key === "Enter") today(); } })])), handClock = el("span"), handSay = el("p", { role: "status" });
+  const handBox = el("div", { class: "gd-hand", role: "group", "aria-label": "Today, by hand", hidden: true }, field("Price now", null, handIn.price), field("Today's high", null, handIn.high), field("Today's low", null, handIn.low), el("label", { class: "gd-f" }, handClock, handIn.clock), btn("Run from there", "gd-main", () => today()), handSay);
+  const todayBtn = el("button", { type: "button", "aria-expanded": "false", title: "Type where price is now. An export from last week is enough.", onclick: () => { showHand(handBox.hidden); if (!handBox.hidden) handIn.price.focus(); } }, "Today");
+  const dayNow = el("small"), prev = el("button", { type: "button", "aria-label": "Previous day", onclick: () => walk(-1) }, "‹"), next = el("button", { type: "button", "aria-label": "Next day", onclick: () => walk(1) }, "›"), dayBox = el("div", { class: "gd-f gd-day" }, el("span", { class: "gd-long" }, "Day"), el("div", { class: "gd-seg", role: "group", "aria-label": "Day" }, prev, next, el("button", { type: "button", "aria-label": "Any past day", onclick: anyDay }, "Random"), todayBtn), dayNow);
   const untilLabel = field("Flat by", null, box.until, hint.until), sooner = el("button", { type: "button", class: "gd-link", onclick: (e) => { e.preventDefault(); t.until = soonerAt; keep(); again(); } }), fromWords = el("span"), toHours = el("span", { class: "gd-long" }, ", ", el("button", { type: "button", class: "gd-link", onclick: () => hoursBox.scrollIntoView({ block: "start", behavior: calm() }) }, "other hours")), from = el("small", { title: "The entry is the close of the last finished bar." }, fromWords, toHours); let soonerAt = "";
   const row = el("div", { class: "gd-ticket" }, el("div", { class: "gd-f gd-side" }, el("span", { class: "gd-long" }, "Side"), side, from), field("Stop", "stop", box.stop, hint.stop), field("Target", "target", box.target, hint.target), field("Costs, in and out", null, box.cost, hint.cost), untilLabel, field("Past days", null, box.most, hint.most), dayBox, el("div", { class: "gd-end" }, rerun, show));
-  const first = el("section", { class: "gd-first", "aria-label": "Ghost Days" }, el("div", { class: "gd-bar" }, el("div", { class: "gd-brand" }, el("b", {}, "Ghost Days"), market), moments, back, reread, need, openBtn, input, themeBtn), el("div", { class: "gd-where" }, where, mk2, back2), err, h, el("div", { class: "gd-facts" }, money, report), pic, row);
+  const first = el("section", { class: "gd-first", "aria-label": "Ghost Days" }, el("div", { class: "gd-bar" }, el("div", { class: "gd-brand" }, el("b", {}, "Ghost Days"), market), moments, back, reread, need, openBtn, input, themeBtn), el("div", { class: "gd-where" }, where, mk2, back2), err, h, el("div", { class: "gd-facts" }, money, report), pic, row, handBox);
 
   // ---- the same trade at every hour
   const hourSay = el("p", { class: "gd-hsay" }), hourGap = el("p", { class: "gd-hgap", hidden: true }), hourAbout = el("p", { class: "gd-hnote" }), hourCols = el("div", { class: "gd-hcols", role: "group", "aria-label": "Target first, neither and stop first by the hour you enter. Arrow keys go from hour to hour, Enter stands there.", onkeydown: hourKeys, onpointerleave: () => hourTip(null) }), hourLabs = el("div", { class: "gd-hlabs", "aria-hidden": "true" }), hourBook = el("div", { class: "gd-hbook" }), hourMe = el("div", { class: "gd-hme" }), tipBox = el("div", { class: "gd-htip", "aria-hidden": "true" });
@@ -193,7 +210,7 @@ export function mount(root, options = {}) {
 
   // ---- what it means
   const luck = el("div"), whenBox = el("div"), lineBox = el("div", { class: "gd-lb" }), under = el("div", { class: "gd-under" }), table = el("div"), tableBox = el("details", { ontoggle: () => { if (tableBox.open) writeTable(); } }, el("summary", {}, "Show as a table"), table);
-  const about = el("span"), source = { set: null }, keeping = el("span"), notes = el("p", { class: "gd-notes gd-about", role: "status" }, about, keeping);
+  const about = el("span"), source = { set: null }, keeping = el("span"), shelfSay = el("span"), notes = el("p", { class: "gd-notes gd-about", role: "status" }, about, keeping, shelfSay);
   const said = el("span", { role: "status", class: "gd-notes", style: "margin:0" }), save1 = el("div", { class: "gd-row" }, btn("Save the picture (PNG)", "", () => save("png")), btn("SVG", "", () => save("svg")), btn("Copy the sentence", "", copy), said);
   const meaning = el("section", { class: "gd-sec", "aria-label": "What it means" }, el("h2", {}, "What it means"), el("div", { class: "gd-three" }, luck, whenBox, lineBox, el("div", { class: "gd-kept" }, under, save1, tableBox)));
   // ---- the report card
@@ -208,7 +225,7 @@ export function mount(root, options = {}) {
     S.whole ? ["You stand at a close.", "Past starts that were not over by then are never used."] : ["Clock times are the end of a bar.", "Days that were not over at your moment are never used."],
     ["It can't say whether your trade is good.", "It says what luck gives. The rest has to come from your entry."],
   ].map(([a, b]) => el("li", {}, el("b", {}, a), ` ${b}`)));
-  const foot = el("p", { class: "gd-foot" }, `${privacy} The only thing this browser keeps is your ticket for each market name. Free and open source, MIT. ${home}`);
+  const foot = el("p", { class: "gd-foot" }, `${privacy} This browser keeps your ticket for each market name, and your file only when you press Keep. Free and open source, MIT. ${home}`);
   root.replaceChildren(el("div", { class: "gd-in" }, first, notes, hoursBox, machine, meaning, card, drillBox, how, foot, live));
 
   const dark = () => (root.dataset.theme ? root.dataset.theme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches);
@@ -243,7 +260,27 @@ export function mount(root, options = {}) {
     drill?.sync(); if (!mine || forgot) return; const { side: s, sd, td, cost, until, most, bars } = t, x = kept.all(), any = sd !== null || cost > 0 || until || most !== Infinity; const key = rootName(name); delete x[key]; if (any) x[key] = { side: s, sd, td, cost, until, most: most === Infinity ? 0 : most, bars }; if (kept.put(x)) keepWords(any);
   }
   function keepWords(any) {
-    keeping.replaceChildren(...(any ? [` This browser remembers your ticket and costs for ${rootName(name)}, and nothing else. `, el("button", { type: "button", class: "gd-link", onclick: () => { forgot = true; kept.put({}); keeping.textContent = " Forgotten. This browser keeps nothing now."; } }, "Forget them")] : [])); notes.hidden = !notes.textContent;
+    keeping.replaceChildren(...(any ? [` This browser remembers your ticket and costs for ${rootName(name)}. `, el("button", { type: "button", class: "gd-link", onclick: () => { forgot = true; kept.put({}); keeping.textContent = " Your tickets are forgotten."; } }, "Forget them")] : [])); notes.hidden = !notes.textContent;
+  }
+
+  // ---- today, typed by hand
+  function showHand(on) {
+    handBox.hidden = !on; todayBtn.setAttribute("aria-expanded", on); if (!on || !base) return; const c = clockName(base); put(handClock, c ? `Time, ${c.replace(/^on /, "").replace(/ time$/, "")}` : "Time"); handIn.clock.placeholder = clockWords(nowOn(base, clockNow(), new Date(clockNow()).getTimezoneOffset())); if (!S.hand) { delete handSay.dataset.bad; put(handSay, `${mine ? "Your file ends" : "This example ends"} on ${momentWords({ S: base, ...base.last }, false)}. Type where price is now, and its past days run on from there.`); }
+  }
+  /** Stand at a price that was typed: the file's days, and one more behind them. */
+  function today(typed = null) {
+    const read = (k) => Number(handIn[k].value.trim().replace(/[, ](?=\d{3}(\D|$))/g, "").replace(",", ".")), x = typed ?? { price: read("price"), high: read("high"), low: read("low"), clock: handIn.clock.value.trim() }, was = S; let Z;
+    try { Z = byHand(base, handAt(base, x, nowOn(base, clockNow(), new Date(clockNow()).getTimezoneOffset()))); } catch (e) { if (!(e instanceof GhostError)) throw e; handSay.dataset.bad = ""; put(handSay, e.message); return false; }
+    S = Z; if (!stand(S.last, { run: true })) { S = was; return false; } delete handSay.dataset.bad; put(handSay, handWords(S)); onEvent("moment", { by: "typed" }); if (pic.getBoundingClientRect().top < 0) first.scrollIntoView({ block: "start", behavior: calm() }); return true;
+  }
+  /** The file stays in this browser only when its reader asks. */
+  function shelfWords() {
+    const link = (w, f) => el("button", { type: "button", class: "gd-link", onclick: f }, w), can = mine && !S.whole && source.set && globalThis.indexedDB;
+    shelfSay.replaceChildren(...(!can ? [] : stored ? [" This file is kept in this browser and goes nowhere else. ", link("Remove it", async () => { try { await shelf.drop(); stored = false; } catch { /* it stays */ } shelfWords(); })] : [" ", link("Keep this file in this browser", async () => { try { await shelf.put(source.set, name, clockNow()); stored = true; shelfWords(); onEvent("keep", {}); } catch { put(shelfSay, " This browser won't keep it."); } }), " and tomorrow you only type today's price."])); notes.hidden = !notes.textContent;
+  }
+  /** Open the file that was kept. */
+  function openKept(f) {
+    try { const Z = openFile(f.set, { now: clockNow() }); source.set = f.set; handle = null; load(Z, f.name, true, null, `This is your file, kept in this browser on ${dayWords(f.kept, false)}.`); stored = true; shelfWords(); showHand(!S.whole); return true; } catch (e) { if (options.debug) console.error(e); S = V = null; return false; }
   }
 
   // ---- the moment
@@ -259,24 +296,26 @@ export function mount(root, options = {}) {
   function walk(by) { onEvent("moment", { by: "step" }); jump(V.d + by, V.k); }
   function anyDay() { const [a, b] = span(); jump(a + Math.floor(Math.random() * (b - a)), V.k, true); }
   function reveal() {
+    if (!V) return; // nothing is open yet
     if (P.revealed || revealed) { revealed = false; P.reveal(false); words(); drawStrip(); return; }
     revealed = false; P.reveal(true); onEvent("reveal", {}); head(); put(show, "Hide what happened");
   }
 
   // ---- words
+  const byMe = () => !!S.hand && V.d === S.last.d;
   function words() {
     const parts = revealed && P.at ? cameHeadline(T, V, P.at) : headline(T, V), key = parts.flat().join("|"); if (h._k !== key) { h._k = key; h.replaceChildren(...inks(parts)); standOdds.replaceChildren(...inks([...headline(T).slice(1)])); }
     const m = meanWords(T), n = needShort(T), key2 = m + n; if (money._k !== key2) { money._k = key2; money.replaceChildren(el("b", {}, m), el("span", { class: /^Your entry/.test(n) ? "gd-long" : "" }, ` ${n}`)); }
     for (const k of ["stop", "target"]) { const w = px(t[k]); if (box[k].value !== w) box[k].value = w; box[k].removeAttribute("aria-invalid"); }
     const steps = (x) => tickWords(x, S), sa = away(t.stop), ta = away(t.target), c = costNow();
-    const lastBar = S.cut !== null && V.d === S.last.d && V.k === S.last.k; from.toggleAttribute("data-last", lastBar); toHours.hidden = S.whole || lastBar; put2(fromWords, `${S.whole ? dayWords(timeAfter(V, 0), false) : whenWords(V, 0, { day: false })} close`, lastBar ? `, last ${px(S.cut)}` : "");
+    const lastBar = S.cut !== null && V.d === S.last.d && V.k === S.last.k; from.toggleAttribute("data-last", lastBar); toHours.hidden = S.whole || lastBar; put2(fromWords, `${S.whole ? dayWords(timeAfter(V, 0), false) : whenWords(V, 0, { day: false })} ${byMe() ? "typed" : "close"}`, lastBar ? `, last ${px(S.cut)}` : "");
     put2(hint.stop, `${px(sa)} away`, `, ${steps(sa) || `${(sa / (V.usual * V.price)).toFixed(2)} of a ${S.tf > 1440 ? "bar" : "day"}`}`); put2(hint.target, `${px(ta)} away`, `, ${steps(ta) || `${ratioWords(T.ratio)}R`}`);
     if (root.getRootNode().activeElement !== box.cost) { const w = t.costPart !== null ? px(c) : costWords(c, S.digits); if (box.cost.value !== w) box.cost.value = w; } put2(hint.cost, T.costR > 0 ? (T.costR < 0.005 ? "under 0.01R" : `${T.costR.toFixed(2)}R`) : "spread, fees", T.costR > 0 ? (t.costPart !== null ? `, ${(100 * t.costPart).toFixed(1)}% of price` : steps(c) ? `, ${steps(c)}` : "") : ", slippage");
     for (const b of side.children) b.setAttribute("aria-pressed", b.dataset.s === t.side); const none = P.at && !P.at.bar; put(show, none ? "Go back a day" : revealed || (P.at && P.revealed) ? "Hide what happened" : "Show what happened");
   }
   function head() {
     const when = momentWords(V), c = clockName(S), full = `${when}${c ? ` ${c}` : ""}`, half = halfDayClose(S, V.d), close = half || dayClose(S); need.hidden = mine;
-    put2(market, name, `, ${barWords(S.tf)} bars`); put(where, `${name}, ${when}`); for (const box of [moments, mk2]) [...box.children].forEach((b, i) => b.setAttribute("aria-pressed", i === chosen)); put(standing, full); put(dayNow, when); prev.disabled = V.d <= span()[0]; next.disabled = V.d >= S.n - 1;
+    put2(market, name, `, ${barWords(S.tf)} bars`); put(where, `${name}, ${when}`); todayBtn.hidden = S.whole; for (const box of [moments, mk2]) [...box.children].forEach((b, i) => b.setAttribute("aria-pressed", i === chosen)); put(standing, full); put(dayNow, when); prev.disabled = V.d <= span()[0]; next.disabled = V.d >= S.n - 1;
     if (root.getRootNode().activeElement !== box.until) box.until.value = S.whole ? String(t.bars) : t.until; box.until.placeholder = S.whole ? "" : neverCloses(S) ? endName(V).split(" ")[0] : "the close"; put(untilLabel.firstChild, S.whole ? "Out after" : "Flat by");
     // futures: the end of the day session, one press away
     const early = !S.whole && !t.until && close && barsUntil(S, V, close) < V.len; put(hint.until, S.whole ? (S.tf === 1440 ? "trading days" : "bars") : `${leftWords(V)} left`); if (early) { soonerAt = close; put(sooner, half ? `half day: ${close}` : `or ${close}`); hint.until.append(", ", sooner); }
@@ -339,7 +378,7 @@ export function mount(root, options = {}) {
   function startHours() {
     if (!V || grabbed) return; hoursBox.hidden = S.whole; if (S.whole) return; const q = hourTicket(V, { ...(t.sd !== null && { stop: away(t.stop), target: away(t.target) }), part: t.part ?? undefined, R: t.R, until: t.until, over: stay === t.until, all: hoursAll }), held = pinned(); if (held) Object.assign(q, { stop: held.stop, target: held.target }); else pin = t.sd !== null || t.part !== null ? { by: heldBy(V.d), stop: q.stop, target: q.target } : null; const key = keyOf(q);
     hourDay.hidden = !S.bell; [...hourDay.children].forEach((b, i) => b.setAttribute("aria-pressed", q.all === !!i)); if (key === hoursKey) return void (H && hourMark());
-    hoursKey = key; hoursJob = null; const ready = example?.hours && S === example.S && keyOf(example.hours) === key ? example.hours : null; if (ready) return void hoursDone(ready);
+    hoursKey = key; hoursJob = null; const ready = example?.hours && base === example.S && keyOf(example.hours) === key ? example.hours : null; if (ready) return void hoursDone(ready);
     hoursJob = byHour(S, q); hoursBox.dataset.old = ""; if (!H) writeHours(); wake(true);
   }
   function hoursDone(x) { hoursJob = null; H = x; delete hoursBox.dataset.old; writeHours(); if (pointed !== null) hourTip(shown[pointed] ? pointed : null); }
@@ -394,7 +433,7 @@ export function mount(root, options = {}) {
   let job = null, jobTimer = 0, check = null, checked = null, checkKey = "";
   const idle = () => !grabbed && !P.busy && !document.hidden && (!drill || !drill.busy());
   function wake(soon = false) { if (soon) { clearTimeout(jobTimer); jobTimer = 0; } if ((job || check || hoursJob) && !jobTimer) jobTimer = setTimeout(slice, soon ? 20 : 60); }
-  function startGrade() { G = null; job = check = checked = null; checkKey = ""; clearTimeout(jobTimer); jobTimer = 0; if (example?.grade && S === example.S) G = example.grade; writeGrade(); if (!G) job = grading(S); startProof(); wake(); }
+  function startGrade() { G = null; job = check = checked = null; checkKey = ""; clearTimeout(jobTimer); jobTimer = 0; if (example?.grade && base === example.S) G = example.grade; writeGrade(); if (!G) job = grading(base); startProof(); wake(); }
   /** The reader's own stop and target, tried on the last days at this clock time. A ticket nobody touched has the report card. */
   function startProof() {
     if (!V || grabbed) return; const u = V.usual * V.price, held = pinned(), own = held ? { stop: held.stop * u, target: held.target * u } : { stop: away(t.stop), target: away(t.target) }, key = t.sd === null ? "" : `${V.k}/${V.len}/${(own.stop / u).toFixed(4)}/${(own.target / u).toFixed(4)}`; if (key === checkKey) return;
@@ -469,22 +508,26 @@ export function mount(root, options = {}) {
     if (!same) Object.assign(t, usual, own && { cost: 0, costPart: null }); else { t.part = null; t.R = 2; }
     if (old && [old.cost, old.bars].every(Number.isFinite)) Object.assign(t, { side: old.side === "short" ? "short" : "long", sd: old.sd > 0 && old.td > 0 ? old.sd : null, td: old.sd > 0 && old.td > 0 ? old.td : null, cost: old.cost, until: String(old.until ?? ""), most: old.most || Infinity, bars: old.bars || 10 });
     if (start) Object.assign(t, { side: start.side ?? "long", part: start.stop ?? null, R: start.target ?? 2, sd: start.away?.stop ?? null, td: start.away?.target ?? null, until: start.until ?? "", most: start.most ?? Infinity, bars: start.bars ?? 10, ...(start.cost !== undefined && { cost: start.cost, costPart: null }) });
-    const moved = same && key !== rootName(name); S = Z; name = called; mine = own; chosen = own ? -1 : many() ? shop : 0; V = null; H = hoursJob = pin = null; hoursKey = ""; hoursAll = false; hourTip(null); moments.hidden = mk2.hidden = own || !moments.children.length; for (const k of Object.keys(box)) box[k].removeAttribute("aria-invalid");
+    const moved = same && key !== rootName(name); S = base = Z; stored = false; name = called; mine = own; chosen = own ? -1 : many() ? shop : 0; V = null; H = hoursJob = pin = null; hoursKey = ""; hoursAll = false; hourTip(null); moments.hidden = mk2.hidden = own || !moments.children.length; for (const k of Object.keys(box)) box[k].removeAttribute("aria-invalid");
     const notes = S.notes.map((x) => (S.cut !== null && /left out\.$/.test(x) && /^The (newest bar|bar of)/.test(x) ? `${x} Its price so far: ${px(S.cut)}.` : x)), unsure = own && !S.whole && S.cut === null && /^the clock/.test(S.clock) && S.zone === undefined;
     about.replaceChildren([first, old ? `Your last ticket for ${key} is back.` : "", own && notes.length ? `About the file: ${notes.join(" ")}` : "", unsure ? "Times are the file's own clock, and its newest bar counts as closed." : ""].filter(Boolean).join(" ")); if (own && S.doubt && source.set) about.append(" ", el("button", { type: "button", class: "gd-link", onclick: countIt }, "It has closed, count it"), " ");
     keepWords(!!old || (same && !!kept.all()[key])); if (moved) keep();
-    stand(start ? barAt(S, start.at) ?? S.last : S.last, { run: true }); startGrade(); writeHow(); drill?.end(); drill = makeDrill();
+    if (start?.hand) S = byHand(base, start.hand);
+    stand(start && !start.hand ? barAt(S, start.at) ?? S.last : S.last, { run: true }); startGrade(); shelfWords();
+    // a file that ended some hours or days ago: the reader most likely wants to know about now
+    const age = own && !S.whole && !start ? nowOn(S, clockNow(), new Date(clockNow()).getTimezoneOffset()) - timeAfter({ S, ...S.last, len: 1 }, 0) : 0; showHand(!!S.hand || (age > 36e5 && age < 45 * DAY)); if (S.hand) put(handSay, handWords(S)); writeHow(); drill?.end(); drill = makeDrill();
   }
   function pickMoment(i) { const m = example.moments[i]; chosen = i; Object.assign(t, { side: m.side ?? "long", part: m.stop ?? null, R: m.target ?? 2, sd: null, td: null, until: "", most: Infinity }); onEvent("moment", { example: true }); stand(barAt(S, m.at) ?? S.last, { run: true }); }
   /** Open the example, or another market of it. Whoever presses again or opens a file meanwhile gets that. */
   async function startDemo(again = false, i = shop) {
-    if (!shops.length) return; const turn = ++asked, q = shops[i], wait = again && !q.got; if (wait) moments.dataset.wait = mk2.dataset.wait = "";
+    if (!shops.length) { const f = again || S ? null : await shelf.get(); if (f && !dead && !S) openKept(f); return; } const turn = ++asked, q = shops[i], wait = again && !q.got; if (wait) moments.dataset.wait = mk2.dataset.wait = "";
     let x; try { x = q.got ??= await q.load(); } catch { if (turn === asked) trouble(S ? `${q.name || "The example"} could not be opened. Press it again, or open your own prices.` : "The example could not be opened in this browser. Open your own prices.", false); return; } finally { if (turn === asked) for (const e of [moments, mk2]) delete e.dataset.wait; }
     if (dead || !x || turn !== asked || (S && !again)) return; example = x; shop = i; err.hidden = true;
     const Z = (x.S ??= openFile(x.set)); if (!q.name) { q.name = x.name.split("/")[0]; for (let j = shops.length - 1; j > 0; j--) if (shops[j].name === q.name) shops.splice(j, 1); }
     const press = (j) => () => { onEvent("moment", { example: true, market: shops[j].name }); startDemo(true, j); };
     if (many()) { moments.replaceChildren(...shops.map((m, j) => el("button", { type: "button", onclick: press(j) }, m.name))); mk2.replaceChildren(...shops.map((m, j) => el("button", { type: "button", class: "gd-link", onclick: press(j) }, m.name))); }
     else moments.replaceChildren(...(x.moments.length > 1 ? x.moments : []).map((m, j) => { const v = { S: Z, ...(barAt(Z, m.at) ?? Z.last) }; return el("button", { type: "button", onclick: () => pickMoment(j) }, momentWords(v)); }));
+    if (!again && !x.own && !loop) { const f = await shelf.get(); if (dead || turn !== asked || S) return; if (f && openKept(f)) return; }
     handle = null; if (x.cost != null) { t.costPart = x.cost; } load(Z, x.name, !!x.own, x.moments[0]); if (loop) film();
   }
   const over = (e) => { if (![...(e.dataTransfer?.types ?? [])].includes("Files")) return; e.preventDefault(); root.classList.add("gd-drop"); }, out = (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove("gd-drop"); };
@@ -579,9 +622,9 @@ export function mount(root, options = {}) {
   return {
     destroy() { dead = true; stopLoop(); clearTimeout(jobTimer); clearTimeout(tellTimer); job = null; P.destroy(); drill?.end(); ro.disconnect(); dk.removeEventListener("change", relook); document.removeEventListener("visibilitychange", seen); document.removeEventListener("paste", pasted); root.removeEventListener("dragover", over); root.removeEventListener("dragleave", out); root.removeEventListener("drop", dropped); root.classList.remove("gd", "gd-drop"); if (theme || root.dataset.theme) delete root.dataset.theme; root.replaceChildren(); },
     /** What stands on the page: the engine's V, T and report card, and the trade. */
-    get: () => ({ S, V, T, grade: G, hours: hoursJob ? null : H, hoursCard: H?.times.length ? hourCard() : null, name, mine, side: t.side, stop: t.stop, target: t.target, cost: V ? costNow() : 0, until: t.until, most: t.most, revealed, at: V && { d: V.d, k: V.k }, picture: P, drill }),
-    /** Change it: { side, stop, target (prices), cost, until ("15:55"), most (days), at ("2026-12-18 10:15" on the page's clock, the same with a Z for UTC, or { d, k }) }. */
-    set(c = {}) { if (!V) return false; if (c.most !== undefined) t.most = c.most || Infinity; if (c.until !== undefined) t.until = c.until ?? ""; if (c.at !== undefined) stand((typeof c.at === "string" || typeof c.at === "number" ? barAt(S, c.at) : c.at) ?? S.last); else if (c.most !== undefined || c.until !== undefined) again(); if (c.side && c.side !== t.side) turn(c.side); if (c.cost !== undefined) { t.cost = c.cost; t.costPart = null; } for (const k of ["stop", "target"]) if (c[k] !== undefined) { t[k] = snap(c[k], S); hold(); } ask(); return true; },
+    get: () => ({ S, V, T, today: S?.hand ?? null, kept: stored, grade: G, hours: hoursJob ? null : H, hoursCard: H?.times.length ? hourCard() : null, name, mine, side: t.side, stop: t.stop, target: t.target, cost: V ? costNow() : 0, until: t.until, most: t.most, revealed, at: V && { d: V.d, k: V.k }, picture: P, drill }),
+    /** Change it: { side, stop, target (prices), cost, until ("15:55"), most (days), today ({ price, high, low, clock }: typed by hand), at ("2026-12-18 10:15" on the page's clock, the same with a Z for UTC, or { d, k }) }. */
+    set(c = {}) { if (!V) return false; if (c.most !== undefined) t.most = c.most || Infinity; if (c.until !== undefined) t.until = c.until ?? ""; if (c.today && !today(c.today)) return false; if (c.at !== undefined) stand((typeof c.at === "string" || typeof c.at === "number" ? barAt(S, c.at) : c.at) ?? S.last); else if (c.most !== undefined || c.until !== undefined) again(); if (c.side && c.side !== t.side) turn(c.side); if (c.cost !== undefined) { t.cost = c.cost; t.costPart = null; } for (const k of ["stop", "target"]) if (c[k] !== undefined) { t[k] = snap(c[k], S); hold(); } ask(); return true; },
     open: (file, called) => open(file, called), run: (ms) => P.run(ms), reveal,
   };
 }

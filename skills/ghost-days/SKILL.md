@@ -26,6 +26,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/cli.mjs" prices.csv --stop 20 --target 40 --co
 - `--stop`, `--target`: distances, or the prices themselves. `--short` for a short trade.
 - `--cost`: the whole round trip, in price. Ask for it: without it the points needed are too low.
 - `--at "2026-12-18 10:15"`: any past minute, on the file's own clock. Only days that were over by then are used.
+- `--price 21480 --high 21530 --low 21410 --time 10:15`: right now, when the file ends some days ago. Ask for the price, today's high and low, and the time on the chart. A file up to ten trading days old will do, so they needn't export again.
 - `--until 15:55`: flat by that time. `--bars 24` does it in bars. `--days 250` uses only the latest days.
 - `--hours`: the same trade entered at every hour of their day, and how far 1 in 3 got before the stop. Use it for "what time" and "is 2R realistic". `--hours all` counts a future's whole day.
 - `--html out.html`: a page they can drag. Offer it: it shows more than you can say. `--card out.svg` saves a picture.
@@ -39,7 +40,7 @@ It needs Node 20 or newer. No Node? Point to `ghost-days.html` in the repository
 2. How many points better than luck the entry must do after costs.
 3. When: half of the winners are there within this long, and how far they went against first.
 4. With `--hours`: the target first at this hour, how far 1 in 3 got, and the script's own sentence on money. Never name a best hour from it.
-5. The report card in one line: what it said, what happened, and shuffled candles beside it. If the script says the file is too short or that shuffled candles did better, say that first.
+5. The report card in one line: how far the odds were out at worst, and shuffled candles beside it. If the script says the file is too short or that shuffled candles did better, say that first.
 6. What it can't see: news, a reason for the trade, the fill.
 
 Take every number from the output. Three rules for the words:

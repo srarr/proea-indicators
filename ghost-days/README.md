@@ -1,12 +1,12 @@
 # Ghost Days: play your trade on every real day you have, from this minute
 
-Put a stop and a target on the chart. Every past day in your file runs from your entry, from the same clock time, and you
-count how many reach the target first. That is what luck gives. Your entry has to do better than that.
+A ghost is a real past day, run on from your price, from the same time of day. Put a stop and a target on the chart, and
+count which line the ghosts reach first. That is what luck gives. Your entry has to do better than that.
 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="../assets/ghost-days-dark.svg">
-    <img src="../assets/ghost-days-light.svg" width="100%" alt="The clock eats your target. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. 100 blind entries on real days are drawn for each. With 22 hours left, the target comes first 31 times in 100, the stop 61, neither 8, and 1 trade in 3 gets as far as 1.8R. With 10 hours left, the target comes first 24 times in 100, the stop 54, neither 22, and 1 trade in 3 gets as far as 1.5R. With 3 hours left, the target comes first 7 times in 100, the stop 24, neither 69, and 1 trade in 3 gets as far as 0.7R. The textbook says 33 in 100 and 2R, at any hour.">
+    <img src="../assets/ghost-days-light.svg" width="100%" alt="The clock eats your target. Late in the day the trade doesn't lose more, it runs out of time. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. 100 blind entries on real days are drawn for each. With 22 hours left, the target comes first 31 times in 100, the stop 61, neither 8, and 1 trade in 3 gets as far as 1.8R. With 10 hours left, the target comes first 24 times in 100, the stop 54, neither 22, and 1 trade in 3 gets as far as 1.5R. With 3 hours left, the target comes first 7 times in 100, the stop 24, neither 69, and 1 trade in 3 gets as far as 0.7R. The textbook says 33 in 100 and 2R, at any hour.">
   </picture>
 </p>
 
@@ -17,6 +17,7 @@ background requests. The site counts that the page was used, and sends nothing f
 **Give it your prices.** On TradingView, export the chart's data as CSV. MetaTrader 4 and 5, NinjaTrader and Sierra Chart files work too, and so
 does most any table with a time, open, high, low and close. Bars of 1 to 60 minutes, 62 trading days or more. More days, sharper odds.
 NinjaTrader and other files in UTC are put on New York or London time, so 09:30 is the same moment all year. What it did to your file, it says.
+Tomorrow the same file still does: press **Today** and [type where price is](#today-by-hand).
 
 **Then test yourself.** *Beat the ghosts* deals you ten days from your own file with the date hidden. You choose long, short or pass. After ten it says
 what you made, and how often luck does as well with the same tickets.
@@ -28,6 +29,7 @@ git clone https://github.com/srarr/proea-indicators && cd proea-indicators
 node ghost-days/cli.mjs prices.csv --stop 20 --target 40              # from the last bar, long
 node ghost-days/cli.mjs prices.csv --short --stop 21520 --target 21440 --cost 1 --until 15:55
 node ghost-days/cli.mjs prices.csv --at "2026-12-18 10:15" --stop 20 --target 40   # any past minute
+node ghost-days/cli.mjs prices.csv --price 21480 --high 21530 --low 21410 --stop 20 --target 40   # now, with a file from last week
 node ghost-days/cli.mjs prices.csv --stop 20 --target 40 --hours      # the same trade at every hour of your day
 node ghost-days/cli.mjs prices.csv --stop 20 --target 40 --html out.html           # the page, with your prices in it
 ```
@@ -96,6 +98,40 @@ A miss is how far one of the three odds was from what came, in quiet, middle or 
 said neither 51 times in 100, and it was 54.
 
 [`study.mjs`](study.mjs) makes these tables again in about five minutes. The prices are in [`data/`](data): every swap of three pools, read from the public chain, as 5-minute bars.
+
+### Was the rival too easy?
+
+Shuffled candles know nothing about today, so beating them says little about whole days. This test was not in the plan. It came after the result, on the same days: two rivals get the
+ghosts' own forecast of how lively the rest of the day is. One is the plain formula for a random walk between two lines and a clock. The other shuffles candles that are stretched the
+way the ghosts are.
+
+| | ETH | BTC | ARB |
+|---|--:|--:|--:|
+| Largest miss of the ghosts, in points | **2.9** ± 1.6 | **0.9** ± 1.3 | **1.7** ± 1.4 |
+| Largest miss of a plain formula, told how lively today is | 3.8 ± 1.2 | 2.5 ± 0.8 | 3.1 ± 1.4 |
+| Largest miss of shuffled candles, told the same | 7.3 ± 1.6 | 5.5 ± 1.4 | 4.0 ± 1.4 |
+| Error of the ghosts less that of the formula, with its 95% margin | −0.0052 ± 0.0008 | −0.0043 ± 0.0009 | −0.0024 ± 0.0006 |
+| Error of the ghosts less that of those candles | −0.0098 ± 0.0022 | −0.0075 ± 0.0021 | −0.0042 ± 0.0020 |
+
+The ghosts came closer in every market, by more than luck allows. But the gap to the formula is a small part of the gap to shuffled candles. So **knowing how lively today is does most of the
+work, and keeping whole days does the rest.** [`rivals.mjs`](rivals.mjs) grades them again in about a minute.
+
+## Today, by hand
+
+You need not export every morning. Press **Today** on the page, or give the command line `--price`, `--high` and `--low`. The past days come from the file, and today is what you typed. How lively
+today has been is read from its range: your file says how the two go together at that time of day. The page keeps a file in your browser only when you press Keep.
+
+How much does that lose? On every fourth day of the exam we took all of today's bars away but the price, the high and the low:
+
+| What the page knew of today | ETH | BTC | ARB |
+|---|--:|--:|--:|
+| Every bar: largest miss, in points | 1.9 | 1.7 | 3.2 |
+| Price, high and low, typed: largest miss | 2.1 | 2.4 | 3.4 |
+| The same, and the file ends ten trading days ago | 3.4 | 3.1 | 2.5 |
+| Error added by typing, with its 95% margin | +0.0026 ± 0.0032 | +0.0015 ± 0.0044 | +0.0045 ± 0.0031 |
+| Error added by typing on the old file | +0.0081 ± 0.0059 | +0.0058 ± 0.0053 | +0.0095 ± 0.0041 |
+
+Typing costs about a tenth of what the ghosts are ahead of shuffled candles, and a file that is ten days old about a quarter. [`by-hand.mjs`](by-hand.mjs) counts it again in three minutes.
 
 ## How a ghost is made
 

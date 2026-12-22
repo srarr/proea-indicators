@@ -100,6 +100,36 @@ export const barsOf = (S, d) => (S.early?.d === d ? Math.ceil(S.early.mins / S.t
 /** The end of a half day in New York for a market that trades through the night: "13:00", on the clock of the file. */
 export function halfDayClose(S, d) { if (!S.bell || S.whole) return ""; const bell = timeOf(S, d, S.bell); return halfDay(bell) ? hourOf(bell + 210 * MIN) : ""; }
 
+/**
+ * How lively a day has been by bar k, read from nothing but its range so far. The file's own days say how the two go together at this
+ * clock time: a line through the logs of both, over the last 250 days that have this bar. Returns a function of the range (a log distance).
+ */
+export function soFar(S, k, before = S.n) {
+  let n = 0, x = 0, y = 0, xx = 0, xy = 0;
+  for (let d = Math.max(0, before - 250); d < before; d++) {
+    const a = d * S.M; if (!S.real[a + k]) continue; let h = -Infinity, l = Infinity; for (let j = a; j <= a + k; j++) if (S.real[j]) { h = Math.max(h, S.H[j]); l = Math.min(l, S.L[j]); }
+    const r = Math.log(Math.max(h - l, 1e-7)), c = Math.log(Math.max(S.cum[a + k], RULES.tiny)); n++; x += r; y += c; xx += r * r; xy += r * c;
+  }
+  if (n < RULES.minDays) throw new GhostError(`Only ${n} days of this file have a bar at that time, and it needs ${RULES.minDays}.`);
+  const way = Math.max(0, xx - (x * x) / n), by = way > 1e-9 ? (xy - (x * y) / n) / way : 2, at = y / n - (by * x) / n; return (range) => Math.exp(at + by * Math.log(Math.max(range, 1e-7)));
+}
+/**
+ * Today, typed by hand. A file can be days old: its days still are the ghosts, and all it lacks is where today stands. One more day goes behind
+ * its last whole one, known by its price, its high and its low so far at the close of bar k. `start` is when it begins (milliseconds, the file's
+ * clock), `row` the number it would have if no day were missing: handAt() in words.mjs finds the three. by-hand.mjs asks how much this loses
+ * against having every bar of the day.
+ */
+export function byHand(S, { price, high, low, k, start, row = S.n }) {
+  if (S.whole) throw new GhostError("Today can only be typed in for bars smaller than a day.");
+  // a last day that broke off is no ghost, and neither is the one that is typed
+  const { last } = S, keep = last.k < barsOf(S, last.d) - 1 || timeOf(S, last.d, 0) >= start ? last.d : last.d + 1, M = S.M, z = (keep + 1) * M, at = keep * M + k, p = Math.log(price), h = Math.log(high), l = Math.log(low), moved = soFar(S, k, keep)(h - l);
+  const longer = (a, add = 0) => { const b = new a.constructor(z + add); b.set(a.subarray(0, keep * M + add)); return b; }, day = (a, v) => { const b = new a.constructor(keep + 1); b.set(a.subarray(0, keep)); b[keep] = v; return b; };
+  const Z = { ...S, n: keep + 1, O: longer(S.O), H: longer(S.H), L: longer(S.L), C: longer(S.C), cum: longer(S.cum), all2: longer(S.all2, 1), real: longer(S.real), RV: day(S.RV, moved), range: day(S.range, h - l), seat: day(S.seat, 0), days: [...S.days.slice(0, keep), start], early: S.early?.d < keep ? S.early : null, cut: null, doubt: "", last: { d: keep, k }, hand: { price, high, low, missed: Math.max(0, row - keep) } };
+  const from = Z.C[keep * M - 1]; for (let j = keep * M; j < z; j++) { Z.O[j] = Z.H[j] = Z.L[j] = Z.C[j] = j < at ? from : p; Z.cum[j] = j < at ? 0 : moved; Z.all2[j + 1] = Z.all2[keep * M] + Z.cum[j]; }
+  Z.O[at] = p; Z.H[at] = h; Z.L[at] = l; Z.real[at] = 1; // the day so far is one candle: its high, its low and where it is
+  Z.every = [...S.every.filter((x) => x.d < keep), { d: keep, h: high, l: low, o: NaN, c: price }]; Z.seat[keep] = Z.every.length - 1; return Z;
+}
+
 /** ticket(), with a margin that holds for all three odds: "neither" can be less sure than the stop and the target. */
 export function odds(V, o) {
   const T = ticket(V, o), n = T.days, size = V.S.whole && V.len > 1 ? 2 * V.len : 1; let v = 0;

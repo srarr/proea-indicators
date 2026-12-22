@@ -17,14 +17,14 @@ test("the tables are the study's, word for word", () => { const t = tables(all);
 test("the sentences beside them are the study's too", () => {
   const days = M.reduce((a, r) => a + r.days, 0).toLocaleString("en-US"), trades = hours.reduce((a, x) => a + x.trades, 0).toLocaleString("en-US"), n = M.reduce((a, r) => a + r.forecasts, 0).toLocaleString("en-US");
   assert.ok(own.includes(`We counted ${trades} trades on ${days} real days`) && own.includes(`Entered at 02:00, the target came first ${at(2)} times in 100. At 14:00, ${at(14)}. At 21:00, ${at(21)}.`) && own.includes(`${n} forecasts`));
-  assert.ok(front.includes(`We entered blind ${trades} times, on real days`) && front.includes(`With 22 hours left, a 2R target came first ${at(2)} times in 100. With 10 hours, ${at(14)}. With 3 hours, ${at(21)}.`));
+  assert.ok(front.includes(`We entered blind on ${days} real days`) && front.includes(`With 22 hours left, a 2R target came first ${at(2)} times in 100. With 10 hours, ${at(14)}. With 3 hours, ${at(21)}.`));
   assert.ok(own.includes(`they said neither ${in100(M.reduce((a, r) => a + r.quiet.shuffled[2] * r.days, 0) / M.reduce((a, r) => a + r.days, 0))} times in 100 where it came ${in100(M.reduce((a, r) => a + r.quiet.happened[2] * r.days, 0) / M.reduce((a, r) => a + r.days, 0))}`));
 });
 test("what the hours came to in money is by-hour.json's, and its trades are the study's", () => {
   const t = JSON.parse(read("by-hour.json")), two = (x) => `${x.toFixed(2)}R`, R = t.map((x) => x.R), said = `Before costs the average trade came to ${two(Math.min(...R))} to ${two(Math.max(...R))} at every hour`; // that it is up to date: node ghost-days/by-hour.mjs --check (about 40 seconds)
   const h = (v) => t.find((x) => x.hour === v), far = (v) => `${h(v).third.toFixed(1)}R`, [q, b] = [h(14).quiet, h(14).busy].map((v) => [in100(v.came[0]), in100(v.said[0])]);
-  assert.ok(front.includes(`What 1 trade in 3 still reaches falls from ${far(2)} to ${far(21)}.`) && own.includes(`before its stop: ${far(2)} from 02:00, ${far(14)} from 14:00, ${far(21)} from 21:00.`)); assert.deepEqual(REACH.map((x) => `${x}R`), [2, 14, 21].map(far));
-  assert.ok(front.includes(`At 14:00 the target came first ${q[0]} times in 100 on quiet days, and ${b[0]} on busy ones. The ghosts had said ${q[1]} and ${b[1]}, before.`));
+  assert.ok(front.includes(`1 in 3 still got ${far(2)} with 22 hours left, and ${far(21)} with 3.`) && t.find((x) => x.hour === 21).ended[1] < t.find((x) => x.hour === 2).ended[1] && own.includes(`before its stop: ${far(2)} from 02:00, ${far(14)} from 14:00, ${far(21)} from 21:00.`)); assert.deepEqual(REACH.map((x) => `${x}R`), [2, 14, 21].map(far));
+  assert.ok(front.includes(`At 14:00 the target came first ${q[0]} times in 100 on quiet days, and ${b[0]} on busy ones. The odds given beforehand were ${q[1]} and ${b[1]}.`));
   for (const x of t) assert.ok(own.includes(`| ${String(x.hour).padStart(2, "0")}:00 | **${in100(x.quiet.came[0])}** | ${in100(x.quiet.said[0])} | **${in100(x.busy.came[0])}** | ${in100(x.busy.said[0])} |`), `${x.hour}:00, quiet and busy`);
   t.forEach((x, i) => { assert.equal(x.hour, hours[i].hour); assert.equal(x.trades, hours[i].trades); x.ended.forEach((v, c) => assert.ok(Math.abs(v - hours[i].happened[c]) < 2e-4, `${x.hour}:00`)); });
   assert.ok(own.includes(said) && front.includes(`${said}, less than costs of 0.1% take.`), said);

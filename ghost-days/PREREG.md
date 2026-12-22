@@ -36,4 +36,4 @@ The largest miss was 2.9 points in ETH, 0.9 in BTC and 1.7 in ARB, so ETH passed
 
 ## Changes after the exam
 
-People who tested the page found faults in reading files in UTC, in fills beyond a target, in files with missing hours and in daily bars. They were repaired. The exam was then run again and gave the same 359,640 forecasts.
+Tests of the page found faults in reading files in UTC, in fills beyond a target, in files with missing hours and in daily bars. They were repaired. The exam was then run again and gave the same 359,640 forecasts.

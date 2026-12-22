@@ -3,10 +3,10 @@
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 //
-// And the small still picture of the exam: assets/ghost-days-exam-{light,dark}.svg, from study.json. And the page's own picture of its
+// And the small still picture of the exam: assets/ghost-days-exam-{light,dark}.svg, from study.json and rivals.json. And the page's own picture of its
 // example, the same trade at every hour: assets/ghost-days-hours-{light,dark}.svg, from data/demo-hours.json.
 //
-//   node ghost-days/hero.mjs            writes all four (about 15 seconds)
+//   node ghost-days/hero.mjs            writes all six (about 15 seconds)
 //   node ghost-days/hero.mjs --check    fails when a file is not what the code gives
 //
 // Plain SVG and CSS keyframes, no script. With "reduce motion" on, it stands still on the whole day.
@@ -59,16 +59,16 @@ const LOOP = 16, FULL = 4, RUN = 6.5; // seconds: the whole picture, then the da
 /** What the picture shows, in words. The READMEs carry the same sentence as its alt text. */
 export function heroWords() {
   const all = (q) => `the target comes first ${ODDS[q][0]} times in 100, the stop ${ODDS[q][1]}, neither ${ODDS[q][2]}, and 1 trade in 3 gets as far as ${REACH[q]}R`;
-  return `The clock eats your target. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. 100 blind entries on real days are drawn for each. With 22 hours left, ${all(0)}. With 10 hours left, ${all(1)}. With 3 hours left, ${all(2)}. The textbook says 33 in 100 and 2R, at any hour.`;
+  return `The clock eats your target. Late in the day the trade doesn't lose more, it runs out of time. The same trade entered with 22, 10 and 3 hours of the day left: a stop a fifth of a usual day's range away, a target of 2R, flat at midnight UTC. 100 blind entries on real days are drawn for each. With 22 hours left, ${all(0)}. With 10 hours left, ${all(1)}. With 3 hours left, ${all(2)}. The textbook says 33 in 100 and 2R, at any hour.`;
 }
 
 export function hero(mode, trades) {
-  const c = LOOK[mode], W = 880, H = 490, x0 = 126, x1 = 624, tops = [112, 232, 352], high = 96;
+  const c = LOOK[mode], W = 880, H = 502, x0 = 126, x1 = 624, tops = [116, 235, 354], high = 96;
   const f = (v) => String(Math.round(v * 10) / 10), X = (h) => x0 + ((h - 1) / (DAY - 1)) * (x1 - x0), Y = (q, r) => tops[q] + ((RATIO - r) / (RATIO + 1)) * high;
   const t = (x, y, size, fill, words, more = "") => `<text x="${f(x)}" y="${f(y)}" font-size="${size}" fill="${fill}"${more}>${words}</text>`, bold = ' font-weight="750"', end = ' text-anchor="end"', mid = ' text-anchor="middle"';
   const pct = (sec) => `${Math.min(100, (100 * sec) / LOOP).toFixed(2)}%`, when = (h) => FULL + 0.4 + ((h - 1) / (DAY - 1)) * RUN;
   const path = (pts) => { let s = "", px = 0, py = 0; pts.forEach(([a, b], i) => { const x = Math.round(a * 10), z = Math.round(b * 10); s += i ? `l${(x - px) / 10} ${(z - py) / 10}` : `M${x / 10} ${z / 10}`; px = x; py = z; }); return s.replace(/ -/g, "-").replace(/(^|[^\d])0\./g, "$1."); };
-  const css = [], out = [], over = [], marks = [], wide = x1 - x0 + 8;
+  const css = [], out = [], over = [], wide = x1 - x0 + 8;
   css.push(`@keyframes s{0%,${pct(FULL - 0.001)}{transform:translateX(${f(wide)}px)}${pct(FULL)},${pct(FULL + 0.4)}{transform:translateX(0)}${pct(when(DAY))},100%{transform:translateX(${f(wide)}px)}}.s{animation:s ${LOOP}s infinite linear;transform:translateX(${f(wide)}px)}`);
   css.push(`@keyframes b{0%,${pct(FULL + 0.3)}{opacity:0}${pct(FULL + 0.4)},${pct(when(DAY))}{opacity:1}${pct(when(DAY) + 0.3)},100%{opacity:0}}.b{animation:b ${LOOP}s infinite linear;opacity:0}`);
   const show = (name, from, to, last) => css.push(`@keyframes ${name}{0%,${pct(FULL - 0.001)}{opacity:${last ? 1 : 0}}${pct(FULL)}{opacity:0}${pct(from - 0.001)}{opacity:0}${pct(from)}{opacity:1}${last ? "100%{opacity:1}" : `${pct(to - 0.001)}{opacity:1}${pct(to)},100%{opacity:0}`}}.${name}{animation:${name} ${LOOP}s infinite step-end;opacity:${last ? 1 : 0}}`);
@@ -78,12 +78,10 @@ export function hero(mode, trades) {
     hits.sort((m, n) => m - n);
     // the hours before the entry are empty: the trade isn't there yet
     out.push(`<path d="M${f(a)} ${f(yT)}H${x1}" stroke="${c.target}" stroke-width="1.6"/><path d="M${f(a)} ${f(yS)}H${x1}" stroke="${c.stop}" stroke-width="1.6"/>`);
-    over.push(`<g fill="none" stroke-width="1.15" stroke-linejoin="round"><path d="${lines[2].join("")}" stroke="${c.none}" stroke-opacity="${c.dim[2]}"/><path d="${lines[1].join("")}" stroke="${c.stop}" stroke-opacity="${c.dim[1]}"/><path d="${lines[0].join("")}" stroke="${c.target}" stroke-width="1.5" stroke-opacity="${c.dim[0]}"/></g>`);
+    over.push(`<g fill="none" stroke-width="1.25" stroke-linejoin="round"><path d="${lines[2].join("")}" stroke="${c.none}" stroke-opacity="${c.dim[2]}"/><path d="${lines[1].join("")}" stroke="${c.stop}" stroke-opacity="${c.dim[1]}"/><path d="${lines[0].join("")}" stroke="${c.target}" stroke-width="1.7" stroke-opacity="${c.dim[0]}"/></g>`);
     over.push(`<g fill="${c.target}">${hits.map((h) => `<circle cx="${f(X(h))}" cy="${f(yT)}" r="7" fill-opacity="${c.glow}"/>`).join("")}${hits.map((h) => `<circle cx="${f(X(h))}" cy="${f(yT)}" r="2.7"/>`).join("")}</g>`);
     out.push(`<circle cx="${f(a)}" cy="${f(Y(q, 0))}" r="5.5" fill="${c.ink}"/>`);
     out.push(t(28, Y(q, 0) + 1, 24, c.ink, `${DAY - HOURS[q]} h left`, bold), t(28, Y(q, 0) + 20, 14, c.soft, `in at ${UTC(HOURS[q])}`));
-    // how far 1 in 3 gets: a line over the row, and its number on the line where the day ends
-    const yR = Y(q, REACH[q]); marks.push(`<path d="M${f(a)} ${f(yR)}H${x1}" stroke="${c.ink}" stroke-width="1.6" stroke-dasharray="5 4"/><rect x="${x1 - 25}" y="${f(yR - 12)}" width="50" height="24" rx="12" fill="${c.ink}"/>`, t(x1, yR + 5.2, 15, c.bg, `${REACH[q]}R`, `${bold}${mid}`));
     if (q) out.push(`<path d="M${x0} ${f(Y(q, 0))}H${f(a - 12)}" stroke="${c.line}" stroke-width="1.5" stroke-dasharray="2 5"/>`);
     // the count climbs as they land
     const steps = [...new Set([0, 0.25, 0.5, 0.75, 1].map((p) => Math.round(p * hits.length)))];
@@ -102,34 +100,34 @@ export function hero(mode, trades) {
 <defs><clipPath id="cs"><rect class="s" x="${x0 - wide}" y="0" width="${wide}" height="${H}"/></clipPath></defs>
 <rect width="${W}" height="${H}" fill="${c.bg}"/>
 ${t(28, 48, 38, c.ink, "The clock eats your target.", `${bold} letter-spacing="-0.9"`)}${t(W - 28, 47, 15, c.soft, "Ghost Days", `${end} font-weight="700"`)}
-${t(28, 78, 16, c.soft, "The same 2R trade, entered blind on real days. Stop: a fifth of a usual day's range. Flat at midnight UTC.")}
+${t(28, 78, 16, c.soft, "Same 2R trade, entered blind on real days. Late in the day it doesn't lose more. It runs out of time.")}
+${t(x1, tops[0] - 14, 13, c.soft, "flat at midnight UTC", mid)}
 <path d="M${x1} ${tops[0] - 8}V${tops[2] + high + 8}" stroke="${c.ink}" stroke-width="2"/>
 ${out.join("\n")}
 <g clip-path="url(#cs)">${over.join("\n")}</g>
-${marks.join("\n")}
 <g class="s"><path class="b" d="M${x0} ${tops[0] - 8}V${tops[2] + high + 8}" stroke="${c.ink}" stroke-width="1.5" stroke-opacity=".6"/></g>
-${t(X(HOURS[0]) + 6, tops[0] - 8, 14, c.target, "target, 2R", ' font-weight="700"')}${t(X(HOURS[0]) + 6, tops[0] + high + 17, 14, c.stopInk, "stop, 1R", ' font-weight="700"')}
-<rect x="28" y="${H - 29}" width="42" height="20" rx="10" fill="${c.ink}"/>${t(49, H - 14.4, 13, c.bg, "R", `${bold}${mid}`)}${t(79, H - 14, 15, c.ink, "how far 1 in 3 gets before its stop. The textbook says 2R, at any hour.", ' font-weight="600"')}
+${t(X(HOURS[0]) + 6, tops[0] - 8, 14, c.target, "target, 2R", ' font-weight="700"')}${t(X(HOURS[0]) + 6, tops[0] + high + 17, 14, c.stopInk, `stop, 1R <tspan font-weight="400" fill="${c.soft}">= a fifth of a usual day</tspan>`, ' font-weight="700"')}
+<path d="M28 ${H - 38}H${W - 28}" stroke="${c.line}"/>${t(28, H - 13, 17, c.ink, `How far 1 in 3 still gets: ${REACH.map((r, q) => `<tspan font-weight="750">${r}R</tspan> <tspan fill="${c.soft}">with ${DAY - HOURS[q]} h</tspan>`).join(", ")}. <tspan fill="${c.soft}">The textbook says 2R.</tspan>`, ' font-weight="600"')}
 </svg>
 `;
 }
 
 /** What the exam's picture shows, in words, and the alt text of the README. */
-const EXAM = JSON.parse(readFileSync(new URL("study.json", import.meta.url), "utf8")), miss = (v) => (100 * v).toFixed(1);
-export const examWords = () => `The largest miss of the odds, in points of 100, on days neither way had seen. ${Object.entries(EXAM).map(([m, r]) => `${m.toUpperCase()}: ghost days ${miss(r.worstMiss)}, shuffled candles ${miss(r.worstMissShuffled)}`).join(". ")}. The pass mark, written down first, was 3.`;
+const EXAM = JSON.parse(readFileSync(new URL("study.json", import.meta.url), "utf8")), RIVALS = JSON.parse(readFileSync(new URL("rivals.json", import.meta.url), "utf8")), miss = (v) => (100 * Math.abs(v)).toFixed(1);
+export const examWords = () => `The largest miss of the odds, in points of 100, on days no way had seen. ${Object.entries(EXAM).map(([m, r]) => `${m.toUpperCase()}: ghost days ${miss(r.worstMiss)}, a formula told how lively today is ${miss(RIVALS[m].worst.formula.is)}, shuffled candles ${miss(r.worstMissShuffled)}`).join(". ")}. The pass mark, written down first, was 3.`;
 
 export function exam(mode) {
-  const c = LOOK[mode], W = 880, H = 268, x0 = 196, one = 40, rows = Object.entries(EXAM), n = Object.values(EXAM).reduce((a, r) => a + r.forecasts, 0).toLocaleString("en-US"), bold = ' font-weight="700"';
-  const t = (x, y, size, fill, words, more = "") => `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}"${more}>${words}</text>`, bar = (y, v, fill, solid) => `<rect x="${x0}" y="${y}" width="${(100 * v * one).toFixed(1)}" height="17" fill="${fill}"${solid ? "" : ' fill-opacity=".6"'}/>`, X = x0 + 3 * one;
-  const body = rows.map(([m, r], i) => { const y = 100 + i * 50, g = 100 * r.worstMiss * one, s = 100 * r.worstMissShuffled * one; return `${t(28, y + 23, 17, c.ink, m.toUpperCase(), bold)}${t(74, y + 23, 14, c.soft, `${r.days.toLocaleString("en-US")} days`)}${bar(y, r.worstMiss, c.target, true)}${t((Math.max(x0 + g, X) + 10).toFixed(1), y + 14.5, 16, c.ink, miss(r.worstMiss), bold)}${bar(y + 19, r.worstMissShuffled, c.none)}${t((x0 + s + 9).toFixed(1), y + 33.5, 16, c.soft, miss(r.worstMissShuffled))}`; }).join("\n");
+  const c = LOOK[mode], W = 880, H = 316, x0 = 196, one = 40, bh = 15, n = Object.values(EXAM).reduce((a, r) => a + r.forecasts, 0).toLocaleString("en-US"), bold = ' font-weight="700"', X = x0 + 3 * one;
+  const t = (x, y, size, fill, words, more = "") => `<text x="${x}" y="${y}" font-size="${size}" fill="${fill}"${more}>${words}</text>`;
+  const ways = [["ghost days", c.target, 1, (m, r) => r.worstMiss], ["formula, told how lively today is", c.none, 1, (m) => Math.abs(RIVALS[m].worst.formula.is)], ["shuffled candles", c.none, 0.45, (m, r) => r.worstMissShuffled]];
+  const bars = Object.entries(EXAM).map(([m, r], i) => { const y = 108 + i * 66; return `${t(28, y + 30, 17, c.ink, m.toUpperCase(), bold)}${t(74, y + 30, 14, c.soft, `${r.days.toLocaleString("en-US")} days`)}${ways.map(([way, fill, see, of], k) => { const v = 100 * of(m, r) * one, at = x0 + v, over = Math.abs(at - X) < 6 || (at < X && at + 46 > X); return `<rect x="${x0}" y="${y + k * (bh + 2)}" width="${v.toFixed(1)}" height="${bh}" fill="${fill}"${see < 1 ? ` fill-opacity="${see}"` : ""}/>${t(((over ? X : at) + 9).toFixed(1), y + k * (bh + 2) + 12.6, 15, k ? c.soft : c.ink, miss(of(m, r)), k ? "" : bold)}${i ? "" : k < 2 ? t(((over ? X : at) + 40).toFixed(1), y + k * (bh + 2) + 12.4, 14, c.soft, way) : t(x0 + 8, y + k * (bh + 2) + 12, 13, c.ink, way)}`; }).join("")}`; }).join("\n");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${examWords()}" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
 <title>${examWords()}</title>
 <rect width="${W}" height="${H}" fill="${c.bg}"/>
 ${t(28, 36, 25, c.ink, "Shuffled candles miss by up to 15 points. Ghosts by under 3.", `${' font-weight="750"'} letter-spacing="-0.4"`)}
-${t(28, 60, 15, c.soft, `Largest miss of the odds, in points of 100. ${n} forecasts each, on days neither had seen.`)}
-${body}
-<path d="M${X} 92V${H - 18}" stroke="${c.ink}" stroke-width="1.5" stroke-dasharray="4 4"/>${t(X, 86, 13.5, c.ink, "pass mark, set before: 3", ' text-anchor="middle" font-weight="600"')}
-<rect x="640" y="77" width="12" height="12" fill="${c.target}"/>${t(658, 88, 14, c.soft, "ghost days")}<rect x="746" y="77" width="12" height="12" fill="${c.none}" fill-opacity=".6"/>${t(764, 88, 14, c.soft, "shuffled")}
+${t(28, 60, 15, c.soft, `Largest miss of the odds, in points of 100. ${n} forecasts each, on days none had seen.`)}
+${bars}
+<path d="M${X} 98V${H - 12}" stroke="${c.ink}" stroke-width="1.5" stroke-dasharray="4 4"/>${t(X, 92, 13.5, c.ink, "pass mark, set before: 3", ' text-anchor="middle" font-weight="600"')}
 </svg>
 `;
 }

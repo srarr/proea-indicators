@@ -175,8 +175,8 @@ export function fitter(S, k, len) {
   const f = (d) => (F[d] ??= known(S, d, k, share()));
   for (let d = 0; d < Math.min(RULES.month, S.n); d++) { part += S.cum[d * S.M + k] / S.RV[d]; days++; }
   return {
-    /** Learn from day d. Its whole path must be over by the moment you ask about. */
-    upTo(d) { for (; next < d; next++) { const x = f(next), y = Math.log(ahead(S, next, k, len)); for (let i = 0; i < n; i++) { b[i] += x[i] * y; for (let j = 0; j < n; j++) A[i][j] += x[i] * x[j]; } part += S.cum[next * S.M + k] / S.RV[next]; days++; } },
+    /** Learn from day d. Its whole path must be over by the moment you ask about. A half day that had shut by then teaches nothing. */
+    upTo(d) { for (; next < d; next++) { const x = f(next), rest = ahead(S, next, k, len), y = Math.log(rest); if (rest > RULES.tiny) for (let i = 0; i < n; i++) { b[i] += x[i] * y; for (let j = 0; j < n; j++) A[i][j] += x[i] * x[j]; } part += S.cum[next * S.M + k] / S.RV[next]; days++; } },
     /** One number for each past day: how much to stretch it for day d. */
     stretch(d, past) { const w = solve(A, b), say = (x) => x.reduce((s, v, i) => s + v * w[i], 0), now = say(f(d)); return { now, by: Float64Array.from(past, (j) => Math.exp((now - say(f(j))) / 2)) }; },
   };
@@ -301,14 +301,15 @@ export function lines(V) {
   const { S, d, k } = V, M = S.M, e = Math.exp, out = [], ext = (a, b) => { let h = -Infinity, l = Infinity; for (let j = a; j <= b; j++) if (S.real[j]) { h = Math.max(h, S.H[j]); l = Math.min(l, S.L[j]); } return [e(h), e(l)]; }, put = (name, price) => { if (Number.isFinite(price)) out.push({ name, price }); };
   if (S.whole) { const [h, l] = ext(Math.max(0, d - 19), d); put("20-bar high", h); put("20-bar low", l); return out; }
   const over = k === M - 1, i = S.seat[d], y = S.every[over ? i : i - 1], a = d * M, clock = (i) => { const m = ((S.open + i) * S.tf) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
-  if (y) { put("Yesterday's high", y.h); put("Yesterday's low", y.l); put("Yesterday's close", y.c); }
+  const typed = S.hand && d === S.last.d; // a day typed by hand: its hours are one candle, and days may lie between it and the file
+  if (y && !(typed && S.hand.missed)) { put("Yesterday's high", y.h); put("Yesterday's low", y.l); put("Yesterday's close", y.c); }
   if (!over) {
     const [h, l] = ext(a, a + k), half = Math.round(30 / S.tf);
-    if (S.bell && k >= S.bell) { const [h0, l0] = ext(a, a + S.bell - 1); put("Overnight high", h0); put("Overnight low", l0); if (S.real[a + S.bell]) put(`${clock(S.bell)} open`, e(S.O[a + S.bell])); if (k >= S.bell + half) { const [h1, l1] = ext(a + S.bell, a + S.bell + half - 1); put("First 30 minutes' high", h1); put("First 30 minutes' low", l1); } }
+    if (!typed && S.bell && k >= S.bell) { const [h0, l0] = ext(a, a + S.bell - 1); put("Overnight high", h0); put("Overnight low", l0); if (S.real[a + S.bell]) put(`${clock(S.bell)} open`, e(S.O[a + S.bell])); if (k >= S.bell + half) { const [h1, l1] = ext(a + S.bell, a + S.bell + half - 1); put("First 30 minutes' high", h1); put("First 30 minutes' low", l1); } }
     if (k > 2) { put("Today's high", h); put("Today's low", l); }
-    put("Today's open", e(S.O[a]));
+    if (!typed) put("Today's open", e(S.O[a]));
   }
-  if (i >= 4) { const five = S.every.slice(Math.max(0, i - 4), over ? i + 1 : i), [h, l] = over ? [-Infinity, Infinity] : ext(a, a + k); put("5-day high", five.reduce((m, x) => Math.max(m, x.h), h)); put("5-day low", five.reduce((m, x) => Math.min(m, x.l), l)); }
+  if (i >= 4 && !(typed && S.hand.missed)) { const five = S.every.slice(Math.max(0, i - 4), over ? i + 1 : i), [h, l] = over ? [-Infinity, Infinity] : ext(a, a + k); put("5-day high", five.reduce((m, x) => Math.max(m, x.h), h)); put("5-day low", five.reduce((m, x) => Math.min(m, x.l), l)); }
   return out;
 }
 

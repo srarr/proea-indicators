@@ -4,7 +4,7 @@
 //
 // One unit everywhere: 33 in 100. The three odds are always whole numbers that add up to 100 (`hundred`). What the page and
 // the command line must do alike stands here too: which bar a time means, how long a trade runs, where its lines lie.
-import { lines, timeOf, usualRange } from "./ghost.mjs";
+import { GhostError, lines, timeOf, usualRange } from "./ghost.mjs";
 import { barsOf, fromUtc, hoursOf, minutesOf } from "./desk.mjs";
 
 export const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
@@ -110,6 +110,26 @@ export function barsUntil(S, { d, k }, clock) {
   // "3:55" in the afternoon is 15:55 today, not tomorrow before dawn. "03:55" is what it says
   if (/^\d:?\d{2}$/.test(String(clock).trim()) && k + n >= S.M) { const pm = count(want + DAY / 2); if (pm && k + pm < S.M) return pm; }
   return n;
+}
+/** What time it is on the file's clock. A clock nobody can place is taken to be the reader's own (`mine`: minutes behind UTC, as getTimezoneOffset() says). */
+export const nowOn = (S, now, mine = 0) => fromUtc(S, now) ?? now + (S.zone ?? -mine * 6e4);
+/**
+ * Where a day stands that is typed by hand, for byHand(): { k, start, row, price, high, low }. `at` is what the person typed: { price, high, low, clock }, with no clock for
+ * right now. `now` is nowOn(). Says in words what doesn't fit.
+ */
+export function handAt(S, { price, high, low, clock = "" }, now) {
+  const no = (w) => { throw new GhostError(w); }, text = clock ? clockText(clock) : clockWords(now); if (S.whole) no("Today can only be typed in for bars smaller than a day."); if (!text) no("The time should look like 14:05.");
+  if (![price, high, low].every((x) => x > 0)) no("Type the price, today's high and today's low."); if (!(high > low)) no("Today's high has to be above today's low."); if (price > high || price < low) no(`The price should lie between today's low and high, ${priceWords(low, S.digits)} to ${priceWords(high, S.digits)}.`);
+  const last = Math.exp(S.C[S.last.d * S.M + S.last.k]); if (price > 2 * last || price < last / 2) no(`The file ends at ${priceWords(last, S.digits)}. Is this the same market?`);
+  let t = Math.floor(now / DAY) * DAY + (+text.slice(0, 2) * 60 + +text.slice(3)) * 6e4; if (t > now + 18e5) t -= DAY; // nobody types a time that is still to come
+  let row = S.last.d, start = rowStart(S, row); while (start + minutesOf(S, row) * 6e4 < t) start = rowStart(S, ++row);
+  if (t < start && row === S.last.d) no(`The file already ends on ${dayWords(rowStart(S, row), false)}. Slide back to that time instead.`); if (t < start) no(`This market is shut at ${text}. Its next day begins ${dayWords(start, false)}, ${clockWords(start)}.`);
+  const k = Math.floor((t - start) / (S.tf * 6e4)) - 1; if (k < 0) no(`The day is less than one bar old. Try again after ${clockWords(start + S.tf * 6e4)}.`);
+  return { price, high, low, k: Math.min(k, S.M - 1), start, row };
+}
+/** What to know about a day that was typed: which bar it is counted from, and how old the file is. */
+export function handWords(S) {
+  const { missed } = S.hand, end = S.last.d - 1; return `Counted from ${clockWords(closeAt(S, S.last.d, S.last.k))}, the last full bar. ${missed ? `The file ends ${plural(missed, "trading day")} earlier, on ${dayWords(rowStart(S, end), false)}. ${missed > 10 ? "That is old: how lively the market is now may have changed. Export it again when you can." : "Up to ten is fine."}` : "The file holds every day before it."}`;
 }
 /** That time as the page shows it: "15:55" for a "3:55" typed after noon. */
 export const untilText = (S, at, clock) => { const text = clockText(clock), h = +text.slice(0, 2); return text && h < 12 && barsUntil(S, at, clock) !== barsUntil(S, at, text) ? `${h + 12}${text.slice(2)}` : text; };
@@ -312,16 +332,17 @@ export const misses = (g) => ROWS.map(([key, name]) => {
   return { key, name, came, said, other, ours: Math.max(...ours), theirs: theirs ? Math.max(...theirs) : 0, at: top(ours), atOther: theirs ? top(theirs) : 0 };
 });
 const since = (g) => plural(g.days, g.tf > 1440 ? "bar" : "day");
-/** One line of the report card, always by the same rule: all days, all nine kinds of trade, target first. */
+/** The furthest the odds were out, over quiet days, busy days and those in between and all three odds: the same rule as in the exam. */
+const worst = (g) => { const m = misses(g), out = (n) => `${n} ${n === 1 ? "point" : "points"}`; return { ours: out(Math.max(...m.map((x) => x.ours))), theirs: g.all.shuffled ? Math.max(...m.map((x) => x.theirs)) : null }; };
+/** One line of the report card, always by the same rule. */
 export function gradeLine(g) {
   if (!g.enough) return `Only ${plural(g.days, g.tf > 1440 ? "past bar" : "past day")} could be checked. Too few to trust these odds yet.`;
-  const [said, came, other] = [g.all.said, g.all.happened, g.all.shuffled].map((a) => a && hundred(a)[0]);
-  return `Checked on the last ${since(g)}, 9 kinds of trade: it said target first ${said} ${times(String(said))} in 100, and ${came} came.${g.all.shuffled ? ` Shuffled candles said ${other}.` : ""}`;
+  const { ours, theirs } = worst(g); return `Checked on the last ${since(g)}, quiet and busy ones apart: at worst these odds were ${ours} of 100 out.${theirs !== null ? ` Shuffled candles: ${theirs}.` : ""}`;
 }
 /** The same for the card: short enough to be read at half its size. */
-export const gradeCard = (g) => `Target first, checked on the last ${since(g)} (${g.forecasts.toLocaleString("en-US")} forecasts): said ${hundred(g.all.said)[0]} in 100, ${hundred(g.all.happened)[0]} came.${g.all.shuffled ? ` Shuffled candles said ${hundred(g.all.shuffled)[0]}.` : ""}`;
+export const gradeCard = (g) => { const { ours, theirs } = worst(g); return `Checked on the last ${since(g)} (${g.forecasts.toLocaleString("en-US")} forecasts): at worst ${ours} of 100 out.${theirs !== null ? ` Shuffled candles: ${theirs}.` : ""}`; };
 /** The same for a phone. */
-export const gradeShort = (g) => (g.enough ? `Checked on ${since(g)}: it said ${hundred(g.all.said)[0]} in 100, ${hundred(g.all.happened)[0]} came.` : gradeLine(g));
+export const gradeShort = (g) => (g.enough ? `Checked on ${since(g)}: at worst ${worst(g).ours} of 100 out.` : gradeLine(g));
 /** The check of the reader's own trade, from proof() in desk.mjs. `at` is its clock time. */
 export const proofLine = (p, at = "") => { const [said, came] = [p.said, p.came].map((x) => Math.round(100 * x)); return `Checked on the last ${plural(p.days, "day")}: ${at ? `at ${at}, ` : ""}with a stop and target like yours, it said target first ${said} ${times(String(said))} in 100, and ${came} came, give or take ${Math.max(1, Math.round(100 * p.give))}.`; };
 export const proofShort = (p) => `Your trade on ${plural(p.days, "day")}: it said ${Math.round(100 * p.said)} in 100, ${Math.round(100 * p.came)} came.`;
