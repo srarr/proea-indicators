@@ -5,41 +5,49 @@ and the proof for each.
 
 | You have | Do this | Why |
 |---|---|---|
-| A typo, a dead link, a wrong number | Send it | It takes a minute to check |
-| A broker's file the Kill Sheet can't read | Send it, recipe 1 | A line or two and a test. The best first job here |
+| A typo, a dead link, a wrong number | Send it. The pencil on the file's page on GitHub is enough | It takes a minute to check |
+| A broker's file the Kill Sheet can't read | Send it, recipe 1. No code? [Send the header and two made-up rows](https://github.com/srarr/proea-indicators/issues/new?template=kill_sheet_file.yml) | A line or two and a test. The best first job here |
 | A picture, or a short page in your language | Send it, recipe 3 | It breaks nothing |
-| A script that breaks its README's rule | Send it, with the symbol, timeframe and candle | The rule is written, so we can both check it |
-| A new indicator or strategy | [Ask first](https://github.com/srarr/proea-indicators/issues/new?template=script_request.yml), then recipe 2 | You don't write one that we can't take |
+| A script that breaks its README's rule | Send the fix, with the symbol, timeframe and candle | The rule is written, so we can both check it |
+| A bug, and no fix for it | [Report it](https://github.com/srarr/proea-indicators/issues/new?template=bug_report.yml). An alert that a receiver rejected has [its own form](https://github.com/srarr/proea-indicators/issues/new?template=strategy_webhook.yml) | The form asks for what we need to see it too |
+| A new indicator or strategy | [Ask first](https://github.com/srarr/proea-indicators/issues/new?template=script_request.yml), then recipe 2 | So that you don't write one that we can't take |
 | Another rule for a script, or another way for the Kill Sheet to count | [Ask first](https://github.com/srarr/proea-indicators/issues/new?template=rule_request.yml), with its source | People's charts and alerts depend on it. For the Kill Sheet, three studies must run again |
 | A new signal for the overlap engine | Not open | It is a maintainer's job: the number 21 and the published ranks are fixed in many files |
 | A dependency, a network call, tracking, a score, a promise of profit | Not open | People run this beside their trades, and it says only what it measured |
 
-You need Node 20 or newer and git. There is nothing to install.
+You need Node 20 or newer and git. There is nothing to install. Press **Fork** on this repository's page, then get your copy,
+make a branch in it and open the pull request from there:
 
 ```sh
-git clone https://github.com/srarr/proea-indicators && cd proea-indicators
+git clone https://github.com/<your name>/proea-indicators && cd proea-indicators
+git switch -c my-change
 npm test
 ```
 
 `npm test` runs every check, and so does [`test.yml`](workflows/test.yml) on each pull request, on Linux, Windows and
-macOS. On Windows, run the commands below in Git Bash.
+macOS. On your first pull request it may wait until we start it. On Windows, run the commands below in Git Bash.
 
 ## Recipe 1: teach the Kill Sheet a broker's file
 
 1. **See what it says now:** `node kill-sheet/cli.mjs your-file.csv --tries 1`.
 2. **Write the test,** in `kill-sheet/test.mjs`, beside the other platforms. Use the file's real header and two or three
-   made-up rows, one win and one loss. No names, no account numbers, no real trades.
+   made-up rows, one win and one loss, with a day after the 12th. No names, no account numbers, no real trades.
 
    ```js
-   test("a German broker's file: Datum and Gewinn/Verlust", () => {
-     assert.deepEqual(pnl("Datum;Instrument;Gewinn/Verlust\n02.01.2024;DAX;120,50\n03.01.2024;DAX;-80,25\n"), [120.5, -80.25]);
+   test("a broker's file with names of its own: Closed and Booked EUR", () => {
+     const text = "Closed;Instrument;Booked EUR\n02.01.2024;DAX;120,50\n13.01.2024;DAX;-80,25\n";
+     assert.deepEqual(pnl(text), [120.5, -80.25]);
+     assert.equal(warned(text), ""); // nothing was guessed, the dates neither
    });
    ```
 
-3. **Teach the reader,** in `kill-sheet/reader.mjs`. It finds columns by their names: `PNL` and `RANK` hold the names of
-   the profit, and `at` in `parseTrades` holds the size, the side and the symbol. A date column is found by the words time,
-   date or day in its name. When the reader guesses, it adds a warning. If the test passes without a change, send the test
-   alone: that file is then known to work.
+   Run it alone, it has to fail: `node --test --test-name-pattern "Booked EUR" kill-sheet/test.mjs`. If it passes, send the
+   test by itself: that file is then known to work.
+3. **Teach the reader,** in `kill-sheet/reader.mjs`. It finds columns by their names, in small letters. For this file it takes
+   one more word at the end of `PNL`, before its closing slash: `|^booked\b`. When a file has two profit columns, `RANK` says
+   which one wins. In `parseTrades`, `OUT` holds the names of the closing date, `IN` those of the opening date, and `at` those
+   of the size, the side and the symbol. When the reader guesses, it adds a warning, so do step 1 again and read what stands
+   under "About the file".
 4. **Pack the page and copy the files:**
 
    ```sh
@@ -51,7 +59,7 @@ macOS. On Windows, run the commands below in Git Bash.
 
 ## Recipe 2: add an indicator
 
-1. `indicators/<name>/<name>.pine`: Pine v6, with the header of a neighbour, and the
+1. `indicators/<name>/<name>.pine`: Pine v6, with the header of a neighbour and your name after its ©, and the
    [house rules](../AGENTS.md#house-rules-for-any-script-change). Two of them matter most: decide on closed candles, and
    never read a higher timeframe's candle before it is finished.
 2. `indicators/<name>/README.md`: what it draws, how it decides, settings, alerts, install. Copy a neighbour's headings. No
@@ -61,17 +69,20 @@ macOS. On Windows, run the commands below in Git Bash.
    table under **Free or paid**.
 4. `AGENTS.md` and `strategies/bot-stack/README.md`: the same count, three numbers in one and one in the other.
 5. `.github/ISSUE_TEMPLATE/bug_report.yml` and `script_request.yml`: its name in the list of scripts.
-6. `CHANGELOG.md`: one line under `## [Unreleased]`. Leave the version numbers to us.
+6. `CHANGELOG.md`: one line under `## [Unreleased]`, at the top. Add that heading if it isn't there. Leave the version
+   numbers to us.
 7. **Proof:** `node --test scripts/readme.test.mjs`. It names every place that still has the old count. Then
    `node scripts/compile.mjs`, which sends the scripts to TradingView's compiler and wants 0 errors and 0 warnings.
 
-A strategy goes the same way under `strategies/`, with its row in `strategies/README.md` too.
+A strategy goes the same way under `strategies/`, with its row in `strategies/README.md` and its name in
+`strategy_webhook.yml` too.
 
 ## Recipe 3: add a picture, or a page in your language
 
-**A picture** of a script on a real chart: `assets/<name>.png`, 2,560 pixels wide. Hide your account's name and every other
-indicator. Put it under the title of the script's README, say the symbol and the timeframe in `alt`, and take the script out
-of the list in `ROADMAP.md`:
+**A picture** of a script on a real chart: `assets/<name>.png`, as large as your screen gives (most of ours are 2,560 pixels
+wide). Hide your account's name and every other indicator. Put it under the title of the script's page, say the symbol and
+the timeframe in `alt`, and take the script out of the list in `ROADMAP.md`. A page without a folder of its own needs
+`../assets/`.
 
 ```html
 <img src="../../assets/<name>.png" alt="ATR Trailing Stop on EURUSD, 1 hour: three flips" width="100%">

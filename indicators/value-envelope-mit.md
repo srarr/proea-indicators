@@ -20,8 +20,8 @@ In the order the code applies it:
   line turns bull or bear when the POC has moved, over 10 bars, by more than a quarter of the ATR and more than half a row.
 - **The value area (VAH and VAL):** from the POC outward, two rows at a time, always the side with more volume and the
   upper side on a tie, until 70% is covered.
-- **The wider band and the full range:** the same count at 90%, and the profile's own high and low. The **Pro** and
-  **Full** views show them.
+- **The wider band and the full range:** the same count at 90%, and the profile's own high and low. The **Pro** view adds
+  the band, the **Full** view adds both.
 
 ## The marks
 

@@ -61,7 +61,7 @@ whole message:
 <!-- Written with HTML entities so GitHub Pages (Liquid) keeps the double braces; GitHub shows them as typed. -->
 <pre>&#123;&#123;strategy.order.alert_message&#125;&#125;</pre>
 
-What a long on AAPL sends, with the default settings:
+What a long on a 60-minute AAPL chart sends, with the default settings. XXX stands for your own token or License ID:
 
 | Receiver | Entry | Exit |
 |---|---|---|
@@ -80,7 +80,7 @@ open, so `price` and `close` are the signal bar's close and not your fill. Test 
 3. Set your stop and target where `longStop`, `longTarget`, `shortStop` and `shortTarget` are set. The messages read them.
 
 [Bot Stack](bot-stack/README.md) and the five classics have what this template leaves out: a switch for each filter, a
-count of what each one stops, and 1% risk sizing. [All seven strategies](README.md).
+count of what each one stops, and 1% risk sizing. [All the strategies](README.md).
 
 ## Install
 

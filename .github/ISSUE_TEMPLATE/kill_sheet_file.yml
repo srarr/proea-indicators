@@ -31,7 +31,7 @@ body:
     id: header
     attributes:
       label: The header row, exactly as it stands in the file
-      description: Open the file in a text editor, not in a spreadsheet, so that the commas, semicolons and quotes stay. If there are lines above the header, paste those too, without your name and account number.
+      description: Open the file in a text editor, not in a spreadsheet, so that the commas, semicolons and quotes stay. From an Excel file, copy the row out of the sheet. If there are lines above the header, paste those too, without your name and account number.
       placeholder: Ticket;Open time;Close time;Symbol;Side;Lots;Net result EUR
       render: text
     validations:
@@ -67,5 +67,5 @@ body:
       options:
         - label: There is no name, no account number and no real trade in what I pasted.
           required: true
-        - label: I would like to send the fix myself. Recipe 1 in CONTRIBUTING.md has the steps.
+        - label: I would like to send the fix myself. [Recipe 1](https://github.com/srarr/proea-indicators/blob/main/.github/CONTRIBUTING.md#recipe-1-teach-the-kill-sheet-a-brokers-file) has the steps.
           required: false

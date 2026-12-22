@@ -67,7 +67,7 @@ Keep every one of these, in new scripts and in edits:
 
 | After a change to | Run |
 |---|---|
-| Any `.md` file, a script count, an issue form, a file's place, a job in `ROADMAP.md`, or the 18 lines on the front page | `node --test scripts/readme.test.mjs` |
+| Any `.md` file, a script count, an issue form, a file's place, a job in `ROADMAP.md`, the 18 lines on the front page, or a name in `kill-sheet/reader.mjs` that recipe 1 sends people to (`PNL`, `RANK`, `OUT`, `IN`, `at`) | `node --test scripts/readme.test.mjs` |
 | `kill-sheet/`, or a Kill Sheet number in the root README | `node kill-sheet/test.mjs` |
 | `overlap/`, or an overlap number in the root README or the finder's README | `node overlap/test.mjs` |
 | `duplicate-indicator-finder.pine`, `rsi-50-is-ema-27.pine` or `overlap/` | `node overlap/test-finder.mjs` |
