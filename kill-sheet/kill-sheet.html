@@ -1367,10 +1367,10 @@ const rareWords = (s) => (s.alive && s.rare ? `It wins often and loses big: one 
 function killLines(s) {
   if (!s.alive) return ["Dead on arrival: it made no profit"];
   const cash = (v) => moneyWords(v, s.currency), t = s.tries, { tries, ideas } = s.asked;
-  const v = s.asked.by ? { by: s.asked.by, chance: s.asked.chance } : null;
+  const v = s.asked.by ? { by: s.asked.by, chance: s.asked.chance } : null, point = costPoint(s);
   return [
     v ? strictWords(s, v, { tries, ideas }).replace(/\.$/, "") : t ? `${t.ideas.dead > 10000 ? "More than 10,000 versions, however you count them" : `${plural(t.ideas.dead, "unrelated idea")}, or ${t.settings.dead > 10000 ? "" : "about "}${n0(t.settings.dead)} settings of one`}, and luck usually does as well` : whyWords(s, { why: "untested", test: s.luck }).replace(/\.$/, ""),
-    `${cash(s.cost.profit)} more cost a trade, and the profit is gone${tries > 1 && s.cost.dead > 0 ? ` (after your ${versionsWords(tries, ideas)}, luck catches it at ${cash(s.cost.dead)})` : ""}`,
+    point.luck ? `${cash(point.at)} more cost a trade, and luck does as well. At ${cash(s.cost.profit)} the profit is gone` : `${cash(point.at)} more cost a trade, and the profit is gone`,
     `Without its ${plural(s.best.count, "best trade", "best trades")} of ${s.trades.toLocaleString("en-US")}, it made nothing`,
     ...(s.rare ? [`One loss of ${cash(s.rare.takes)} that isn't in the file. The biggest in it is ${cash(s.rare.biggest)}`] : []),
   ];

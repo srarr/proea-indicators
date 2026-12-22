@@ -102,7 +102,7 @@ IN DOUBT  With 100 versions, luck does this well 1 time in 5.
 Expect about $71 a trade, not $249. Give or take $111.
 
 ✕ 35 unrelated ideas, or about 1,186 settings of one, and luck usually does as well
-✕ $249 more cost a trade, and the profit is gone (after your 100 versions, luck catches it at $71)
+✕ $71 more cost a trade, and luck does as well. At $249 the profit is gone
 ✕ Without its 21 best trades of 168, it made nothing
 ✕ One loss of $41,804 that isn't in the file. The biggest in it is $5,018
 
