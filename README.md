@@ -1,5 +1,7 @@
 # Kill Sheet: was your backtest skill or luck?
 
+English · [简体中文](docs/readme/README.zh-CN.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md) · [Español](docs/readme/README.es.md) · [Português](docs/readme/README.pt-BR.md) · [Русский](docs/readme/README.ru.md) · [ไทย](docs/readme/README.th.md)
+
 **Drag your backtest until it dies.** A backtest replays a trading rule on old prices and says what it would have made. Try 100 versions, keep the best, and luck alone can look like skill. Kill Sheet counts the versions and says what is left: how often luck does as well, what a trade is really worth, and when to switch it off.
 
 <p align="center">
