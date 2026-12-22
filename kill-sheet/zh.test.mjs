@@ -8,6 +8,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { CSS } from "./app.mjs";
 import { EXAMPLE } from "./build.mjs";
 import { cardSvg } from "./card.mjs";
 import { judged, killSheet, liveOf, random, vitals } from "./kill-sheet.mjs";
@@ -284,6 +285,49 @@ test("the copied text stays one post with its link, whatever the file is called"
   assert.equal(seen.has("name"), true);
   const three = killSheet(parseTrades(EX), { tries: 3 }), gone = liveOf(three, { trades: Array.from({ length: 40 }, () => ({ pnl: -4000, exit: null })) }, three.line, { size: 1 }); assert.ok(gone.crossed);
   const tight = shareText({ ...three, trades: 123456789, net: -1e12 }, { live: { ...gone, trades: 123456, net: -123456789012, crossed: 123456 } }); assert.match(tight, /It crossed the kill line\./); checked(tight, "a post with no room to spare");
+});
+
+test("words from the file stay whole: full stops, line breaks, and names that look like our own sentences", () => {
+  const names = ["v2. Final", "Comm. USD", "n. a.", "Net Prof. USD\n(after fees)", "P. & L.", "Dead on arrival.", "It made no profit. Leave it", "a · 5 trades", "100 trades, 1 Jan 2020 to 2 Jan 2021", "ALIVE", "$1 $& ${n}", "1 time in 5", "黄金。第二版"];
+  // the name of a file: all of it, on the page and in the picture
+  for (const name of names) {
+    assert.equal(zh(` · ${name} · 168 trades, 2 Jan 1990 to 3 Jan 2000`), ` · ${name} · 168 笔交易，2 Jan 1990 至 3 Jan 2000`); assert.equal(zh(` · ${name} · 1 trade`), ` · ${name} · 1 笔交易`);
+    assert.equal(zh(`The file is empty. The sheet below is still ${name}.`), `文件是空的。下面仍然是“${name}”。`); assert.equal(zh(`KILL SHEET  ·  ${name}`), `KILL SHEET  ·  ${name}`); assert.equal(zh(`Kill Sheet: ${name}`), `Kill Sheet：${name}`);
+  }
+  // a cell or a column at the end of a sentence, with more sentences behind it
+  for (const w of names.filter((q) => !/^(?:Dead|It made)/.test(q))) for (const [after, then] of [["", ""], [" Export the whole list.", "请导出完整的清单。"], [" The sheet below is still our example.", "下面仍然是我们的示例。"], [" 3 open trades left out.", "去掉了 3 笔未平仓交易。"]]) {
+    assert.equal(zh(`The first row says: ${w}.${after}`), `第一行写着：“${w}”。${then}`); assert.equal(zh(`About the file: 2 totals left out: ${w}.${after}`), `关于这个文件：去掉了 2 个合计：“${w}”。${then}`);
+    assert.equal(zh(`The columns ${w} and Loss are both filled in one row.${after}`), `同一行里，“${w}”和“Loss”两列都有数字。${then}`);
+  }
+  assert.equal(zh("The file is empty. Comm. USD and Swap were taken off, $12 in all, because this platform writes Profit before costs."), "文件是空的。扣掉了“Comm. USD、Swap”，合计 $12，因为这个平台写的“Profit”还没扣成本。");
+  // through the reader itself: a cell without a number, and a line under the list
+  const told = (text) => { try { return parseTrades(text).warnings.join(" "); } catch (e) { return e.message; } };
+  assert.match(zh(told('Trade,Profit\n1,"n. a.\nsee note"\n2,x')), /它的第一格写着：“n\. a\.\nsee note”。$/); assert.match(zh(told("Date,Profit\n2024-01-01,5\n2024-01-02,-3\n2024-01-03,4\nGrand. sum,6\n")), /下方的 1 行：“Grand\. sum”。/);
+  // markets: one that is called like a button, one that is a number, one with "and" in its name
+  assert.equal(zh("Share (40)"), "Share (40)"); assert.equal(zh("luck (7)"), "luck (7)"); assert.equal(zh("The file holds 40 Gold and Silver and 20 600519 trades. All were taken as one strategy."), "这个文件里有 Gold and Silver（40 笔）、600519（20 笔）。全部当作一个策略。");
+});
+
+test("the stamp stays on one line: Chinese undoes only the balanced lines of English, never a nowrap", () => {
+  const rules = [...CSS.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, on, what]) => [on.trim(), what]), even = rules.filter(([, what]) => /text-wrap:(?:balance|pretty)/.test(what)).map(([on]) => on);
+  const [[on]] = rules.filter(([, what]) => /text-wrap:wrap/.test(what)); assert.deepEqual(/:is\((.*)\)$/.exec(on)?.[1].split(",").sort(), even.sort()); // text-wrap also turns white-space:nowrap off
+});
+
+test("no row turns a number round, loses its not, or says more than the English", () => {
+  let n = 0;
+  for (const [en, cn] of SAYS) {
+    // "{n} times in {n2}" is 每 {n2} 次有 {n} 次: the whole stands before the part
+    for (const [, part, more, all] of en.matchAll(/\{(n\d*)\}(?: to \{(n\d*)\})?(?: times?| healthy strategy)? in \{(n\d*)\}/g)) { n++; const at = [`{${all}} `, `{${part}}`, more && `{${more}}`].filter(Boolean).map((q) => cn.indexOf(q)); assert.ok(at[0] >= 0 && at.every((q, i) => !i || q > at[i - 1]), `turned round: ${en}\n  ${cn}`); assert.match(cn.slice(0, at[0]), /每 $|一个 $/, `${en}\n  ${cn}`); }
+    if (/\b(?:no|not|never|nothing|none|hardly|without)\b|n't\b/i.test(en) && !/^Without its \{n\} best trade\(s\) it made/.test(en)) assert.match(cn, /[不没无未别]/, `its not is lost: ${en}\n  ${cn}`);
+    // it works only where the English says "works", and nothing is proved, safe or advised
+    assert.equal(/有效/.test(cn), /\bworks?\b/.test(en), `${en}\n  ${cn}`); assert.doesNotMatch(cn, /证明|可靠|安全|推荐|值得|能赚钱|用不到/, `${en}\n  ${cn}`); if (/保证/.test(cn)) assert.match(cn, /不是保证/);
+  }
+  assert.ok(n > 12, `${n} odds`);
+  // one word for one thing, on the page and on the front page in Chinese
+  const front = readFileSync(new URL("../docs/readme/README.zh-CN.md", import.meta.url), "utf8"); for (const [what, text] of [["zh.mjs", SAYS.map(([, cn]) => cn).join("\n")], ["README.zh-CN.md", front]]) assert.doesNotMatch(text, /赢利|佣金|止损线/, what);
+  for (const [p, cn] of [[0.999, "几乎每次"], [0.76, "每 100 次有 76 次"], [0.05, "每 20 次有 1 次"], [0.004, "每 250 次有 1 次"], [1e-9, "一百万次以上才有 1 次"]]) assert.equal(zh(`Luck alone usually does this well: ${chanceWords(p)}.`), `光靠运气，通常就能做到这么好：${cn}。`);
+  assert.equal(zh("If the edge turned against you by as much, it would catch it less than 1 time in 100."), "如果优势变成同样大的劣势，这条线每 100 次不到 1 次能抓到。");
+  assert.equal(zh("At live trade 31 it passed its kill line."), "到实盘第 31 笔，它越过了停用线。"); assert.equal(zh("At hidden trade 31 it passed its kill line."), "到隐藏部分的第 31 笔，它越过了停用线。");
+  assert.match(zh("too few wins to test"), /盈利/); assert.match(zh("too few losses to test"), /亏损/); assert.match(zh("Trade less than 1% of the size in this file, and expect about $2 a trade."), /仓位要小于这个文件里的 1%/);
 });
 
 test("a sentence that isn't there stays English, and what we wrote is never read as English again", () => {
