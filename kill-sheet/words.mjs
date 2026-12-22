@@ -62,7 +62,7 @@ export function whyWords(s, v, { tries = 1, ideas = 1, cost = 0, best = 0 } = {}
   return best > 0 ? `${luck} Without its ${plural(best, "best trade", "best trades")} it made ${moneyWords(v.net, s.currency)}.` : luck;
 }
 /** What to expect after the search, or null when one version was tried or nothing is left. `line` comes from lineOf(). */
-export const expectWords = (s, line) => (line && line.pace < 0.995 * line.was ? `Expect about ${paceWords(s, line.pace)} a trade, not ${paceWords(s, line.was)}. Give or take ${paceWords(s, line.give)}.` : null);
+export const expectWords = (s, line) => { const bare = (v) => paceWords(s, v).replace(" of the account", ""); return line && line.pace < 0.995 * line.was ? `Expect about ${paceWords(s, line.pace)} a trade, not ${bare(line.was)}. Give or take ${bare(line.give)}.` : null; };
 
 /** For a strategy that wins often and loses big: the loss that isn't in the file. Null for any other. */
 export const rareWords = (s) => (s.alive && s.rare ? `It wins often and loses big: one loss of ${moneyWords(s.rare.takes, s.currency)} would take the whole profit. The biggest so far is ${moneyWords(s.rare.biggest, s.currency)}.` : null);
@@ -98,11 +98,11 @@ export function stampOf(s, { counted = true, live = null } = {}) {
 
 /**
  * How much more each trade could cost, for the page and the picture alike: the point where the sheet says DEAD with the
- * search counted. `luck` says that luck catches up there, before the profit itself is gone.
+ * search counted. `luck` says that luck catches up there, before the profit itself is gone. With one version the two are
+ * one point, a hair apart when the wins and the losses differ in size.
  */
 export function costPoint(s, dead = s.cost.dead, gone = s.cost.profit) {
-  const luck = dead > 0 && moneyWords(dead, s.currency) !== moneyWords(gone, s.currency);
-  return { at: luck ? dead : gone, luck };
+  return { at: dead > 0 ? dead : gone, luck: dead > 0 && dead < 0.99 * gone && moneyWords(dead, s.currency) !== moneyWords(gone, s.currency) };
 }
 
 /** The backtest and the trades it had not been judged on, in one sentence. `lead` names those: "The next 68, never seen before". */
@@ -110,7 +110,10 @@ export const revealWords = (s, late) => `${plural(s.trades, "trade")}: ${moneyWo
 
 /** How long a text is where posts are counted: a minus sign, an ellipsis and most Asian scripts count twice. */
 export const postLength = (words) => [...words].reduce((n, c) => n + (c.codePointAt(0) > 4351 ? 2 : 1), 0);
-/** What people paste: the state, the odds, what to expect and what came after, in one post (280, and then the link). */
+/** The start of a name that is too long for where it stands. */
+export function clip(words, fits) { if (fits(words)) return words; const c = [...words]; do c.pop(); while (c.length > 1 && !fits(`${c.join("").trimEnd()}…`)); return `${c.join("").trimEnd()}…`; }
+const POST = 280 - 2 - 23; // a post, less an empty line and the link, which counts as 23 whatever its length
+/** What people paste: the state, the odds, what to expect and what came after. It fits in one post with its link. */
 export function shareText(s, { name = "", home = "", cost = 0, best = 0, market = 0, counted = true, live = null, reveal = null } = {}) {
   const { tries, ideas } = s.asked, q = stampOf(s, { counted, live }), { v, open } = q, net = moneyWords(s.net, s.currency, true);
   const after = q.crossed ? `It crossed the kill line at trade ${q.crossed.toLocaleString("en-US")}.` : q.lags ? `Results this bad come ${chanceWords(open.like).replace(/^1 time/, "about 1 time")} while it works.` : reveal ? null : q.waits ? "Not judged yet." : q.held ? `${usedUp(open)}% of the kill line is used up.` : null;
@@ -119,11 +122,11 @@ export function shareText(s, { name = "", home = "", cost = 0, best = 0, market 
     s.alive && expectWords(s, s.line),
     reveal ? revealWords(s, reveal) : `${plural(s.trades, "trade")}, ${net}${market ? ", with the market's own move in it" : cost > 0 || best > 0 ? " as tested" : ""}.`,
     open && !reveal ? `Live: ${plural(open.trades, "trade")}, ${moneyWords(open.net, s.currency, true)}. ${after ?? ""}`.trim() : after,
-  ], say = () => lines.filter(Boolean).join("\n"); if (lines[1] && postLength(say()) > 268) lines[1] = lines[1].replace(/ Give or take .*$/, "");
-  const body = say();
-  const title = `Kill Sheet${name ? `: ${name}` : ""}`, room = 279 - postLength(body);
-  let head = title; while (postLength(head) > room && head.length > 11) head = `${head.replace(/…$/, "").slice(0, -1).trimEnd()}…`;
-  return `${head}\n${body}${home ? `\n\n${home}` : ""}`;
+  ].filter(Boolean), title = "Kill Sheet", room = () => POST - postLength([title, ...lines].filter(Boolean).join("\n"));
+  // too long: the least needed words go first, and what went wrong since stays to the end
+  for (const [what, less] of [[/ Give or take .*$/, ""], [/^(Live: .* )?Results this bad come (about .*) while it works\.$/, "$1Bad luck does this $2."], [/ of the account a trade/, " a trade"], [/(It crossed the kill line) at trade [\d,]+/, "$1"], [/ is already in the file/, " is in the file"], [/^Expect about .*/, ""]]) if (room() < 0) for (let i = 0; i < lines.length; i++) lines[i] = lines[i].replace(what, less);
+  const left = room() - 2;
+  return `${title}${name && left >= Math.min(8, postLength(name)) ? `: ${clip(name, (w) => postLength(w) <= left)}` : ""}\n${lines.filter(Boolean).join("\n")}${home ? `\n\n${home}` : ""}`;
 }
 
 const percent = (v) => `${v < 0.1 ? Number((100 * v).toPrecision(2)) : whole(100 * v)}%`;
@@ -163,7 +166,7 @@ export function liveWords(s, live, line = s.line, { named = false } = {}) {
   if (!live.line) return head;
   if (live.crossed) return `${head} It crossed the kill line at trade ${live.crossed.toLocaleString("en-US")}. Switch it off.${live.creeps ? ` It has hardly fallen, but it is too slow: the line asks for ${paceWords(s, line.climb)} a trade.` : ""}`;
   const more = live.trades > s.trades ? " It has now traded longer than its backtest: draw a new sheet with all the trades." : "";
-  const like = live.like === null ? "" : live.like >= 0.5 ? ` That is at or above the ${paceWords(s, line.pace)} to expect.` : ` Expect ${paceWords(s, line.pace)}. A strategy that still works, after a backtest like this one, does this badly ${chanceWords(live.like).replace(/^1 time/, "about 1 time")}.`;
+  const like = live.like === null ? "" : live.full >= line.pace ? ` That is at or above the ${paceWords(s, line.pace)} to expect.` : ` Expect ${paceWords(s, line.pace)}. A strategy that still works, after a backtest like this one, does this badly ${chanceWords(live.like).replace(/^1 time/, "about 1 time")}.`;
   const rare = live.like !== null && live.like < 0.02 ? ` That is rare. Before the next trade, check the fills, the costs and the rules. It is one look, not a verdict: ${LOOKS}.` : "";
   return `${head}${like}${rare} It has used up ${usedUp(live)}% of the kill line${named ? ` as tested, ${fallWords(s, line.line)}` : ""}.${live.warned ? ` It passed the watch line at trade ${live.warned.toLocaleString("en-US")}: 1 healthy strategy in 5 gets there.` : ""}${more}`;
 }

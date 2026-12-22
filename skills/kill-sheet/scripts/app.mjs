@@ -26,7 +26,7 @@ color:var(--ink);background:var(--bg);font:16px/1.5 system-ui,-apple-system,"Seg
 .ks-big{font-size:clamp(26px,4.6vw,46px);line-height:1.1;font-weight:750;letter-spacing:-.02em;margin:18px 0 4px;text-wrap:balance}
 .ks-lede{color:var(--soft);font-size:17px;max-width:62ch}
 .ks-what{font-size:16px;line-height:1.45;margin:0 0 12px;text-wrap:pretty}.ks-busy{font-weight:650;margin-top:10px}
-.ks-share{margin-top:10px}.ks-stage .ks-share{flex-wrap:nowrap}.ks-stage .ks-share .ks-btn{justify-content:center;white-space:nowrap}
+.ks-share{margin-top:10px}.ks-share .ks-btn{justify-content:center;white-space:nowrap}.ks-stage .ks-share{flex-wrap:nowrap}
 .ks-grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:20px;margin-top:18px;align-items:start}
 .ks-stage{position:relative;border:1px solid var(--line);transition:border-color .2s;border-radius:12px;padding:12px;background:var(--bg)}
 .ks-stage svg,.ks-panel svg{display:block;width:100%;height:auto;overflow:visible}
@@ -149,7 +149,7 @@ export function mount(root, options = {}) {
       if (isLive) { after = trades; shown = true; liveSize = liveAccount = liveSymbol = null; if (whole1) file = { ...file, ask: null }; fit(); writeNext(); draw(); if (sheet.alive) say(liveWords(sheet, held(), heldTo)); next.querySelector("button")?.focus({ preventScroll: true }); onEvent("live", { trades: trades.trades.length }); return; }
       whole1 = null; load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx)$/i, "") });
       onEvent("file", { trades: sheet.trades, state: vitals(sheet).state });
-    } catch (e) { if (isLive) { next.querySelector(".ks-err")?.remove(); next.append(el("p", { class: "ks-err", role: "alert" }, e.message)); } else { err.textContent = `${e.message}${!file ? "" : ours() ? " The sheet below is still our example." : ` The sheet below is still ${file.name || "the file before"}.`}`; err.hidden = false; err.scrollIntoView?.({ block: "nearest" }); } onEvent("error", {}); } finally { if (!late()) busy.hidden = true; }
+    } catch (e) { if (late()) return; if (isLive) { next.querySelector(".ks-err")?.remove(); next.append(el("p", { class: "ks-err", role: "alert" }, e.message)); } else { err.textContent = `${e.message}${!file ? "" : ours() ? " The sheet below is still our example." : ` The sheet below is still ${file.name || "the file before"}.`}`; err.hidden = false; err.scrollIntoView?.({ block: "nearest" }); } onEvent("error", {}); } finally { if (!late()) busy.hidden = true; }
   }
   let reads = 0;
   /** Says what is going on, and waits until it is on the screen: the work after it leaves no room to draw. */
@@ -230,7 +230,7 @@ export function mount(root, options = {}) {
       return;
     }
     if (!shown && file.ask) {
-      next.replaceChildren(el("p", {}, file.ask), button(file.button, "ks-main", () => { shown = true; writeNext(); draw(); const p = next.querySelector("p"); p.tabIndex = -1; p.focus({ preventScroll: true }); see(); if (sends()) ahead = setTimeout(() => picture().catch(() => {}), 300); onEvent("reveal", {}); }));
+      next.replaceChildren(el("p", {}, file.ask), button(file.button, "ks-main", () => { stop(); shown = true; writeNext(); draw(); const p = next.querySelector("p"); p.tabIndex = -1; p.focus({ preventScroll: true }); see(); if (sends()) ahead = setTimeout(() => picture().catch(() => {}), 300); onEvent("reveal", {}); }));
       return;
     }
     shown = true;
@@ -298,8 +298,8 @@ export function mount(root, options = {}) {
     const t = { settings: turnsAt("tries", { ...k, ideas: 1 }), ideas: turnsAt("tries", { ...k, ideas: Infinity }) }, gone = k.market ? Math.max(0, s.market.rest / s.trades) : s.cost.profit, more = costPoint(s, turnsAt("cost", k).dead, gone), best = turnsAt("best", k).dead;
     kills.replaceChildren(...[
       !s.tries ? ["?", whyWords(s, { why: "untested", test: s.luck })] : t.ideas.dead === null ? ["0", "Nothing is left to test."] : [n0(t.ideas.dead), `unrelated ${t.ideas.dead === 1 ? "idea" : "ideas"}, or about ${n0(t.settings.dead)} settings of one, and luck usually does as well. In doubt from ${n0(t.ideas.doubt ?? 1)}${t.ideas.doubt === t.settings.doubt ? "" : `, or ${n0(t.settings.doubt ?? 1)}`}.`],
-      more.luck ? [cash(more.at), `more cost a trade, and luck does as well. At ${cash(gone)} the profit is gone.`] : [cash(gone), `more cost a trade${s.cost.percent && !k.market ? ` (${(100 * s.cost.percent).toFixed(s.cost.percent < 0.001 ? 3 : 2)}% of its size)` : ""}, and the profit is gone.`],
-      [`${best}`, best ? `best ${best === 1 ? "trade" : "trades"} of ${s.trades.toLocaleString("en-US")} carry the whole profit.` : "Nothing is left to carry."],
+      more.luck ? [cash(more.at), `more cost a trade, and luck does as well. At ${cash(gone)} the profit is gone.`] : [cash(more.at), `more cost a trade${s.cost.percent && !k.market ? ` (${(100 * s.cost.percent).toFixed(s.cost.percent < 0.001 ? 3 : 2)}% of its size)` : ""}, and the profit is gone.`],
+      [`${best}`, best ? `best ${best === 1 ? "trade" : "trades"} of ${s.trades.toLocaleString("en-US")} ${best === 1 ? "carries" : "carry"} the whole profit.` : "Nothing is left to carry."],
       line === undefined ? ["...", "The kill line is being drawn."] : line && pace(vitals(s, { ...k, best: 0 })) ? [fall(line.line), `fall, less ${paceWords(s, line.climb)} for each trade it lasts, and switch it off.`] : ["No line", s.luck.p === null ? "Too few trades, wins or losses to draw one." : "No edge is left to hold it to. Don't start it."],
     ].map(([n, words]) => el("div", { class: "ks-kill" }, el("b", {}, n), el("span", {}, words))));
   }
@@ -426,10 +426,10 @@ export function mount(root, options = {}) {
         fits ? text(cut - 6, H - 8, "the backtest", "var(--soft)", { "text-anchor": "end" }) : text(L, H - 8, "the backtest"), fits ? text(cut + 6, H - 8, words) : text(W - R, H - 8, words, "var(--soft)", { "text-anchor": "end" }));
     } else marks.push(text(L, H - 8, s.first ? day(s.first) : "first trade"), text(W - R, H - 8, s.last ? day(s.last) : "last trade", "var(--soft)", { "text-anchor": "end" }));
     // the ends, named; when two are close the lower one steps down. Behind the line the name says what changed since it, not the running total
-    const short = (q, plus) => moneyWords(q, cur(), plus, true), end = (y, words, fill, weight) => marks.push(text(W - R + 6, y, words, fill, { "font-weight": weight }));
+    const short = (q, plus) => moneyWords(q, cur(), plus, true), end = (y, words, fill, weight) => marks.push(text(W - R + 6, y, words, fill, { "font-weight": weight, ...(words.length > 8 && words !== "at full size" && words !== "since then" && small ? { "font-size": 10 } : {}) }));
     if (F) {
-      const moved = F[F.length - 1] - base, full = Math.abs(moved - run.net) > 0.01 * Math.abs(moved), y = Math.max(T + 24, at(F[F.length - 1]) + 8), k = K && at(K[K.length - 1]) + 4; // live trades at another size are drawn at the backtest's
-      end(y - 15, full ? "at full size" : "since then", "var(--soft)", 400); end(y, short(moved, true), "var(--ink)", 700);
+      const now0 = was[was.length - 1], moved = shownAs(now0 + run.x.reduce((a, b) => a + b, 0)) - shownAs(now0), full = Math.abs(moved - run.net) > 0.01 * Math.abs(moved), y = Math.max(T + 24, at(F[F.length - 1]) + 8), k = K && at(K[K.length - 1]) + 4; // live trades at another size are drawn at the backtest's
+      end(y - 15, full ? "at full size" : "since then", "var(--soft)", 400); end(y, short(full ? moved : run.net, true), "var(--ink)", 700);
       if (K) end(Math.abs(k - y + 7) > 23 ? k : k > y - 7 ? y + 17 : y - 30, "kill line", "var(--dead)", 600);
     } else {
       const ends = [[M[M.length - 1], "var(--ink)", 700], U ? [U[U.length - 1], "var(--soft)", 400] : null].filter(Boolean).map(([q, ...look]) => [at(q) + 4, short(q), ...look]);
