@@ -44,6 +44,18 @@ test("the rules are those of the first study with the short side left out, and t
   for (const q of a) { assert.equal(q.says, stateOf(q.p, q.worst, q.tries)); assert.ok(q.trades >= DESIGN.least && q.picked > 0 && q.inMarket >= 0 && q.inMarket <= 1); assert.ok(q.pickedOut < q.picked + 1e-12 || q.hold < 0.2); }
 });
 
+test("a rule decides on one close and trades at the next, and no day counts both for the pick and after it", () => {
+  const set = madeUp(7), one = { ...set, names: set.names.slice(0, 1), r: set.r.slice(0, 1) }, r = set.r[0].map((x) => x / 100), p = []; let v = 1; for (const x of r) p.push((v *= 1 + x));
+  const rows = picks(one, quick()), at = (y) => set.days.findIndex((d) => d >= `${y}-01-01`), close = (a, b, w) => assert.ok(Math.abs(a - b) < 1e-9, w); assert.ok(rows.length > 40);
+  for (const q of rows) {
+    const pos = long(RULES[q.rule].run(p, q.setting));
+    // the same money counted day by day: a day pays only if the rule said so two closes before it ends, one to decide on and one to buy at
+    const made = (from, to) => { const last = at(to); let sum = 0, n = 0, run = null; for (let i = at(from) + 1; i <= last; i++) { if (pos[i - 2]) run = (run ?? 1) * (1 + r[i]); if (run !== null && (!pos[i - 1] || i === last)) { sum += run - 1 - DESIGN.cost; n++; run = null; } } return [sum, n]; };
+    const [[got, n], [next, m]] = [made(q.start, q.start + 10), made(q.start + 10, q.start + 15)], name = `${q.rule} ${q.start}`;
+    assert.deepEqual([n, m], [q.trades, q.afterTrades], name); close(got / 10, q.picked, name); close(next / 5, q.after, name);
+  }
+});
+
 test("a world where nothing can be timed keeps the size of every day and the average rise", () => {
   const set = madeUp(5), w = flipped(set, 9), mean = (v) => v.reduce((a, b) => a + b, 0) / v.length;
   let up = 0;
@@ -88,7 +100,7 @@ test("every summary and every answer is what the picks, the coins and the worlds
 
 test("the page and README.md print the study's own numbers", () => {
   const { groups, gaps, coin, against, share, aliveBefore1975: old, aliveFrom1975: late } = DATA.summary, pct = (v, d = 2) => `${Number((100 * v).toFixed(d))}%`.replace("-", "−"), span = (i, d = 2) => `${pct(i.low, d)} to ${pct(i.high, d)}`, page = read("./industries.md"), readme = read("./README.md"), flat = readme.replace(/\s+/g, " ");
-  const both = (w) => { says(w); assert.ok(flat.includes(w), w); }, { half, often } = coin, every = groups["All the picks"], alive = groups.ALIVE, alone = groups["The trades alone pass"];
+  const { half, often } = coin, every = groups["All the picks"], alive = groups.ALIVE, alone = groups["The trades alone pass"];
   for (const [name, g] of Object.entries(groups).slice(0, 5)) {
     const label = name === "All the picks" ? "Every pick" : name;
     assert.ok(page.includes(`| ${label} | ${g.count} | ${g.starts} | ${pct(g.picked)} | ${pct(g.said)} | ${pct(g.after)} | ${g.made} of ${g.count} |`), label);
@@ -103,10 +115,22 @@ test("the page and README.md print the study's own numbers", () => {
   says(`${pct(gaps.rest.mean)} a year better than the other picks from the same start year (${span(gaps.rest)})`); says(`did ${pct(gaps.kept.mean)} a year better than those that lost it (${span(gaps.kept)})`);
   const { late: more, lateOut: less } = every.interval; says(`What came was ${pct(more.mean)} a year more than the sheet expected (${span(more)})`); says(`it was ${pct(-less.mean)} less (${span(less)}). For ALIVE it was ${pct(alive.interval.late.mean)} more and ${pct(-alive.interval.lateOut.mean)} less`);
   for (const [label, k] of [["Picks that pass on the trades alone", "alone"], ["Picks called ALIVE", "alive"], ["Picks called DEAD", "dead"], ["Every pick, the next five years, timing only", "afterOut"], ["ALIVE, the next five years, timing only", "aliveOut"], ["ALIVE over the rest, timing only", "gap"]]) { const q = against[k]; assert.ok(page.includes(`| ${label} | ${pct(q.real)} | ${pct(q.mean)} | ${span(q)} | ${q.p.toFixed(3)} |`), label); }
-  says(`the most was ${pct(Math.max(...DATA.worlds.map((w) => w.alive)), 1)}, so p is the smallest`); assert.equal(against.alive.p, short(2 / (DESIGN.worlds + 1))); assert.deepEqual([Object.keys(against).length, Object.values(against).filter((q) => q.p < 0.05).length], [13, 6]); says("Thirteen numbers were held beside the worlds, so one under 0.05 is no surprise; six were");
+  says(`the most was ${pct(Math.max(...DATA.worlds.map((w) => w.alive)), 1)}, so p is the smallest`); assert.equal(against.alive.p, short(2 / (DESIGN.worlds + 1)));
+  assert.deepEqual(Object.keys(against).filter((k) => against[k].p < 0.05), ["alive", "breakout", "cross", "afterOut", "aliveAfter", "aliveOut"]); assert.equal(Object.keys(against).length, 13); says("We held thirteen numbers beside the worlds. The table has six of them, `industries.json` has all. Six have a p under 0.05, and they are not six findings: three count the same ALIVE picks, three the same five years");
   says(`${pct(share.alive.mean, 1)} of them were ALIVE, and the interval runs from ${span(share.alive, 1)}`);
-  says(`${old.count} of the ${alive.count} ALIVE picks start before 1975, and they made ${pct(old.afterOut)} a year over the market's own move. The ${late.count} from 1975 on lost ${pct(-late.afterOut)} a year against it. That is ${["no", "one", "two", "three", "four", "five"][late.starts]} start years`); assert.ok(flat.includes(`${old.count} of the ${alive.count} start before 1975`) && flat.includes(`The ${late.count} since then lost ${pct(-late.afterOut)} a year`));
-  assert.deepEqual(Object.entries(groups).slice(0, 5).filter(([, g]) => g.interval.afterOut.low > 0 || g.interval.afterOut.high < 0).map(([k]) => k), ["DEAD"]);
+  // before and after 1975: how many were ALIVE, and which way each start year went
+  const mean = (g, f) => g.reduce((a, q) => a + q[f], 0) / g.length, [early, since] = [(q) => q.start < 1975, (q) => q.start >= 1975].map((keep) => DATA.rows.filter(keep)), now = late.count / since.length;
+  says(`${old.count} of the ${alive.count} start before 1975. That is ${pct(old.count / early.length, 1)} of the ${early.length} picks of those years`); says(`From 1975 on it was ${late.count} of ${since.length}, or ${pct(now, 1)}, and the worlds give that too`); assert.ok(now > against.alive.low && now < against.alive.high);
+  assert.ok(flat.includes(`${old.count} of the ${alive.count} start before 1975`) && flat.includes(`From 1975 on ${late.count} of ${since.length} picks were ALIVE, which luck gives too, and those ${late.count} lost ${pct(-late.afterOut)} a year against the market's own move`));
+  const ahead = DESIGN.starts.flatMap((start) => { const g = DATA.rows.filter((q) => q.start === start && q.says === "alive"); return g.length ? [[start, mean(g, "afterOut") > 0]] : []; });
+  assert.deepEqual([ahead.filter(([s]) => s <= 1965).map(([, up]) => up), ahead.filter(([s]) => s > 1965).map(([, up]) => up)], [Array(8).fill(true), Array(6).fill(false)]); says("In each of the eight start years up to 1965 the ALIVE picks beat the market's own move in the next five years. In each of the six later ones that had any, they fell behind it");
+  says(`The ${old.count} made ${pct(old.afterOut)} a year over it, and the ${late.count} lost ${pct(-late.afterOut)} a year against it`); assert.equal(late.starts, 5);
+  // luck ends under zero, because a pick pays for its trades: so an interval that leaves zero out is not yet a finding
+  const dead = groups.DEAD.interval.afterOut, paid = (mean(DATA.rows, "afterTrades") * DESIGN.cost) / DESIGN.after; assert.ok(Math.abs(paid + against.afterOut.mean) < 0.001);
+  assert.deepEqual(Object.entries(groups).slice(0, 5).filter(([, g]) => g.interval.afterOut.low > 0 || g.interval.afterOut.high < 0).map(([k]) => k), ["DEAD"]); assert.ok(dead.low < against.afterOut.mean && dead.high > against.afterOut.mean);
+  says(`A pick pays for its trades, ${pct(paid)} a year on the real prices, so where nothing can be timed it ends at ${pct(against.afterOut.mean)}`); says(`DEAD is the only row whose interval leaves zero out, but ${pct(against.afterOut.mean)} lies inside it`);
+  says(`${pct(mean(early, "afterOut"))} a year for the picks from before 1975, and ${pct(mean(since, "afterOut"))} since`);
+  assert.equal(Math.round((5 * every.made) / every.count), 4); says("Four picks in five made money");
   says(`as about ${Math.round(share.alive.worth)} separate picks would. On what ALIVE earned, the ${alive.count} tell as much as about ${Math.round(alive.interval.afterOut.worth)}`); says(`in the market ${pct(every.inMarket, 0)} of the time. The industries themselves grew by ${pct(every.hold)} a year`);
   says(`There ${DATA.trial.alive} of ${DATA.trial.picks} picks came out ALIVE`); assert.equal(Object.keys(GROUPS).length, 6);
 });

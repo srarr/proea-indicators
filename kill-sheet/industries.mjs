@@ -9,8 +9,8 @@
 //                                                 industries.json, and runs the made-up prices again
 //   node kill-sheet/industries.mjs --made-up      the whole study on made-up prices. Writes nothing
 //
-// Behind a proxy, set NODE_USE_ENV_PROXY=1. On a busy computer with four cores the full run took 17 minutes, --check 22
-// seconds.
+// Behind a proxy, set NODE_USE_ENV_PROXY=1. On a busy computer with four cores the full run took 17 and 34 minutes,
+// --check 22 to 39 seconds.
 //
 // THE DESIGN was committed before the first run on the real prices. industries.md has it in words, with what would count
 // against the sheet, and the results under it. Everything that could be turned to get a nicer answer stands in DESIGN.

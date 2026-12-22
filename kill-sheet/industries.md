@@ -90,8 +90,12 @@ anybody could have used. The trade at the next close takes out some of that, not
 
 ## What came out
 
-One run, on December 22, 2026, with the file of that month. **Of the six questions, one came out for the sheet, five
+Run on December 22, 2026, with the file of that month. **Of the six questions, one came out for the sheet, five
 can't tell, and none against.** The five are no praise: 17 start years are too few to tell.
+
+A second run later that day, with the code as the design's commit has it, wrote the same `industries.json`, byte for
+byte. A second program, written apart from this one, found the same picks and the same states in the same prices. In 300
+worlds of its own, 3.8% of the picks were ALIVE.
 
 | A year, in % of the position | Picks | Start years | The backtest | The sheet expects | The next five years | Made money |
 |---|--:|--:|--:|--:|--:|--:|
@@ -101,8 +105,8 @@ can't tell, and none against.** The five are no praise: 17 start years are too f
 | IN DOUBT | 320 | 17 | 9.04% | 3.69% | 6.12% | 271 of 320 |
 | DEAD | 88 | 17 | 3.1% | 0% | 2.64% | 60 of 88 |
 
-Nearly everything that only bought made money, because the market rose. The picks were in the market 43% of the time.
-The industries themselves grew by 11.68% a year in the same five years. Less the market's own move, this is left:
+Four picks in five made money, because the market rose. The picks were in the market 43% of the time. The industries
+themselves grew by 11.68% a year in the same five years. Less the market's own move, this is left after costs:
 
 | The same, less the market's own move | The backtest | The sheet expects | The next five years | 95% interval | Beat it |
 |---|--:|--:|--:|--:|--:|
@@ -138,23 +142,30 @@ The industries themselves grew by 11.68% a year in the same five years. Less the
 | ALIVE, the next five years, timing only | 2.3% | −0.55% | −2.77% to 1.85% | 0.027 |
 | ALIVE over the rest, timing only | 0.76% | 0.2% | −1.95% to 2.86% | 0.631 |
 
-**More was ALIVE than luck gives.** No world had as many ALIVE picks as the real prices: the most was 9.3%, so p is
-the smallest that 300 worlds can show. Something in the real days, and not only their rise, suited rules like these on
-paper. Without anything to time, a pick ends below zero here, because it pays for its trades and because of the lean
-in our measure. The real ones did better than that, the ALIVE ones too.
+**More was ALIVE than luck gives, but only in the old years.** No world had as many ALIVE picks as the real prices: the
+most was 9.3%, so p is the smallest that 300 worlds can show. But 71 of the 85 start before 1975. That is 28.1% of the
+253 picks of those years, so something in those days, and not only their rise, suited rules like these on paper. From
+1975 on it was 14 of 240, or 5.8%, and the worlds give that too.
 
-**Nearly all of it is old.** 71 of the 85 ALIVE picks start before 1975, and they made 3.19% a year over the market's
-own move. The 14 from 1975 on lost 2.22% a year against it. That is five start years, too few for an interval. We
-can't say how much of the early part anybody could have traded, for the two reasons under "What to keep in mind".
-Thirteen numbers were held beside the worlds, so one under 0.05 is no surprise; six were.
+**What ALIVE earned is just as old.** In each of the eight start years up to 1965 the ALIVE picks beat the market's own
+move in the next five years. In each of the six later ones that had any, they fell behind it. The 71 made 3.19% a year
+over it, and the 14 lost 2.22% a year against it. So whatever ALIVE was worth here, it was worth it when nobody could
+trade it at our cost, and when old indexes leaned on their own last days (see "What to keep in mind"). Fourteen picks
+from five start years are too few for an interval, so they don't prove that ALIVE is worth nothing since.
 
-**DEAD picks fell behind.** They are the only ones in the second table whose interval leaves zero out. That wasn't one
-of the six questions, so take it as something to test, not as a result.
+**Zero is not what luck gives here.** A pick pays for its trades, 0.66% a year on the real prices, so where nothing can
+be timed it ends at −0.68%. That is the mark to hold the second table to. DEAD is the only row whose interval leaves
+zero out, but −0.68% lies inside it: no sign that DEAD picks do worse than luck. Every pick together did better than
+−0.68% (p = 0.013), and that is old too: 1.46% a year for the picks from before 1975, and −1.01% since.
+
+We held thirteen numbers beside the worlds. The table has six of them, `industries.json` has all. Six have a p under
+0.05, and they are not six findings: three count the same ALIVE picks, three the same five years.
 
 **How little 493 picks are.** 17.2% of them were ALIVE, and the interval runs from 4.3% to 30.2%: on that they tell as
 much as about 45 separate picks would. On what ALIVE earned, the 85 tell as much as about 20.
 
-`node kill-sheet/industries.mjs --check` works every number here out again from the picks, the coins and the worlds in
-[`industries.json`](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/industries.json), and runs the
-made-up prices again. It needs no network, so it can't check the picks themselves. The full run can. It downloads the
-prices, and took us 17 minutes on a busy computer with four cores.
+**Check it.** `node --test kill-sheet/industries.test.mjs` works the results on this page out again from the picks, the
+coins and the worlds in [`industries.json`](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/industries.json),
+and `node kill-sheet/industries.mjs --check` runs the made-up prices again. Neither needs the network, so neither can
+check the picks themselves. The full run can. It downloads the prices, and took us 17 and 34 minutes on a busy computer
+with four cores.

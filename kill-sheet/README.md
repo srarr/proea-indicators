@@ -200,19 +200,6 @@ none of the 38 that made money. The average trade told a little more: 6 of the 3
 that a working strategy would do it less than 1 time in 10, and none of the 38 others did. We picked that 1 in 10 after we saw
 the results, so it still needs a test of its own.
 
-**On real markets that rose**: the same three rules, only buying, on ten US industries from 1930 to 2024. This design, with its six
-questions, was committed before the first run: [the design and every answer](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/industries.md), [`industries.mjs`](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/industries.mjs)
-
-| | Picks | The backtest, a year | The sheet expects | The next five years, a year | The same, less the market's own move |
-|---|--:|--:|--:|--:|--:|
-| Every pick | 493 | 8.38% | 3.61% | 5.76% | 0.26% |
-| ALIVE until version 2.5.0 | 224 | 11.09% | 6.27% | 7.02% | 1.17% |
-| ALIVE now | 85 | 11.38% | 7.02% | 7.65% | 2.3% |
-
-**One of the six answers is for the sheet, five can't tell, and none is against.** Where nothing can be timed, 3.8% of the best-of-many picks were ALIVE. A coin that
-only buys was ALIVE 4% to 4.8% of the time, and its trades alone passed 46.9% to 61.4%. The 2.3% proves no edge: the interval counts start years, not picks, and holds zero (−0.15% to
-4.74%). 71 of the 85 start before 1975, when nobody could buy a whole industry for the 0.1% we charge. The 14 since then lost 2.22% a year against the market's own move.
-
 ### A market that rose
 
 Buy anything often enough in a rising market and the trades look like skill. So when the file has prices, ALIVE needs two
@@ -248,6 +235,21 @@ time, by two simulations written apart from each other.
 So IN DOUBT on such a file doesn't mean that the strategy is bad. It means that holding at random times would have done
 about as well. `node kill-sheet/markets.mjs` makes both tables in about a minute. We found this hole ourselves in
 December 2026: until version 2.5.0 the sheet looked at the first column only.
+
+**On real markets that rose**: the best of 68 to 100 settings that only buy, on ten US industries from 1930 to 2024. The
+design and its six questions were committed before the first run: [the design and every
+answer](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/industries.md), [`industries.mjs`](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/industries.mjs)
+
+| | Picks | The backtest, a year | The sheet expects | The next five years, a year | The same, less the market's own move |
+|---|--:|--:|--:|--:|--:|
+| Every pick | 493 | 8.38% | 3.61% | 5.76% | 0.26% |
+| ALIVE until version 2.5.0 | 224 | 11.09% | 6.27% | 7.02% | 1.17% |
+| ALIVE now | 85 | 11.38% | 7.02% | 7.65% | 2.3% |
+
+**One of the six answers is for the sheet, five can't tell, and none is against.** Where nothing can be timed, 3.8% of the best-of-many picks were ALIVE. A coin that
+only buys was ALIVE 4% to 4.8% of the time, and its trades alone passed 46.9% to 61.4%. The 2.3% proves no edge: the interval counts start years, not picks, and holds zero (−0.15% to
+4.74%). It is old, too: 71 of the 85 start before 1975, when nobody could buy a whole industry for the 0.1% we charge. From 1975 on 14 of 240 picks were ALIVE, which luck
+gives too, and those 14 lost 2.22% a year against the market's own move.
 
 ## How it counts
 
