@@ -107,7 +107,7 @@ time. The best of 1,196 Bollinger settings on coin-flipped prices did as well 40
 
 **On strategies we made up**, where the truth is known: seven kinds (wild, streaky, trend, scalper, grid and so on), four sizes,
 6,000 of each with no edge and 6,000 with one (600 for the two rows that redraw or shuffle). The edges are sized so that a z-test on
-bell-curve trades would find 80%. [`study.mjs`](study.mjs) makes these tables again in about two minutes.
+bell-curve trades would find 80%. [`study.mjs`](study.mjs) makes these tables again in a few minutes.
 
 | Test, one version | Calls luck an edge | Its worst kind | Finds a real edge |
 |---|--:|--:|--:|
@@ -178,8 +178,9 @@ It holds for as many trades again as the backtest had. After twice that, 12% of 
 all the trades before you get there. With 30 or 50 trades it stops 6.9% of the healthy ones instead of 1 in 20.
 
 **On real prices**: the best of 68 to 100 settings on ten years of the Federal Reserve's daily dollar rates, then the next five
-years. The rules, the settings and the years were fixed before the first run. The square root came later: it was measured on the
-coin-flipped prices above, not on these results. [`real-prices.mjs`](real-prices.mjs)
+years. The rules, the settings and the years were fixed before the first run. The history can't prove that: the code and its result came
+in one commit, so you have our word for it, and the code to try other years with. The square root came later: it was measured on
+the coin-flipped prices above, not on these results. [`real-prices.mjs`](real-prices.mjs)
 
 | | Picks | The backtest, a year | The sheet expects | The next five years, a year | Made money |
 |---|--:|--:|--:|--:|--:|

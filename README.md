@@ -288,6 +288,7 @@ Two of them are here, under MIT. An earlier release of a third, Drift Desk 1.3.0
 
 ## Research and data
 
+- **Run every Kill Sheet number again**, with Node and nothing to install: `node kill-sheet/study.mjs` (made-up strategies whose truth is known), `settings.mjs` (coin-flipped prices), `markets.mjs` (rising markets) and `real-prices.mjs` (dollar rates from the Federal Reserve). With `--check` the first and the third take seconds, and GitHub runs both on every change.
 - [CISD on random prices](research/cisd-on-random-prices/README.md): setups with a CISD reached the target 50% of the time, those without one 34%. Both made nothing. A higher hit rate alone proves nothing. More in [research/](research/README.md).
 - [Fractal Model backtest][fm-study]: 108 versions on seven markets, 2018–2026. Nothing passed.
 - [Do order blocks work?][smc-study] 1,729 gold-futures zones: our zone score failed a shuffle test.

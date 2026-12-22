@@ -30,7 +30,7 @@ code, and four agent skills.
 | `datasets/*.csv` | Research data behind ProEA's published studies | see the README |
 | `scripts/compile.mjs` | Sends every script to TradingView's compiler; used by `.github/workflows/compile.yml` | |
 | `scripts/skills.test.mjs`, `scripts/readme.test.mjs` | Checks for the skills and the plugin, and for the links, counts and numbers in the READMEs | |
-| `assets/` | Screenshots and diagrams for the READMEs | |
+| `assets/` | Screenshots and diagrams for the READMEs. `kill-sheet-demo.gif` comes from `scripts/film.mjs` and `social-preview.png` from `scripts/social.mjs`; both need Playwright with Chromium, and the film needs ffmpeg | |
 | `.github/` | `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, the issue forms and the workflow | |
 
 ## House rules for any script change
