@@ -15,7 +15,7 @@ It runs on your computer, over stdio: no key, no account, no limit on calls. It 
 | VS Code | `code --add-mcp '{"name":"kill-sheet","type":"stdio","command":"npx","args":["-y","github:srarr/proea-indicators","mcp"]}'` in a Bash shell | no, from [its docs](https://code.visualstudio.com/docs/agents/reference/mcp-configuration) |
 | Cursor (its docs say Grok Build) | the JSON below in `~/.cursor/mcp.json`, or in `.cursor/mcp.json` for one project | no, from [its docs](https://docs.grok.com/build/agents-window/mcp) |
 | Claude Desktop | Settings, Developer, Edit Config: the JSON below in `claude_desktop_config.json`. Then quit the app and start it again | no, from [its docs](https://modelcontextprotocol.io/docs/develop/connect-local-servers) |
-| Windsurf (its docs say Devin Desktop) | the JSON below in `~/.config/devin/mcp_config.json`. An older Windsurf reads `~/.codeium/windsurf/mcp_config.json` | no, from [its docs](https://docs.devin.ai/desktop/cascade/mcp) |
+| Windsurf (its docs say Devin Desktop) | the JSON below in `~/.config/devin/mcp_config.json`. An older Windsurf reads `~/.codeium/windsurf/mcp_config.json` | no, from [its docs](https://docs.devin.ai/desktop/devin-local/customizations) |
 
 ```json
 {

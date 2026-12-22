@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
 const page = new URL("../kill-sheet/kill-sheet.html", import.meta.url), gif = fileURLToPath(new URL("../assets/kill-sheet-demo.gif", import.meta.url));
-const mp4 = process.argv.includes("--mp4") ? process.argv[process.argv.indexOf("--mp4") + 1] : null, FPS = 12, STEP = 1000 / FPS, SIZE = { width: 1000, height: 800 };
+const mp4 = process.argv.includes("--mp4") ? process.argv[process.argv.indexOf("--mp4") + 1] : null, FPS = 12, STEP = 1000 / FPS, SIZE = { width: 1000, height: 840 };
 const dir = mkdtempSync(join(tmpdir(), "kill-sheet-film-")), browser = await chromium.launch();
 try {
   const p = await browser.newPage({ viewport: SIZE, deviceScaleFactor: mp4 ? 2 : 1, colorScheme: "dark" });

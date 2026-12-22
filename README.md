@@ -22,6 +22,10 @@ No account, no API key, and your trades stay on your computer.
 - **In your AI app:** `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`, then ask *"Judge trades.csv. I tried about 100 versions."* [Codex, Cursor, Gemini CLI and others](mcp/README.md).
 - **Offline:** download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**). It is the whole page in one file, with no code that sends anything.
 
+<p align="center"><a href="https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=film_kill-sheet"><img src="assets/kill-sheet-demo.gif" width="800" alt="Ten seconds of the Kill Sheet's page. The number of versions goes from 1 to 100 and the stamp turns from ALIVE to IN DOUBT. Then a button shows the next five years: −$16.4K."></a></p>
+
+<p align="center"><sub>Ten seconds of that page, filmed by <a href="scripts/film.mjs">a script</a>. It is one example, and we chose it because it fools people.</sub></p>
+
 It reads TradingView's **List of trades** in any language, MetaTrader reports, broker statements, exports from Python backtesters, or one number a line. [What it reads](kill-sheet/README.md).
 
 [What it says](#what-it-says) · [AI strategies](#did-an-ai-find-your-strategy-keep-the-count) · [Duplicate finder](#are-your-indicators-copies-of-each-other) · [19 indicators](#indicators) · [7 strategies](#strategies) · [Install](#install-in-60-seconds) · [Ask your AI](#ask-your-ai) · [Free or paid](#free-or-paid) · [FAQ](#faq)
@@ -32,6 +36,7 @@ It reads TradingView's **List of trades** in any language, MetaTrader reports, b
 - **What is a trade worth?** The backtest above showed $249. About $71 is left when the luck of picking the best of 100 comes off.
 - **What kills it?** How many more versions, how much more cost, or how many missed winners. Without 21 of its 168 trades, this one made nothing.
 - **When do I switch it off?** The sheet names a fall for your strategy, and it shrinks with each trade the fall lasts. That line has a price: it misses 61% of the edges that go away.
+- **What do I do now?** One next step after each verdict. It never tells you to trade.
 
 No score. If it kills one before your money is in it, a star on this repo helps the next trader find it.
 
@@ -317,6 +322,8 @@ Two of them are here, under MIT. An earlier release of a third, Drift Desk 1.3.0
 ## Help us kill more backtests
 
 The best first job: [teach the Kill Sheet your broker's file](https://github.com/srarr/proea-indicators/blob/main/.github/CONTRIBUTING.md). [ROADMAP.md](ROADMAP.md) lists what is open, with the files to touch and the command that proves it done. A file it can't read, a script that is wrong or one you miss: [open an issue](https://github.com/srarr/proea-indicators/issues/new/choose).
+
+**Can you break it?** Make trades with no edge that it calls ALIVE more often than 1 time in 20. [Five ways we know, three of them still open](kill-sheet/README.md#break-it), and a form for yours. We measure it and publish the count, also when we can't repair it.
 
 ## More from ProEA
 
