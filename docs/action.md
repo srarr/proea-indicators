@@ -142,6 +142,8 @@ A branch or a tag can be moved. A commit id can't. The cost: you don't get our f
   through the name of a file. Don't run this, or any action, on somebody else's pull request with `pull_request_target`.
 - **GitHub shows 1 MiB of summary for a step.** A sheet usually takes less than 3 KB. What doesn't fit is left out, the
   summary says so, and the JSON file has its numbers.
+- **It judges lists of closed trades only.** Daily returns and equity curves are refused with a sentence, and the job turns
+  red. The [page and the command line](../kill-sheet/README.md#daily-returns-and-equity-curves) read them, with the prices of the market beside them.
 - **It has no input for live trades**, for one market out of several, for the trades marked as out of sample, or for the
   account a backtest started with. The [command line](../kill-sheet/README.md) has them.
 

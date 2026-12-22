@@ -120,7 +120,7 @@ export function mount(root, options = {}) {
   root.classList.add("ks");
   // the page writes English. chinese() from zh.mjs, when it is given, puts a switch at the top and turns what is written here
   if (language !== "en" && !chinese) throw new Error("Another language than English needs chinese, from zh.mjs.");
-  const tongue = chinese?.(root, { language, changed: (to) => { if (sheet) { draw(); settle(); } months.redraw(); onEvent("language", { language: to }); } }) ?? null;
+  const tongue = chinese?.(root, { language, changed: (to) => { if (months.is()) months.redraw(); else if (sheet) { draw(); settle(); } onEvent("language", { language: to }); } }) ?? null;
   if (theme) root.dataset.theme = theme;
 
   const picker = (label, then) => { const i = el("input", { type: "file", accept: FILES, class: "ks-sr", tabindex: -1, "aria-label": label }); i.addEventListener("change", () => { then(i.files?.[0]); i.value = ""; }); return i; };
@@ -141,11 +141,12 @@ export function mount(root, options = {}) {
   root.addEventListener("dragover", (e) => { e.preventDefault(); root.classList.add("ks-drop"); });
   root.addEventListener("dragleave", (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove("ks-drop"); });
   root.addEventListener("drop", (e) => { e.preventDefault(); root.classList.remove("ks-drop"); read(e.dataTransfer?.files?.[0]); });
-  const resize = new ResizeObserver(() => { if (!sheet) return; root.style.setProperty("--pin", `${stage.offsetHeight}px`); draw(); });
+  // a curve has a chart of its own, and this one is hidden then
+  const resize = new ResizeObserver(() => { if (!sheet || months.is()) return; root.style.setProperty("--pin", `${stage.offsetHeight}px`); draw(); });
   resize.observe(stage);
 
   async function read(f, isLive = false, column = null) {
-    if (!f) return;
+    if (!f || (isLive && months.is())) return;
     const first = ++reads, late = () => first !== reads; // the last file opened is the one that counts
     try {
       err.hidden = true;
@@ -178,7 +179,7 @@ export function mount(root, options = {}) {
   function load(trades, about) {
     stop();
     if (trades.curve) months.open(trades, about); else months.close(); // a file of months has a part of the page to itself
-    for (const n of [grid, kills, panels, more]) n.hidden = !!trades.curve;
+    for (const n of [grid, kills, panels, more, inputLive]) n.hidden = !!trades.curve; // live trades are held to a list of trades
     if (trades.curve) { clearTimeout(later); turn++; view = after = null; shown = false; file = about; err.hidden = todo.hidden = kill.hidden = intro0.hidden = true; return; }
     if (share.parentNode !== stage) stage.after(share);
     err.hidden = true; view = null; shown = false;

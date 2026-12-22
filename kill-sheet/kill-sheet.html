@@ -1840,7 +1840,7 @@ function liveWords(s, live, line = s.line, { named = false } = {}) {
 }
 /** How often a healthy strategy shows a rare result at some look, from study.json. */
 const LOOKS = "looked at after every trade, about 1 healthy strategy in 8 sees this at some point, and up to 1 in 4 when it wins often";
-Object.assign(M,{whole,plural,day,moneyWords,chanceWords,fallWords,paceWords,limitWords,slowWords,inHundred,adviceWords,catchWords,ratesWords,turnedWords,versionsWords,whyWords,strictWords,nowWords,expectWords,rareWords,killLines,lineWords,stampOf,costPoint,revealWords,postLength,clip,shareText,askWords,readWords,usedUp,stampWords,liveWords});}
+Object.assign(M,{whole,plural,day,moneyWords,chanceWords,fallWords,paceWords,limitWords,slowWords,inHundred,adviceWords,catchWords,ratesWords,turnedWords,versionsWords,whyWords,strictWords,nowWords,expectWords,rareWords,killLines,lineWords,stampOf,costPoint,revealWords,postLength,clip,POST,shareText,askWords,readWords,usedUp,stampWords,liveWords});}
 {const M=globalThis.KS??={};
 // The picture people post: 1200 × 630, plain SVG text, light or dark.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
@@ -1934,7 +1934,7 @@ Object.assign(M,{cardSvg});}
 //   const sheet = curveSheet(curve, { prices: await readBytes(more, asPrices), tries: 100 });
 const { LIMITS, bestOf, killSheet, lineOf, luck, quantile, separate, vitals }=M;
 const { KillSheetError, cells, parseTrades, when }=M;
-const { chanceWords, day, inHundred, moneyWords, nowWords, paceWords, plural, postLength, stampOf, versionsWords, whole }=M;
+const { POST, chanceWords, clip, day, inHundred, moneyWords, nowWords, paceWords, plural, postLength, stampOf, versionsWords, whole }=M;
 
 /**
  * `lags`: a month's result is compared with the market of that month and of this many before it, because an equity may
@@ -2306,10 +2306,9 @@ function curveCard(s, { counted = true } = {}) {
 function curveShare(s, { name = "", home = "", counted = true } = {}) {
   const { tries, ideas } = s.asked, { v, own, ask } = stampOf(s, { counted }), why = v.by === "prices" ? `The market's prices weren't given, so its own move is still in it.` : ask ? `Versions not counted. If this was the only one: luck does this well ${chanceWords(odds(v))}.` : curveWhy(s, v, { tries, ideas });
   const lines = [`${own}${{ "ALIVE": ": this file didn't kill it.", "ALIVE?": "" }[own] ?? "."} ${why}`, curveExpect(s), `${curveHead(s)}.`], say = () => lines.filter(Boolean).join("\n");
-  if (lines[1] && postLength(say()) > 268) lines[1] = lines[1].replace(/ Give or take .*$/, "");
-  const body = say(), room = 279 - postLength(body), title = `Kill Sheet${name ? `: ${name}` : ""}`; let head = title;
-  while (postLength(head) > room && head.length > 11) head = `${head.replace(/…$/, "").slice(0, -1).trimEnd()}…`;
-  return `${head}\n${body}${home ? `\n\n${home}` : ""}`;
+  for (const less of [/ Give or take .*$/, /^.*$/]) if (lines[1] && postLength(say()) > POST - 11) lines[1] = lines[1].replace(less, ""); // too long: the band goes first, then what to expect
+  const body = say(), left = POST - postLength(`Kill Sheet: \n${body}`);
+  return `Kill Sheet${name && left >= Math.min(8, postLength(name)) ? `: ${clip(name, (w) => postLength(w) <= left)}` : ""}\n${body}${home ? `\n\n${home}` : ""}`;
 }
 /** Every number, for --json: nothing in it is called a trade. */
 function curveJson(s, { counted = true } = {}) {
@@ -2428,7 +2427,7 @@ function curvePage({ el, svg, path, picker, button, share, head, say, home, priv
   /** What takes a moment follows when the dragging pauses: the kill line, the numbers and the spoken state. */
   function settle(speak = false) { clearTimeout(later); later = setTimeout(() => { if (!base) return; line = curveSheet(curve, { ...(prices ? { prices } : {}), ...asked }).line; write(); if (speak) say(heard); }, 120); }
   function write() {
-    const s = sheetNow(line), v = vitals(s, asked), typing = document.activeElement?.id === "ks-months-most", opened = more.querySelector("details")?.open;
+    const s = sheetNow(line), v = vitals(s, asked), typing = document.activeElement?.id === "ks-months-most", folds = () => [...box.querySelectorAll("details")].reverse(), opened = folds().map((d) => d.open); // counted from the end: a sheet without a kill line has one less
     kills.replaceChildren(...(s.alive ? curveKills(s) : []).map(([n, words]) => el("div", { class: "ks-kill" }, el("b", {}, n), el("span", {}, words))));
     todo.replaceChildren(el("b", {}, "What now? "), !counted && v.state === "alive" ? "First count your versions: every setting you looked at, also the ones you threw away. Without that number there is no verdict." : curveNow(v));
     const list = [], q = s.prices;
@@ -2444,8 +2443,9 @@ function curvePage({ el, svg, path, picker, button, share, head, say, home, priv
     const rows = [["Net result", curveNet(s)], ["Months, up, down", `${s.trades}, ${s.wins}, ${s.losses}`], s.busy < s.trades ? ["Months with a result", `${s.busy}`] : null, ["Rows in the file", `${s.rows.toLocaleString("en-US")}, one a ${s.every}`], ["Luck does this well, one version", p(s.luck.p)], s.strict.by === "market" ? ["Luck, with the market's move taken out", p(q.p)] : null, q ? ["Moves like this much of the market", q.beta.toFixed(2)] : null, q ? ["Days that the prices explain", `${whole(100 * q.fit)}%`] : null, t ? ["Until luck usually does as well", curveVersions(t).replace(/, and luck.*/, "")] : null,
       s.need ? ["Months an edge this size needs to show itself", s.need.toLocaleString("en-US")] : null, ["Worst fall, between month ends", `${(100 * s.drawdown.backtest).toFixed(1)}%`], s.every !== "month" ? [`Worst fall, from ${s.every} to ${s.every}`, `${(100 * s.daily).toFixed(1)}%`] : null, line ? ["What a month should still make, give or take", `${paceWords(s, line.pace)}, ${paceWords(s, line.give)}`] : null, line ? ["Kill line, and the watch line that 1 healthy strategy in 5 passes", `${(100 * line.line).toFixed(1)}%, ${(100 * line.watch).toFixed(1)}%`] : null, ["Longest stretch without a new high", plural(s.drawdown.flat, "month")]].filter(Boolean);
     more.replaceChildren(...(s.warnings.length ? [el("p", { class: "ks-note" }, `About the file: ${s.warnings.join(" ")}`)] : []),
-      el("details", { open: !!opened }, el("summary", {}, "Every number"), el("table", {}, el("tbody", {}, ...rows.map(([a, b]) => el("tr", {}, el("td", {}, a), el("td", {}, b)))))),
+      el("details", {}, el("summary", {}, "Every number"), el("table", {}, el("tbody", {}, ...rows.map(([a, b]) => el("tr", {}, el("td", {}, a), el("td", {}, b)))))),
       el("details", {}, el("summary", {}, "What this sheet can't see"), el("ul", {}, ...[CURVELESS, "A market that you didn't give. Only the prices in the box are taken out. A strategy that rode another market up keeps that gain, and it passes for skill.", "A script that looks ahead. Its days never happened, and the sheet believes them.", "A big loss that hasn't happened yet, as when it sells insurance or doubles up. The months before it look like skill.", "Money put in or taken out. An equity that rose because of a deposit counts as a gain. Returns don't have that fault.", "How many versions you really tried, and how alike they were."].map((w) => el("li", {}, w)))), el("p", { class: "ks-note" }, `${privacy} Not financial advice.`));
+    folds().forEach((d, i) => { d.open = !!opened[i]; });
   }
   /** "The most I can lose" turned into a size. */
   function sizer(s) {
@@ -2587,7 +2587,7 @@ function mount(root, options = {}) {
   root.classList.add("ks");
   // the page writes English. chinese() from zh.mjs, when it is given, puts a switch at the top and turns what is written here
   if (language !== "en" && !chinese) throw new Error("Another language than English needs chinese, from zh.mjs.");
-  const tongue = chinese?.(root, { language, changed: (to) => { if (sheet) { draw(); settle(); } months.redraw(); onEvent("language", { language: to }); } }) ?? null;
+  const tongue = chinese?.(root, { language, changed: (to) => { if (months.is()) months.redraw(); else if (sheet) { draw(); settle(); } onEvent("language", { language: to }); } }) ?? null;
   if (theme) root.dataset.theme = theme;
 
   const picker = (label, then) => { const i = el("input", { type: "file", accept: FILES, class: "ks-sr", tabindex: -1, "aria-label": label }); i.addEventListener("change", () => { then(i.files?.[0]); i.value = ""; }); return i; };
@@ -2608,11 +2608,12 @@ function mount(root, options = {}) {
   root.addEventListener("dragover", (e) => { e.preventDefault(); root.classList.add("ks-drop"); });
   root.addEventListener("dragleave", (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove("ks-drop"); });
   root.addEventListener("drop", (e) => { e.preventDefault(); root.classList.remove("ks-drop"); read(e.dataTransfer?.files?.[0]); });
-  const resize = new ResizeObserver(() => { if (!sheet) return; root.style.setProperty("--pin", `${stage.offsetHeight}px`); draw(); });
+  // a curve has a chart of its own, and this one is hidden then
+  const resize = new ResizeObserver(() => { if (!sheet || months.is()) return; root.style.setProperty("--pin", `${stage.offsetHeight}px`); draw(); });
   resize.observe(stage);
 
   async function read(f, isLive = false, column = null) {
-    if (!f) return;
+    if (!f || (isLive && months.is())) return;
     const first = ++reads, late = () => first !== reads; // the last file opened is the one that counts
     try {
       err.hidden = true;
@@ -2645,7 +2646,7 @@ function mount(root, options = {}) {
   function load(trades, about) {
     stop();
     if (trades.curve) months.open(trades, about); else months.close(); // a file of months has a part of the page to itself
-    for (const n of [grid, kills, panels, more]) n.hidden = !!trades.curve;
+    for (const n of [grid, kills, panels, more, inputLive]) n.hidden = !!trades.curve; // live trades are held to a list of trades
     if (trades.curve) { clearTimeout(later); turn++; view = after = null; shown = false; file = about; err.hidden = todo.hidden = kill.hidden = intro0.hidden = true; return; }
     if (share.parentNode !== stage) stage.after(share);
     err.hidden = true; view = null; shown = false;
@@ -3828,7 +3829,7 @@ const SAYS = [
   ["The prices of the market it traded", "它所做品种的价格"],
   ["A strategy that holds a rising market looks good without any skill.", "策略只要拿着一个上涨的品种，没有本事也会很好看。"],
   ["With the market's prices, a date and a close in each row, the sheet takes that out.", "有了这个品种的价格（每行一个日期和一个收盘价），这张表就会去掉这一部分。"],
-  ["Without them it can't say ALIVE.", "没有价格，它就不会说 ALIVE（活着）。"],
+  ["Without them it can't say ALIVE.", "没有价格，它就没法说 ALIVE（活着）。"],
   ["Add its prices", "添加它的价格"],
   ["Change the prices", "换一份价格"],
   ["{w}, column {w2}.", "“{w}”里的“{w2}”这一列。"],
@@ -3856,7 +3857,7 @@ const SAYS = [
   ["Luck alone does this well {o}, with the market's own move taken out.", "去掉市场本身的涨跌，光靠运气，{o}能做到这么好。"],
   ["With {v}, luck does this well {o}, with the market's own move taken out.", "去掉市场本身的涨跌，试了 {v}，光靠运气，{o}能做到这么好。"],
   ["If this was the only one: luck alone does this well {o}, with the market's own move taken out.", "如果只试过这一个：去掉市场本身的涨跌，光靠运气，{o}能做到这么好。"],
-  ["Expect about {m} a month, not {m2}.", "预期每月大约 {m}，而不是 {m2}。"],
+  ["Expect about {m} a month, not {m2}.", "预期每月大约为 {m}，而不是 {m2}。"],
   ["Give the prices of the market it traded.", "请提供它所做品种的价格。"],
   ["If it held several, make one column of what holding all of them would have returned.", "如果它同时持有好几个品种，请合成一列：全部一直持有会得到的收益率。"],
   ["If it trades within the day, give the list of trades: it says more.", "如果它做日内交易，请提供交易清单：清单的信息更多。"],
@@ -3913,8 +3914,8 @@ const SAYS = [
   ["Its worst fall was {m} from month end to month end.", "按月末算，它的最大回撤是 {m}。"],
   ["Its worst fall was {m} from month end to month end, and {m2} from day to day.", "按月末算，它的最大回撤是 {m}；逐日来算，是 {m2}。"],
   ["Its worst fall was {m} from month end to month end, and {m2} from week to week.", "按月末算，它的最大回撤是 {m}；逐周来算，是 {m2}。"],
-  ["Trade {m} of the size in this file, and expect about {m2} a month.", "仓位用这个文件里的 {m}，预期每月大约 {m2}。"],
-  ["Trade less than {m} of the size in this file, and expect about {m2} a month.", "仓位要小于这个文件里的 {m}，预期每月大约 {m2}。"],
+  ["Trade {m} of the size in this file, and expect about {m2} a month.", "仓位用这个文件里的 {m}，预期每月大约为 {m2}。"],
+  ["Trade less than {m} of the size in this file, and expect about {m2} a month.", "仓位要小于这个文件里的 {m}，预期每月大约为 {m2}。"],
   ["That leaves room for the month that crosses the line, as bad as the worst so far.", "这已经给越线的那个月留了余地，按到目前为止最差的一个月算。"],
   ["A worse one costs more.", "如果那个月更差，亏得也更多。"],
 
@@ -3939,7 +3940,7 @@ const SAYS = [
   ["How much more a trade can cost, and what the best trades carried, isn't in this file.", "每笔还能多承受多少成本，最好的几笔撑起了多少利润，这个文件里没有。"],
   ["The list of trades has it.", "交易清单里有。"],
   ["A market that you didn't give.", "你没有给出的品种。"],
-  ["Only the prices in the box are taken out.", "去掉的只有你加进来的那份价格。"],
+  ["Only the prices in the box are taken out.", "只会去掉方框里那份价格的涨跌。"],
   ["A strategy that rode another market up keeps that gain, and it passes for skill.", "如果策略是跟着另一个品种涨上去的，那部分利润会留下来，被当成本事。"],
   ["A script that looks ahead.", "用了未来函数的脚本。"],
   ["Its days never happened, and the sheet believes them.", "那些日子的结果从没发生过，而这张表会信以为真。"],

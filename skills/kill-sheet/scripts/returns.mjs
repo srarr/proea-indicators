@@ -13,7 +13,7 @@
 //   const sheet = curveSheet(curve, { prices: await readBytes(more, asPrices), tries: 100 });
 import { LIMITS, bestOf, killSheet, lineOf, luck, quantile, separate, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, cells, parseTrades, when } from "./reader.mjs";
-import { chanceWords, day, inHundred, moneyWords, nowWords, paceWords, plural, postLength, stampOf, versionsWords, whole } from "./words.mjs";
+import { POST, chanceWords, clip, day, inHundred, moneyWords, nowWords, paceWords, plural, postLength, stampOf, versionsWords, whole } from "./words.mjs";
 
 /**
  * `lags`: a month's result is compared with the market of that month and of this many before it, because an equity may
@@ -385,10 +385,9 @@ export function curveCard(s, { counted = true } = {}) {
 export function curveShare(s, { name = "", home = "", counted = true } = {}) {
   const { tries, ideas } = s.asked, { v, own, ask } = stampOf(s, { counted }), why = v.by === "prices" ? `The market's prices weren't given, so its own move is still in it.` : ask ? `Versions not counted. If this was the only one: luck does this well ${chanceWords(odds(v))}.` : curveWhy(s, v, { tries, ideas });
   const lines = [`${own}${{ "ALIVE": ": this file didn't kill it.", "ALIVE?": "" }[own] ?? "."} ${why}`, curveExpect(s), `${curveHead(s)}.`], say = () => lines.filter(Boolean).join("\n");
-  if (lines[1] && postLength(say()) > 268) lines[1] = lines[1].replace(/ Give or take .*$/, "");
-  const body = say(), room = 279 - postLength(body), title = `Kill Sheet${name ? `: ${name}` : ""}`; let head = title;
-  while (postLength(head) > room && head.length > 11) head = `${head.replace(/…$/, "").slice(0, -1).trimEnd()}…`;
-  return `${head}\n${body}${home ? `\n\n${home}` : ""}`;
+  for (const less of [/ Give or take .*$/, /^.*$/]) if (lines[1] && postLength(say()) > POST - 11) lines[1] = lines[1].replace(less, ""); // too long: the band goes first, then what to expect
+  const body = say(), left = POST - postLength(`Kill Sheet: \n${body}`);
+  return `Kill Sheet${name && left >= Math.min(8, postLength(name)) ? `: ${clip(name, (w) => postLength(w) <= left)}` : ""}\n${body}${home ? `\n\n${home}` : ""}`;
 }
 /** Every number, for --json: nothing in it is called a trade. */
 export function curveJson(s, { counted = true } = {}) {

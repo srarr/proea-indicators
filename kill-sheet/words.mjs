@@ -131,7 +131,7 @@ export const revealWords = (s, late) => `${plural(s.trades, "trade")}: ${moneyWo
 export const postLength = (words) => [...words].reduce((n, c) => n + (c.codePointAt(0) > 4351 ? 2 : 1), 0);
 /** The start of a name that is too long for where it stands. */
 export function clip(words, fits) { if (fits(words)) return words; const c = [...words]; do c.pop(); while (c.length > 1 && !fits(`${c.join("").trimEnd()}…`)); return `${c.join("").trimEnd()}…`; }
-const POST = 280 - 2 - 23; // a post, less an empty line and the link, which counts as 23 whatever its length
+export const POST = 280 - 2 - 23; // a post, less an empty line and the link, which counts as 23 whatever its length
 /** What people paste: the state, the odds, what to expect and what came after. It fits in one post with its link. */
 export function shareText(s, { name = "", home = "", cost = 0, best = 0, market = 0, counted = true, live = null, reveal = null } = {}) {
   const { tries, ideas } = s.asked, q = stampOf(s, { counted, live }), { v, open } = q, net = moneyWords(s.net, s.currency, true);

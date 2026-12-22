@@ -14,6 +14,8 @@ import { CASES, days, files } from "./curves.mjs";
 import { random, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, readBytes } from "./reader.mjs";
 import { CURVE, asCurve, asPrices, curveCard, curveCatch, curveExpect, curveFall, curveJson, curveKills, curveLine, curveMarket, curveNow, curveRates, curveShare, curveSheet, curveWhy, monthsOf } from "./returns.mjs";
+import { browser } from "./stand-in.mjs";
+import { postLength } from "./words.mjs";
 
 const { rates, runs } = JSON.parse(readFileSync(new URL("./curves.json", import.meta.url), "utf8")), README = readFileSync(new URL("./README.md", import.meta.url), "utf8").replace(/\s+/g, " ");
 const read = (text) => readBytes(new TextEncoder().encode(text), asCurve), iso = (d) => new Date(d * 864e5).toISOString().slice(0, 10);
@@ -111,10 +113,11 @@ test("prices have to cover the time of the strategy", () => {
 test("a month is never called a trade: not in a sentence, on the picture, in the numbers or in the command", () => {
   const ours = (w) => String(w).replace(/not a list of trades|[Gg]ive the list of trades|The list of trades has it|If it trades within the day|Give the list of trades|A day is not a trade|when a trade closes|before the first live trade|Don't trade it|How much more a trade can cost, and what the best trades carried/g, "");
   const clean = (w, what) => assert.doesNotMatch(ours(w), /\btrades?\b/i, what);
+  const fits = (post) => assert.ok(postLength(post.slice(0, post.lastIndexOf("\n\n"))) + 2 + 23 <= 280, post); // one post with its link, which counts as 23
   for (const [name, more] of [["half12", {}], ["often", {}], ["other", {}], ["holds", {}], ["flat", { mu: -0.001 }], ["index", { years: 2 }], ["seldom", { gap: 900 }]]) for (const asked of [{ tries: 1 }, { tries: 100, ideas: 5 }, { tries: 9000, ideas: 9000 }]) for (const bare of [false, true]) {
     const [c, prices] = files(days({ ...CASES[name], ...more }, random(12))), s = curveSheet(c, { ...(bare ? {} : { prices }), ...asked, paths: 200 }), v = vitals(s, asked), what = `${name} ${JSON.stringify(asked)}`;
     for (const w of [curveWhy(s, v, asked), curveNow(v), curveMarket(s) ?? "", curveExpect(s) ?? "", curveLine(s), curveFall(s), s.line ? curveCatch(s, s.line) + curveRates(s, s.line) : "", ...s.warnings, ...(s.alive ? curveKills(s).flat() : [])]) { clean(w, what); assert.doesNotMatch(w, /undefined|NaN|null|Infinity/, what); }
-    for (const counted of [true, false]) { const card = cardSvg(s, { name: "x", counted, curve: curveCard(s, { counted }) }); clean(card, what); assert.doesNotMatch(card, /undefined|NaN/, what); const post = curveShare(s, { name: "x", home: "h", counted }); clean(post, what); assert.ok([...post.split("\n\n")[0]].length <= 281); clean(JSON.stringify(curveJson(s, { counted })), what); }
+    for (const counted of [true, false]) { const card = cardSvg(s, { name: "x", counted, curve: curveCard(s, { counted }) }); clean(card, what); assert.doesNotMatch(card, /undefined|NaN/, what); const post = curveShare(s, { name: "x", home: "h", counted }); clean(post, what); fits(post); clean(JSON.stringify(curveJson(s, { counted })), what); }
     for (const w of [curveWhy(s, v, asked), post(s)]) assert.doesNotMatch(w, /ALIVE(?!:|\?)/);
   }
   function post(s) { return curveShare(s, {}); }
@@ -126,14 +129,25 @@ test("the kill line is a fall in percent over as many months, and it doubles as 
   assert.ok(s.drawdown.share); assert.ok(q.daily >= q.drawdown.backtest - 1e-9); assert.match(curveFall(q), /from month end to month end, and [\d.]+% from day to day\.$/); assert.equal(q.cost, null); assert.equal(q.best, null);
 });
 
-test("the command: prices, a column, the size, the page, the picture and the numbers", () => {
+test("what a person unfolded stays open while the numbers change", async (t) => {
+  const { c, prices } = lucky("sides12"), p = browser(t), box = () => p.root.querySelectorAll("details").filter((d) => { let n = d; while (n && !n.hidden) n = n.parentNode; return !n; }), wait = () => new Promise((r) => setTimeout(r, 200)), type = (n) => { const i = p.root.querySelector("#ks-months-tries"); i.value = n; i.fire("input"); };
+  await p.settled(); await p.open(table("date,return", (d, i) => `${d},${X[i]}`), "days.csv"); await wait(); // a file before this one
+  p.app.load(c, { name: "sides", prices }); await wait(); assert.deepEqual(box().map((d) => d.querySelector("summary").textContent), ["More about this line", "Every number", "What this sheet can't see"]); assert.deepEqual(box().map((d) => d.open), [false, false, false]);
+  box()[0].open = box()[2].open = true; type(3); await wait(); assert.deepEqual(box().map((d) => d.open), [true, false, true]);
+  type(1000000); await wait(); assert.deepEqual(box().map((d) => [d.querySelector("summary").textContent, d.open]).slice(-2), [["Every number", false], ["What this sheet can't see", true]]);
+});
+
+test("the command: prices, a column, the size, the page, the picture and the numbers", async (t) => {
   const at = mkdtempSync(join(tmpdir(), "curve-")), cli = fileURLToPath(new URL("./cli.mjs", import.meta.url)), run = (...a) => execFileSync(process.execPath, [cli, ...a], { cwd: at, encoding: "utf8", env: { ...process.env, NO_COLOR: "1" } }), bad = (...a) => { const r = spawnSync(process.execPath, [cli, ...a], { cwd: at, encoding: "utf8" }); assert.notEqual(r.status, 0); assert.doesNotMatch(r.stderr, /\n\s+at /); return r.stderr; };
   try {
     const { c, prices } = lucky("half12"), P = prices.g.map((g) => 100 * Math.exp(g));
     writeFileSync(join(at, "r.csv"), `date,return\n${c.t.map((d, i) => `${iso(d)},${Math.expm1(c.g[i] - (c.g[i - 1] ?? 0)).toFixed(10)}`).join("\n")}\n`); writeFileSync(join(at, "p.csv"), `Date,Close\n${prices.t.map((d, i) => `${iso(d)},${P[i].toFixed(6)}`).join("\n")}\n`); writeFileSync(join(at, "two.csv"), `date,a1,b1\n${c.t.map((d, i) => `${iso(d)},${Math.exp(c.g[i])},${Math.exp(-c.g[i])}`).join("\n")}\n`);
     assert.match(run("r.csv"), /\n\d+ months, \+[\d,]+%\. Returns, one row a day, counted in months\.\n[\s\S]*IN DOUBT {2}Luck alone does this well .*but a market that rose looks just like this[\s\S]*Here: --prices spy\.csv/);
     const j = JSON.parse(run("r.csv", "--prices", "p.csv", "--tries", "1", "--max-loss", "20%", "--json", "--html", "o.html", "--card", "o.svg")), direct = curveSheet(c, { prices }); assert.equal(j.unit, "month"); assert.equal(j.state, vitals(direct).state); assert.ok(Math.abs(j.market.p - direct.strict.p) < 1e-3); assert.ok(j.maxLoss.size > 0 && j.maxLoss.size < 1); assert.equal(j.line.months, j.units);
-    assert.match(readFileSync(join(at, "o.svg"), "utf8"), /\d+ months, \+/); assert.match(readFileSync(join(at, "o.html"), "utf8"), /"curve":true/);
+    assert.match(readFileSync(join(at, "o.svg"), "utf8"), /\d+ months, \+/); 
+    // the page it writes says where the prices came from
+    writeFileSync(join(at, "both.csv"), table("Date,Strategy,Benchmark", (d, i) => `${d},${X[i]},${M[i]}`)); run("both.csv", "--html", "both.html");
+    for (const [page, from] of [["o.html", /p\.csv, column Close\. The market/], ["both.html", /In the same file, column Benchmark\. The market/]]) { const p = browser(t, JSON.parse(readFileSync(join(at, page), "utf8").match(/\{\.\.\.(\{"example".*\}),language:null/)[1])); assert.match(p.root.querySelector("[data-prices]").textContent, from); p.app.destroy(); }
     assert.match(bad("two.csv"), /holds 2 strategies: a1, b1\. Pick one.*Here: --column "a1"/); assert.match(run("two.csv", "--column", "a1"), /months, \+/);
     assert.match(bad("r.csv", "--live", "r.csv"), /^--live needs a list of trades, and this file holds returns\. Hold the live account to the kill line/); assert.match(bad("r.csv", "--max-loss", "5000"), /share of the account here/); assert.match(bad("p.csv"), /^These are a market's prices/);
     writeFileSync(join(at, "t.csv"), `profit\n${Array.from({ length: 40 }, (_, i) => (i % 3 ? 5 : -7)).join("\n")}\n`); assert.match(bad("t.csv", "--prices", "p.csv"), /^--prices belongs to a file of returns/);

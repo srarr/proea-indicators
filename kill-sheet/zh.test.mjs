@@ -390,6 +390,15 @@ test("the switch while a curve is on the page: its chart, its boxes and what is 
   }
 });
 
+test("the list of trades that was open before a curve stays away: through the switch, a new width and a late file of live trades", async (t) => {
+  const p = browser(t, { language: "en", chinese }), [cn, en] = p.root.querySelector(".ks-tongue").querySelectorAll("button"), live = p.root.querySelectorAll("input[type=file]")[1], share = p.root.querySelector(".ks-share"), theirs = [".ks-todo", ".ks-grid", ".ks-kills", ".ks-panels"].map((k) => p.root.querySelector(k)), wait = () => new Promise((r) => setTimeout(r, 160)), pins = [];
+  await p.settled(); p.button(/^Show the next five years$/).click(); await p.settled(); await p.open(csv.returns(MONTHS.half), "returns.csv"); await wait();
+  const away = (when) => theirs.forEach((n) => assert.ok(n.hidden, `${n.className} is back: ${when}`)); away("opened"); for (const b of [cn, en, cn, en]) { b.click(); await wait(); away(b.textContent); } // it had its next years on the chart, and they are gone
+  p.root.style.setProperty = (k, v) => pins.push(k); for (const f of p.seen.sized) f(); assert.deepEqual(pins, ["--pin"], "only the chart that is seen says how high it is");
+  const box = share.parentNode, told = p.seen.events.length; assert.ok(live.hidden); live.files = [{ name: "live.csv", size: 10, arrayBuffer: async () => new TextEncoder().encode(NEXT).buffer }]; live.fire("change"); await wait(); away("live trades"); assert.equal(share.parentNode, box); assert.equal(p.seen.events.length, told);
+  await p.open(EX, "mine.csv"); await p.settled(); theirs.forEach((n) => assert.ok(!n.hidden, n.className)); assert.ok(!live.hidden); assert.match(p.words(".ks-todo"), /^What now\? First count your versions/);
+});
+
 test("the picture in Chinese: its own fonts, no text over its room, and the English one stays as it was", () => {
   const s = killSheet(parseTrades(EX), { tries: 100 }), q = liveOf(s, parseTrades(NEXT)), late = { ...q, lead: "The next 68, never seen before", how: "never seen before" }, about = { name: EXAMPLE.name, home: "github.com/srarr/proea-indicators" }, card = { say: zh, lang: "zh-CN" };
   const curves = Object.entries(MONTHS).flatMap(([name, { c, prices }]) => [[false, 1, true], [true, 100, true], [true, 1, false], [true, 9999, true]].map(([given, tries, counted]) => { const q = curveSheet(c, { ...(given ? { prices } : {}), tries, ideas: Math.min(tries, 7), paths: 200 }); return [q, { counted, name: `${name}.csv`, curve: curveCard(q, { counted }) }]; }));
