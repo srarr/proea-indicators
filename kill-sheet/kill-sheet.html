@@ -13,7 +13,7 @@
 <main id="kill-sheet"></main>
 <script>
 {const M=globalThis.KS??={};
-// Kill Sheet's reader: a list of trades from TradingView, MetaTrader 5, NinjaTrader, a broker or a spreadsheet.
+// Kill Sheet's reader: a list of trades from TradingView, MetaTrader 4 and 5, NinjaTrader, a broker or a spreadsheet.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 //
@@ -21,7 +21,7 @@
 // is in `warnings`, and a file that can't be read right is an error that says what to change.
 //
 //   import { readBytes, parseTrades } from "./reader.mjs";
-//   const set = await readBytes(bytes);        // CSV, text, or the Excel file TradingView saves
+//   const set = await readBytes(bytes);        // CSV, text, the Excel file TradingView saves, or MetaTrader's web page
 //   const set = parseTrades(text);             // the text of a CSV, or one number a line
 
 const MAX_TRADES = 20000;
@@ -31,11 +31,12 @@ const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n ==
 
 /* ---------- numbers and dates ---------- */
 
-const CODES = "USD|EUR|GBP|JPY|CHF|AUD|CAD|NZD|INR|THB|IDR|SGD|HKD|CNY|CNH|KRW|TWD|BRL|MXN|ZAR|TRY|RUB|PLN|SEK|NOK|DKK|CZK|HUF|ILS|AED|SAR|MYR|PHP|VND|USDT|USDC|BUSD|DAI|BTC|ETH|BNB|SOL";
+const CODES = "USD|EUR|GBP|JPY|CHF|AUD|CAD|NZD|INR|THB|IDR|SGD|HKD|CNY|CNH|KRW|TWD|BRL|MXN|ZAR|TRY|RUB|PLN|SEK|NOK|DKK|CZK|HUF|ILS|AED|SAR|MYR|PHP|VND|FDUSD|USDT|USDC|BUSD|DAI|BTC|ETH|BNB|SOL";
 const AROUND = new RegExp(`^(?:${CODES}|Rs\\.?|kr\\.?|zł|R\\$)|(?:${CODES}|kr\\.?|zł|R)$`, "i");
 
 /** The digits of a money cell, with its sign: "(1,234.50)" gives { sign: -1, digits: "1,234.50" }. Null for words. */
 function bare(raw) {
+  if (typeof raw === "string" && /^-?\d[\d.,]*$/.test(raw)) return raw[0] === "-" ? { sign: -1, digits: raw.slice(1) } : { sign: 1, digits: raw }; // most cells are plain
   let s = String(raw ?? "").replace(/[\s\u00a0\u202f\u2009]/g, "").replace(/[−\u2010-\u2015\ufe63\uff0d]/g, "-"), sign = 1;
   for (let i = 0; i < 4; i++) {
     if (/^-?\(.*\)$/.test(s)) { sign = -1; s = s.replace(/[()-]/g, ""); }
@@ -140,7 +141,7 @@ const full = (rows) => rows.filter((r, i) => { const some = r.some((x) => !empty
 // "Net P&L (USD)", "net_pnl" and "NetPnL" are one name
 const tidy = (h) => String(h ?? "").replace(/^\uFEFF/, "").replace(/_/g, " ").replace(/P([nN])L/g, " P$1l").replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase().replace(/[()[\]]/g, " ").replace(/\s+/g, " ").trim();
 // The P&L column, best name first. What is still open, what adds up, and what is only a part of it never counts.
-const NOT = /%|percent|\bpct\b|\bcum|factor|\btake\b|target|unreali[sz]ed|floating|\bopen\b|\bmax|running|total|balance|run-?up|drawdown|\bmfe\b|\bmae\b|\bper\b|average|\bavg\b|equity|ratio|excursion|report/;
+const NOT = /%|percent|flat to flat|\bpct\b|\bcum|factor|\btake\b|target|unreali[sz]ed|floating|\bopen\b|\bmax|running|total|balance|run-?up|drawdown|\bmfe\b|\bmae\b|\bper\b|average|\bavg\b|equity|ratio|excursion|report/;
 const NET = new RegExp(`^net (?:${CODES})$`, "i"); // cTrader's "Net USD"
 const RANK = [/^net (?:p ?& ?l|pnl|p\/l|profit(?:\/loss)?|result|gain)\b|\bnet$|after (?:fees?|costs?|commissions?)|^pnlcomm$/, /reali[sz]ed|^closed? /, /p ?& ?l|\bpnl\b|p\/l|profit(?:\/| and | or )loss/, /profit/, /^(?:result|gain|gain\/loss|net|return|amount won)$|result/];
 const PNL = /p ?& ?l|\bpnl(?:comm)?\b|p\/l|profit|\bresult\b|\bgain\b|^net$/, UNIT = /\b(?:pips?|points?|pts|ticks?|r-?multiple)\b|(?:p ?& ?l|pnl|profit|gain|result|p\/l) (?:in )?r$|^price pnl/;
@@ -159,7 +160,7 @@ function tables(rows) {
     let end = h + 1;
     for (; end < rows.length; end++) {
       const r = rows[end], cells = r.filter((x) => !empty(x));
-      if (cells.length === 1 ? TITLE.test(String(cells[0]).trim()) : !same(r) && (isHead(r) || (cells.filter((x) => KNOWN.test(tidy(x))).length >= 3 && !cells.some((x) => bare(x))))) break;
+      if (cells.length === 1 ? TITLE.test(String(cells[0]).trim()) : !cells.some((x) => bare(x)) && (isHead(r) || cells.filter((x) => KNOWN.test(tidy(x))).length >= 3) && !same(r)) break;
     }
     const above = h ? rows[h - 1].filter((x) => !empty(x)) : [];
     out.push({ h, end, name: above.length === 1 && TITLE.test(String(above[0]).trim()) ? String(above[0]).trim().replace(/:$/, "") : null });
@@ -171,7 +172,7 @@ function tables(rows) {
 function table(text) {
   const clean = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/^sep=.\n/i, ""), top = clean.split("\n").slice(0, 200).join("\n");
   const look = (part) => [",", ";", "\t", "|"].map((sep) => { const rows = split(part, sep, true), h = headerAt(rows); return { sep, wide: h < 0 ? 0 : rows[h].length }; }).filter((q) => q.wide).sort((a, b) => b.wide - a.wide)[0];
-  const at = look(top) ?? look(clean) ?? [",", ";", "\t"].map((sep) => ({ sep })).find(({ sep }) => foreignAt(split(clean, sep, true), sep));
+  const at = look(top) ?? look(clean) ?? [",", ";", "\t"].map((sep) => ({ sep })).find(({ sep }) => foreignAt(split(top, sep, true), sep));
   if (!at) noColumn(split(clean, ",", true)[0]);
   return { sep: at.sep, rows: split(clean, at.sep) };
 }
@@ -184,11 +185,16 @@ function noColumn(first = []) {
 
 /* ---------- TradingView in another language ---------- */
 
-/** Whether `total` adds `part` up: each step of the one is the other, in either order of time. Both are lists of numbers. */
-function addsUp(part, total, places) {
+/**
+ * Whether `total` adds `part` up: each step of the one is the other, in either order of time. Both are lists of numbers.
+ * With `ids`, the numbers of the trades, a step over a number that is missing says nothing, and trade 1 starts from 0.
+ */
+function addsUp(part, total, places, ids = null) {
   const slack = 2.01 * 10 ** -places;
   let n = 0, up = 0, down = 0, size = 0;
+  if (ids?.[0] === 1 && part[0] !== null && total[0] !== null) { n++; size += Math.abs(total[0]); if (Math.abs(total[0] - part[0]) <= slack) up++; }
   for (let i = 1; i < total.length; i++) {
+    if (ids && ids[i] - ids[i - 1] > 1) continue;
     if ([part[i], part[i - 1], total[i], total[i - 1]].includes(null)) continue;
     const step = total[i] - total[i - 1], near = slack + 2e-7 * Math.abs(total[i]);
     n++; size += Math.abs(step);
@@ -210,44 +216,286 @@ function numbers(cells, sep) {
   return { all: cells.map((x) => amount(x, comma)), places: Math.min(places, 8) };
 }
 /**
- * TradingView's list with its names in any language. Nothing is looked up: the running total is the column that adds
- * another one up, that other one is the profit, the exit is the later of the two rows of a trade, the price is the first
- * number that differs between them, and a long is what makes money when the price goes up. It gives the header in English
- * and `say`, the English for each word in the type column. Null when the rows don't add up that way.
+ * TradingView's list with its names in any language. No word is looked up. The exit is the later of the two rows of a
+ * trade. The running total is the column that adds another one up, and that other one is the profit; when too few trades
+ * are left to see it, the places of the columns with a percent tell. A trade that made money tells which way it went. It
+ * gives the header in English and `say`, the English for each word in the type column; `lost` when the columns can't be
+ * told apart; and null when the rows are no such list.
  */
 function anyLanguage(names, rows, sep) {
-  const at = (i) => rows.map((r) => r[i] ?? ""), whole = (x) => /^\d+$/.test(String(x).trim()), id = names.findIndex((_, i) => i < 3 && rows.length > 7 && at(i).every((x) => empty(x) || whole(x)) && at(i).filter(whole).length > rows.length / 2);
-  if (id < 0 || names.length < 8) return null;
-  const pairs = [];
-  for (let i = 1; i < rows.length; i++) if (String(rows[i][id]) === String(rows[i - 1][id])) pairs.push([rows[i - 1], rows[i++]]);
-  if (pairs.length < 4 || pairs.length < 0.45 * rows.length) return null;
-  const two = (i) => pairs.map(([a, b]) => [a[i] ?? "", b[i] ?? ""]), alike = (i) => two(i).filter(([a, b]) => String(a) === String(b)).length >= 0.95 * pairs.length;
-  const cols = names.map((_, i) => i).filter((i) => i !== id), day = (x) => when(x, false) ?? when(x, true), date = cols.find((i) => two(i).flat().filter((x) => day(x) !== null).length >= 1.8 * pairs.length);
-  const money = cols.filter((i) => i !== date && !/[%％]/.test(String(names[i])) && alike(i) && two(i).filter(([a]) => bare(a)).length >= 0.9 * pairs.length), read = Object.fromEntries(money.map((i) => [i, numbers(two(i).map(([a]) => a), sep)]));
-  let P, sum;
-  for (const p of money) for (const t of money) if (P === undefined && p !== t && addsUp(read[p].all, read[t].all, Math.min(read[p].places, read[t].places))) [P, sum] = [p, t];
-  if (P === undefined || date === undefined) return null;
-  // the word of an exit stands on the later row; TradingView puts the type before the signal
-  const late = two(date).map(([a, b]) => Math.sign(day(b) - day(a))), word = (x) => String(x).trim();
-  const type = cols.find((i) => i !== date && !alike(i) && !two(i).flat().some((x) => bare(x) || empty(x)) && new Set(two(i).flat().map(word)).size <= 8);
-  if (type === undefined) return null;
-  const lean = new Map();
-  two(type).forEach(([a, b], k) => { lean.set(word(a), (lean.get(word(a)) ?? 0) - late[k]); lean.set(word(b), (lean.get(word(b)) ?? 0) + late[k]); });
-  if ([...lean.values()].some((v) => v === 0)) return null;
-  const price = cols.find((i) => i > date && i !== type && !alike(i) && two(i).flat().filter((x) => bare(x)).length >= 1.8 * pairs.length), qty = price + 1 === P || !money.includes(price + 1) || read[price + 1].all.some((v) => v < 0) ? -1 : price + 1;
-  const paid = price === undefined ? null : numbers(two(price).flat(), sep).all, pull = new Map();
-  if (paid) two(type).forEach(([a, b], k) => { const out = lean.get(word(b)) > 0 ? 1 : 0, move = (paid[2 * k + out] - paid[2 * k + 1 - out]) * read[P].all[k], q = pull.get(word(out ? b : a)) ?? [0, 0]; pull.set(word(out ? b : a), [q[0] + move, q[1] + Math.abs(move)]); });
-  const say = new Map([...lean].map(([w, v]) => { const [net, all] = pull.get(w) ?? [0, 0]; return [w, v < 0 ? "Entry" : Math.abs(net) > 0.6 * all ? `Exit ${net > 0 ? "long" : "short"}` : "Exit"]; }));
+  if (names.length < 8 || rows.length < 2) return null;
+  const word = (x) => String(x ?? "").trim(), whole = (x) => /^\d+$/.test(word(x)), id = names.findIndex((_, i) => i < 3 && rows.every((r) => empty(r[i]) || whole(r[i])) && rows.filter((r) => whole(r[i])).length >= rows.length / 2);
+  if (id < 0) return null;
+  // its own order of columns: a percent stands behind the profit, the running total and the two excursions
+  const pct = names.map((x, i) => (/[%％]/.test(word(x)) ? i - id : -1)).filter((i) => i >= 0).join(), now1 = pct === "8,10,12,14", old = pct === "7,9,11,13", none = now1 || old ? { lost: true } : null;
+  const groups = new Map();
+  let now = "";
+  for (const r of rows) { now = word(r[id]) || now; const k = `${r.file ?? 0}|${now}`; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(r); }
+  const pairs = [...groups.values()].filter((g) => g.length === 2);
+  if (none ? pairs.length < 0.5 * groups.size || !pairs.length : pairs.length < 3 || pairs.length < 0.8 * groups.size) return none;
+  const alike = (i) => pairs.filter(([a, b]) => word(a[i]) === word(b[i])).length >= 0.95 * pairs.length, cols = names.map((_, i) => i).filter((i) => i !== id), sharing = (i, test) => rows.filter((r) => test(r[i])).length / rows.length;
+  const date = cols.find((i) => Math.max(sharing(i, (x) => when(x, false) !== null), sharing(i, (x) => when(x, true) !== null)) >= 0.95);
+  const money = cols.filter((i) => i !== date && !/[%％]/.test(word(names[i])) && !pairs.some(([a]) => /%/.test(word(a[i]))) && alike(i) && sharing(i, (x) => bare(x)) >= 0.9);
+  if (date === undefined || money.length < 3) return none;
+
+  // the type stands before the signal: a few words, and each of them always on the later row or always on the earlier one
+  const orders = [false, true].filter((d) => sharing(date, (x) => when(x, d) !== null) >= 0.95).map((d) => pairs.map(([a, b]) => Math.sign(when(b[date], d) - when(a[date], d))));
+  let role = null, blind = false, type = -1;
+  for (const i of cols) {
+    if (role || i === date || alike(i)) continue;
+    const said = pairs.map(([a, b]) => [word(a[i]), word(b[i])]);
+    if (said.some(([a, b]) => a === b || !a || !b || bare(a) || bare(b)) || new Set(said.flat()).size > 8) continue;
+    for (const late of orders) {
+      const is = new Map(), put = (w, v) => { if ((is.get(w) ?? v) !== v) return false; is.set(w, v); return true; };
+      const spread = () => { for (let more = true; more;) { more = false; for (const [a, b] of said) if (is.has(a) !== is.has(b)) { is.has(a) ? put(b, -is.get(a)) : put(a, -is.get(b)); more = true; } } };
+      if (!said.every(([a, b], k) => !late[k] || (put(a, -late[k]) && put(b, late[k])))) continue;
+      spread();
+      // one entry and several exits under one number
+      for (const g of groups.values()) if (g.length > 2) { const w = g.map((r) => word(r[i])), out = w.find((x) => w.filter((y) => y === x).length > 1); if (out && !is.has(out) && w.some((x) => x !== out)) { put(out, 1); spread(); } }
+      // both rows on one bar: TradingView writes the exit first or the entry first, in the whole list
+      const first = new Set(said.filter(([a]) => is.has(a)).map(([a]) => is.get(a)));
+      let unsure = false;
+      for (let q; (q = said.find(([a]) => !is.has(a)));) { unsure ||= first.size !== 1; put(q[0], first.size === 1 ? [...first][0] : 1); spread(); }
+      if (said.some(([a, b]) => is.get(a) === is.get(b))) continue;
+      role = is; blind = unsure; type = i;
+      break;
+    }
+  }
+  if (!role || rows.some((r) => !empty(r[type]) && !role.has(word(r[type])))) return none;
+
+  const nth = (r) => Number(word(r[id]) || NaN), exits = rows.filter((r) => role.get(word(r[type])) === 1), numbered = exits.every((r) => Number.isFinite(nth(r)));
+  if (exits.length > 1 && nth(exits[0]) > nth(exits.at(-1))) exits.reverse();
+  if (numbered) exits.sort((a, b) => (a.file ?? 0) - (b.file ?? 0) || nth(a) - nth(b));
+  const ids = numbered ? exits.map(nth) : null, read = Object.fromEntries(money.map((i) => [i, numbers(exits.map((r) => r[i] ?? ""), sep)])), sums = (p, t) => addsUp(read[p].all, read[t].all, Math.min(read[p].places, read[t].places), ids);
+  let P, sum, price, added = false;
+  if ((now1 && date === id + 2) || (old && date === id + 3)) {
+    const p = id + (old ? 6 : 7), t = id + (old ? 8 : 13), up = id + (old ? 10 : 9), rate = numbers(exits.map((r) => r[p + 1] ?? ""), sep).all;
+    if ([p, t, up].every((i) => money.includes(i)) && read[up].all.every((v) => v === null || v >= 0) && exits.every((_, k) => !(read[p].all[k] * rate[k] < 0))) { [P, sum] = [p, t]; price = id + 4; added = sums(p, t); }
+  }
+  for (const p of money) for (const t of money) if (P === undefined && p !== t && sums(p, t)) { [P, sum] = [p, t]; added = true; }
+  if (P === undefined) { P = money.filter((i) => rank(tidy(names[i])) < 9).sort((a, b) => rank(tidy(names[a])) - rank(tidy(names[b])))[0]; if (P === undefined) return none ?? { lost: true }; }
+
+  // a trade that made money went the way of the price, whatever the costs were
+  const at = numbers(exits.map((r) => r[P] ?? ""), sep).all, entry = new Map([...groups].map(([k, g]) => [k, g.find((r) => role.get(word(r[type])) === -1)])), of = (r) => entry.get(`${r.file ?? 0}|${word(r[id])}`);
+  const ways = (i) => {
+    const px = numbers(rows.map((r) => r[i] ?? ""), sep).all, by = new Map(rows.map((r, k) => [r, px[k]])), pull = new Map();
+    exits.forEach((r, k) => { const e = of(r), move = e ? by.get(r) - by.get(e) : 0; if (at[k] > 0 && move) { const w = word(r[type]), q = pull.get(w) ?? [0, 0]; q[move > 0 ? 0 : 1]++; pull.set(w, q); } });
+    const way = new Map([...pull].map(([w, [a, b]]) => [w, a >= 0.95 * (a + b) ? 1 : b >= 0.95 * (a + b) ? -1 : 0])), outs = [...role].filter(([, v]) => v === 1).map(([w]) => w);
+    if (outs.length === 2) for (const [w, v] of [outs, [...outs].reverse()]) if (way.get(w) && !way.get(v)) way.set(v, -way.get(w));
+    return outs.length > 1 && outs.every((w) => way.get(w) === way.get(outs[0])) ? null : way;
+  };
+  let way = null;
+  if (!blind) for (const i of price !== undefined ? [price] : cols.filter((i) => i > date && i !== type && !alike(i) && sharing(i, (x) => bare(x)) >= 0.9)) { const w = ways(i); if (w && ![...w.values()].includes(0) && w.size) { way = w; price = i; break; } }
+  if (!way) price = undefined;
+  const qty = price === undefined || price + 1 === P || !money.includes(price + 1) || read[price + 1].all.some((v) => v < 0) ? -1 : price + 1;
+  const say = new Map([...role].map(([w, v]) => [w, v < 0 ? "Entry" : way?.get(w) ? `Exit ${way.get(w) > 0 ? "long" : "short"}` : "Exit"]));
   const head = names.map(() => "?"), money$ = new RegExp(`(${CODES})\\)?\\s*$`, "i").exec(String(names[P]))?.[1]?.toLowerCase() ?? "", put = (i, s) => { if (i >= 0 && i !== undefined) head[i] = `${s} ${money$}`.trim(); };
   put(P, "net p&l"); put(sum, "cumulative p&l"); put(price, "price"); head[id] = "trade #"; head[type] = "type"; head[date] = "date and time";
   if (qty >= 0) head[qty] = "size qty";
-  if (/[%％]/.test(String(names[sum + 1] ?? ""))) head[sum + 1] = "cumulative p&l %";
-  return { head, say, type, by: String(names[sum]).trim() };
+  if (sum !== undefined && /[%％]/.test(String(names[sum + 1] ?? ""))) head[sum + 1] = "cumulative p&l %";
+  return { head, say, type, why: added ? `because ${word(names[sum])} adds it up` : sum !== undefined ? "by its place in TradingView's list" : "by its name", broken: !added && sum !== undefined && exits.length > 3 && !!ids && ids.filter((v, i) => i && v - ids[i - 1] === 1).length > 2 };
 }
-/** Where such a list starts in a sheet whose header has no name this reader knows. */
+/** Where such a list starts in a sheet whose header has no name this reader knows. The first rows tell. */
 function foreignAt(rows, sep = ",") {
   const h = rows.findIndex((r) => r.filter((x) => !empty(x)).length >= 8 && !r.some((x) => bare(x)));
-  return h >= 0 && anyLanguage(rows[h], rows.slice(h + 1), sep) ? { h, end: rows.length, name: null } : null;
+  return h >= 0 && anyLanguage(rows[h], rows.slice(h + 1, h + 601), sep) ? { h, end: rows.length, name: null } : null;
+}
+
+/* ---------- MetaTrader's reports ---------- */
+
+const STAMP = /^\s*\d{4}\.\d{1,2}\.\d{1,2} \d{1,2}:\d{2}(?::\d{2})?\s*$/, isStamp = (x) => typeof x === "string" && STAMP.test(x), isId = (x) => /^\s*\d+\s*$/.test(String(x ?? "")), isSide = (x) => /^\s*(?:buy|sell)\s*$/i.test(String(x ?? ""));
+const TOTAL = /^total net profit:?$/i, DEAL = "Time,Deal,Symbol,Type,Direction,Volume,Price,Order,Cost,Commission,Fee,Swap,Profit,Balance,Comment".split(",");
+/**
+ * MetaTrader's own lists, found by the shape of their rows. The names over the columns are translated, their order and the
+ * words buy, sell, in and out are not. It gives one table with its header in English, and null when there is none.
+ */
+function metaTrader(raw) {
+  const rows = raw.map((r) => { let n = r.length; while (n && empty(r[n - 1])) n--; return n < r.length ? r.slice(0, n) : r; }), notes = [], word = (x) => String(x ?? "").trim();
+  const money = rows.slice(0, 60).flat().map((x) => new RegExp(`^(?:.*(?::\\s*|\\())?(${CODES})(?:,.*|\\))?$`).exec(word(x).slice(0, 90))?.[1]).find(Boolean) ?? null;
+  const give = (head, list, capital, more = []) => {
+    const at = rows.findIndex((r) => r.some((x) => TOTAL.test(word(x)))), r = rows[at] ?? [], says = at < 0 ? null : amount(r.slice(r.findIndex((x) => TOTAL.test(word(x))) + 1).find((x) => !empty(x))), adds = ["Commission", "Fee", "Taxes", "Swap", "Profit"].reduce((t, n) => t + (head.includes(n) ? total(list, head.indexOf(n)) : 0), 0);
+    if (says !== null && Math.abs(says - adds) > 0.05 + 0.01 * list.length + 1e-6 * Math.abs(says)) notes.push(`The report says that the result is ${says.toFixed(2)}, and the trades in its list add up to ${adds.toFixed(2)}. Some of them may be missing.`);
+    return { rows: [head, ...more, ...list], notes, capital: capital > 0 ? Number(capital.toFixed(2)) : null, currency: money };
+  };
+  const total = (list, i) => list.reduce((t, r) => t + (amount(r[i]) ?? 0), 0), late = (cash, i, from) => cash.filter((r) => word(r[i]) > from);
+  const follows = (off, n) => { if (off > 0.02 * n) notes.push(`The balance in the report doesn't follow from its trades in ${count(off, "row")}, so some of them may be missing.`); };
+
+  // MetaTrader 4's tester: a row for each order, and the profit on the row that closes it
+  const hash = rows.findIndex((r) => word(r[0]) === "#" && r.length === 10);
+  if (hash >= 0) {
+    const open = new Map(), cut = [], list = [];
+    let last = null, first = null, off = 0;
+    for (const r of rows.slice(hash + 1)) {
+      if (!isId(r[0]) || !isStamp(r[1])) continue;
+      const id = word(r[3]), won = amount(r[8]), size = amount(r[4]);
+      if (won === null) { if (isSide(r[2])) open.set(id, { r, size }); continue; } // the rest are changes to an order
+      // what is left of an order that was closed in part goes on under a new number
+      let from = open.get(id) ?? null;
+      if (!from) { const i = cut.findIndex((c) => Math.abs(c.size - size) < 1e-9); if (i >= 0) [from] = cut.splice(i, 1); }
+      open.delete(id);
+      if (from && size !== null && from.size - size > 1e-9) if (cut.push({ r: from.r, size: from.size - size }) > 50) cut.shift();
+      list.push([id, from?.r[1] ?? "", from?.r[2] ?? "", r[4], from?.r[5] ?? "", r[1], r[5], r[8]]);
+      const now = amount(r[9]);
+      if (now !== null) { if (last === null) first = now - won; else if (Math.abs(now - last - won) > 0.02) off++; last = now; }
+    }
+    follows(off, list.length);
+    return list.length ? give("Order,Open Time,Type,Size,Open Price,Close Time,Close Price,Profit".split(","), list, first) : null;
+  }
+
+  // MetaTrader 4's statement
+  const lines = rows.filter((r) => isId(r[0]) && isStamp(r[1])), shut = lines.filter((r) => isSide(r[2]) && isStamp(r[8]) && r.length > 13);
+  if (shut.length || lines.some((r) => isSide(r[2]) && r.length > 13)) {
+    if (!shut.length) fail("The report has no closed trades.");
+    const cash = lines.filter((r) => /^(?:balance|credit)$/i.test(word(r[2]))), from = shut.map((r) => word(r[1])).sort()[0], open = lines.filter((r) => isSide(r[2]) && !isStamp(r[8])).length, gone = lines.filter((r) => isStamp(r[8]) && !isSide(r[2])).length;
+    if (open) notes.push(`${count(open, "open trade")} left out.`);
+    if (gone) notes.push(`${count(gone, "cancelled order")} left out.`);
+    // the row under the list adds it up
+    const sum = rows[rows.indexOf(shut.at(-1)) + 1] && rows.slice(rows.indexOf(shut.at(-1)) + 1).find((r) => r.length === 14 && r.slice(0, 10).every(empty)), says = sum && [10, 11, 12, 13].reduce((t, i) => t + (amount(sum[i]) ?? 0), 0), adds = [10, 11, 12, 13].reduce((t, i) => t + total(shut, i), 0);
+    if (sum && Math.abs(says - adds) > 0.02 + 1e-6 * Math.abs(says)) notes.push(`The report says that its closed trades made ${says.toFixed(2)}, and the ones in the list add up to ${adds.toFixed(2)}.`);
+    const end = rows.map((r) => r.findIndex((x) => /^balance:$/i.test(word(x)))).map((i, k) => (i < 0 ? null : rows[k].slice(i + 1).find((x) => bare(x)))).find((x) => x != null), after = late(cash, 1, from);
+    return give("Ticket,Open Time,Type,Size,Symbol,Open Price,S / L,T / P,Close Time,Close Price,Commission,Taxes,Swap,Profit".split(","), shut, after.length || end == null ? null : amount(end) - (sum ? says : adds), after);
+  }
+
+  // MetaTrader 5: positions with both prices, or else deals
+  const way = (x) => /^(?:in|out|in\/out|out by)$/i.test(word(x)), at = rows.findIndex((r) => isStamp(r[0]) && isId(r[1]) && isSide(r[3]) && way(r[4])), spots = rows.filter((r) => isStamp(r[0]) && isId(r[1]) && isSide(r[3]) && isStamp(r[8]) && bare(r[9]) && bare(r[12]));
+  let deals = null;
+  if (at > 0) {
+    let top = at;
+    while (top > 0 && isStamp(rows[top - 1][0]) && isId(rows[top - 1][1])) top--;
+    const wide = rows[top - 1]?.length, head = DEAL.filter((n) => (n !== "Cost" || wide === 15) && (n !== "Fee" || wide !== 13)), list = [];
+    if (top > 0 && wide === head.length) {
+      for (let i = top; i < rows.length && isStamp(rows[i][0]) && isId(rows[i][1]); i++) list.push(rows[i]);
+      const bal = head.indexOf("Balance"), parts = ["Commission", "Fee", "Swap", "Profit"].map((n) => head.indexOf(n)).filter((i) => i >= 0), is = list.map((r) => amount(r[bal]));
+      let off = 0, n = 0;
+      for (let i = 1; i < list.length; i++) if (is[i] !== null && is[i - 1] !== null) { n++; if (Math.abs(is[i] - is[i - 1] - parts.reduce((t, k) => t + (amount(list[i][k]) ?? 0), 0)) > 0.02) off++; }
+      if (off > 0.5 * n) fail("The columns of this MetaTrader report can't be told apart. Set the terminal to English, and save the report again.");
+      follows(off, n);
+      const first = list.findIndex((r) => isSide(r[3])), after = list.slice(first).filter((r) => !isSide(r[3]));
+      deals = { head, list: list.slice(first), capital: after.length || first < 1 ? null : is[first - 1] };
+    }
+  }
+  if (spots.length) {
+    if (deals) notes.push("The file holds several tables. The one named Positions was read.");
+    return give("Time,Position,Symbol,Type,Volume,Price,S / L,T / P,Time,Price,Commission,Swap,Profit".split(","), spots.map((r) => r.slice(0, 13)), deals?.capital);
+  }
+  return deals && deals.list.some((r) => /out/i.test(word(r[4]))) ? give(deals.head, deals.list, deals.capital) : null;
+}
+
+/** Whether a sheet holds MetaTrader's list under names in another language. */
+const mtAbroad = (rows) => rows.slice(0, 3000).some((r) => r.some(isStamp) && r.some(isSide)) && !rows.some((r) => ["time", "symbol", "type"].every((n) => r.some((x) => tidy(x) === n)));
+const SIGNS = { nbsp: " ", amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", minus: "-", ndash: "-" };
+const decoded = (s) => (s.includes("&") ? s.replace(/&(?:#x([\da-f]{1,6})|#(\d{1,7})|([a-z]{2,6}));/gi, (all, hex, dec, name) => { const n = hex ? parseInt(hex, 16) : +dec; return name ? SIGNS[name.toLowerCase()] ?? all : n < 0x110000 ? String.fromCodePoint(n) : all; }) : s).replace(/\s+/g, " ").trim();
+/** The rows of the tables in a web page. It goes through the text once, from left to right, so no page can make it hang. */
+function tableRows(text) {
+  const rows = [], raw = /<\/(?:style|script|title|textarea)/gi;
+  let row = null, cell = null, blank = 0, room = 6e6, at = 0;
+  const shut = () => {
+    if (cell && !cell.hidden && row.length + blank < 200) { while (blank > 0) { row.push(""); blank--; } row.push(decoded(cell.text)); blank = cell.span - 1; }
+    cell = null;
+  };
+  const end = () => { shut(); if (row && !row.hidden && row.some((x) => x !== "")) { rows.push(row); if ((room -= row.length) < 0) fail("This report is too large. Save a shorter period."); } row = null; blank = 0; };
+  for (;;) {
+    const open = text.indexOf("<", at);
+    if (cell && open !== at) cell.text += text.slice(at, open < 0 ? text.length : open);
+    if (open < 0) break;
+    if (text.startsWith("<!--", open)) { at = text.indexOf("-->", open + 4) + 3; if (at < 3) break; continue; }
+    const name = /^\/?[a-z][a-z\d]*/i.exec(text.slice(open + 1, open + 16))?.[0].toLowerCase() ?? "";
+    if (!name && !/[!?/]/.test(text[open + 1] ?? "")) { if (cell) cell.text += "<"; at = open + 1; continue; }
+    // the tag ends at the first > that stands outside a quoted value
+    let to = open + 1, quote = "", value = false;
+    for (; to < text.length; to++) { const c = text[to]; if (quote) { if (c === quote) quote = ""; } else if (c === ">") break; else if ((c === '"' || c === "'") && value) quote = c; if (c !== " ") value = c === "="; }
+    if (to >= text.length) break;
+    at = to + 1;
+    if (/^(?:style|script|title|textarea)$/.test(name)) { raw.lastIndex = at; const m = raw.exec(text); if (!m) break; at = m.index; continue; }
+    if (name === "tr" || name === "td" || name === "th") {
+      const tag = text.slice(open + 1 + name.length, Math.min(to, open + 1500)), said = /colspan|hidden|display/i.test(tag) ? Object.fromEntries([...tag.matchAll(/([a-z-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/gi)].map((m) => [m[1].toLowerCase(), m[2] ?? m[3] ?? m[4] ?? ""])) : {};
+      const hidden = "hidden" in said || /(?:^|\s)hidden(?:\s|$)/i.test(said.class ?? "") || /display\s*:\s*none/i.test(said.style ?? "");
+      if (name === "tr") { end(); row = []; row.hidden = hidden; } else { shut(); row ??= []; cell = { text: "", span: Math.min(200, Math.max(1, parseInt(said.colspan ?? "1", 10) || 1)), hidden }; }
+    } else if (name === "/td" || name === "/th") shut(); else if (/^\/?t(?:r|able)$/.test(name)) end(); else if (cell && /^\/?(?:br|div|p|li)$/.test(name)) cell.text += " ";
+  }
+  end();
+  return rows;
+}
+/** A report that MetaTrader saved as a web page. */
+function page(text) {
+  const rows = tableRows(text), top = text.slice(0, 4000), made = /MetaQuotes|content="(?:client terminal|strategy tester)"|<title>strategy tester/i.test(top), mt = metaTrader(rows);
+  if (!mt) fail(/optimi[sz]ation report/i.test(top) ? "This is an optimization report: one row for each pass, and no trades. Run the pass you want by itself, and save that report." : made ? "This MetaTrader report has no list of closed trades. Save the whole report from the tester, or the account history." : "This is a web page, and not a report that MetaTrader saved. Save the list of trades as CSV or XLSX, and open that file.");
+  const set = reported(mt);
+  if (!/<\/html\s*>/i.test(text.slice(-500))) set.warnings.unshift("The report looks cut off, because its end is missing. Save it again to have all the trades.");
+  return set;
+}
+/** The trades of a table that `metaTrader` found, with the account and the currency that the report names. */
+function reported(mt) {
+  const set = parseTrades({ rows: mt.rows, signed: true });
+  set.warnings.unshift(...mt.notes);
+  set.currency ??= mt.currency; set.capital ??= mt.capital; set.start ??= mt.capital;
+  return set;
+}
+
+/* ---------- rows that open and rows that close ---------- */
+
+const TURNS = /^(?:in\/out|(?:long|short) ?(?:>|->|to) ?(?:long|short)|revers\w*|flip)\b/, OPENS = /^(?:entry|enter(?:ed)?|open(?:ed|ing)?|in|(?:buy|sell) (?:to )?open)\b/, SHUTS = /^(?:(?:partial |full )?(?:exit(?:ed)?|clos(?:e|ed|ing))|out|cover|(?:buy|sell) (?:to )?(?:close|cover)|take profit|stop ?loss|stop(?:ped)?(?: out)?|target|trail(?:ing)?|liquidat\w*|reduce|partial|tp ?\d?|sl)\b/;
+/**
+ * Goes through a list where a trade opens on one row and closes on another, and gives each closing row what it closed:
+ * { entry, in, dir, qty, fees }, with the fees of both rows. Where more than one entry could be meant, the time and the
+ * price stay unknown. `read` gives { how, sym, dir, qty, price, at, fees, whole, flat }: `how` is "open", "close", "turn"
+ * for a close that opens the other way with the rest, or "fill" when only the position tells; `dir` is the direction of
+ * what it opens or closes; `whole` joins what it opens with the position that is there; and `flat` says whether a close
+ * at this row's price makes 0 on a position bought at `p`, because a fill with a profit of 0 that doesn't is an opening.
+ */
+function linked(rows, read) {
+  const books = new Map(), link = new Map(), near = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b), 1);
+  let lost = 0;
+  for (const r of rows) {
+    const f = read(r), lots = books.get(f.sym) ?? [];
+    if (!books.has(f.sym)) books.set(f.sym, lots);
+    let left = f.qty, how = f.how, dir = f.dir;
+    if (how === "fill") { const l = lots.find((l) => l.dir === -f.dir); how = l && f.flat(l.in) ? "turn" : "open"; if (how === "turn") dir = -f.dir; }
+    if (how !== "open") {
+      const many = lots.length > 1000, mine = (many ? lots.slice(0, 1000) : lots).filter((l) => dir === null || l.dir === null || l.dir === dir), all = mine.reduce((t, l) => t + (l.qty ?? 0), 0), size = mine.filter((l) => left !== null && l.qty !== null && near(l.qty, left)), one = mine.every((l) => l.in === mine[0].in && l.entry === mine[0].entry);
+      const pick = mine.length > 1 && size.length === 1 ? size : mine, sure = mine.length > 0 && !many && (one || size.length === 1 || (left !== null && left >= all * (1 - 1e-9)));
+      let paid = 0, took = 0, entry = null;
+      const fees = f.fees.map(() => 0), side = dir ?? (mine.every((l) => l.dir === mine[0].dir) ? pick[0]?.dir ?? null : null);
+      if (!mine.length) lost++;
+      for (const l of pick) {
+        const q = left === null || l.qty === null ? l.qty ?? 1 : Math.min(l.qty, left), part = l.qty ? q / l.qty : 1;
+        l.fees.forEach((v, i) => { fees[i] += v * part; l.fees[i] -= v * part; });
+        paid += (l.in ?? NaN) * q; took += q; entry = entry === null ? l.entry : Math.min(entry, l.entry);
+        if (l.qty !== null) l.qty -= q;
+        if (left !== null) left -= q;
+        if (part > 1 - 1e-9) lots.splice(lots.indexOf(l), 1);
+        if (left === null || left < 1e-9 * took) break;
+      }
+      const own = how === "turn" && f.qty && took < f.qty ? took / f.qty : 1;
+      link.set(r, { entry: sure ? entry : null, in: sure && took && Number.isFinite(paid) ? paid / took : null, dir: side, qty: how === "turn" && took ? took : f.qty, fees: fees.map((v, i) => v + f.fees[i] * own) });
+    }
+    if (how === "turn" && !(left > 1e-9 * f.qty)) continue;
+    if (how !== "close") {
+      const to = how === "turn" ? -dir : dir, lot = f.whole && lots.find((l) => l.dir === to);
+      const mine = how === "turn" ? f.fees.map((v) => (v * left) / f.qty) : [...f.fees];
+      // an exchange goes by the average price of the whole position
+      if (lot) { lot.in = (lot.in * lot.qty + f.price * left) / (lot.qty + left); lot.qty += left; mine.forEach((v, i) => { lot.fees[i] += v; }); } else lots.push({ qty: left, in: f.price, entry: f.at, dir: to, fees: mine });
+    }
+  }
+  return { link, lost, open: [...books.values()].reduce((t, l) => t + l.length, 0) };
+}
+/**
+ * Which of the cost columns are in the P&L already, as their places in `costs`: price move times size times one number
+ * for each market is the P&L before all costs, so the P&L falls short of it by those that are in it. Null when the
+ * numbers don't settle it. `list` holds { pnl, costs, move, sym }, with each cost as a positive number.
+ */
+function costsIn(list, places) {
+  const n = list[0]?.costs.length ?? 0, round = 0.51 * 10 ** -places, use = list.filter((t) => t.move && t.pnl !== null && (!n || Math.max(...t.costs.map(Math.abs)) > 6 * round)), sets = n > 3 ? [[], [...Array(n).keys()]] : Array.from({ length: 2 ** n }, (_, b) => [...Array(n).keys()].filter((i) => (b >> i) & 1));
+  const slack = (t) => 1.1 * round + 1e-7 * Math.abs(t.pnl) + 0.1 * Math.min(...t.costs.filter(Boolean).map(Math.abs), n ? Infinity : 0), whole = (t, set) => set.reduce((v, i) => v + t.costs[i], t.pnl);
+  const decide = (score, enough) => { const top = Math.max(...score), first = score.indexOf(top); return enough && top >= 0.95 && score.lastIndexOf(top) === first && (!n || score.some((v) => v < 0.5)) ? sets[first] : null; };
+  const plain = decide(sets.map((set) => use.filter((t) => Math.abs(whole(t, set) - t.move) <= slack(t)).length / use.length), use.length >= 3);
+  if (plain) return plain;
+  // one contract is worth its own amount for each point: the largest move of a market shows it, and the others must agree.
+  // A trade whose costs stand to its move as they do there fits every answer, so it proves nothing.
+  const by = new Map();
+  for (const t of use) { const k = t.sym ?? ""; if (!by.has(k)) by.set(k, []); by.get(k).push(t); }
+  const load = (t) => t.costs.reduce((v, c) => v + c, 0) / t.move, groups = [...by.values()].map((g) => { const top = g.reduce((a, b) => (Math.abs(b.move) > Math.abs(a.move) ? b : a)); return { top, rest: n ? g.filter((t) => Math.abs(load(t) - load(top)) > 0.1 * Math.abs(load(top)) + 1e-12) : [] }; }).filter((g) => g.rest.length > 1), all = groups.reduce((t, g) => t + g.rest.length, 0);
+  return decide(sets.map((set) => groups.reduce((sum, { top, rest }) => { const k = whole(top, set) / top.move; return sum + (k > 0 ? rest.filter((t) => Math.abs(whole(t, set) - k * t.move) <= slack(t)).length : 0); }, 0) / all), all >= 3);
 }
 
 /* ---------- trades ---------- */
@@ -282,17 +530,26 @@ function parseTrades(input) {
   }
   const { sep, rows } = sheet ? { sep: ",", rows: input.rows } : table(String(input));
   if (!rows.length) fail("The file is empty.");
+  const mt5 = sheet && !input.signed && mtAbroad(rows) ? metaTrader(rows) : null;
+  if (mt5) return reported(mt5);
   const all = tables(ibkr(rows)).map((t) => ({ ...t, rows: ibkr(rows) })), alone = all.length ? null : foreignAt(rows, sep), hasMoney = ({ rows: q, h, end }) => q[h].some((x, i) => rank(tidy(x)) < 99 && q.slice(h + 1, end).some((r) => bare(r[i])));
   if (alone) all.push({ ...alone, rows });
   if (!all.length) noColumn(rows[0]);
-  const { rows: list, h, end, name } = all.find(hasMoney) ?? all[0];
+  const { rows: list, h, end, name } = all.find((t) => hasMoney(t) && !/^open /i.test(t.name ?? "")) ?? all.find(hasMoney) ?? all[0];
   if (name && all.filter(hasMoney).length > 1) warnings.push(`The file holds several tables. The one named ${name} was read.`);
   const own = list[h].map(tidy), same = (r) => r.length >= own.length && own.every((x, i) => tidy(r[i]) === x), english = own.includes("type") && list.slice(h + 1, h + 9).some((r) => r.some((x) => /^(?:entry|exit) (?:long|short)$/i.test(String(x).trim())));
-  const odd = english ? null : anyLanguage(list[h], list.slice(h + 1, end).filter((r) => !same(r)), sep), head = odd?.head ?? own;
+  let files = 0;
+  const odd = english ? null : anyLanguage(list[h], list.slice(h + 1, end).filter((r) => { if (same(r)) { files++; return false; } if (files) r.file = files; return true; }), sep), head = odd?.head ?? own;
+  if (odd?.lost) fail("This looks like TradingView's list of trades in another language, and its columns can't be told apart. Set TradingView to English, and export the whole list again.");
   if (head.some((x) => /\b(?:shares|ctrs|contracts|units)\b.*(?:profit|pnl|p ?& ?l)/.test(x))) fail("This list puts the size and the profit in one column, as TradeStation does. Make a file with one column, Net profit, and one row for each trade.");
   let body = list.slice(h + 1, end).map((r) => (odd && !same(r) ? Object.assign([...r], { gap: r.gap, [odd.type]: odd.say.get(String(r[odd.type] ?? "").trim()) ?? r[odd.type] }) : r));
+  // a size with its coin behind it, as Binance writes it: 0.25ETH
+  const coin = own.findIndex((x) => x === "symbol"), glued = coin < 0 ? -1 : own.findIndex((x) => x === "quantity");
+  if (glued >= 0 && /[a-z]$/i.test(String(body[0]?.[glued] ?? "").trim())) body = body.map((r) => { const q = String(r[glued] ?? "").trim(), unit = /^[\d.,]*\d([a-z\d]*[a-z])$/i.exec(q)?.[1]; return unit && String(r[coin]).toUpperCase().startsWith(unit.toUpperCase()) ? Object.assign([...r], { gap: r.gap, [glued]: q.slice(0, -unit.length) }) : r; });
+  // backtrader's own clock counts the days since the year 1
+  own.forEach((x, i) => { if (/^dt ?(?:open|clos)/.test(x)) body = body.map((r) => (/^7[0-5]\d{4}(?:\.\d+)?$/.test(String(r[i]).trim()) ? Object.assign([...r], { gap: r.gap, [i]: new Date(Math.round((r[i] - 719163) * 86400) * 1000).toISOString() }) : r)); });
   const col = (i) => body.map((r) => String(r[i] ?? "")), raw = (i) => body.map((r) => r[i]);
-  const find = (...res) => { for (const re of res) { const i = head.findIndex((x) => re.test(x)); if (i >= 0) return i; } return -1; };
+  const find = (...res) => { for (const re of res) { const i = head.findIndex((x) => re.test(x)); if (i >= 0) return i; } return -1; }, has = (...names) => names.every((x) => head.includes(x));
 
   // more cells than the header: a comma inside a number moved everything after it one place to the right
   if (!sheet) {
@@ -311,19 +568,26 @@ function parseTrades(input) {
     if (part >= 0) { warnings.push(`The P&L was read from the column ${String(list[h][part]).trim()}, because ${String(list[h][pick[1]]).trim()} adds it up.`); pick = [0, part]; }
   }
   const P = pick[1];
+  const SIDES = [/^type$/, /^side$/, /^(?:buy|long)\/(?:sell|short)$/, /^market pos/, /^(?:trade |position )?direction$/, /^action$/, /^(?:trade type|position side|long\/short|l\/s)$/];
   const at = {
-    pnl: P, id: find(/^trade ?(?:#|number|no\.?|num\.?|id)?$/, /^(?:#|id|no\.?|n°|nr\.?|position|deal)$/, /^(?:n°|nr\.?|no\.?|#).*trade|trade.*(?:#|n°|id)$/), type: find(/^type$/, /^side$/, /^(?:buy|long)\/(?:sell|short)$/, /^market pos/, /^direction$/, /^action$/), signal: find(/^signal$/),
-    way: find(/^direction$/, /^entry$/), qty: find(/^(?:(?:position )?size(?: qty)?|contracts|quantity|qty\.?|volume|lots?|shares|units)$/), cum: find(/^cum.*(?:p ?& ?l|pnl|profit)(?!.*%)/), cumPct: find(/^cum.*(?:p ?& ?l|pnl|profit).*%/), status: find(/^(?:status|state)$/), sample: find(/^sample(?: type)?$/, /^is ?\/ ?oos$/), sym: find(/^(?:symbol|ticker|instrument|market|pair|underlying|contract|product|security|asset)(?: name)?$/),
+    pnl: P, id: find(/^trade ?(?:#|number|no\.?|num\.?|id)?$/, /^(?:#|id|no\.?|n°|nr\.?|position|deal)$/, /^(?:n°|nr\.?|no\.?|#).*trade|trade.*(?:#|n°|id)$/), type: find(...SIDES), signal: find(/^signal$/),
+    way: find(/^direction$/, /^entry$/), qty: -1, cum: find(/^cum.*(?:p ?& ?l|pnl|profit)(?!.*%)/), cumPct: find(/^cum.*(?:p ?& ?l|pnl|profit).*%/), status: find(/^(?:status|state)$/), sample: find(/^sample(?: type)?$/, /^is ?\/ ?oos$/), sym: -1,
   };
-  if (at.sym >= 0 && share(at.sym, (x) => /[a-z]/i.test(String(x))) < 0.5) at.sym = -1; // a number is no name
+  // the column that says long or short, buy or sell, before one that says market or limit
+  const sided = (i) => share(i, (x) => /\b(?:long|short|buy|sell|bought|sold)\b/i.test(String(x))) >= 0.5, side1 = SIDES.map((re) => head.findIndex((x, i) => re.test(x) && i !== at.type && sided(i))).find((i) => i >= 0) ?? -1;
+  if (at.type >= 0 && !sided(at.type) && side1 >= 0 && !share(at.type, (x) => /^(?:entry|exit)/i.test(String(x).trim()))) at.type = side1;
+  // a number is no name, and a name is no size: Bybit calls the market Contracts
+  const named1 = (i) => share(i, (x) => /[a-z]/i.test(String(x))) >= 0.5, pickBy = (test, ...res) => { for (const re of res) { const i = head.findIndex((x, k) => re.test(x) && test(k)); if (i >= 0) return i; } return -1; };
+  at.sym = pickBy(named1, /^(?:symbol|ticker|instrument|market|pair|underlying|contract|product|security|asset)(?: name)?$/, /^(?:symbols|contracts|code|coin)$/, has("ticket") ? /^item$/ : /$^/);
+  at.qty = pickBy((i) => share(i, (x) => /^[-+(]?[\s\d.,]*\d/.test(String(x).trim())) >= 0.5, /^(?:(?:position |trade )?size(?: qty)?|contracts|(?:trade )?quantity|qty\.?|volume|lots?|shares|units|sz)$/, has("stake amount") ? /^amount$/ : /$^/);
   const twins = (re) => head.map((x, i) => (re.test(x) ? i : -1)).filter((i) => i >= 0), prices = twins(new RegExp(`^price(?: (?:${CODES}))?$`, "i"));
-  at.priceIn = find(/^(?:entry|open|buy) ?price|^avg\.? entry/); at.priceOut = find(/^(?:exit|close|sell) ?price|^avg\.? exit/);
+  at.priceIn = find(/^(?:entry|open|buy) ?(?:price|rate)|^avg\.? entry/); at.priceOut = find(/^(?:exit|close|sell) ?(?:price|rate)|^avg\.? exit/);
   if (at.priceIn < 0 && prices.length > 1) { at.priceIn = prices[0]; at.priceOut = prices.at(-1); }
-  at.price = prices.length === 1 ? prices[0] : -1;
+  at.price = prices.length === 1 ? prices[0] : find(/^(?:px|(?:fill|filled|exec|executed|trade|average|avg\.?) price)$/);
 
   /* The day and the time of the entry and the exit: [the column with the date, the column with the time when it stands apart] */
   const isDate = (i) => share(i, (x) => when(x, false) !== null || when(x, true) !== null || when(x, "year") !== null) >= 0.5, isClock = (i) => share(i, (x) => (typeof x === "number" ? x >= 0 && x < 1 : /^\s*\d{1,2}:\d{2}(?::\d{2})?(?:\.\d+)?\s*(?:[ap]\.?m\.?)?\s*$/i.test(x))) >= 0.5;
-  const OUT = [/(?:exit|clos(?:e|ed|ing)|sell|sold).*(?:time|date|stamp)|(?:time|date) ?(?:of )?(?:exit|clos)/, /^(?:exit(?:ed)?|closed?)(?: at| on)?$/], IN = [/(?:entry|entered|open(?:ed|ing)?|buy|bought).*(?:time|date|stamp)|(?:time|date) ?(?:of )?(?:entry|open)/, /^(?:entry|entered|open(?:ed)?)(?: at| on)?$/];
+  const OUT = [/(?:exit|clos(?:e|ed|ing)|sell|sold).*(?:time|date|stamp)|(?:time|date) ?(?:of )?(?:exit|clos)|^dt ?clos/, /^(?:exit(?:ed)?|closed?)(?: at| on)?$/], IN = [/(?:entry|entered|open(?:ed|ing)?|buy|bought).*(?:time|date|stamp)|(?:time|date) ?(?:of )?(?:entry|open)|^dt ?open/, /^(?:entry|entered|open(?:ed)?)(?: at| on)?$/];
   const pickOf = (list, test) => { for (const re of list) { const i = head.findIndex((x, k) => re.test(x) && test(k)); if (i >= 0) return i; } return -1; };
   const plain = twins(/time|date|^day$/).filter((i) => ![...OUT, ...IN].some((re) => re.test(head[i]))), days = plain.filter(isDate), pair = days.filter((i) => head[i] === head[days[0]]);
   let out = pickOf(OUT, isDate), into = pickOf(IN, isDate);
@@ -348,6 +612,13 @@ function parseTrades(input) {
   // SUM and TOTAL are also tickers: a row with a date, or a short name in capitals, is a total only when it adds up
   const isSum = (r) => (r.slice(0, 4).some((x) => /^(?:grand |sub-? ?)?totals?\b/i.test(String(x ?? "").trim())) || /^(?:sum|summary)\b/i.test(first(r))) && (dated ? !hasDay(r) : !/^(?:SUM|TOTAL)$/.test(first(r))) || (/^(?:sum|totals?)$/i.test(first(r)) && adds(r));
   const STAT = /^(?:net|gross|average|avg\.?|win ?(?:rate|%|ning)|winners?|losers?|wins|losses|profit(?: factor)?|expectancy|max(?:imum)?|min(?:imum)?|best|worst|largest|median|sharpe|number of|no\. of|# of|count|trades|commissions?|fees)\b/i, ticker = (x) => /^[A-Z.]{1,6}$/.test(x);
+  // the last row of a file that was cut off has fewer cells than the others, and its last cell may be half a number
+  const end1 = body.at(-1), digit = (r) => /^\s*\d/.test(String(r?.[0] ?? ""));
+  if (!sheet && body.length > 2 && end1.length < head.length && body.filter((r) => r.length < head.length).length <= 1 + 0.02 * body.length && (digit(body.at(-2)) ? digit(end1) : end1.length > 1 && !STAT.test(first(end1))) && !isSum(end1)) {
+    const half = P >= end1.length - 1;
+    warnings.push(`The file looks cut off: its last row has ${count(end1.length, "cell")} and the header has ${head.length}.${half ? " That row was left out." : ""} Export the file again to have the rest.`);
+    if (half) body.pop();
+  }
   let foot = body.length;
   if (!tv && days1 > 1 && days1 >= 0.6 * lastDay) foot = lastDay;
   else if (!tv && !dated) { const gap = body.findLastIndex((r) => r.gap); while (foot && STAT.test(first(body[foot - 1])) && !ticker(first(body[foot - 1]))) foot--; if (gap > 0 && body.slice(gap).filter((r) => STAT.test(first(r)) || isSum(r)).length >= 0.5 * (body.length - gap)) foot = Math.min(foot, gap); }
@@ -366,7 +637,7 @@ function parseTrades(input) {
   if (parts.length && !dayFirst && !parts.some((m) => +m[2] > 12)) warnings.push("Dates like 03/04 could be read either way. They were read month first.");
   const time = (r, [i, j]) => { const day = i >= 0 ? when(r[i], dayFirst) : null; return day === null || j < 0 ? day : day + (clock(r[j]) ?? 0); };
   const label = String(list[h][P]).trim(), code = new RegExp(`(?:^|[\\s(])(${CODES})\\)?$`, "i").exec(label)?.[1]?.toUpperCase() ?? null;
-  const currency = code ?? (/\$/.test(label) || col(P).some((v) => /^[-+−(]*\$/.test(v.trim())) ? "USD" : null);
+  const currency = code ?? (/\$/.test(label) || col(P).some((v) => /^[-+−(]*\$/.test(v.trim())) ? "USD" : new RegExp(`\\d\\s?(${CODES})$`).exec(String(body[0]?.[P] ?? "").trim())?.[1] ?? null);
   num(body[0], P);
   if (!styles[P].sure) warnings.push(`${readAs(raw(P).find((v) => typeof v === "string" && /[.,]/.test(v)), styles[P].comma)}. If that is wrong, write the numbers with two decimals.`);
   if (styles[P].mixed) warnings.push(`The column ${label} uses a comma as the decimal mark in some rows and a dot in others. Each number was read by its own mark.`);
@@ -402,14 +673,18 @@ function parseTrades(input) {
         if (pnl === null) { bad++; continue; }
         // Cumulative P&L over cumulative % is the account the test started with. The % is rounded, so use the large ones.
         if (cum !== null && pct !== null && Math.abs(pct) >= 1) caps.push([Math.abs(pct), (cum / pct) * 100]);
-        out.push({ id: Number(g.id), pnl, cum, exit: time(x, at.out), entry: e ? time(e, at.out) : null, qty: num(x, at.qty), in: e ? num(e, at.price) : null, out: num(x, at.price), dir: long(x, at.type) ?? (odd ? null : 1), open: odd ? x.some((c) => /^(?:open|开盘价|未決済)$/i.test(String(c ?? "").trim())) : at.signal >= 0 && /^open$/i.test(String(x[at.signal] ?? "").trim()) });
+        out.push({ id: Number(g.id), pnl, cum, exit: time(x, at.out), entry: e ? time(e, at.out) : null, qty: num(x, at.qty), in: e ? num(e, at.price) : null, out: num(x, at.price), dir: long(x, at.type) ?? (side1 >= 0 && e ? long(e, side1) : null), open: odd ? x.some((c) => /^(?:open|开盘价|未決済)$/i.test(String(c ?? "").trim())) : at.signal >= 0 && /^open$/i.test(String(x[at.signal] ?? "").trim()) });
       }
     }
     // an exit named Open is a position still running, unless later trades have closed since
     const closed = Math.max(...out.filter((t) => !t.open).map((t) => t.exit ?? -Infinity)), keep = out.filter((t) => { const running = t.open && !(t.exit !== null && t.exit < closed); if (running) open++; return !running; });
     keep.forEach((t) => delete t.open);
     if (keep.every((t) => Number.isFinite(t.id)) && file === 0) keep.sort((a, b) => a.id - b.id);
-    if (odd) warnings.push(`The header isn't in English. The profit was read from the column ${label}, because ${odd.by} adds it up${open ? "" : ". If the last trade is still open, it was counted"}.`);
+    if (odd) warnings.push(`The header isn't in English. The profit was read from the column ${label}, ${odd.why}${open ? "" : ". If the last trade is still open, it was counted"}.`);
+    if (odd?.broken) warnings.push("The running total in the file doesn't follow from its trades, so some of them may be missing or changed.");
+    // TradingView numbers its trades one after the other
+    const nums = file ? [] : [...new Set(groups.map((g) => Number(g.id)))], gone = nums.length && nums.every(Number.isInteger) ? nums.reduce((a, b) => Math.max(a, b)) - nums.reduce((a, b) => Math.min(a, b)) + 1 - nums.length : 0;
+    if (gone > 0) warnings.push(`${count(gone, "trade number")} ${gone === 1 ? "is" : "are"} missing from the list, so this is not the whole backtest. Export the whole list.`);
     if (open) warnings.push(`${count(open, "open trade")} left out.`);
     if (bad) warnings.push(`${count(bad, "trade")} left out, because the P&L can't be read.`);
     caps.sort((a, b) => b[0] - a[0]);
@@ -417,23 +692,26 @@ function parseTrades(input) {
     return done({ ...set, source: "tradingview", trades: keep });
   }
 
-  /* MetaTrader's deals: the money sits on the rows that close */
-  const ways = at.way >= 0 ? col(at.way).map((v) => v.trim().toLowerCase()) : [], deals = ways.some((v) => v === "out") && ways.some((v) => v === "in");
-  const cash = /^(?:balance|credit|deposit|withdrawal|correction|bonus|charge|commission|interest|dividend|transfer|funding)/i, words = twins(/^(?:type|side|direction|action|kind|operation|transaction(?: type)?)$/);
+  /* a list where a trade opens on one row and closes on another: MetaTrader's deals, a log of entries and exits, or fills */
+  const said = (r, i) => String(r[i] ?? "").trim().toLowerCase().replace(/[_-]/g, " "), ways = at.way >= 0 ? col(at.way).map((v) => v.trim().toLowerCase()) : [], deals = ways.some((v) => v === "out") && ways.some((v) => v === "in");
+  const logs = (i) => { const v = body.map((r) => said(r, i)).filter((x) => x && !TURNS.test(x)), a = v.filter((x) => OPENS.test(x)).length, b = v.filter((x) => SHUTS.test(x)).length; return a > 0 && b > 0 && a + b >= 0.9 * v.length && a >= 0.1 * v.length; };
+  const log = deals ? at.way : head.findIndex((x, i) => /^(?:event|action|type|side|kind|operation|transaction(?: type)?|direction|dir|signal|(?:position )?effect|leg|(?:trade|order) type|entry ?\/ ?exit|open ?\/ ?close)$/.test(x) && logs(i));
+  const cash = /^(?:balance|credit|deposit|withdrawal|correction|bonus|charge|commission|interest|dividend|transfer|funding)/i, words = twins(/^(?:type|side|direction|action|kind|operation|transaction(?: type)?|event)$/);
   const drop = (test, say) => { const n = body.length; body = body.filter((r) => !test(r)); if (body.length < n) warnings.push(say(n - body.length)); };
   drop((r) => words.some((i) => cash.test(String(r[i] ?? "").trim())), (n) => `${count(n, "row")} left out: deposits, withdrawals and other bookings.`);
   // still running: the file says so, or the exit has no date where every other trade has one
-  drop((r) => (at.status >= 0 && /^(?:open|running|active)$/i.test(String(r[at.status] ?? "").trim())) || r.some((x) => /^open (?:long|short)$/i.test(String(x ?? "").trim())) || (named && mostly && !hasDay(r) && into >= 0 && !empty(r[into])), (n) => `${count(n, "open trade")} left out.`);
+  const live = find(/^is open$/);
+  drop((r) => (at.status >= 0 && /^(?:open|running|active)$/i.test(String(r[at.status] ?? "").trim())) || (live >= 0 && /^(?:true|1)$/i.test(String(r[live] ?? "").trim())) || (log < 0 && r.some((x) => /^open (?:long|short)$/i.test(String(x ?? "").trim()))) || (named && mostly && !hasDay(r) && into >= 0 && !empty(r[into])), (n) => `${count(n, "open trade")} left out.`);
   // a list of fills books the profit on the fill that closes, and a zero on the one that opens
-  if (!deals && (at.qty >= 0 || at.type >= 0) && !named && at.in[0] < 0) { const none = (r) => num(r, P) === 0; if (body.filter(none).length >= 0.3 * body.length) drop(none, (n) => `${count(n, "row")} with a profit of exactly 0 left out, as the fills that open a trade.`); }
+  const none = (r) => num(r, P) === 0, fills = log < 0 && (at.qty >= 0 || at.type >= 0) && !named && at.in[0] < 0 && body.filter(none).length >= 0.3 * body.length;
 
   // bond futures write their prices in 32nds; one other price in the columns, and the mark is a thousands mark
   const cells = body.flatMap((r) => [r[at.priceIn], r[at.priceOut]]).filter((x) => !empty(x)), bond = cells.length > 1 && cells.every((x) => thirtySeconds(x) !== null), price = (r, i) => (bond ? thirtySeconds(r[i]) : num(r, i));
 
   /* a trade on two rows whose words are in another language: the same number and the same P&L twice */
-  if (!deals && at.id >= 0 && at.type >= 0 && body.length >= 10) {
+  if (log < 0 && at.id >= 0 && at.type >= 0 && body.length > 3) {
     const groups = [];
-    for (const r of body) { const g = groups.at(-1); if (g && g[0][at.id] === r[at.id] && g.length < 2 && g[0][at.type] !== r[at.type]) g.push(r); else groups.push([r]); }
+    for (const r of body) { const g = groups.at(-1); if (g && !empty(r[at.id]) && g[0][at.id] === r[at.id] && g.length < 2 && g[0][at.type] !== r[at.type]) g.push(r); else groups.push([r]); }
     const pairs = groups.filter((g) => g.length === 2 && num(g[0], P) === num(g[1], P));
     if (pairs.length >= 0.8 * groups.length) {
       const alone = groups.length - pairs.length;
@@ -444,13 +722,11 @@ function parseTrades(input) {
   }
 
   /* costs that stand in their own columns */
-  const costs = head.map((x, i) => (/^(?:commissions?|swap|fees?|taxes|comm\.?)(?: |$)/.test(x) ? i : -1)).filter((i) => i >= 0 && i !== P && col(i).some((v) => amount(v, false)));
-  const mt = costs.length > 0 && head.some((x) => x === "swap") && head[P] === "profit" && !head.includes("units/lots"), net = /\bnet\b|after|comm$/.test(head[P]);
+  const COST = /^(?:(?:entry|exit|open(?:ing)?|clos(?:e|ing)|total|clearing|exchange|ip|nfa|broker|trading|transaction) )?(?:commissions?|fees?|comm\.?)(?: |$)|^(?:swap|taxes)(?: |$)/, fee1 = head.map((x, i) => (COST.test(x) && !/%|\b(?:open|close|coin|currency|asset|rate|type|pct|percent)$/.test(x) ? i : -1)).filter((i) => i >= 0 && i !== P && col(i).some((v) => amount(v, false)));
+  const whole = fee1.filter((i) => /^total /.test(head[i])), costs = whole.length ? whole : fee1, mt = costs.length > 0 && head.some((x) => x === "swap") && head[P] === "profit" && !head.includes("units/lots"), net = /\bnet\b|after|comm$/.test(head[P]);
   // a cost written without a minus sign comes off all the same; a swap can go either way
-  const sign = Object.fromEntries(costs.map((i) => [i, head[i] !== "swap" && !raw(i).some((v) => amount(v) < 0) ? -1 : 1]));
+  const sign = costs.map((i) => (!input.signed && head[i] !== "swap" && !raw(i).some((v) => amount(v) < 0) ? -1 : 1)), feesOf = (r) => costs.map((i, k) => sign[k] * (num(r, i) ?? 0)), costNames = costs.map((i) => String(list[h][i]).trim());
   if (mt) warnings.push("Commission and swap were taken into the profit.");
-  else if (costs.length && !net) warnings.push(`The P&L column was read as it stands. If it is before the ${String(list[h][costs[0]]).trim().toLowerCase()} in the file, take that off with the cost slider.`);
-  if (pick[0] >= 9 && pick[0] < 19) warnings.push(`Only a gross column was found (${label}), so costs are missing.`); else if (names.length > 1 && pick[0] > 0 && pick[0] < 20) warnings.push(`The P&L was read from the column ${label}.`);
 
   // a journal with the wins in one column and the losses in another
   const lossAt = /^(?:profit|win|gain)s?(?: [a-z$€£]{1,4})?$/.test(head[P]) ? find(/^loss(?:es)?(?: [a-z$€£]{1,4})?$/) : -1;
@@ -458,19 +734,73 @@ function parseTrades(input) {
     if (body.some((r) => num(r, P) && num(r, lossAt))) fail(`The columns ${label} and ${String(list[h][lossAt]).trim()} are both filled in one row. Make one column with the result of each trade, named PnL.`);
     warnings.push(`The losses were read from the column ${String(list[h][lossAt]).trim()}.`);
   }
-  let bad = 0, owed = 0, sample = "";
-  const trades = [];
+  /* each row that closes, with what it closed */
+  const places = numbers(raw(P), sep).places, lean = [at.type, side1].find((i) => i >= 0 && i !== log && sided(i)) ?? -1;
+  let link = null, flows = log >= 0;
+  let opening = false;
+  if (flows && !deals) {
+    // the row that opens has no profit, or its own cost, or the same profit as the row that closes
+    const opened = body.filter((r) => OPENS.test(said(r, log)) && !TURNS.test(said(r, log))), its = opened.filter((r) => num(r, P)), shut = body.filter((r) => SHUTS.test(said(r, log)));
+    opening = its.length > 0.05 * opened.length && its.filter((r) => Math.abs(num(r, P) - feesOf(r).reduce((t, v) => t + v, 0)) < 1e-6 + 0.01 * Math.abs(num(r, P))).length >= 0.95 * its.length;
+    if (opening) warnings.push("The cost that stands on the row that opens a trade was taken into its profit."); else if (its.length > 0.05 * opened.length && !shut.some((r) => num(r, P))) flows = false;
+    else if (its.length > 0.05 * opened.length && Math.abs(its.reduce((t, r) => t + num(r, P), 0) - shut.reduce((t, r) => t + (num(r, P) ?? 0), 0)) > 0.02 * its.length) fail(`The rows that open a trade have a number in the column ${label} too, so the result of a trade can't be told. Save a list with one row for each closed trade.`);
+  }
+  if (flows || (fills && sided(at.type) && at.qty >= 0 && at.price >= 0)) {
+    const size = (r) => { const q = num(r, at.qty); return q === null ? null : Math.abs(q); }, look = (same) => (r) => {
+      const t = flows ? said(r, log) : "", won = num(r, P), how = !flows ? (won ? "close" : "fill") : TURNS.test(t) ? "turn" : OPENS.test(t) ? "open" : SHUTS.test(t) || won ? "close" : null, w = /long|short|buy|sell/.test(t) ? t : lean >= 0 ? said(r, lean) : "", side = { short: -1, long: 1 }[/long|short/.exec(w)?.[0]] ?? 0, act = /sell|sold/.test(w) ? -1 : /buy|bought/.test(w) ? 1 : null;
+      return { how, whole: !flows || (!deals && /long|short/.test(t)), sym: at.sym < 0 ? "" : String(r[at.sym] ?? ""), dir: side || (act && (how === "close" || how === "turn") && !same ? -act : act), qty: size(r), price: num(r, at.price), at: time(r, at.out), fees: [...feesOf(r), opening && how === "open" ? won : 0], flat: (p) => Math.abs(num(r, at.price) - p) * size(r) <= 0.51 * 10 ** -places + 1e-9 * p };
+    };
+    const day = body.map((r) => time(r, at.out)), rise = day.filter((v, i) => i && v > day[i - 1]).length, fall = day.filter((v, i) => i && v < day[i - 1]).length;
+    if (fall > rise) body = [...body].reverse();
+    if (!day.includes(null) && rise && fall) body = body.map((r) => [r, time(r, at.out)]).sort((a, b) => a[1] - b[1]).map(([r]) => r);
+    link = linked(body, look(false));
+    // without dates the order of the rows is open, and so is what "sell" means on a row that closes: the entries settle both
+    const other = (rows, same) => { if (link.lost) { const q = linked(rows, look(same)); if (q.lost < link.lost) { link = q; body = rows; } } };
+    if (!rise && !fall) other([...body].reverse(), false);
+    if (!deals && flows) { other(body, true); if (!rise && !fall) other([...body].reverse(), true); }
+    if (fills) { const n = body.filter((r) => none(r) && !link.link.has(r)).length; if (n) warnings.push(`${count(n, "row")} with a profit of exactly 0 left out, as the fills that open a trade.`); }
+    if (flows && !deals && link.open) warnings.push(`${count(link.open, "open trade")} left out.`);
+    if (link.lost) warnings.push(`${count(link.lost, "trade")} opened before the file starts, so the entry isn't known.`);
+  } else if (fills) drop(none, (n) => `${count(n, "row")} with a profit of exactly 0 left out, as the fills that open a trade.`);
+
+  let bad = 0, sample = "";
+  const trades = [], paid = [], short = find(/^is short$/), closer = find(/^clos(?:e|ing) (?:direction|side)$/), signs = at.type < 0 && at.qty >= 0 && at.priceIn >= 0 && at.priceOut >= 0 && (has("entry bar", "exit bar") || raw(at.qty).some((v) => amount(v) < 0));
   for (const r of body) {
-    const fee = mt ? costs.reduce((s, i) => s + sign[i] * (num(r, i) ?? 0), 0) : 0, way = deals ? String(r[at.way]).trim().toLowerCase() : "out";
-    if (deals && !way.includes("out")) { owed += fee; continue; }
+    const tie = link?.link.get(r);
+    if (link && !tie) continue;
     const loss = lossAt >= 0 ? num(r, lossAt) : null, pnl = loss ? -Math.abs(loss) : num(r, P) ?? loss;
     if (pnl === null) { bad++; sample ||= String(r[P] ?? "").trim(); continue; }
-    const side = long(r, at.type), qty = num(r, at.qty);
-    let [a, b] = [time(r, at.in), time(r, at.out)], [p, q] = [price(r, at.priceIn), price(r, at.priceOut)], dir = deals && side ? -side : side;
-    if (a !== null && b !== null && a > b && head.some((x) => /bought|buy/.test(x))) { [a, b] = [b, a]; [p, q] = [q, p]; dir = -1; } // sold first: a short
-    trades.push({ pnl: pnl + fee + owed, exit: b, entry: a, qty: qty === null ? null : Math.abs(qty), in: p, out: q, dir, ...(at.sym >= 0 ? { sym: rootOf(r[at.sym]) } : {}), ...(at.sample >= 0 ? { unseen: /^(?:oos|out)/i.test(String(r[at.sample] ?? "").trim()) } : {}) });
-    owed = 0;
+    const qty = tie ? tie.qty : num(r, at.qty), fees = tie?.fees ?? [...feesOf(r), 0], before = fees.pop(), yes = short >= 0 ? String(r[short]).trim().toLowerCase() : "", shut = closer >= 0 ? long(r, closer) : null;
+    let [a, b] = [time(r, at.in), time(r, at.out)], [p, q] = [price(r, at.priceIn), price(r, at.priceOut)], dir = tie ? tie.dir : long(r, at.type) ?? (/^(?:true|1)$/.test(yes) ? -1 : /^(?:false|0)$/.test(yes) ? 1 : signs && qty ? Math.sign(qty) : shut && -shut);
+    if (tie) { a ??= tie.entry; p ??= tie.in; q ??= num(r, at.price); }
+    // bought and sold: what came first says long or short
+    else if (a !== null && b !== null && head.some((x) => /bought|buy/.test(x)) && head.some((x) => /sold|sell/.test(x))) { if (a > b) { [a, b] = [b, a]; [p, q] = [q, p]; dir = -1; } else dir ??= 1; }
+    trades.push({ pnl: mt ? fees.reduce((t, v) => t + v, pnl) : pnl + before, exit: b, entry: a, qty: qty === null ? null : Math.abs(qty), in: p, out: q, dir, ...(at.sym >= 0 ? { sym: rootOf(r[at.sym]) } : {}), ...(at.sample >= 0 ? { unseen: /^(?:oos|out)/i.test(String(r[at.sample] ?? "").trim()) } : {}) });
+    paid.push(fees);
   }
+  // some journals write the side of the closing order: when nearly every long makes money in a fall, the sides are turned
+  const told = trades.filter((t) => t.dir && t.in > 0 && t.out > 0 && t.in !== t.out && t.pnl > 0);
+  if (told.length > 2 && told.filter((t) => (t.out - t.in) * t.dir > 0).length < 0.1 * told.length) for (const t of trades) if (t.dir) t.dir = -t.dir;
+
+  /* the costs: taken off only when the file shows that the P&L is before them */
+  let bare1 = pick[0] >= 9 && pick[0] < 19;
+  if (costs.length && !mt && trades.length) {
+    const unit = (x) => /\d\s*([a-z]{2,6})$/i.exec(String(x ?? "").trim())?.[1].toUpperCase() ?? null, coinAt = find(/^(?:fees?|commissions?) (?:coin|currency|asset)$/), names1 = costNames.length < 3 ? costNames.join(" and ") : `${costNames.slice(0, -1).join(", ")} and ${costNames.at(-1)}`;
+    const other = body.map((r) => (costs.some((i) => num(r, i)) ? (coinAt >= 0 ? String(r[coinAt] ?? "").trim().toUpperCase() : unit(costs.map((i) => r[i]).find((x) => unit(x)))) : null)).find((u, k) => u && u !== (unit(body[k][P]) ?? code ?? (at.sym >= 0 && String(body[k][at.sym] ?? "").toUpperCase().replace(/[^A-Z\d].*$/, "").endsWith(u) ? u : null)));
+    const known = has("contract name", "entered at", "exited at", "fees") || has("entry time", "symbols", "exit time", "fees", "drawdown"), can = !other && pick[0] < 20 && !costs.some((i) => { const c = new RegExp(`(?:^| )(${CODES})$`, "i").exec(head[i])?.[1]; return c && code && c.toUpperCase() !== code; });
+    const inside = opening ? costs.map((_, k) => k) : can ? costsIn(trades.map((t, k) => ({ pnl: t.pnl, sym: t.sym, move: t.dir && t.qty && t.in > 0 && t.out > 0 ? t.dir * (t.out - t.in) * t.qty : null, costs: paid[k].map((v) => -v) })), places) : null;
+    const off = net ? [] : inside ? costs.map((_, k) => k).filter((k) => !inside.includes(k)) : known && can ? costs.map((_, k) => k) : [];
+    if (off.length) {
+      let sum = 0;
+      trades.forEach((t, k) => { const v = off.reduce((x, i) => x + paid[k][i], 0); t.pnl += v; sum -= v; });
+      bare1 = false;
+      const said1 = off.map((k) => costNames[k]);
+      warnings.push(`${said1.length < 3 ? said1.join(" and ") : `${said1.slice(0, -1).join(", ")} and ${said1.at(-1)}`} ${said1.length > 1 || /s$/i.test(said1[0]) ? "were" : "was"} taken off, ${sum.toLocaleString("en-US", { maximumFractionDigits: 2 })} in all, because ${inside ? `the column ${label} is the price move times the size, before costs` : `this platform writes ${label} before costs`}.`);
+    } else if (other) warnings.push(`The P&L column was read as it stands. The costs under ${names1} are in ${other}, so they were not taken off. Do that with the cost slider.`);
+    else if (net ? inside && inside.length < costs.length : !inside) warnings.push(`The P&L column was read as it stands. If it is before the ${costNames[0].toLowerCase()} in the file, take that off with the cost slider.`);
+  }
+  if (bare1) warnings.push(`Only a gross column was found (${label}), so costs are missing.`); else if (names.length > 1 && pick[0] > 0 && pick[0] < 20) warnings.push(`The P&L was read from the column ${label}.`);
+  if (log >= 0 && !deals && link) warnings.push("Each row that closes a trade was read as one trade.");
   if (deals) warnings.push("The file lists deals. Each one that closes was read as a trade.");
   if (!trades.length) fail(sample ? `The column ${label} has no number Kill Sheet can read. Its first cell says: ${sample.slice(0, 40)}.` : "No closed trades found in the file.");
   if (bad) warnings.push(`${count(bad, "row")} left out, because the P&L can't be read${sample ? `: ${sample.slice(0, 30)}` : ""}.`);
@@ -529,9 +859,10 @@ async function readBytes(bytes) {
   if (b[0] === 0xd0 && b[1] === 0xcf) fail("This is an old Excel file (.xls). Save it as .xlsx or CSV.");
   let text;
   // Excel's plain CSV on Windows is not UTF-8, and says so by breaking
-  if (b[0] === 0xff && b[1] === 0xfe) text = new TextDecoder("utf-16le").decode(b); else if (b[0] === 0xfe && b[1] === 0xff) text = new TextDecoder("utf-16be").decode(b);
+  if ((b[0] === 0xff && b[1] === 0xfe) || (b[0] && b[2] && !b[1] && !b[3] && b.length > 3)) text = new TextDecoder("utf-16le").decode(b); else if (b[0] === 0xfe && b[1] === 0xff) text = new TextDecoder("utf-16be").decode(b);
   else try { text = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { text = new TextDecoder("windows-1252").decode(b); }
-  if (/^\s*<(?:!doctype|html)/i.test(text)) fail("This is a web page. Save the list of trades as CSV or XLSX.");
+  if (/^[\s\uFEFF]*<\?xml/i.test(text) && !/<html/i.test(text.slice(0, 2000))) fail("This is an XML file, not a list of trades. Save the list as CSV or XLSX.");
+  if (/^[\s\uFEFF]*<(?:!|\?xml|html|head|body|table|div)/i.test(text)) return page(text);
   if (text.slice(0, 2000).includes("\0")) fail("This is not a text file. Save the list of trades as CSV or XLSX.");
   return parseTrades(text);
 }
@@ -565,6 +896,8 @@ async function workbook(b) {
     }));
     sheets.push({ name: plain(attr(m[1], "name") ?? ""), rows });
   }
+  const abroad = sheets.find((s) => mtAbroad(s.rows) && metaTrader(s.rows));
+  if (abroad) return parseTrades({ rows: abroad.rows });
   // the sheet with the trades: TradingView's by its name, else the one with dates and the most rows
   const found = sheets.map((s) => { const far = foreignAt(s.rows), t = far ?? tables(s.rows)[0]; return t && { ...s, t, head: s.rows[t.h].map(tidy).join("|"), n: t.end - t.h - 1, day: !!far || s.rows[t.h].some((x, i) => /time|date|open|clos/.test(tidy(x)) && s.rows.slice(t.h + 1, t.end).some((r) => when(r[i], true) !== null || when(r[i], false) !== null)) }; }).filter((s) => s?.n > 0);
   if (!found.length) fail(`No sheet with a profit and loss column. The workbook has: ${sheets.map((s) => s.name).join(", ").slice(0, 160)}.`);
@@ -1642,7 +1975,7 @@ function path(total, X, Y, width) {
 const running = (x) => { let s = 0; return Float64Array.from(x, (v) => (s += v)); };
 const TOP = 10000, triesAt = (v) => Math.round(10 ** (v / 250)), placeOf = (n) => 250 * Math.log10(Math.max(1, n)); // the slider's 0 to 1000 is 1 to 10,000 tries
 
-const FILES = ".csv,.txt,.tsv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const FILES = ".csv,.txt,.tsv,.xlsx,.htm,.html,text/csv,text/plain,text/html,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /** The line above the example, for somebody who has never seen the page. It goes when a file of their own is open. */
 const WHAT = ["Is your backtest skill or luck?", " A backtest is a trading rule tried on past prices. This one is an example. Open your own list of trades, or press Kill it for me."];

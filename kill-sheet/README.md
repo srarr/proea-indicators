@@ -15,8 +15,10 @@ and open it with the network off. Nothing to install, no account. The file has n
 background requests. The site counts that the sheet was used, and sends nothing from your trades.
 
 **Give it your trades.** On TradingView, open the strategy's report and download the **List of trades** as CSV, or the
-whole report as XLSX. A MetaTrader 5 report, an Interactive Brokers statement and most journals work too, and so does one
-number a line. It tells you about every guess it makes. When StrategyQuant marks trades as out of sample, it can judge those alone.
+whole report as XLSX. Its names can be in any language. MetaTrader 4 and 5 save a report as a web page (`.htm` or `.html`), from the
+tester or the account history: drop it in as it is. An Interactive Brokers statement, a NinjaTrader export and most journals work too, and so does one
+number a line. It tells you about every guess it makes. Fees in a column of their own come off only when the numbers show that the profit
+is before them, and it says so. When StrategyQuant marks trades as out of sample, it can judge those alone.
 
 **Test yourself.** With 90 trades or more, press **Hide my last third**. It judges the first two thirds, asks whether you
 would trade them, and then shows the rest. It is a fair test only when those trades had no part in choosing the strategy. If you picked it on
@@ -284,7 +286,11 @@ Every number is seeded: the same file gives the same sheet.
   ones. The sheet warns when the size goes up after losses. With long good and bad spells it is 15.3% and 17.2%.
 - **Wild and calm weather that lasts** hardly touches the luck test (5%), but the kill line stops 11.8% of the healthy ones.
 - **Ten entries of one position, listed one by one with only the day of the close**, can't be joined when they were bought at different prices. Then the kill line stops 34.9% of the healthy ones.
-- The readers were tested on files we made in the layouts of TradingView, MetaTrader 5, Interactive Brokers and StrategyQuant, not on your export.
+- The reader was checked on real files that other people published: 11 lists from TradingView (Chinese, Japanese, French and English), 13 statements and 8 tester
+  reports from MetaTrader 4, 5 reports from MetaTrader 5 and 3 lists of fills from Hyperliquid. In each of these MetaTrader files the trades add up to the total the report states, to
+  within 0.15 of rounding. In one more, with rows cut out of it, they don't, and the reader says so. For backtesting.py, vectorbt and backtrader it read files that their own code wrote.
+  For NinjaTrader, TopstepX, Tradovate, Sierra Chart, QuantConnect, Binance, Bybit, Freqtrade, Interactive Brokers and StrategyQuant it was tested on files we made in their
+  layouts. None of that is your export.
   If yours doesn't open or the total is wrong, open an issue and take the names and account numbers out of it first.
 
 ## Break it
@@ -317,7 +323,7 @@ and has a Pine block. Use pypbo when you kept the results of every version: it c
 | File | What it is |
 |---|---|
 | `kill-sheet.html` | The page. `node kill-sheet/build.mjs` packs it |
-| `reader.mjs` | Reads the trade list: CSV, XLSX, MetaTrader 5 and others, with a warning for each guess it makes |
+| `reader.mjs` | Reads the trade list: CSV, XLSX, MetaTrader's web pages and others, with a warning for each guess it makes |
 | `kill-sheet.mjs` | The engine: `killSheet(parseTrades(text), { tries: 100 })`. No dependencies, no Node imports |
 | `cli.mjs` | The command line |
 | `study.mjs`, `settings.mjs`, `real-prices.mjs` | The three studies, and their numbers in `.json` |

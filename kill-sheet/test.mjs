@@ -123,6 +123,43 @@ test("TradingView's list in any language is the English one: the columns are fou
   }
 });
 
+test("a short, one-sided, filtered or shuffled list in another language is read right or turned away, never counted twice", async () => {
+  const HEADS = { now: "Bem #,Wot,Dul,Sib,Pral USD,Gron (q),Gron (v),Vek USD,Vek %,Upa USD,Upa %,Nid USD,Nid %,Sumvek USD,Sumvek %", old: "Bem #,Wot,Sib,Dul,Pral USD,Gron,Vek USD,Vek %,Sumvek USD,Sumvek %,Upa USD,Upa %,Nid USD,Nid %" };
+  // [long or short, bought or sold at, closed at]; ten pieces each, 1.50 in costs; `same` opens and closes on one bar
+  const list = (trades, { layout = "now", same = false } = {}) => {
+    let sum = 0;
+    return trades.map(([way, a, b], i) => {
+      const won = Math.round(1000 * (way === "hoi" ? b - a : a - b)) / 100 - 1.5, t = [day(i + 1, "10:00"), day(i + 1, same ? "10:00" : "12:00")], put = (word, at, name, price) => (layout === "now" ? [i + 1, `${word}-${way}`, at, name, price, 10, 10 * a, won, (won / a / 10 * 100).toFixed(2), Math.abs(won) + 1, 1, -Math.abs(won) - 2, -1, sum, (sum / 1000).toFixed(2)] : [i + 1, `${word}-${way}`, name, at, price, 10, won, (won / a / 10 * 100).toFixed(2), sum, (sum / 1000).toFixed(2), Math.abs(won) + 1, 1, -Math.abs(won) - 2, -1]).join(",");
+      sum = Math.round(100 * (sum + won)) / 100;
+      return [put("ut", t[1], ["z", "y"][i % 2], b), put("in", t[0], "q", a)];
+    });
+  }, text = (rows, layout = "now") => [HEADS[layout], ...rows.flat()].join("\n"), shown = (q) => q.trades.map((t) => [t.pnl, t.dir, t.in, t.out]);
+  const T = [["hoi", 100, 103], ["lau", 103, 104], ["hoi", 104, 104], ["lau", 104, 101], ["hoi", 101, 100.5], ["hoi", 100.5, 102]], want = [[28.5, 1, 100, 103], [-11.5, -1, 103, 104], [-1.5, 1, 104, 104], [28.5, -1, 104, 101], [-6.5, 1, 101, 100.5], [13.5, 1, 100.5, 102]], longs = T.filter(([w]) => w === "hoi");
+  for (const layout of ["now", "old"]) {
+    const rows = list(T, { layout });
+    assert.deepEqual(shown(parseTrades(text(rows, layout))), want, layout);
+    assert.deepEqual(shown(parseTrades(text([...rows].reverse(), layout))), want, `${layout}, newest first`);
+    assert.deepEqual(shown(parseTrades(text([3, 0, 5, 2, 4, 1].map((i) => rows[i]), layout))), want, `${layout}, sorted by another column`);
+    assert.deepEqual(shown(await readBytes(workbook(text(rows, layout)))), want, `${layout}, as a workbook`);
+    // two trades, one trade, and only longs, one of which made nothing
+    assert.deepEqual(shown(parseTrades(text(rows.slice(0, 2), layout))), want.slice(0, 2)); assert.deepEqual(shown(parseTrades(text(rows.slice(0, 1), layout))), want.slice(0, 1));
+    assert.deepEqual(shown(parseTrades(text(list(longs, { layout }), layout))), [[28.5, 1, 100, 103], [-1.5, 1, 104, 104], [-6.5, 1, 101, 100.5], [13.5, 1, 100.5, 102]]);
+    // only the winners, as a filter in a spreadsheet leaves them: read right, and said
+    const won = parseTrades(text([0, 3, 5].map((i) => rows[i]), layout)); assert.deepEqual(shown(won), [0, 3, 5].map((i) => want[i])); assert.match(won.warnings.join(" "), /3 trade numbers are missing from the list, so this is not the whole backtest/);
+  }
+  assert.match(warned(EX.replace(/^7,.*\n/gm, "")), /1 trade number is missing/);
+  // all on one bar: which row is the exit can't be seen, so the profit is read and the direction is not claimed
+  const bar = parseTrades(text(list(T, { same: true }))); assert.deepEqual(shown(bar), want.map(([w]) => [w, null, null, null]));
+  // no trade that made money: the direction isn't known
+  assert.deepEqual(parseTrades(text(list([["hoi", 100, 99], ["hoi", 99, 99.1], ["hoi", 99.1, 98]]))).trades.map((t) => [t.pnl, t.dir]), [[-11.5, null], [-0.5, null], [-12.5, null]]);
+  // one entry with two exits under one number
+  const parts = list(T), two = parts[0][0].split(","); two[2] = day(1, "13:00"); two[4] = 102; two[7] = 18.5; two[13] = 47;
+  const split = parts.map((g, i) => (i ? g.map((l) => { const c = l.split(","); c[13] = Math.round(100 * (Number(c[13]) + 18.5)) / 100; return c.join(","); }) : [...g, two.join(",")]));
+  assert.deepEqual(parseTrades(text(split)).trades.map((t) => t.pnl), [28.5, 18.5, -11.5, -1.5, 28.5, -6.5, 13.5]);
+  // the exits alone, or a word nobody else uses
+  assert.throws(() => parseTrades(text(list(T).map(([x]) => [x]))), /another language, and its columns can't be told apart\. Set TradingView to English/);
+});
+
 test("a running total under the name of a profit is found out", () => {
   const rows = [5, -3, 8, 2, -1, 4].map((v, i, all) => `2024-01-0${i + 1},${all.slice(0, i + 1).reduce((a, b) => a + b, 0)}.00,${v}.00`);
   assert.deepEqual(pnl(`Date,Profit,Each\n${rows.join("\n")}`), [5, -3, 8, 2, -1, 4]);
@@ -174,6 +211,147 @@ test("money before points, clocks beside dates, open trades and totals left out"
   assert.deepEqual(pnl("Date,Pips,Profit\n2024-01-01,12,120\n2024-01-02,-5,-50"), [120, -50]);
   assert.deepEqual(pnl("Exit Date,Exit Time,P&L\n20240103,3:00 p.m.,3\n20240103,9:00 a.m.,2\n20240102,1:00 p.m.,1"), [1, 2, 3]);
   const open = parseTrades("Entry Date,Exit Date,P&L\n2024-01-01,2024-01-02,5\n2024-01-03,2024-01-04,-3\n2024-01-05,,9"); assert.deepEqual(open.trades.map((t) => t.pnl), [5, -3]); assert.match(open.warnings.join(" "), /open/);
+});
+
+/* ---------- MetaTrader's web pages, with made-up trades in the real layout ---------- */
+
+// a cell is its text, or [text, how many columns it spans, whether it is hidden]
+const webPage = (made, rows, end = "</table></div></body></html>") => `<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01//EN" "http://www.w3.org/TR/html4/strict.dtd">\n<html><head><title>Report</title><meta name="generator" content="${made}"><style type="text/css"><!-- td { font: 8pt Tahoma; } tr.a>td { color: red } --></style></head><body><div align=center><table cellspacing=1 border=0>\n${rows.map((r) => `<tr bgcolor=#E0E0E0 align=right>${r.map((c) => { const [text, span = 1, hidden = false] = [c].flat(); return `<td${span > 1 ? ` colspan=${span}` : ""}${hidden ? ' class="hidden"' : ""} title="a > b">${text === "" ? "&nbsp;" : String(text).replace(/&(?!nbsp)/g, "&amp;").replace(/</g, "&lt;")}</td>`; }).join("")}</tr>`).join("\n")}\n${end}`;
+const HEAD4 = ["Ticket", "Open Time", "Type", "Size", "Item", "Price", "S / L", "T / P", "Close Time", "Price", "Commission", "Taxes", "Swap", "Profit"];
+const STATEMENT = (last = "97.40") => webPage("MetaQuotes Software Corp.", [[["<b>Account: 7</b>", 2], ["Name: A & B", 5], ["Currency: USD", 2], ["2026 March 1, 10:00", 5]], [["Closed Transactions:", 14]], HEAD4,
+  ["900", "2026.01.05 08:00:00", "balance", ["Deposit", 10], "2 000.00"],
+  ["901", "2026.01.05 10:00:00", "buy", "0.10", "eurusd", "1.10000", "0.00000", "0.00000", "2026.01.05 12:00:00", "1.10100", "-0.70", "0.00", "0.00", "10.00"], [["&nbsp;", 9], "777", ["my robot[tp]", 3]],
+  ["902", "2026.01.06 10:00:00", "sell", "0.10", "eurusd", "1.10200", "0.00000", "0.00000", "2026.01.07 12:00:00", "1.10500", "-0.70", "0.00", "-0.20", "-30.00"],
+  ["903", "2026.01.08 10:00:00", "buy limit", "0.10", "eurusd", "1.09000", "0.00000", "0.00000", "2026.01.08 12:00:00", "1.10500", ["cancelled", 4]],
+  ["904", "2026.01.09 10:00:00", "sell", "1.00", "eurjpy.x", "160.000", "0.000", "0.000", "2026.01.09 11:00:00", "159.812", "-1.00", "0.00", "0.00", "120.00"],
+  [["&nbsp;", 10], "-2.40", "0.00", "-0.20", "100.00"], [["<b>Closed P/L:</b>", 12], [last, 2]], [["Open Trades:", 14]], HEAD4, ["905", "2026.01.10 10:00:00", "buy", "0.10", "eurusd", "1.10000", "0.00000", "0.00000", "", "1.20000", "-0.70", "0.00", "0.00", "1 000.00"], [["&nbsp;", 10], "-0.70", "0.00", "0.00", "1 000.00"], [["Summary:", 14]], [["Balance:", 2], ["2 097.40", 2], ["Equity:", 3], ["3 096.70", 7]], [["Total Net Profit:", 2], [last, 2]]]);
+const TESTER4 = (rows) => webPage("MetaQuotes Software Corp.", [[["Symbol", 2], ["EURUSD (Euro vs US Dollar)", 4]], ["Initial deposit", "1000.00", "", "", "Spread", "2"], ["Total net profit", rows.filter((r) => r.length === 10).reduce((t, r) => t + Number(r[8]), 0).toFixed(2)]]).replace("</table></div></body></html>", `<tr><td colspan=2><tr></table><table>\n${webPage("", [["#", "Time", "Type", "Order", "Size", "Price", "S / L", "T / P", "Profit", "Balance"], ...rows]).split("border=0>\n")[1]}`);
+
+test("a MetaTrader 4 statement: the closed trades with their costs, and nothing else on the page", async () => {
+  const q = await readBytes(Buffer.from(STATEMENT())), said = q.warnings.join(" ");
+  assert.deepEqual(q.trades.map((t) => [Math.round(100 * t.pnl), t.dir, t.qty, t.in, t.out, t.sym]), [[930, 1, 0.1, 1.1, 1.101, "EURUSD"], [-3090, -1, 0.1, 1.102, 1.105, "EURUSD"], [11900, -1, 1, 160, 159.812, "EURJPY.X"]]);
+  assert.deepEqual([q.trades[0].entry, q.trades[0].exit, q.capital, q.currency], [Date.UTC(2026, 0, 5, 10), Date.UTC(2026, 0, 5, 12), 2000, "USD"]);
+  assert.match(said, /1 open trade left out/); assert.match(said, /1 cancelled order left out/); assert.match(said, /Commission and swap were taken into the profit/); assert.doesNotMatch(said, /adds? up to|missing/);
+  // the report's own total is the check, and a page without its end was cut off
+  assert.match((await readBytes(Buffer.from(STATEMENT("250.00")))).warnings.join(" "), /says that the result is 250\.00, and the trades in its list add up to 97\.40/);
+  assert.match((await readBytes(Buffer.from(STATEMENT().split("</table></div>")[0]))).warnings.join(" "), /looks cut off/);
+});
+
+test("MetaTrader 4's tester: the profit stands on the row that closes, and an order closed in two parts keeps its entry", async () => {
+  const none = ["", 2], q = await readBytes(Buffer.from(TESTER4([["1", "2026.01.05 10:00", "buy", "1", "1.00", "1.10000", "1.09000", "1.12000", none], ["2", "2026.01.05 11:00", "modify", "1", "1.00", "1.10000", "1.10000", "1.12000", none], ["3", "2026.01.05 12:00", "close", "1", "0.40", "1.10100", "1.10000", "1.12000", "40.00", "1040.00"],
+    ["4", "2026.01.06 10:00", "t/p", "2", "0.60", "1.12000", "1.10000", "1.12000", "1200.00", "2240.00"], ["5", "2026.01.07 10:00", "sell", "3", "0.10", "1.12000", "1.13000", "0.00000", none], ["6", "2026.01.07 12:00", "s/l", "3", "0.10", "1.13000", "1.13000", "0.00000", "-100.00", "2140.00"], ["7", "2026.01.08 10:00", "sell stop", "4", "0.10", "1.11000", "1.13000", "0.00000", none], ["8", "2026.01.08 11:00", "sell", "4", "0.10", "1.11000", "1.13000", "0.00000", none], ["9", "2026.01.09 12:00", "close at stop", "4", "0.10", "1.11000", "1.13000", "0.00000", "0.00", "2140.00"]]), "utf8"));
+  assert.deepEqual(q.trades.map((t) => [t.pnl, t.dir, t.in, t.out, t.entry]), [[40, 1, 1.1, 1.101, Date.UTC(2026, 0, 5, 10)], [1200, 1, 1.1, 1.12, Date.UTC(2026, 0, 5, 10)], [-100, -1, 1.12, 1.13, Date.UTC(2026, 0, 7, 10)], [0, -1, 1.11, 1.11, Date.UTC(2026, 0, 8, 11)]]);
+  assert.deepEqual([q.capital, q.warnings], [1000, []]);
+  // a hole in the list shows in its own balance
+  const cut = await readBytes(Buffer.from(TESTER4([["1", "2026.01.05 10:00", "buy", "1", "1.00", "1.10000", "0", "0", none], ["2", "2026.01.05 12:00", "close", "1", "1.00", "1.10100", "0", "0", "100.00", "1100.00"], ["5", "2026.01.07 10:00", "sell", "3", "0.10", "1.12000", "0", "0", none], ["6", "2026.01.07 12:00", "s/l", "3", "0.10", "1.13000", "0", "0", "-100.00", "1500.00"]])));
+  assert.match(cut.warnings.join(" "), /balance in the report doesn't follow from its trades in 1 row/);
+});
+
+test("MetaTrader 5's history and tester, in UTF-16, in another language and as a sheet", async () => {
+  const bytes = (t) => Buffer.from(`\uFEFF${t}`, "utf16le"), far = { Positions: "Позиции", Deals: "Сделки", Orders: "Ордера", Time: "Время", Position: "Позиция", Symbol: "Символ", Type: "Тип", Volume: "Объем", Price: "Цена", Commission: "Комиссия", Swap: "Своп", Profit: "Прибыль", Direction: "Направление", Deal: "Сделка", Balance: "Баланс", Order: "Ордер", Fee: "Сбор", Comment: "Комментарий" };
+  const history = [["Trade History Report"], ["Account:", "7 (EUR, Demo-Server, demo, Hedge)"], ["Positions"], ["Time", "Position", "Symbol", "Type", "Volume", "Price", "S / L", "T / P", "Time", "Price", "Commission", "Swap", ["Profit", 2]], ...POSITIONS.map((p) => [...p.slice(0, 4), ["robot", 8, true], ...p.slice(4, 12), [p[12], 2]]), ["Open Positions"], ["Time", "Position", "Symbol", "Type", "Volume", "Price", "S / L", "T / P", "Market Price", "Swap", "Profit"], ["2024.01.05 10:00:00", "9", "EURUSD", "buy", "1", "1.1", "", "", "1.2", "0", "10 000.00"], ["Total Net Profit:", "1 408.40"]], abroad = history.map((r) => r.map((c) => (Array.isArray(c) ? [far[c[0]] ?? c[0], ...c.slice(1)] : far[c] ?? c)));
+  const want = [[491.8, 1, 1.1, 1.105], [-307, -1, 1.105, 1.108], [1223.6, 1, 2050.1, 2062.41]], shown = (q) => q.trades.map((t) => [Math.round(100 * t.pnl) / 100, t.dir, t.in, t.out]);
+  for (const rows of [history, abroad]) { const q = await readBytes(bytes(webPage("client terminal", rows))); assert.deepEqual(shown(q), want); assert.equal(q.currency, "EUR"); assert.doesNotMatch(q.warnings.join(" "), /says that/); }
+  assert.deepEqual(shown(parseTrades({ rows: abroad.map((r) => r.filter((c) => !c[2] || !Array.isArray(c)).map((c) => (Array.isArray(c) ? c[0] : c))) })), want);
+
+  // the tester's deals: a commission on the way in and on the way out, two parts, and a turn from long to short
+  let balance = 1000;
+  const deal = (at, side, way, size, price, com, won) => { balance += com + won; return [at, String(at.length + balance), "EURUSD", side, way, size, price, "1", com.toFixed(2), "0.00", won.toFixed(2), balance.toFixed(2), ""]; };
+  const rows = [["Settings"], [["Currency:", 3], ["USD", 10]], ["Deals"], ["Time", "Deal", "Symbol", "Type", "Direction", "Volume", "Price", "Order", "Commission", "Swap", "Profit", "Balance", "Comment"], ["2026.01.01 00:00:00", "1", "", "balance", "", "", "", "", "0.00", "0.00", "1 000.00", "1 000.00", ""]], deals = [["2026.01.05 10:00:00", "buy", "in", "1.00", "1.10000", -4, 0], ["2026.01.05 12:00:00", "sell", "out", "0.50", "1.10200", -2, 100], ["2026.01.06 10:00:00", "sell", "in/out", "1.00", "1.10100", -4, 50], ["2026.01.07 10:00:00", "buy", "out", "0.50", "1.10100", -2, 0]].map((d, i) => { const r = deal(...d); r[1] = String(i + 2); return r; });
+  for (const words of [(c) => c, (c) => far[c] ?? c]) {
+    const q = await readBytes(bytes(webPage("strategy tester", [...rows, ...deals, [["", 8], "-12.00", "0.00", "150.00", "1 138.00"]].map((r) => r.map((c) => (Array.isArray(c) ? c : words(c)))))));
+    assert.deepEqual(q.trades.map((t) => [Math.round(100 * t.pnl) / 100, t.dir, t.qty, t.in, t.out]), [[96, 1, 0.5, 1.1, 1.102], [46, 1, 0.5, 1.1, 1.101], [-4, -1, 0.5, 1.101, 1.101]]); // the last one made nothing and paid its costs
+    assert.deepEqual([q.capital, q.currency], [1000, "USD"]);
+  }
+});
+
+test("a web page that is no report is turned away with the way out, and a hostile one can't make it hang", async () => {
+  const page = (t) => readBytes(Buffer.from(t)), says = (t, re) => assert.rejects(page(t), (e) => e instanceof KillSheetError && re.test(e.message));
+  await says("<html><body><table><tr><td>Date</td><td>P&amp;L</td></tr><tr><td>2026-01-05</td><td>5</td></tr></table></body></html>", /web page, and not a report that MetaTrader saved\. Save the list of trades as CSV or XLSX/);
+  await says(webPage("MetaQuotes Software Corp.", [["Total net profit", "5.00"]]), /no list of closed trades\. Save the whole report/);
+  await says(webPage("MetaQuotes Software Corp.", [["Closed Transactions:"], HEAD4, ["905", "2026.01.10 10:00:00", "buy", "0.10", "eurusd", "1.10000", "0", "0", "", "1.20000", "0", "0", "0", "9.00"]]), /no closed trades/);
+  const long = 400000, start = performance.now();
+  for (const t of ["<a", "<td", '<td x="', "<tr><td colspan=200>a<td>b", "<!--", "&#", "&amp;amp;", "<style>", "<td a=a a=a ", "< ", "<td class='hidden' ", "<tr hidden><td>1"]) await assert.rejects(page(`<html>${t.repeat(long / t.length)}`), KillSheetError, t);
+  assert.ok(performance.now() - start < 6000);
+  await assert.rejects(readBytes(Buffer.from('<?xml version="1.0"?><Workbook><Worksheet></Worksheet></Workbook>')), /This is an XML file, not a list of trades\. Save the list as CSV or XLSX/);
+});
+
+/* ---------- other platforms, with made-up trades under the real headers ---------- */
+
+const trade = (q) => q.trades.map((t) => [Math.round(1e4 * t.pnl) / 1e4, t.dir, t.qty, t.in, t.out]), day = (i, h = "09:30:00") => `2026-01-${String(i).padStart(2, "0")} ${h}`;
+
+test("a log of entries and exits: a trade that made nothing counts, and each exit gets its own entry", () => {
+  const rows = [["AAA", "buy", 10, 5, "", 0, "entry"], ["AAA", "sell", 11, 5, "target", 5, "exit"], ["BBB", "sell", 20, 2, "", 0, "entry"], ["AAA", "buy", 12, 4, "", 0, "entry"], ["BBB", "buy", 20, 2, "stop", 0, "exit"], ["AAA", "sell", 11, 2, "", -2, "exit"], ["AAA", "sell", 12, 2, "", 0, "exit"], ["BBB", "buy", 20, 3, "", 0, "entry"]].map((r, i) => [`2026-01-${10 + i}`, ...r].join(",")), head = "timestamp,code,side,price,qty,reason,pnl,event";
+  const want = [[5, 1, 5, 10, 11], [0, -1, 2, 20, 20], [-2, 1, 2, 12, 11], [0, 1, 2, 12, 12]], q = parseTrades([head, ...rows].join("\n"));
+  assert.deepEqual(trade(q), want); assert.deepEqual(q.trades.map((t) => t.entry), [10, 12, 13, 13].map((d) => Date.UTC(2026, 0, d)));
+  assert.match(q.warnings.join(" "), /1 open trade left out/); assert.doesNotMatch(q.warnings.join(" "), /exactly 0/);
+  assert.deepEqual(trade(parseTrades([head, ...[...rows].reverse()].join("\n"))), want); // newest first
+  // the side of the position on both rows, and the words of an exchange
+  assert.deepEqual(trade(parseTrades([head, ...rows.map((r) => (/exit$/.test(r) ? r.replace(/buy|sell/, (w) => (w === "buy" ? "sell" : "buy")) : r))].join("\n"))), want);
+  // an exchange that books the fee of each row in its P&L: two buys are one position at the average price, and a turn closes and opens
+  const x = parseTrades(["time,coin,dir,px,sz,ntl,fee,closedPnl", ...[["Open Long", 100, 1, 0.1, -0.1], ["Open Long", 110, 1, 0.1, -0.1], ["Close Long", 108, 1, 0.1, 2.9], ["Long > Short", 105, 3, 0.3, -0.3], ["Close Short", 100, 2, 0.2, 9.8]].map(([d, p, q, f, w], i) => `${day(i + 1)},ETH,${d},${p},${q},${p * q},${f},${w}`)].join("\n"));
+  assert.deepEqual(trade(x), [[2.8, 1, 1, 105, 108], [-0.4, 1, 1, 105, 105], [9.8, -1, 2, 105, 100]]); assert.match(x.warnings.join(" "), /cost that stands on the row that opens a trade was taken into its profit/); assert.doesNotMatch(x.warnings.join(" "), /as it stands/);
+  assert.throws(() => parseTrades([head, ...rows.map((r) => r.replace(/,0,entry$/, ",7,entry"))].join("\n")), /rows that open a trade have a number in the column pnl too/);
+  assert.deepEqual(trade(parseTrades(`Time,Symbol,Action,Price,Size,Closed PnL\n${day(1)},X,Open Long,10,1,0\n${day(2)},X,Close Long,10,1,0\n${day(3)},X,Open Short,10,1,0\n${day(4)},X,Close Short,8,1,2`)), [[0, 1, 1, 10, 10], [2, -1, 1, 10, 8]]);
+});
+
+test("a fee beside the P&L comes off when the numbers prove that it isn't in yet, and never twice", () => {
+  const list = (rows, head = "Symbol,Side,Qty,Entry price,Exit price,Entry time,Exit time,PnL,Commission") => parseTrades([head, ...rows.map((r, i) => [...r.slice(0, 5), day(i + 1), day(i + 1, "15:00:00"), ...r.slice(5)].join(","))].join("\n"));
+  // 50 dollars a point, 4.50 for each contract
+  const gross = [["ES", "Long", 1, 6000, 6010, 500, 4.5], ["ES", "Short", 2, 6000, 6005, -500, 9], ["ES", "Long", 1, 6000, 6001.5, 75, 4.5], ["ES", "Long", 3, 6000, 5998, -300, 13.5], ["ES", "Short", 1, 6000, 5990, 500, 4.5]], net = gross.map((r) => [...r.slice(0, 5), r[5] - r[6], r[6]]), taken = gross.map((r) => r[5] - r[6]);
+  const a = list(gross), b = list(net);
+  assert.deepEqual(a.trades.map((t) => t.pnl), taken); assert.match(a.warnings.join(" "), /Commission was taken off, 36 in all, because the column PnL is the price move times the size, before costs/);
+  assert.deepEqual(b.trades.map((t) => t.pnl), taken); assert.deepEqual(b.warnings, []);
+  // no proof, no change: too few trades, prices that don't give the P&L, or a loss and a size that always stand together
+  for (const rows of [gross.slice(0, 2), gross.map((r, i) => [...r.slice(0, 5), r[5] * (1 + i / 9), r[6]]), gross.map(() => ["ES", "Long", 1, 6000, 6010, 500, 4.5])]) { const q = list(rows); assert.deepEqual(q.trades.map((t) => t.pnl), rows.map((r) => r[5])); assert.match(q.warnings.join(" "), /read as it stands\. If it is before the commission/); }
+  // two costs, one of them in the P&L already
+  assert.deepEqual(list(gross.map((r) => [...r.slice(0, 5), r[5] - r[6], r[6], 2 * r[2]]), "Symbol,Side,Qty,Entry price,Exit price,Entry time,Exit time,PnL,Commission,Exchange fee").trades.map((t) => t.pnl), gross.map((r) => r[5] - r[6] - 2 * r[2]));
+});
+
+test("TopstepX and QuantConnect write the P&L before the fees", () => {
+  const top = parseTrades(`Id,ContractName,EnteredAt,ExitedAt,EntryPrice,ExitPrice,Fees,PnL,Size,Type,TradeDay,TradeDuration,Commissions\n1,MYMH6,01/15/2026 09:30:00 -06:00,01/15/2026 09:45:00 -06:00,49000,49200,2.96,400,4,Long,01/15/2026,00:15:00,\n2,MYMH6,01/16/2026 09:30:00 -06:00,01/16/2026 09:45:00 -06:00,49000,49100,1.48,-100,2,Short,01/16/2026,00:15:00,`);
+  assert.deepEqual(trade(top), [[397.04, 1, 4, 49000, 49200], [-101.48, -1, 2, 49000, 49100]]); assert.match(top.warnings.join(" "), /Fees were taken off, 4\.44 in all, because this platform writes PnL before costs/);
+  const lean = parseTrades(`Entry Time,Symbols,Exit Time,Direction,Entry Price,Exit Price,Quantity,P&L,Fees,MAE,MFE,Drawdown,IsWin,Order Ids\n2026-01-05T14:00:00Z,"XYZ",2026-01-06T14:00:00Z,Buy,42.52,38.268,40,-170.08,2,-180,3,183,0,"	1,2" \n2026-01-07T14:00:00Z,"XYZ",2026-01-08T14:00:00Z,Sell,40,39.25,40,30,2,-5,33,4,1,"	3,4" `);
+  assert.deepEqual(trade(lean), [[-172.08, 1, 40, 42.52, 38.268], [28, -1, 40, 40, 39.25]]);
+});
+
+test("which way a trade went: Tradovate, Sierra Chart, backtesting.py, Bybit, Freqtrade, vectorbt and backtrader", () => {
+  const vate = parseTrades("symbol,_priceFormat,_priceFormatType,_tickSize,buyFillId,sellFillId,qty,buyPrice,sellPrice,pnl,boughtTimestamp,soldTimestamp,duration\nMESH6,-2,0,0.25,1,2,1,6000.00,6010.00,$50.00,01/15/2026 09:35:00,01/15/2026 09:45:00,10min\nMESH6,-2,0,0.25,3,4,1,6010.00,6007.50,$(12.50),01/16/2026 10:35:00,01/16/2026 09:45:00,50min");
+  assert.deepEqual(trade(vate), [[50, 1, 1, 6000, 6010], [-12.5, -1, 1, 6007.5, 6010]]);
+  const sierra = parseTrades(["Symbol\tTrade Type\tEntry DateTime\tExit DateTime\tEntry Price\tExit Price\tTrade Quantity\tMax Open Quantity\tFlatToFlat Profit/Loss (C)\tCumulative Profit/Loss (C)\tProfit/Loss (C)\tCommission (C)", ...[["Long", 6010, 495.5], ["Short", 6004, -204.5], ["Long", 6001, 45.5], ["Short", 5998, 95.5]].map(([way, out, won], i) => `ESH26_FUT_CME\t${way}\t2026-01-0${i + 5}  09:48:04.014 BP\t2026-01-0${i + 5}  09:58:04.014 EP\t6000\t${out}\t1\t1\t9${won} F\t9\t${won}\t4.5`)].join("\n"));
+  assert.deepEqual(trade(sierra), [[495.5, 1, 1, 6000, 6010], [-204.5, -1, 1, 6000, 6004], [45.5, 1, 1, 6000, 6001], [95.5, -1, 1, 6000, 5998]]); assert.deepEqual(sierra.warnings, []);
+  const bt = parseTrades(`,Size,EntryBar,ExitBar,EntryPrice,ExitPrice,SL,TP,PnL,Commission,ReturnPct,EntryTime,ExitTime,Duration,Tag\n${[[10, 100, 104.5, 40.91, 4.09], [-10, 104, 105, -14.18, 4.18], [20, 105, 103, -48.32, 8.32], [-5, 103, 90, 60.17, 4.83]].map(([q, a, b, w, c], i) => `${i},${q},${i},${i + 1},${a},${b},,,${w},${c},0.01,${day(i + 1)},${day(i + 2)},1 days,`).join("\n")}`);
+  assert.deepEqual(trade(bt), [[40.91, 1, 10, 100, 104.5], [-14.18, -1, 10, 104, 105], [-48.32, 1, 20, 105, 103], [60.17, -1, 5, 103, 90]]); assert.deepEqual(bt.warnings, []);
+  const bybit = parseTrades(`Contracts,Closing Direction,Qty,Entry Price,Exit Price,Closed P&L,Exit Type,Trade Time(UTC+0)\nBTCUSDT,Buy,0.01,60000,60500,-5.66,Trade,${day(3)}\nETHUSDT,Sell,2,2400,2430,54.69,Trade,${day(2)}\nBTCUSDT,Sell,0.01,60000,59000,-10.65,Trade,${day(1)}`);
+  assert.deepEqual(trade(bybit), [[-10.65, 1, 0.01, 60000, 59000], [54.69, 1, 2, 2400, 2430], [-5.66, -1, 0.01, 60000, 60500]]); assert.deepEqual(bybit.symbols, [["BTCUSDT", 2], ["ETHUSDT", 1]]);
+  const freq = parseTrades(`pair,stake_amount,max_stake_amount,amount,open_date,close_date,open_rate,close_rate,fee_open,fee_close,trade_duration,profit_ratio,profit_abs,exit_reason,is_open,enter_tag,leverage,is_short,funding_fees\nBTC/USDT,100.0,100.0,0.002,${day(1)}+00:00,${day(1, "14:00:00")}+00:00,50000.0,51000.0,0.001,0.001,270,0.018,1.79800001,roi,False,,1.0,False,0.0\nBTC/USDT,100.0,100.0,0.002,${day(2)}+00:00,${day(2, "14:00:00")}+00:00,50000.0,51000.0,0.001,0.001,270,-0.022,-2.20200001,stop_loss,False,,1.0,True,0.0\nETH/USDT,100.0,100.0,0.05,${day(3)}+00:00,,2000.0,,0.001,0.001,,0.01,1.5,,True,,1.0,False,0.0`);
+  assert.deepEqual(trade(freq), [[1.798, 1, 0.002, 50000, 51000], [-2.202, -1, 0.002, 50000, 51000]]); assert.deepEqual(freq.warnings, ["1 open trade left out."]); // fee_open is a rate, not money
+  const vector = parseTrades(`Exit Trade Id,Column,Size,Entry Timestamp,Avg Entry Price,Entry Fees,Exit Timestamp,Avg Exit Price,Exit Fees,PnL,Return,Direction,Status,Position Id\n${[["Long", 100, 104, 38.0, 1, 1.0], ["Short", 104, 105, -12.1, 1.05, 1.05], ["Long", 105, 101, -42.05, 1.05, 1], ["Long", 101, 108, 67.9, 1.05, 1.05]].map(([d, a, b, w, f, g], i) => `${i},0,10.0,${day(i + 1)},${a},${f},${day(i + 2)},${b},${g},${w},0.01,${d},Closed,${i}`).join("\n")}\n4,0,10.0,${day(9)},108,1.1,${day(10)},109,0,8.9,0.01,Long,Open,4`);
+  assert.deepEqual(trade(vector), [[38, 1, 10, 100, 104], [-12.1, -1, 10, 104, 105], [-42.05, 1, 10, 105, 101], [67.9, 1, 10, 101, 108]]); assert.deepEqual(vector.warnings, ["1 open trade left out."]);
+  // backtrader's days since the year 1, or its dates
+  for (const [a, b] of [["739621.5", "739622.25"], ["2026-01-05 12:00:00", "2026-01-06 06:00:00"]]) { const q = parseTrades(`ref,dtopen,dtclose,price,pnl,pnlcomm,barlen\n1,${a},${b},100.0,12.0,10.0,5\n2,${a},${b},100.0,-5.0,-7.0,5`); assert.deepEqual(q.trades.map((t) => [t.pnl, t.entry, t.exit]), [10, -7].map((w) => [w, Date.UTC(2026, 0, 5, 12), Date.UTC(2026, 0, 6, 6)])); }
+  // a journal that writes the side of the order that closed
+  assert.deepEqual(parseTrades(`Side,Qty,Entry price,Exit price,Exit time,PnL\n${[[100, 104, "Sell", 4], [104, 100, "Buy", 4], [100, 103, "Sell", 3], [100, 99, "Sell", -1]].map(([a, b, d, w], i) => `${d},1,${a},${b},${day(i + 1)},${w}`).join("\n")}`).trades.map((t) => t.dir), [1, -1, 1, 1]);
+});
+
+test("NinjaTrader 8 and Binance futures: the profit after its commission, and fills with their coin behind the number", () => {
+  const nt = parseTrades(`Trade number,Instrument,Account,Strategy,Market pos.,Qty,Entry price,Exit price,Entry time,Exit time,Entry name,Exit name,Profit,Cum. net profit,Commission,Clearing Fee,Exchange Fee,IP Fee,NFA Fee,MAE,MFE,ETD,Bars,\n${[["Long", 2, 21012.5, "$47.52", "$2.48"], ["Short", 2, 21010, "($42.48)", "$2.48"], ["Long", 1, 21040, "$78.76", "$1.24"], ["Long", 1, 20990, "($21.24)", "$1.24"], ["Short", 3, 20980, "$116.28", "$3.72"]].map(([d, q, b, w, c], i) => `${i + 1},MNQ 03-26,Sim101,Made up,${d},${q},21000,${b},1/${i + 15}/2026 9:35:00 AM,1/${i + 15}/2026 10:05:00 AM,In,Out,${w},$0.00,${c},$0.00,$0.00,$0.00,$0.00,$1.00,$1.00,$1.00,30,`).join("\n")}`);
+  assert.deepEqual(trade(nt), [[47.52, 1, 2, 21000, 21012.5], [-42.48, -1, 2, 21000, 21010], [78.76, 1, 1, 21000, 21040], [-21.24, 1, 1, 21000, 20990], [116.28, -1, 3, 21000, 20980]]); assert.deepEqual([nt.warnings, nt.currency, nt.trades[0].sym], [[], "USD", "MNQ"]);
+  // one position sold in two parts, the second at the price it was bought for
+  const fills = [["ETHUSDT", "BUY", 2000, 1, 0, 0.8], ["ETHUSDT", "SELL", 2010.5, 0.4, 4.2, 0.32], ["ETHUSDT", "SELL", 2000, 0.6, 0, 0.48], ["BTCUSDT", "SELL", 60000, 0.01, 0, 0.24], ["BTCUSDT", "BUY", 59050, 0.01, 9.5, 0.24], ["ETHUSDT", "BUY", 1990, 2, 0, 1.6], ["ETHUSDT", "SELL", 1980.25, 2, -19.5, 1.58], ["BTCUSDT", "BUY", 58000, 0.02, 0, 0.46], ["BTCUSDT", "SELL", 58510.5, 0.02, 10.21, 0.47]];
+  const made = (row, head) => parseTrades([head, ...fills.map((f, i) => row(f, day(i + 1))).reverse()].join("\n")), a = made(([s, d, p, q, w, f], t) => `${t},${s},${d},${p},${q}${s.slice(0, 3)},${p * q}USDT,${f.toFixed(4)}USDT,${w.toFixed(4)}USDT,10,Cross`, "Date(UTC),Symbol,Side,Price,Quantity,Amount,Fee,Realized Profit,Leverage,Margin Mode");
+  assert.deepEqual(trade(a), [[3.56, 1, 0.4, 2000, 2010.5], [-0.96, 1, 0.6, 2000, 2000], [9.02, -1, 0.01, 60000, 59050], [-22.68, 1, 2, 1990, 1980.25], [9.28, 1, 0.02, 58000, 58510.5]]);
+  assert.equal(a.currency, "USDT"); assert.match(a.warnings.join(" "), /4 rows with a profit of exactly 0 left out.*Fee was taken off/);
+  const b = made(([s, d, p, q, w, f], t) => `${t},${s},${d},${p},${q},${p * q},${(f / 600).toFixed(8)},BNB,${w.toFixed(4)},USDT`, "Date(UTC),Symbol,Side,Price,Quantity,Amount,Fee,Fee Coin,Realized Profit,Quote Asset");
+  assert.deepEqual(b.trades.map((t) => t.pnl), [4.2, 0, 9.5, -19.5, 10.21]); assert.match(b.warnings.join(" "), /costs under Fee are in BNB, so they were not taken off/);
+});
+
+test("a file that was cut in half says so", () => {
+  const whole = `Date,Symbol,P&L,Note\n${day(1)},ES,5.00,a\n${day(2)},ES,-3.00,b\n${day(3)},ES,4.00,c\n`;
+  assert.deepEqual(parseTrades(whole).warnings, []);
+  const cut = parseTrades(`${whole}${day(4)},ES,-12`); assert.deepEqual(cut.trades.map((t) => t.pnl), [5, -3, 4]); assert.match(cut.warnings.join(" "), /looks cut off: its last row has 3 cells and the header has 4\. That row was left out/);
+  const kept = parseTrades(`${whole}${day(4)},ES,-12.50,d\n`.replace("Note", "Note,More").replace(/,([abc])\n/g, ",$1,x\n")); assert.deepEqual(kept.trades.map((t) => t.pnl), [5, -3, 4, -12.5]); assert.match(kept.warnings.join(" "), /looks cut off: its last row has 4 cells and the header has 5\. Export/); // its profit is whole
+  assert.doesNotMatch(warned(EX), /cut off/); assert.match(warned(EX.trim().slice(0, -40)), /cut off/);
 });
 
 /* ---------- the numbers ---------- */

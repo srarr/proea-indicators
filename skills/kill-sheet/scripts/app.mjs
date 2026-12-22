@@ -97,7 +97,7 @@ export function path(total, X, Y, width) {
 const running = (x) => { let s = 0; return Float64Array.from(x, (v) => (s += v)); };
 const TOP = 10000, triesAt = (v) => Math.round(10 ** (v / 250)), placeOf = (n) => 250 * Math.log10(Math.max(1, n)); // the slider's 0 to 1000 is 1 to 10,000 tries
 
-const FILES = ".csv,.txt,.tsv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+const FILES = ".csv,.txt,.tsv,.xlsx,.htm,.html,text/csv,text/plain,text/html,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /** The line above the example, for somebody who has never seen the page. It goes when a file of their own is open. */
 const WHAT = ["Is your backtest skill or luck?", " A backtest is a trading rule tried on past prices. This one is an example. Open your own list of trades, or press Kill it for me."];
