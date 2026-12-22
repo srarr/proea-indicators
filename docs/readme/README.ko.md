@@ -19,14 +19,14 @@
 
 - **브라우저:** [Kill Sheet 열기](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=readme_ko). 위의 백테스트가 이미 들어 있어 파일이 필요 없습니다. **Kill it for me**를 누른 다음, 내 거래 목록을 열어 보세요.
 - **터미널:** `npx github:srarr/proea-indicators`는 예제를 보여 줍니다. 뒤에 `trades.csv --tries 100`을 붙이면 내 결과를 판정합니다. (Node 20 이상과 git이 필요합니다.)
-- **AI 앱:** `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`를 실행한 뒤 *“trades.csv를 판정해 줘. 약 100가지 버전을 시험했어.”* 라고 물어보세요. [Codex, Cursor, Gemini CLI 등](../../mcp/README.md).
+- **AI 앱:** `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`를 실행한 뒤 *“trades.csv를 판정해 줘. 약 100가지 버전을 시험했어.”* 라고 물어보세요. [Codex, Cursor, Gemini CLI 등](../../mcp/README.md). 앱은 판정 결과의 숫자를 받습니다. 대화창에 붙여 넣은 거래도 앱으로 전송되니, 파일 경로를 알려 주세요.
 - **오프라인:** [`kill-sheet.html`](../../kill-sheet/kill-sheet.html)을 내려받으세요(**Download raw file**). 페이지 전체가 파일 하나이고, 무언가를 전송하는 코드가 없습니다.
 
 **일별 수익률이나 자산 곡선만 있다면** 거래한 시장의 가격도 함께 주세요: `npx github:srarr/proea-indicators equity.csv --prices spy.csv --tries 100`. 페이지에서 두 파일을 모두 열어도 됩니다. 하루는 거래 한 번이 아니므로 월 단위로 세고, 시장 자체의 움직임은 뺍니다. 가격이 없거나 한 달에 한 줄뿐이면 절대 ALIVE라고 하지 않습니다.
 
 ## 무엇을 알려 주나
 
-- **운이었을까?** 시험한 횟수를 모두 계산에 넣고 ALIVE(생존), IN DOUBT(의심), DEAD(사망) 중 하나를 보여 줍니다. 시장이 그냥 오른 것은 실력으로 치지 않습니다. ALIVE는 보장이 아니라, 이 파일로는 죽이지 못했다는 뜻입니다.
+- **운이었을까?** 시험한 횟수를 모두 계산에 넣고 ALIVE(생존), IN DOUBT(의심), DEAD(사망) 중 하나를 보여 줍니다. 파일에 가격이 있으면, 시장이 그냥 오른 것은 실력으로 치지 않습니다. ALIVE는 보장이 아니라, 이 파일로는 죽이지 못했다는 뜻입니다.
 - **거래 한 건의 가치는?** 위 백테스트는 $249라고 했습니다. 100가지 중 최고를 고른 운을 빼면 약 $71이 남습니다.
 - **무엇이 죽이나?** 몇 가지 버전을 더 시험하면, 거래당 비용이 얼마나 더 들면, 수익 거래를 몇 건 놓치면 끝나는지 보여 줍니다. 168건 중 가장 좋은 21건을 빼면 수익이 없습니다.
 - **언제 꺼야 하나?** 내 전략에 맞는 하락 폭을 알려 주고, 하락이 길어질수록 그 폭은 작아집니다. 이 선에도 대가가 있습니다. 우위가 사라진 전략의 61%는 놓칩니다.

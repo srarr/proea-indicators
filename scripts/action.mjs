@@ -30,7 +30,7 @@ const plain = (words) => clean(words).replace(/[!-&(-+\-.\/:-@[-`{-~]/g, (c) => 
 const error = (words) => console.log(`::error title=Kill Sheet::${clean(words).replace(/%/g, "%25")}`);
 const die = (words) => { error(words); process.exit(1); };
 /** The engine's words name the options of the command line and the slider of the page. Here there are only lines of the workflow. A size is what fits, not an order to trade it. */
-const asInput = (words) => words.replace(/--(max-loss|tries) (?=\d)/g, "$1: ").replace(/--(max-loss|tries)\b/g, "$1").replace(/\b(t)ake that off with the cost slider|\bDo that with the cost slider/, (_, t) => `${t ? "g" : "G"}ive a file with the net result`).replace(/^Trade (.+? of the size in this file), and expect/, "What fits is $1. Expect");
+const asInput = (words) => words.replace(/--(max-loss|tries) (?=\d)/g, "$1: ").replace(/--(max-loss|tries)\b/g, "$1").replace(/\b(t)ake that off with the cost slider|\bDo that with the cost slider/, (_, t) => `${t ? "g" : "G"}ive a file with the net result`);
 /** A path as Node reads it on each computer, and always the same one for the same file: ./a.csv is a.csv. */
 const slashes = (p) => (process.platform === "win32" ? p.replaceAll("\\", "/") : p).replace(/^(?:\.\/+)+(?=.)/, "");
 /** A path that no program can take for an option, or for one of the command line's own words, such as "example". */

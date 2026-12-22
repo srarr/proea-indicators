@@ -486,7 +486,7 @@ test("no row turns a number round, loses its not, or says more than the English"
   for (const [p, cn] of [[0.999, "几乎每次"], [0.76, "每 100 次有 76 次"], [0.05, "每 20 次有 1 次"], [0.004, "每 250 次有 1 次"], [1e-9, "一百万次以上才有 1 次"]]) assert.equal(zh(`Luck alone usually does this well: ${chanceWords(p)}.`), `光靠运气，通常就能做到这么好：${cn}。`);
   assert.equal(zh("If the edge turned against you by as much, it would catch it less than 1 time in 100."), "如果优势变成同样大的劣势，这条线每 100 次不到 1 次能抓到。");
   assert.equal(zh("At live trade 31 it passed its kill line."), "到实盘第 31 笔，它越过了停用线。"); assert.equal(zh("At hidden trade 31 it passed its kill line."), "到隐藏部分的第 31 笔，它越过了停用线。");
-  assert.match(zh("too few wins to test"), /盈利/); assert.match(zh("too few losses to test"), /亏损/); assert.match(zh("Trade less than 1% of the size in this file, and expect about $2 a trade."), /仓位要小于这个文件里的 1%/);
+  assert.match(zh("too few wins to test"), /盈利/); assert.match(zh("too few losses to test"), /亏损/); assert.match(zh("What fits is less than 1% of the size in this file. Expect about $2 a trade."), /合适的仓位小于这个文件里的 1%/);
 });
 
 test("a sentence that isn't there stays English, and what we wrote is never read as English again", () => {

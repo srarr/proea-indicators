@@ -19,14 +19,14 @@
 
 - **浏览器：**[打开 Kill Sheet](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=readme_zh-cn)。打开就是上面这个回测，不需要准备文件：按 **Kill it for me**，然后再打开你自己的交易清单。
 - **终端：**`npx github:srarr/proea-indicators` 播放示例。后面加上 `trades.csv --tries 100` 就能检验你自己的。（需要 Node 20 或更新版本，以及 git。）
-- **AI 应用：**运行 `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`，然后问它：*“检验 trades.csv，我大约试了 100 个版本。”* [Codex、Cursor、Gemini CLI 等](../../mcp/README.md)。
+- **AI 应用：**运行 `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`，然后问它：*“检验 trades.csv，我大约试了 100 个版本。”* [Codex、Cursor、Gemini CLI 等](../../mcp/README.md)。应用会拿到检验结果里的数字；你贴进对话框的交易也会发给它，所以请给它文件路径。
 - **离线：**下载 [`kill-sheet.html`](../../kill-sheet/kill-sheet.html)（点 **Download raw file**）。整个页面就是这一个文件，里面没有任何往外发送数据的代码。浏览器是简体中文的，它就显示中文，右上角可以切换。这些中文由机器翻译，还没有母语者检查过。
 
 **手里只有每日收益或净值曲线？** 把它交易的那个市场的价格一起给它：`npx github:srarr/proea-indicators equity.csv --prices spy.csv --tries 100`，或者在页面上把两个文件都打开。这时它按月来数，因为一天不等于一笔交易，并且会扣掉市场本身的涨跌。没有价格，或者每月只有一行，它绝不会说 ALIVE。
 
 ## 它会告诉你什么
 
-- **是运气吗？** 把你试过的全部版本算进去之后，给出 ALIVE（活着）、IN DOUBT（存疑）或 DEAD（死了）。市场本身上涨不算本事。ALIVE 不是保证，只表示这份文件没能杀死它。
+- **是运气吗？** 把你试过的全部版本算进去之后，给出 ALIVE（活着）、IN DOUBT（存疑）或 DEAD（死了）。文件里有价格时，市场本身上涨不算本事。ALIVE 不是保证，只表示这份文件没能杀死它。
 - **一笔交易值多少？** 上面的回测显示 $249。扣掉“从 100 个里挑最好”带来的运气，大约剩 $71。
 - **什么会杀死它？** 再多试多少个版本、每笔再多多少成本、或者错过多少笔盈利交易。去掉 168 笔里最好的 21 笔，它就没赚钱。
 - **什么时候停掉它？** 它会为你的策略给出一个回撤幅度，回撤拖得越久，这个幅度越小。这条线也有代价：优势消失的策略里，有 61% 它抓不到。

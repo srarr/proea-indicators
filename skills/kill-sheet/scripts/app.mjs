@@ -490,7 +490,7 @@ export function mount(root, options = {}) {
     const s = sheet, box = el("input", { type: "number", class: "ks-num", id: "ks-most", min: 0, step: "any", inputmode: "decimal", value: most, style: "width:110px" }), out = el("p", { "aria-live": "polite", style: "margin-top:8px" });
     const show = () => {
       const f = sizeFor(s, line, most === null ? 0 : s.compounding ? most / 100 : most);
-      out.textContent = f === null ? "" : f >= 1 ? "The size in this file already fits." : `Trade ${f < 0.01 ? "less than 1%" : `${Math.floor(100 * f)}%`} of the size in this file, and expect about ${paceWords(s, f * line.pace)} a trade. That leaves room for the trade that crosses the line, as large as the biggest loss so far. A larger one costs more.`;
+      out.textContent = f === null ? "" : f >= 1 ? "The size in this file already fits." : `What fits is ${f < 0.01 ? "less than 1%" : `${Math.floor(100 * f)}%`} of the size in this file. Expect about ${paceWords(s, f * line.pace)} a trade. That leaves room for the trade that crosses the line, as large as the biggest loss so far. A larger one costs more.`;
     };
     box.addEventListener("input", () => { most = Number(box.value) > 0 ? Number(box.value) : null; show(); });
     show();

@@ -77,7 +77,7 @@ export function nowWords(v) {
   if (v.by === "market") return "Compare it with holding the same market for the same time. The rule has to do better than that, and this file doesn't show that it does.";
   if (v.by) return "It needs more time, not more markets: trades that run together count as one test.";
   if (v.state === "doubt") return fresh;
-  return "Write the kill line down before the first live trade, and start at a size at which you can take that loss.";
+  return "If you trade it, write the kill line down first, and start at a size at which you can take that loss.";
 }
 /** What to expect after the search, or null when one version was tried or nothing is left. `line` comes from lineOf(). */
 export const expectWords = (s, line) => { const bare = (v) => paceWords(s, v).replace(" of the account", ""); return line && line.pace < 0.995 * line.was ? `Expect about ${paceWords(s, line.pace)} a trade, not ${bare(line.was)}. Give or take ${bare(line.give)}.` : null; };

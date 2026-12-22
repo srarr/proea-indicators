@@ -74,7 +74,7 @@ This is the example in the picture: the best of 100 settings of one rule, $100,0
 | **Kill line** | $49,620 | Switch it off after a fall of $49,620, less $35.51 for each trade it lasts. So a slow fall of $43,653 over 168 trades crosses it too. The backtest's own worst fall was $10,526 |
 
 That kill line is more than the whole backtest made, and the sheet says so: 168 trades are too few for a sharp line. If the edge
-were gone today, it would catch it 2 times in 100 and miss it the rest. So the sheet also turns the most you can lose into a size: for about $10,000, trade 18% of it.
+were gone today, it would catch it 2 times in 100 and miss it the rest. So the sheet also turns the most you can lose into a size: for about $10,000, what fits is 18% of it.
 That leaves room for the trade that crosses the line, as large as the biggest loss in the file, $5,018. A larger one costs more.
 
 If the file has entry and exit prices, it also says how much of the result is only the market going your way.
@@ -208,7 +208,8 @@ the coin-flipped prices above, not on these results. [`real-prices.mjs`](real-pr
 
 The backtests promised 16 times what came. The sheet promised 5 times: better, and still too much. **Don't read ALIVE as proof.** 17
 of those 22 picks start in 1975 or 1980, when dollar trends were strong, and compared only with picks from the same years they
-didn't clearly beat the rest (p = 0.105). From 1985 on, all 94 picks together lost 0.33% a year. There are six pairs, they move together, and the
+didn't clearly beat the rest (p = 0.105). The table shows the luck test on the trades, which was all there was before version 2.5.0. With the market's own move taken out
+as well, today's sheet calls 21 of them ALIVE and moves one, a EURUSD breakout from 2000, to IN DOUBT. From 1985 on, all 94 picks together lost 0.33% a year. There are six pairs, they move together, and the
 rates carry no interest.
 
 **The kill line stopped 1 of the losers there, and it could not have done much more.** 68 picks had a line, and 30 of them lost money in the next five years. In five years they
@@ -424,6 +425,9 @@ Each of these is a way to make it wrong more often. We found them ourselves, and
 | The same two, in a file of results alone | as before | **Open.** It can't be seen from there. The sheet warns you |
 | Win often and lose big, before the big loss came | up to 25.7% | **Open.** The sheet names that loss |
 | Double up after a loss | up to 12.2% | **Open.** The sheet warns you |
+| Long good and bad spells | up to 15.3% | **Open** |
+| The best of 100 versions, with few trades | up to 20.3% | **Open** |
+| Settings that are less alike than the square root says | up to 11.4% on the luck test | **Open** |
 
 Found another one, or a strategy with a real edge that it kills? [Tell us how you made it](https://github.com/srarr/proea-indicators/issues/new?template=break_it.yml).
 One file proves nothing, because 1 in 20 passes by design. We make 1,000 your way and publish the count here, with your

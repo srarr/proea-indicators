@@ -19,14 +19,14 @@ Sin cuenta, sin clave de API, y tus operaciones no salen de tu ordenador. La her
 
 - **En el navegador:** [abre Kill Sheet](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=readme_es). Empieza con el backtest de arriba, así que no necesitas ningún archivo: pulsa **Kill it for me**. Después abre tu propia lista de operaciones.
 - **En la terminal:** `npx github:srarr/proea-indicators` muestra el ejemplo. Añade `trades.csv --tries 100` para juzgar el tuyo. (Node 20 o posterior, y git.)
-- **En tu app de IA:** `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`, y luego pide: *«Juzga trades.csv. Probé unas 100 versiones».* [Codex, Cursor, Gemini CLI y otras](../../mcp/README.md).
+- **En tu app de IA:** `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`, y luego pide: *«Juzga trades.csv. Probé unas 100 versiones».* [Codex, Cursor, Gemini CLI y otras](../../mcp/README.md). La app recibe los números del resultado. Las operaciones que pegues en el chat también le llegan, así que dale la ruta del archivo.
 - **Sin conexión:** descarga [`kill-sheet.html`](../../kill-sheet/kill-sheet.html) (**Download raw file**). Es la página entera en un solo archivo, sin código que envíe nada.
 
 **¿Solo tienes rendimientos diarios o una curva de capital?** Añade los precios del mercado en el que operó: `npx github:srarr/proea-indicators equity.csv --prices spy.csv --tries 100`, o abre los dos archivos en la página. Entonces cuenta por meses, porque un día no es una operación, y descuenta lo que se movió el propio mercado. Sin esos precios, o con una sola fila al mes, nunca dice ALIVE.
 
 ## Qué te dice
 
-- **¿Fue suerte?** ALIVE (vivo), IN DOUBT (en duda) o DEAD (muerto), después de contar toda tu búsqueda. Que el mercado subiera no cuenta como habilidad. ALIVE no es una promesa: significa que este archivo no lo mató.
+- **¿Fue suerte?** ALIVE (vivo), IN DOUBT (en duda) o DEAD (muerto), después de contar toda tu búsqueda. Si el archivo trae precios, que el mercado subiera no cuenta como habilidad. ALIVE no es una promesa: significa que este archivo no lo mató.
 - **¿Cuánto vale una operación?** El backtest de arriba mostraba $249. Quedan unos $71 al quitar la suerte de elegir el mejor de 100.
 - **¿Qué lo mata?** Cuántas versiones más, cuánto más coste o cuántas ganadoras perdidas. Sin 21 de sus 168 operaciones, este no ganó nada.
 - **¿Cuándo lo apago?** Te da una caída para tu estrategia, que se reduce con cada operación que dura la caída. Esa línea tiene un precio: se le escapan el 61% de las ventajas que desaparecen.

@@ -125,7 +125,7 @@ export function curvePage({ el, svg, path, picker, button, share, head, say, hom
   /** "The most I can lose" turned into a size. */
   function sizer(s) {
     const i = el("input", { type: "number", class: "ks-num", id: "ks-months-most", min: 0, max: 99, step: "any", inputmode: "decimal", value: most, style: "width:110px" }), out = el("p", { "aria-live": "polite", style: "margin-top:8px" });
-    const show = () => { const f = sizeFor(s, line, most === null ? 0 : most / 100); out.textContent = f === null ? "" : f >= 1 ? "The size in this file already fits." : `Trade ${f < 0.01 ? "less than 1%" : `${Math.floor(100 * f)}%`} of the size in this file, and expect about ${paceWords(s, f * line.pace)} a month. That leaves room for the month that crosses the line, as bad as the worst so far. A worse one costs more.`; };
+    const show = () => { const f = sizeFor(s, line, most === null ? 0 : most / 100); out.textContent = f === null ? "" : f >= 1 ? "The size in this file already fits." : `What fits is ${f < 0.01 ? "less than 1%" : `${Math.floor(100 * f)}%`} of the size in this file. Expect about ${paceWords(s, f * line.pace)} a month. That leaves room for the month that crosses the line, as bad as the worst so far. A worse one costs more.`; };
     i.addEventListener("input", () => { most = Number(i.value) > 0 ? Number(i.value) : null; show(); }); show();
     return el("div", { class: "ks-set", style: "display:block" }, el("label", { for: "ks-months-most" }, "The most you can lose, in % of the account "), i, out);
   }

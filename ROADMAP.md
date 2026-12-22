@@ -13,8 +13,8 @@ stand in [CONTRIBUTING.md](https://github.com/srarr/proea-indicators/blob/main/.
 
 ### Teach the Kill Sheet your broker's file
 
-The readers were tested on files we made in the layouts of the big platforms, not on your export. If yours doesn't open,
-its header and two made-up rows are all we need. No code? [Send those](https://github.com/srarr/proea-indicators/issues/new?template=kill_sheet_file.yml).
+The readers were checked on real files that other people published for TradingView, MetaTrader and Hyperliquid, and on files
+we made for the other platforms. None of that is your export. If yours doesn't open, its header and two made-up rows are all we need. No code? [Send those](https://github.com/srarr/proea-indicators/issues/new?template=kill_sheet_file.yml).
 
 - **Files:** `kill-sheet/reader.mjs`, `kill-sheet/test.mjs`, and the copies that recipe 1 makes.
 - **Done when:** `node --test kill-sheet/test.mjs scripts/skills.test.mjs` passes, with your test in it.

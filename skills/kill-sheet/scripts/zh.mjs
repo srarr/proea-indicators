@@ -326,7 +326,7 @@ export const SAYS = [
   ["Compare it with holding the same market for the same time.", "拿它和同一时间一直持有同一个品种相比。"],
   ["The rule has to do better than that, and this file doesn't show that it does.", "规则必须比那样做得更好，而这份文件没有显示出这一点。"],
   ["It needs more time, not more markets: trades that run together count as one test.", "它需要更长的时间，而不是更多的品种：同时进行的交易只算一次检验。"],
-  ["Write the kill line down before the first live trade, and start at a size at which you can take that loss.", "在第一笔实盘交易之前就把停用线写下来，并且用你亏得起的仓位开始。"],
+  ["If you trade it, write the kill line down first, and start at a size at which you can take that loss.", "如果你要交易它，先把停用线写下来，并且用你亏得起的仓位开始。"],
 
   /* luck's hill */
   ["The best of many versions is a lucky one", "许多版本里最好的，是运气好的那个"],
@@ -373,8 +373,8 @@ export const SAYS = [
   ["The most you can lose, in % of the account", "你最多能亏多少，占账户的 %"],
   ["The most you can lose, in {w}", "你最多能亏多少，单位 {w}"],
   ["The size in this file already fits.", "这个文件里的仓位已经合适。"],
-  ["Trade {m} of the size in this file, and expect about {m2} a trade.", "仓位用这个文件里的 {m}，预期每笔大约 {m2}。"],
-  ["Trade less than {m} of the size in this file, and expect about {m2} a trade.", "仓位要小于这个文件里的 {m}，预期每笔大约 {m2}。"],
+  ["What fits is {m} of the size in this file. Expect about {m2} a trade.", "合适的仓位是这个文件里的 {m}，预期每笔大约 {m2}。"],
+  ["What fits is less than {m} of the size in this file. Expect about {m2} a trade.", "合适的仓位小于这个文件里的 {m}，预期每笔大约 {m2}。"],
   ["That leaves room for the trade that crosses the line, as large as the biggest loss so far.", "这已经给越线的那一笔留了余地，按到目前为止最大的一笔亏损算。"],
   ["A larger one costs more.", "如果那一笔更大，亏得也更多。"],
 
@@ -885,8 +885,8 @@ export const SAYS = [
   ["Its worst fall was {m} from month end to month end.", "按月末算，它的最大回撤是 {m}。"],
   ["Its worst fall was {m} from month end to month end, and {m2} from day to day.", "按月末算，它的最大回撤是 {m}；逐日来算，是 {m2}。"],
   ["Its worst fall was {m} from month end to month end, and {m2} from week to week.", "按月末算，它的最大回撤是 {m}；逐周来算，是 {m2}。"],
-  ["Trade {m} of the size in this file, and expect about {m2} a month.", "仓位用这个文件里的 {m}，预期每月大约为 {m2}。"],
-  ["Trade less than {m} of the size in this file, and expect about {m2} a month.", "仓位要小于这个文件里的 {m}，预期每月大约为 {m2}。"],
+  ["What fits is {m} of the size in this file. Expect about {m2} a month.", "合适的仓位是这个文件里的 {m}，预期每月大约为 {m2}。"],
+  ["What fits is less than {m} of the size in this file. Expect about {m2} a month.", "合适的仓位小于这个文件里的 {m}，预期每月大约为 {m2}。"],
   ["That leaves room for the month that crosses the line, as bad as the worst so far.", "这已经给越线的那个月留了余地，按到目前为止最差的一个月算。"],
   ["A worse one costs more.", "如果那个月更差，亏得也更多。"],
 

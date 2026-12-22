@@ -165,7 +165,7 @@ test("a person with no file sees the example, and a person with a limit gets a s
   const { by } = await talk([use(1, "kill_sheet", { example: true }), use(2, "kill_sheet", { example: "true", max_loss: 5000 }), use(3, "kill_sheet", { file: BACKTEST, tries: 100, max_loss: "10000", json: true }), use(4, "kill_sheet_report", { example: true, page: join(cwd, "r.html") })], cwd);
   assert.match(said(by[1]), /^Our example, not your file: [\s\S]*IN DOUBT {2}With 100 versions, luck does this well 1 time in 5\.[\s\S]*−\$16,418/); // not the 7 versions of this folder
   assert.doesNotMatch(said(by[1]), /trades\.csv --tries/); // that line is for a keyboard
-  assert.match(said(by[2]), /SIZE {2}The most you can lose: \$5,000\. Trade \d+% of the size in this file/);
+  assert.match(said(by[2]), /SIZE {2}The most you can lose: \$5,000\. What fits is \d+% of the size in this file/);
   assert.equal(Math.floor(100 * JSON.parse(said(by[3])).maxLoss.size), 18);
   assert.equal(by[4].result.isError, false);
   assert.match((await ask("kill_sheet", { file: join(cwd, "none.csv") })).words, /Call this with example: true\..*Download button/);

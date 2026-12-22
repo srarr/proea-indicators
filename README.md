@@ -19,7 +19,7 @@ No account, no API key, and your trades stay on your computer.
 
 - **In your browser:** [open the Kill Sheet](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=hero_kill-sheet). It starts on the backtest above, so you need no file: press **Kill it for me**. Then open your own list of trades.
 - **In a terminal:** `npx github:srarr/proea-indicators` plays the example. Add `trades.csv --tries 100` to judge yours. (Node 20 or newer, and git.)
-- **In your AI app:** `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`, then ask *"Judge trades.csv. I tried about 100 versions."* [Codex, Cursor, Gemini CLI and others](mcp/README.md).
+- **In your AI app:** `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`, then ask *"Judge trades.csv. I tried about 100 versions."* [Codex, Cursor, Gemini CLI and others](mcp/README.md). The app gets the numbers of the sheet. Trades that you paste into the chat go to it too, so give it the path of the file.
 - **Offline:** download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**). It is the whole page in one file, with no code that sends anything. It speaks English and Chinese (中文). A machine wrote the Chinese, and no native reader has checked it yet.
 
 <p align="center"><a href="https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=film_kill-sheet"><img src="assets/kill-sheet-demo.gif" width="600" alt="Ten seconds of the Kill Sheet's page. The number of versions goes from 1 to 100 and the stamp turns from ALIVE to IN DOUBT. Then a button shows the next five years: −$16.4K."></a></p>
@@ -34,11 +34,11 @@ It reads TradingView's **List of trades** in any language, MetaTrader reports, b
 
 ## What it says
 
-- **Was it luck?** ALIVE, IN DOUBT or DEAD, after your whole search. A market that simply rose doesn't count as skill. ALIVE isn't a promise. It means this file didn't kill it.
+- **Was it luck?** ALIVE, IN DOUBT or DEAD, after your whole search. When the file has prices, a market that simply rose doesn't count as skill. ALIVE isn't a promise. It means this file didn't kill it.
 - **What is a trade worth?** The backtest above showed $249. About $71 is left when the luck of picking the best of 100 comes off.
 - **What kills it?** How many more versions, how much more cost, or how many missed winners. Without 21 of its 168 trades, this one made nothing.
 - **When do I switch it off?** The sheet names a fall for your strategy, and it shrinks with each trade the fall lasts. That line has a price: it misses 61% of the edges that go away.
-- **What do I do now?** One next step after each verdict. It never tells you to trade.
+- **What do I do now?** One next step after each verdict: a test to run, a line to write down, or leave it.
 
 No score. If it kills one before your money is in it, a star on this repo helps the next trader find it.
 
@@ -46,7 +46,7 @@ No score. If it kills one before your money is in it, a star on this repo helps 
 
 - **What came next.** On real dollar rates, 115 best-of-many backtests showed 3.95% a year. The sheet expected 1.22%. The next five years gave 0.24%: closer, and still too hopeful.
 - **What it condemns.** A real edge that took 100 unrelated tries to find still reads ALIVE 16.1% of the time, and DEAD 54.5%. Found on the first try: 70.2% and 1%. Searching is what costs you.
-- **A rising market.** When a coin says when to buy stocks that rise 9% a year, 4.4% of the backtests are called ALIVE. The trades alone would pass 36.9%, and until version 2.5.0 that was all we looked at.
+- **A rising market.** When a coin says when to buy stocks that rise 9% a year, 4.4% of the backtests are called ALIVE when the file has prices. The trades alone would pass 36.9%, and until version 2.5.0 that was all we looked at.
 - **Real markets that rose.** On ten US industries since 1930, 45.4% of the best-of-many backtests that only buy passed on their trades alone. With the market's own rise taken out, 17.2% are ALIVE, most of them from before 1975. Since then it is 14 of 240, which luck gives too, and those did worse than the market's own move. [The plan was committed before the run](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/industries.md).
 - **Daily returns.** On made-up days, at most 4.1% of the strategies without an edge came out ALIVE, over 30 kinds. The price: many real edges end IN DOUBT. One that holds half of the time and has a Sharpe ratio of 0.8 from its edge alone was ALIVE 44.2% of the time after ten years. [Both tables](kill-sheet/README.md#daily-returns-and-equity-curves).
 - **When to stop.** Stopping at the backtest's worst fall switches off 64.2% of the strategies that passed the test and are fine. The kill line stops 4.6%.
@@ -285,7 +285,7 @@ No, they are Pine Script v6 for TradingView. For MetaTrader 5 there is the free 
 
 Yes. The indicators in their own folders are under the [Mozilla Public License 2.0](LICENSE): use, change and ship them, publicly or privately. If you distribute a changed version of those files, keep the license notice and make those files' source available. Your own files can stay under any license.
 
-These are MIT, where you keep only the copyright and license notice: the seven strategies, [ICT Levels Desk](indicators/ict-levels-desk-mit.pine), [Value Envelope](indicators/value-envelope-mit.pine), [`SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh), and the code in `overlap/`, `kill-sheet/`, `research/` and `skills/`.
+These are MIT, where you keep only the copyright and license notice: the seven strategies, [ICT Levels Desk](indicators/ict-levels-desk-mit.pine), [Value Envelope](indicators/value-envelope-mit.pine), [`SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh), and all code outside `indicators/<name>/`.
 </details>
 
 <details>
@@ -327,7 +327,7 @@ Two of them are here, under MIT. An earlier release of a third, Drift Desk 1.3.0
 
 The best first job: [teach the Kill Sheet your broker's file](https://github.com/srarr/proea-indicators/blob/main/.github/CONTRIBUTING.md). [ROADMAP.md](ROADMAP.md) lists what is open, with the files to touch and the command that proves it done. A file it can't read, a script that is wrong or one you miss: [open an issue](https://github.com/srarr/proea-indicators/issues/new/choose).
 
-**Can you break it?** Make trades with no edge that it calls ALIVE more often than 1 time in 20. [Five ways we know, three of them still open](kill-sheet/README.md#break-it), and a form for yours. We measure it and publish the count, also when we can't repair it.
+**Can you break it?** Make trades with no edge that it calls ALIVE more often than 1 time in 20. [The ways we know, and which are still open](kill-sheet/README.md#break-it), and a form for yours. We measure it and publish the count, also when we can't repair it.
 
 ## More from ProEA
 

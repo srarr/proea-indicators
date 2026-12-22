@@ -24,9 +24,10 @@ Fixes go into the `main` branch. Check against its newest commit first.
 | The MCP server (`mcp/server.mjs`) | The tables your agent names, and the count file | A report or a picture, never over a file that exists. Rows in the count file, `kill-sheet-tries.csv`: in the folder the app starts it in, in your home folder when that one can't be written, or where your agent says. A copy of trades given as text, in the system's temporary folder, deleted after the answer | Its answers, to the app that started it |
 | `kill-sheet/industries.mjs`, a study | The price file you name, or the one it downloads from Kenneth French's data library | `kill-sheet/industries.json` | Only the request for that file |
 | `scripts/compile.mjs`, for contributors | The scripts in this repository | Nothing | The scripts' source, to TradingView's compiler |
+| `scripts/hosted.mjs`, for contributors | The example files in this repository | Nothing | It opens the page on proea.app in a browser, as a visitor would |
 | The other build scripts, studies and tests, for contributors | Files in this repository | Pages, pictures and numbers in this repository. The tests also use the system's temporary folder | Nothing |
 
-The Node tools have no dependency and no install script. The same sheet
+The tools you run have no dependency and no install script. `hosted.mjs`, `film.mjs` and `social.mjs`, for contributors, need Playwright. The same sheet
 [on proea.app](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=security_kill-sheet)
 is a page of a website: the site counts that it was used, and sends nothing from your trades.
 

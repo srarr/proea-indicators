@@ -66,13 +66,13 @@ macOS. On your first pull request it may wait until we start it. On Windows, run
 2. `indicators/<name>/README.md`: what it draws, how it decides, settings, alerts, install. Copy a neighbour's headings. No
    picture yet? Put the name in the list in `ROADMAP.md`.
 3. `README.md`: a row in the table of indicators, with the number of alerts if there are any (`2 alerts`), and the new
-   count in six places: the title, the badge (its text and its address), the line above the table (two numbers) and the
-   table under **Free or paid**.
+   count in the badge (its text and its address), the line of links under the film, and the line above the table (two
+   numbers). The same count in `docs/free-or-paid.md` and in the seven pages of `docs/readme/`.
 4. `AGENTS.md` and `strategies/bot-stack/README.md`: the same count, three numbers in one and one in the other.
 5. `.github/ISSUE_TEMPLATE/bug_report.yml` and `script_request.yml`: its name in the list of scripts.
 6. `CHANGELOG.md`: one line under `## [Unreleased]`, at the top. Add that heading if it isn't there. Leave the version
    numbers to us.
-7. **Proof:** `node --test scripts/readme.test.mjs`. It names every place that still has the old count. Then
+7. **Proof:** `node --test scripts/readme.test.mjs scripts/translations.test.mjs`. It names every place that still has the old count. Then
    `node scripts/compile.mjs`, which sends the scripts to TradingView's compiler and wants 0 errors and 0 warnings.
 
 A strategy goes the same way under `strategies/`, with its row in `strategies/README.md` and its name in

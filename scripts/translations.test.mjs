@@ -26,7 +26,7 @@ test("README.md links to every language, and every language to the others", () =
 
 test("each language has the numbers and the commands of README.md, and no others", () => {
   const known = numbers(README), alt = /kill-sheet-light\.svg" width="100%" alt="([^"]+)"/.exec(README)[1];
-  const front = README.slice(0, README.indexOf("## Did an AI")), needed = ["41,804", "249", "71", "16,418", "100", "168", "21", "61", "115", "3.95", "1.22", "0.24", "19", "7"];
+  const front = README.slice(0, README.indexOf("## Did an AI")), needed = ["41,804", "249", "71", "16,418", "100", "168", "21", "61", "115", "3.95", "1.22", "0.24", ...["indicators", "strategies"].map((w) => new RegExp(`\\[(\\d+) ${w}\\]`).exec(README)[1])];
   for (const f of PAGES) {
     const page = read(`docs/readme/${f}`), own = numbers(page);
     assert.deepEqual([...own].filter((n) => !known.has(n)), [], `${f}: numbers that README.md doesn't have`);

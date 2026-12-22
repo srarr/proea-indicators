@@ -203,7 +203,7 @@ test("prices have to cover the time of the strategy", () => {
 });
 
 test("a month is never called a trade: not in a sentence, on the picture, in the numbers or in the command", () => {
-  const ours = (w) => String(w).replace(/not a list of trades|[Gg]ive the list of trades|The list of trades has it|If it trades within the day|Give the list of trades|A day is not a trade|when a trade closes|before the first live trade|Don't trade it|How much more a trade can cost, and what the best trades carried/g, "");
+  const ours = (w) => String(w).replace(/not a list of trades|[Gg]ive the list of trades|The list of trades has it|If it trades within the day|Give the list of trades|A day is not a trade|when a trade closes|If you trade it, |Don't trade it|How much more a trade can cost, and what the best trades carried/g, "");
   const clean = (w, what) => assert.doesNotMatch(ours(w), /\btrades?\b/i, what);
   const fits = (post) => assert.ok(postLength(post.slice(0, post.lastIndexOf("\n\n"))) + 2 + 23 <= 280, post); // one post with its link, which counts as 23
   for (const [name, more] of [["half12", {}], ["often", {}], ["other", {}], ["holds", {}], ["flat", { mu: -0.001 }], ["index", { years: 2 }], ["seldom", { gap: 900 }], ["doubles", {}], ["puts", {}], ["bonds", {}], ["weeks", {}], ["index", { every: 21 }]]) for (const asked of [{ tries: 1 }, { tries: 100, ideas: 5 }, { tries: 9000, ideas: 9000 }]) for (const bare of [false, true]) {
