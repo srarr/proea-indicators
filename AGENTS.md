@@ -24,6 +24,8 @@ code, and four agent skills.
 | `research/<study>/` | Small studies with their code and one command that makes the results again | MIT |
 | `skills/<name>/SKILL.md` | Four agent skills: `kill-sheet` and `duplicate-indicator-finder` (each with its own copy of the engine), `pine-script-repaint-check`, `pine-script-error-fix` | MIT |
 | `.claude-plugin/` | The Claude Code plugin and its marketplace, both named `proea-indicators` | |
+| `cli/`, `package.json` | The one command: `npx github:srarr/proea-indicators`. It plays the example, or hands over to the Kill Sheet, the overlap engine or the server below | MIT |
+| `mcp/` | The Kill Sheet and the overlap engine as a local MCP server over stdio, with a tool that counts the versions an agent tried | MIT |
 | `mql5/SafePreTradeCheck.mqh` | An MQL5 new-bar guard, spread gate, lot normalization and margin check | MIT |
 | `datasets/*.csv` | Research data behind ProEA's published studies | see the README |
 | `scripts/compile.mjs` | Sends every script to TradingView's compiler; used by `.github/workflows/compile.yml` | |
@@ -59,8 +61,8 @@ Keep every one of these, in new scripts and in edits:
 
 ## Checks to run
 
-The workflow runs the compile check only. Run the others yourself after a change, and all of them before a release. Node
-20+, nothing to install, no network.
+`npm test` runs every one of them, and so does the workflow `test.yml` on each pull request (Linux, Windows and macOS). Node
+20+, nothing to install, no network. The compile check needs the network and has its own workflow, `compile.yml`.
 
 | After a change to | Run |
 |---|---|
@@ -69,25 +71,28 @@ The workflow runs the compile check only. Run the others yourself after a change
 | `overlap/`, or an overlap number in the root README or the finder's README | `node overlap/test.mjs` |
 | `duplicate-indicator-finder.pine`, `rsi-50-is-ema-27.pine` or `overlap/` | `node overlap/test-finder.mjs` |
 | `skills/`, `.claude-plugin/`, `overlap/`, `kill-sheet/` or the newest version in `CHANGELOG.md` | `node --test scripts/skills.test.mjs` |
+| `mcp/`, or an option of `kill-sheet/cli.mjs` or `overlap/overlap.mjs` | `node --test mcp/test.mjs` |
+| `package.json`, `cli/`, or a file that the command needs | `node --test scripts/package.test.mjs` |
 | `fractal-model.pine` or `research/` | `node research/cisd-on-random-prices/test.mjs` |
 
 - One signal has one rule: the words in `overlap/signals.mjs`, in the finder's tooltip and in its README stay the same.
 - `skills/duplicate-indicator-finder/scripts/` holds byte-for-byte copies of `overlap.mjs`, `signals.mjs` and
   `matrix.json`. Copy them again after a change in `overlap/`.
 - After a change in `kill-sheet/`: `node kill-sheet/build.mjs`, `node kill-sheet/hero.mjs`, then copy `app.mjs`,
-  `build.mjs`, `card.mjs`, `cli.mjs`, `kill-sheet.mjs`, `reader.mjs` and `words.mjs` to `skills/kill-sheet/scripts/`. A change to a
+  `build.mjs`, `card.mjs`, `cli.mjs`, `kill-sheet.mjs`, `reader.mjs`, `tries.mjs` and `words.mjs` to `skills/kill-sheet/scripts/`. A change to a
   test or a line in the engine also needs `study.mjs`, `settings.mjs` and `real-prices.mjs` run again.
 - The Kill Sheet never scores and never promises: ALIVE means that this file didn't kill it. Where its kill line is named,
   its price is named too: how many of the edges that go away it misses.
 - The 18 lines on the front page are lines of `rsi-50-is-ema-27.pine`. Change the file first, then the page.
-- The plugin's version is the newest version in `CHANGELOG.md`, or installed copies never update.
+- The plugin's version and the one in `package.json` are the newest version in `CHANGELOG.md`, or installed copies never update.
+- `package.json` has no dependency and no install script, and stays that way: people run it with `npx` on a computer that holds their trades.
 - The word "votes" stands near "overlap, not edge" or "a coin flip adds votes too". The score says what repeats, not
   what works.
 
 ## Build a TradingView bot from your rules
 
 A recipe for an agent with the free ProEA MCP server connected. Its address is `https://proea.app/api/mcp`; it needs
-no key and answers 10 tool calls in 24 hours for one network without an account. Use the tool names exactly as the
+no key and answers 5 tool calls in 24 hours for one network without an account. Use the tool names exactly as the
 server lists them.
 
 1. **`technical_indicators`**: read the market on the user's own price file (CSV: TradingView's Export chart data, an
@@ -103,8 +108,9 @@ server lists them.
    To see which filters repeat each other before you run anything: `node overlap/overlap.mjs rsi macd0 adx25` (`--list`
    prints the names). It counts overlap, not edge.
    Change rules only where the user asked, and keep the house rules above.
-   Count every version you run, the ones you drop too. Before you show the winner, put its trades through
-   `node kill-sheet/cli.mjs trades.csv --tries <that count> --ideas <how many different ideas>` and show what it says.
+   Write every version down as you run it, the ones you drop too:
+   `node kill-sheet/cli.mjs tried "<what it was>" --idea "<its idea>"`. Before you show the winner, put its trades through
+   `node kill-sheet/cli.mjs trades.csv`, which uses that count, and show what it says.
 4. **`pine_script_check`** on the result, then `node scripts/compile.mjs` locally.
 5. **`tradingview_webhook_check`** on the alert message for the user's receiver (TradersPost, PickMyTrade,
    PineConnector or their own server). The alert's Message box holds only `strategy.order.alert_message` inside

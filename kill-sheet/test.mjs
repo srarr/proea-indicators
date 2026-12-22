@@ -91,6 +91,43 @@ test("a workbook with a List of trades sheet reads exactly like the CSV, and so 
   await assert.rejects(readBytes(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])), KillSheetError);
 });
 
+const NAMES = {
+  "simplified Chinese": ["交易 #,类型,日期和时间,信号,价格 USD,仓位大小（数量）,净损益 USD,净损益 %,累计P&L USD,累计P&L %", { "Entry long": "多头进场", "Exit long": "多头出场", "Entry short": "空头进场", "Exit short": "空头出场" }],
+  "traditional Chinese": ["交易 #,類型,日期和時間,訊號,價格 USD,Size (qty),淨損益 USD,淨損益 %,累積損益 USD,累積損益 %", { "Entry long": "多頭進場", "Exit long": "多頭出場", "Entry short": "空頭進場", "Exit short": "空頭出場" }],
+  Japanese: ["トレード番号,タイプ,日時,シグナル,価格 USD,ポジションサイズ（数量）,純損益 USD,純損益 %,累積損益 USD,累積損益 %", { "Entry long": "ロングエントリー", "Exit long": "ロング決済", "Entry short": "ショートエントリー", "Exit short": "ショート決済" }],
+  "a language that doesn't exist": ["Bem #,Wot,Dul fen hin,Sib,Pral USD,Gron,Vek USD,Vek %,Sumvek USD,Sumvek %", { "Entry long": "in-hoi", "Exit long": "ut-hoi", "Entry short": "in-lau", "Exit short": "ut-lau" }],
+};
+const inWords = (text, [head, words]) => [head, ...text.trim().split("\n").slice(1).map((l) => l.replace(/(?:Entry|Exit) (?:long|short)/, (w) => words[w]))].join("\n");
+
+test("TradingView's list in any language is the English one: the columns are found by what adds up", async () => {
+  const want = parseTrades(EX);
+  for (const [name, lang] of Object.entries(NAMES)) {
+    const text = inWords(EX, lang), got = parseTrades(text), [head] = text.split("\n");
+    assert.deepEqual([got.trades, got.capital, got.currency, got.source], [want.trades, want.capital, want.currency, "tradingview"], name);
+    assert.ok(got.warnings.some((w) => w.includes(`read from the column ${head.split(",")[6]}, because ${head.split(",")[8]} adds it up`)), name); // it says which column it took
+    const rows = text.split("\n"), back = [rows[0]];
+    for (let i = rows.length - 2; i > 0; i -= 2) back.push(rows[i], rows[i + 1]);
+    assert.deepEqual(parseTrades(back.join("\n")).trades, want.trades, `${name}, newest first`);
+    assert.deepEqual((await readBytes(workbook(text))).trades, want.trades, `${name}, as a workbook`);
+  }
+  // decimal commas and semicolons, as Europe writes them
+  const eu = inWords(EX, NAMES["a language that doesn't exist"]).replaceAll(",", ";").replaceAll(".", ",");
+  assert.deepEqual(parseTrades(eu).trades, want.trades);
+  // the position that is still open, by the words that real exports use
+  for (const [name, open] of [["simplified Chinese", "开盘价"], ["Japanese", "未決済"]]) {
+    const last = EX.trim().split("\n").at(-2).split(",")[3], rows = inWords(EX, NAMES[name]).split("\n"), at = rows.length - 2;
+    assert.ok(rows[at].includes(last));
+    rows[at] = rows[at].replace(last, open);
+    assert.equal(parseTrades(rows.join("\n")).trades.length, 167); assert.match(warned(rows.join("\n")), /1 open trade left out/);
+  }
+});
+
+test("a running total under the name of a profit is found out", () => {
+  const rows = [5, -3, 8, 2, -1, 4].map((v, i, all) => `2024-01-0${i + 1},${all.slice(0, i + 1).reduce((a, b) => a + b, 0)}.00,${v}.00`);
+  assert.deepEqual(pnl(`Date,Profit,Each\n${rows.join("\n")}`), [5, -3, 8, 2, -1, 4]);
+  assert.match(warned(`Date,Profit,Each\n${rows.join("\n")}`), /read from the column Each, because Profit adds it up/);
+});
+
 /** A small .xlsx in the layout of a strategy report: a summary, the trades, and the properties with the capital. */
 function workbook(csvText) {
   const xml = (t) => String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;"), col = (i) => String.fromCharCode(65 + i);

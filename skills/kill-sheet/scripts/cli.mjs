@@ -6,30 +6,62 @@
 //   node kill-sheet/cli.mjs trades.xlsx --tries 100 [--ideas 1] [--live live.csv] [--html report.html] [--card card.svg]
 //                                       [--json] [--capital 100000] [--size money|account] [--live-size 17%|read]
 //                                       [--live-capital 10000] [--unseen] [--symbol ES] [--live-symbol ES]
+//                                       [--tries-from optimizer.csv]
+//   node kill-sheet/cli.mjs tried "RSI 14 over 50, stop 2 ATR" --idea rsi [--count 26]   writes one more version down
+//   node kill-sheet/cli.mjs tries                                                      how many so far
 //
 // The file is TradingView's strategy report (.xlsx) or its List of trades (.csv), any table with a P&L column, or one
-// number a line. --tries is every version you looked at, --ideas how many different ideas were among them. --live is a
+// number a line. --tries is every version you looked at, --ideas how many different ideas were among them. Nobody
+// remembers that count, so "tried" keeps it in kill-sheet-tries.csv, in the folder you work in, and a run without --tries
+// there uses it and says so. --tries-from counts the rows of another table, such as an optimizer's results. --live is a
 // second file with the trades since it went live; --live-size is the share of the backtest's size you trade, asked for
 // unless both files show the same one ("read" takes what they show), and --live-capital the account when it went live. --unseen judges only the trades that the file
 // marks as out of sample. --symbol and --live-symbol take one market out of a file that holds several, and --live-symbol "*" takes them all. Node 20+, no dependencies, no network. The report opens from disk.
-import { readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { html } from "./build.mjs";
 import { cardSvg } from "./card.mjs";
 import { killSheet, liveOf, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, only, readBytes, sample } from "./reader.mjs";
+import { HEAD, TRIES_FILE, countTries, tryRow } from "./tries.mjs";
 import { catchWords, expectWords, fallWords, killLines, lineWords, liveWords, moneyWords, plural, rareWords, versionsWords, whyWords } from "./words.mjs";
 
-const HELP = "Usage: node kill-sheet/cli.mjs trades.csv --tries 100 [--ideas 1] [--live live.csv] [--html report.html] [--card card.svg] [--json] [--capital 100000] [--size money|account] [--live-size 17%|read] [--live-capital 10000] [--unseen] [--symbol ES] [--live-symbol ES]";
+const ME = process.env.KILL_SHEET_AS ?? "node kill-sheet/cli.mjs"; // what the person typed to get here
+const HELP = `Usage: ${ME} trades.csv --tries 100 [--ideas 1] [--live live.csv] [--html report.html] [--card card.svg] [--json] [--capital 100000] [--size money|account] [--live-size 17%|read] [--live-capital 10000] [--unseen] [--symbol ES] [--live-symbol ES] [--tries-from optimizer.csv]
+       ${ME} tried "RSI 14 over 50, stop 2 ATR" --idea rsi [--count 26]   write one more version down in ${TRIES_FILE}
+       ${ME} tries   how many so far`;
 const args = process.argv.slice(2), files = [], opts = {};
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === "--json" || a === "--help" || a === "--unseen") opts[a.slice(2)] = true;
-  else if (["--tries", "--ideas", "--live", "--capital", "--size", "--html", "--card", "--live-size", "--live-capital", "--symbol", "--live-symbol"].includes(a)) { if (args[i + 1] === undefined || args[i + 1].startsWith("--")) fail(`${a} needs a value.`); opts[a.slice(2)] = args[++i]; } else if (a.startsWith("-")) fail(`Unknown option ${a}.`); else files.push(a);
+  else if (["--tries", "--ideas", "--live", "--capital", "--size", "--html", "--card", "--live-size", "--live-capital", "--symbol", "--live-symbol", "--tries-from", "--idea", "--count"].includes(a)) { if (args[i + 1] === undefined || args[i + 1].startsWith("--")) fail(`${a} needs a value.`); opts[a.slice(2)] = args[++i]; } else if (a.startsWith("-")) fail(`Unknown option ${a}.`); else files.push(a);
 }
 function fail(words) { console.error(`${words}\n${HELP}`); process.exit(2); }
 if (opts.help) { console.log(HELP); process.exit(0); }
+const tally = (file) => { try { return countTries(readFileSync(file, "utf8")); } catch (e) { console.error(e.code === "ENOENT" ? `There is no file ${file}.` : `${file}: ${e.message}`); process.exit(1); } };
+const soFar = (c) => `${versionsWords(c.tries, c.ideas)}`;
+if (files[0] === "tried" || files[0] === "tries") {
+  const file = opts["tries-from"] ?? TRIES_FILE;
+  if (files[0] === "tried") {
+    if (files.length !== 2) fail('Say what this version was, in quotes: tried "RSI 14 over 50, stop 2 ATR" --idea rsi');
+    let row; try { row = tryRow({ version: files[1], idea: opts.idea, count: opts.count === undefined ? 1 : Number(opts.count) }, new Date()); } catch (e) { fail(e.message); }
+    const old = existsSync(file) ? readFileSync(file, "utf8") : null;
+    if (old !== null && old.trim() && old.replace(/^\uFEFF/, "").split(/\r?\n/)[0] !== HEAD) { console.error(`${file} is not a count that this tool made, so nothing was written to it.`); process.exit(1); }
+    appendFileSync(file, `${old?.trim() ? (old.endsWith("\n") ? "" : "\n") : `${HEAD}\n`}${row}\n`);
+  } else if (files.length > 1) fail("tries takes no file. Use --tries-from.");
+  if (files[0] === "tries" && !existsSync(file)) { console.log(`No version written down yet. ${ME} tried "what it was" --idea "its idea" starts the count in ${file}.`); process.exit(0); }
+  const c = tally(file);
+  console.log(opts.json ? JSON.stringify(c, null, 2) : [`${soFar(c)} so far, in ${file}.`, ...(files[0] === "tries" && c.names.length > 1 ? c.names.slice(0, 20).map(([name, n]) => `  ${String(n).padStart(6)}  ${name || "(no idea named)"}`) : []), c.again && files[0] === "tries" ? `${plural(c.again, "repeat")} of the same version not counted again.` : null].filter(Boolean).join("\n"));
+  process.exit(0);
+}
+if (opts.idea !== undefined || opts.count !== undefined) fail('--idea and --count belong to: tried "what this version was".');
 if (files.length !== 1) fail("Give one file.");
+// the count: typed, from a table, or from the file that "tried" keeps in this folder
+const from = opts["tries-from"] ?? (opts.tries === undefined && !opts.unseen && existsSync(TRIES_FILE) ? TRIES_FILE : null);
+if (opts["tries-from"] && opts.tries !== undefined) fail("Give --tries or --tries-from, not both.");
+const written = from === null ? null : tally(from);
+if (written && written.tries < 1) { console.error(`${from} holds no version.`); process.exit(1); }
+if (written) { opts.tries = String(written.tries); opts.ideas ??= String(written.ideas); }
 const [tries, ideas] = ["tries", "ideas"].map((k) => { const v = opts[k] === undefined ? 1 : Number(opts[k]); if (!(Number.isInteger(v) && v >= 1)) fail(`--${k} needs a whole number from 1.`); return v; });
 const capital = opts.capital === undefined ? null : Number(opts.capital), size = opts.size ?? "auto";
 if (capital !== null && !(capital > 0)) fail("--capital needs an amount above 0.");
@@ -57,7 +89,7 @@ if (opts.html) writeFileSync(opts.html, html({ example: { name, set, after, whol
 if (opts.card) writeFileSync(opts.card, cardSvg(sheet, { name, home: "github.com/srarr/proea-indicators", counted, live }));
 if (opts.json) {
   const { x, base, best, market, luck, line, quiet, ...rest } = sheet;
-  console.log(JSON.stringify({ state: v.state, counted, why: whyWords(sheet, v, { tries, ideas }), chance: v.chance, expect: line && { trade: line.pace, backtest: line.was, unit: sheet.compounding ? "share of the account" : "money" }, ...rest, line: line && { line: line.line, watch: line.watch, climb: line.climb, usualFall: line.usual, passesTheBacktestsWorstFall: line.past, catches: line.catches }, luck, quiet, best: best && { count: best.count, share: best.share }, market: market && { gift: market.gift, rest: market.rest, move: market.move, held: market.held, p: market.test.p }, live: live && { ...live, floor: undefined, x: undefined } }, null, 2));
+  console.log(JSON.stringify({ state: v.state, counted, countedIn: from, why: whyWords(sheet, v, { tries, ideas }), chance: v.chance, expect: line && { trade: line.pace, backtest: line.was, unit: sheet.compounding ? "share of the account" : "money" }, ...rest, line: line && { line: line.line, watch: line.watch, climb: line.climb, usualFall: line.usual, passesTheBacktestsWorstFall: line.past, catches: line.catches }, luck, quiet, best: best && { count: best.count, share: best.share }, market: market && { gift: market.gift, rest: market.rest, move: market.move, held: market.held, p: market.test.p }, live: live && { ...live, floor: undefined, x: undefined } }, null, 2));
 } else {
   const colour = process.stdout.isTTY && !process.env.NO_COLOR, paint = (code, words) => (colour ? `\x1b[${code}m${words}\x1b[0m` : words);
   const cash = (q, plus) => moneyWords(q, sheet.currency, plus);
@@ -66,6 +98,7 @@ if (opts.json) {
   const expect = expectWords(sheet, sheet.line);
   console.log(["", `${paint("1", "KILL SHEET")}  ${name}`, `${plural(sheet.trades, "trade")}, ${cash(sheet.net, true)}`, "", paint("34", spark), "",
     ask ? `${paint("1;33", "NOT COUNTED")}  How many versions did you try? Say it with --tries 100. If this was the only one: ${whyWords(sheet, v).replace(/^L/, "l")}` : `${paint({ alive: "1;32", doubt: "1;33", dead: "1;31" }[v.state], { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }[v.state])}  ${whyWords(sheet, v, { tries, ideas })}`, expect ? paint("1", expect) : null, v.state === "alive" ? rareWords(sheet) : null, !counted && !ask && sheet.tries ? "Judged as your only version. If you tried more, say how many: --tries 100" : null,
+    written ? `Counted in ${from}: ${soFar(written)}.` : null,
     set.unseen ? `${plural(set.unseen, "trade")} of ${set.trades.length.toLocaleString("en-US")} ${set.unseen === 1 ? "is" : "are"} marked as out of sample. Judge ${set.unseen === 1 ? "it" : "them"} alone, as one version: --unseen` : null, "",
     ...killLines(sheet).map((l) => `${paint("31", "✕")} ${l}`), "",
     lineWords(sheet), sheet.line ? catchWords(sheet, sheet.line) : null, sheet.line ? `Its worst fall in the backtest was ${fallWords(sheet, sheet.drawdown.backtest)}. A strategy that still works falls past that at least ${Math.round(100 * sheet.line.past)} times in 100.` : null,

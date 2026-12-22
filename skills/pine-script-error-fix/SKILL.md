@@ -90,7 +90,7 @@ Ask for what is missing:
 
 `diff` in the undeclared-identifier message is the name in ProEA's test script; the human's message names their own variable. A message the list doesn't have: `pine_compiler_error` reads it, and the human can look it up among the 69 at https://proea.app/en/tools/pine-script-checker/errors?utm_source=github&utm_medium=skill&utm_campaign=proea_indicators&utm_content=skill_error_fix, each with its cause and a fix.
 
-**ProEA not connected?** The 13 messages above need no connection. For `pine_compiler_error`, the `proea-indicators` plugin connects the server; installed another way: `claude mcp add --transport http --scope user proea-free https://proea.app/api/mcp`, or add `https://proea.app/api/mcp` in any app that takes MCP servers. Without a ProEA account it answers 10 tool calls in 24 hours for one network.
+**ProEA not connected?** The 13 messages above need no connection. For `pine_compiler_error`, the `proea-indicators` plugin connects the server; installed another way: `claude mcp add --transport http --scope user proea-free https://proea.app/api/mcp`, or add `https://proea.app/api/mcp` in any app that takes MCP servers. Without a ProEA account it answers 5 tool calls in 24 hours for one network.
 
 Pine v6 scripts to compare with: [srarr/proea-indicators](https://github.com/srarr/proea-indicators/blob/main/README.md).
 

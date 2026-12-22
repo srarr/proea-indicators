@@ -20,7 +20,16 @@ paste a long file into the chat: ask for its path. You will see the script's out
 
 The count decides the answer, so get it before you run anything. It has two parts: how many versions, and how many different ideas they came from.
 
-- **You ran the search?** Count every version you tested in this conversation, the ones you threw away too. Say both numbers.
+- **You are about to search?** Write each version down as you test it, before you look at its result. Memory forgets the losers:
+
+  ```bash
+  node "${CLAUDE_SKILL_DIR}/scripts/cli.mjs" tried "RSI 14 over 50, stop 2 ATR" --idea "rsi pullback"
+  node "${CLAUDE_SKILL_DIR}/scripts/cli.mjs" tried "grid: RSI 5 to 30" --idea "rsi pullback" --count 26
+  ```
+
+  They stand in `kill-sheet-tries.csv` in the folder you work in. A run there without `--tries` uses that count and says so. A new
+  search on another strategy needs a new file: `--tries-from other-tries.csv`. If the tool `log_version` is there, it writes to the same file.
+- **You ran the search and wrote nothing down?** Count every version you tested in this conversation, the ones you threw away too. Say both numbers.
 - **The human did?** Ask once: "How many versions did you try before this one, and of how many different ideas? Count every run, also
   the ones you didn't save." An optimizer run counts as every combination it ran.
 - **They don't know?** Don't guess for them. Leave `--tries` out. The script then says NOT COUNTED, and so do you: never say ALIVE. Answer with the number of versions it survives.
@@ -38,6 +47,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/cli.mjs" trades.csv --tries 100 --ideas 1
 
 `${CLAUDE_SKILL_DIR}` is the folder this file is in. If your app doesn't fill it in, write that folder's path yourself.
 
+- `--tries-from optimizer.csv`: instead of `--tries`, one version for each row of that table.
 - `--live live.csv`: the trades since it went live. Says how far they are from the kill line.
 - `--live-size 17%`: the share of the backtest's size they trade, when the script asks. Write the % sign: a tenth is `10%`. `read` takes the size that the files show.
 - `--live-capital 10000`: the account when it went live, when the size grows with it.

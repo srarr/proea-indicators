@@ -156,7 +156,7 @@ function tables(rows) {
 function table(text) {
   const clean = text.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n").replace(/^sep=.\n/i, ""), top = clean.split("\n").slice(0, 200).join("\n");
   const look = (part) => [",", ";", "\t", "|"].map((sep) => { const rows = split(part, sep, true), h = headerAt(rows); return { sep, wide: h < 0 ? 0 : rows[h].length }; }).filter((q) => q.wide).sort((a, b) => b.wide - a.wide)[0];
-  const at = look(top) ?? look(clean);
+  const at = look(top) ?? look(clean) ?? [",", ";", "\t"].map((sep) => ({ sep })).find(({ sep }) => foreignAt(split(clean, sep, true), sep));
   if (!at) noColumn(split(clean, ",", true)[0]);
   return { sep: at.sep, rows: split(clean, at.sep) };
 }
@@ -165,6 +165,74 @@ function noColumn(first = []) {
   const names = first.map((h) => String(h).trim()).filter(Boolean).slice(0, 12);
   if (names.some((h) => PNL.test(tidy(h)) && /%|percent|pct/i.test(h))) percent();
   fail(`No profit and loss column found. It should be named Net P&L, Profit or PnL.${names.length ? ` The first row says: ${names.join(", ").slice(0, 160)}.` : ""}`);
+}
+
+/* ---------- TradingView in another language ---------- */
+
+/** Whether `total` adds `part` up: each step of the one is the other, in either order of time. Both are lists of numbers. */
+function addsUp(part, total, places) {
+  const slack = 2.01 * 10 ** -places;
+  let n = 0, up = 0, down = 0, size = 0;
+  for (let i = 1; i < total.length; i++) {
+    if ([part[i], part[i - 1], total[i], total[i - 1]].includes(null)) continue;
+    const step = total[i] - total[i - 1], near = slack + 2e-7 * Math.abs(total[i]);
+    n++; size += Math.abs(step);
+    if (Math.abs(step - part[i]) <= near) up++;
+    if (Math.abs(step + part[i - 1]) <= near) down++;
+    if (n === 40 && Math.max(up, down) < 30) return false;
+  }
+  const good = Math.max(up, down); // the last trade may be open, with a total of its own
+  return good >= 3 && size > 5 * slack * n && good >= Math.min(n - 1, 0.95 * n);
+}
+/** The numbers of a column, and the most decimals it shows. */
+function numbers(cells, sep) {
+  const { comma } = style(cells, sep);
+  let places = 0;
+  for (const x of cells) {
+    const d = typeof x === "number" ? String(x) : bare(x)?.digits ?? "", point = typeof x === "number" ? "." : mark(d) ?? (comma ? "," : ".");
+    if (point && d.includes(point)) places = Math.max(places, d.length - d.lastIndexOf(point) - 1);
+  }
+  return { all: cells.map((x) => amount(x, comma)), places: Math.min(places, 8) };
+}
+/**
+ * TradingView's list with its names in any language. Nothing is looked up: the running total is the column that adds
+ * another one up, that other one is the profit, the exit is the later of the two rows of a trade, the price is the first
+ * number that differs between them, and a long is what makes money when the price goes up. It gives the header in English
+ * and `say`, the English for each word in the type column. Null when the rows don't add up that way.
+ */
+function anyLanguage(names, rows, sep) {
+  const at = (i) => rows.map((r) => r[i] ?? ""), whole = (x) => /^\d+$/.test(String(x).trim()), id = names.findIndex((_, i) => i < 3 && rows.length > 7 && at(i).every((x) => empty(x) || whole(x)) && at(i).filter(whole).length > rows.length / 2);
+  if (id < 0 || names.length < 8) return null;
+  const pairs = [];
+  for (let i = 1; i < rows.length; i++) if (String(rows[i][id]) === String(rows[i - 1][id])) pairs.push([rows[i - 1], rows[i++]]);
+  if (pairs.length < 4 || pairs.length < 0.45 * rows.length) return null;
+  const two = (i) => pairs.map(([a, b]) => [a[i] ?? "", b[i] ?? ""]), alike = (i) => two(i).filter(([a, b]) => String(a) === String(b)).length >= 0.95 * pairs.length;
+  const cols = names.map((_, i) => i).filter((i) => i !== id), day = (x) => when(x, false) ?? when(x, true), date = cols.find((i) => two(i).flat().filter((x) => day(x) !== null).length >= 1.8 * pairs.length);
+  const money = cols.filter((i) => i !== date && !/[%％]/.test(String(names[i])) && alike(i) && two(i).filter(([a]) => bare(a)).length >= 0.9 * pairs.length), read = Object.fromEntries(money.map((i) => [i, numbers(two(i).map(([a]) => a), sep)]));
+  let P, sum;
+  for (const p of money) for (const t of money) if (P === undefined && p !== t && addsUp(read[p].all, read[t].all, Math.min(read[p].places, read[t].places))) [P, sum] = [p, t];
+  if (P === undefined || date === undefined) return null;
+  // the word of an exit stands on the later row; TradingView puts the type before the signal
+  const late = two(date).map(([a, b]) => Math.sign(day(b) - day(a))), word = (x) => String(x).trim();
+  const type = cols.find((i) => i !== date && !alike(i) && !two(i).flat().some((x) => bare(x) || empty(x)) && new Set(two(i).flat().map(word)).size <= 8);
+  if (type === undefined) return null;
+  const lean = new Map();
+  two(type).forEach(([a, b], k) => { lean.set(word(a), (lean.get(word(a)) ?? 0) - late[k]); lean.set(word(b), (lean.get(word(b)) ?? 0) + late[k]); });
+  if ([...lean.values()].some((v) => v === 0)) return null;
+  const price = cols.find((i) => i > date && i !== type && !alike(i) && two(i).flat().filter((x) => bare(x)).length >= 1.8 * pairs.length), qty = price + 1 === P || !money.includes(price + 1) || read[price + 1].all.some((v) => v < 0) ? -1 : price + 1;
+  const paid = price === undefined ? null : numbers(two(price).flat(), sep).all, pull = new Map();
+  if (paid) two(type).forEach(([a, b], k) => { const out = lean.get(word(b)) > 0 ? 1 : 0, move = (paid[2 * k + out] - paid[2 * k + 1 - out]) * read[P].all[k], q = pull.get(word(out ? b : a)) ?? [0, 0]; pull.set(word(out ? b : a), [q[0] + move, q[1] + Math.abs(move)]); });
+  const say = new Map([...lean].map(([w, v]) => { const [net, all] = pull.get(w) ?? [0, 0]; return [w, v < 0 ? "Entry" : Math.abs(net) > 0.6 * all ? `Exit ${net > 0 ? "long" : "short"}` : "Exit"]; }));
+  const head = names.map(() => "?"), money$ = new RegExp(`(${CODES})\\)?\\s*$`, "i").exec(String(names[P]))?.[1]?.toLowerCase() ?? "", put = (i, s) => { if (i >= 0 && i !== undefined) head[i] = `${s} ${money$}`.trim(); };
+  put(P, "net p&l"); put(sum, "cumulative p&l"); put(price, "price"); head[id] = "trade #"; head[type] = "type"; head[date] = "date and time";
+  if (qty >= 0) head[qty] = "size qty";
+  if (/[%％]/.test(String(names[sum + 1] ?? ""))) head[sum + 1] = "cumulative p&l %";
+  return { head, say, type, by: String(names[sum]).trim() };
+}
+/** Where such a list starts in a sheet whose header has no name this reader knows. */
+function foreignAt(rows, sep = ",") {
+  const h = rows.findIndex((r) => r.filter((x) => !empty(x)).length >= 8 && !r.some((x) => bare(x)));
+  return h >= 0 && anyLanguage(rows[h], rows.slice(h + 1), sep) ? { h, end: rows.length, name: null } : null;
 }
 
 /* ---------- trades ---------- */
@@ -199,13 +267,15 @@ export function parseTrades(input) {
   }
   const { sep, rows } = sheet ? { sep: ",", rows: input.rows } : table(String(input));
   if (!rows.length) fail("The file is empty.");
-  const all = tables(ibkr(rows)).map((t) => ({ ...t, rows: ibkr(rows) })), hasMoney = ({ rows: q, h, end }) => q[h].some((x, i) => rank(tidy(x)) < 99 && q.slice(h + 1, end).some((r) => bare(r[i])));
+  const all = tables(ibkr(rows)).map((t) => ({ ...t, rows: ibkr(rows) })), alone = all.length ? null : foreignAt(rows, sep), hasMoney = ({ rows: q, h, end }) => q[h].some((x, i) => rank(tidy(x)) < 99 && q.slice(h + 1, end).some((r) => bare(r[i])));
+  if (alone) all.push({ ...alone, rows });
   if (!all.length) noColumn(rows[0]);
   const { rows: list, h, end, name } = all.find(hasMoney) ?? all[0];
   if (name && all.filter(hasMoney).length > 1) warnings.push(`The file holds several tables. The one named ${name} was read.`);
-  const head = list[h].map(tidy), same = (r) => r.length >= head.length && head.every((x, i) => tidy(r[i]) === x);
+  const own = list[h].map(tidy), same = (r) => r.length >= own.length && own.every((x, i) => tidy(r[i]) === x), english = own.includes("type") && list.slice(h + 1, h + 9).some((r) => r.some((x) => /^(?:entry|exit) (?:long|short)$/i.test(String(x).trim())));
+  const odd = english ? null : anyLanguage(list[h], list.slice(h + 1, end).filter((r) => !same(r)), sep), head = odd?.head ?? own;
   if (head.some((x) => /\b(?:shares|ctrs|contracts|units)\b.*(?:profit|pnl|p ?& ?l)/.test(x))) fail("This list puts the size and the profit in one column, as TradeStation does. Make a file with one column, Net profit, and one row for each trade.");
-  let body = list.slice(h + 1, end);
+  let body = list.slice(h + 1, end).map((r) => (odd && !same(r) ? Object.assign([...r], { gap: r.gap, [odd.type]: odd.say.get(String(r[odd.type] ?? "").trim()) ?? r[odd.type] }) : r));
   const col = (i) => body.map((r) => String(r[i] ?? "")), raw = (i) => body.map((r) => r[i]);
   const find = (...res) => { for (const re of res) { const i = head.findIndex((x) => re.test(x)); if (i >= 0) return i; } return -1; };
 
@@ -219,7 +289,13 @@ export function parseTrades(input) {
   const share = (i, test) => { const v = raw(i).filter((x) => !empty(x)); return v.length ? v.filter(test).length / v.length : 0; };
   const money = names.filter(([, i]) => share(i, (x) => /%\s*$/.test(String(x))) < 0.5);
   if (!money.length) percent();
-  const pick = money.find(([, i]) => share(i, (x) => bare(x)) >= 0.5) ?? money[0], P = pick[1];
+  let pick = money.find(([, i]) => share(i, (x) => bare(x)) >= 0.5) ?? money[0];
+  // a running total under the name of a profit: another column holds what each trade adds to it
+  if (!odd && !english) {
+    const sum = numbers(raw(pick[1]), sep), part = head.findIndex((x, i) => i !== pick[1] && !/%|\bbalance\b/.test(x) && share(i, (v) => bare(v)) >= 0.9 && ((q) => addsUp(q.all, sum.all, Math.min(q.places, sum.places)))(numbers(raw(i), sep)));
+    if (part >= 0) { warnings.push(`The P&L was read from the column ${String(list[h][part]).trim()}, because ${String(list[h][pick[1]]).trim()} adds it up.`); pick = [0, part]; }
+  }
+  const P = pick[1];
   const at = {
     pnl: P, id: find(/^trade ?(?:#|number|no\.?|num\.?|id)?$/, /^(?:#|id|no\.?|n°|nr\.?|position|deal)$/, /^(?:n°|nr\.?|no\.?|#).*trade|trade.*(?:#|n°|id)$/), type: find(/^type$/, /^side$/, /^(?:buy|long)\/(?:sell|short)$/, /^market pos/, /^direction$/, /^action$/), signal: find(/^signal$/),
     way: find(/^direction$/, /^entry$/), qty: find(/^(?:(?:position )?size(?: qty)?|contracts|quantity|qty\.?|volume|lots?|shares|units)$/), cum: find(/^cum.*(?:p ?& ?l|pnl|profit)(?!.*%)/), cumPct: find(/^cum.*(?:p ?& ?l|pnl|profit).*%/), status: find(/^(?:status|state)$/), sample: find(/^sample(?: type)?$/, /^is ?\/ ?oos$/), sym: find(/^(?:symbol|ticker|instrument|market|pair|underlying|contract|product|security|asset)(?: name)?$/),
@@ -311,13 +387,14 @@ export function parseTrades(input) {
         if (pnl === null) { bad++; continue; }
         // Cumulative P&L over cumulative % is the account the test started with. The % is rounded, so use the large ones.
         if (cum !== null && pct !== null && Math.abs(pct) >= 1) caps.push([Math.abs(pct), (cum / pct) * 100]);
-        out.push({ id: Number(g.id), pnl, cum, exit: time(x, at.out), entry: e ? time(e, at.out) : null, qty: num(x, at.qty), in: e ? num(e, at.price) : null, out: num(x, at.price), dir: long(x, at.type) ?? 1, open: at.signal >= 0 && /^open$/i.test(String(x[at.signal] ?? "").trim()) });
+        out.push({ id: Number(g.id), pnl, cum, exit: time(x, at.out), entry: e ? time(e, at.out) : null, qty: num(x, at.qty), in: e ? num(e, at.price) : null, out: num(x, at.price), dir: long(x, at.type) ?? (odd ? null : 1), open: odd ? x.some((c) => /^(?:open|开盘价|未決済)$/i.test(String(c ?? "").trim())) : at.signal >= 0 && /^open$/i.test(String(x[at.signal] ?? "").trim()) });
       }
     }
     // an exit named Open is a position still running, unless later trades have closed since
     const closed = Math.max(...out.filter((t) => !t.open).map((t) => t.exit ?? -Infinity)), keep = out.filter((t) => { const running = t.open && !(t.exit !== null && t.exit < closed); if (running) open++; return !running; });
     keep.forEach((t) => delete t.open);
     if (keep.every((t) => Number.isFinite(t.id)) && file === 0) keep.sort((a, b) => a.id - b.id);
+    if (odd) warnings.push(`The header isn't in English. The profit was read from the column ${label}, because ${odd.by} adds it up${open ? "" : ". If the last trade is still open, it was counted"}.`);
     if (open) warnings.push(`${count(open, "open trade")} left out.`);
     if (bad) warnings.push(`${count(bad, "trade")} left out, because the P&L can't be read.`);
     caps.sort((a, b) => b[0] - a[0]);
@@ -474,7 +551,7 @@ async function workbook(b) {
     sheets.push({ name: plain(attr(m[1], "name") ?? ""), rows });
   }
   // the sheet with the trades: TradingView's by its name, else the one with dates and the most rows
-  const found = sheets.map((s) => { const t = tables(s.rows)[0]; return t && { ...s, t, head: s.rows[t.h].map(tidy).join("|"), n: t.end - t.h - 1, day: s.rows[t.h].some((x, i) => /time|date|open|clos/.test(tidy(x)) && s.rows.slice(t.h + 1, t.end).some((r) => when(r[i], true) !== null || when(r[i], false) !== null)) }; }).filter((s) => s?.n > 0);
+  const found = sheets.map((s) => { const far = foreignAt(s.rows), t = far ?? tables(s.rows)[0]; return t && { ...s, t, head: s.rows[t.h].map(tidy).join("|"), n: t.end - t.h - 1, day: !!far || s.rows[t.h].some((x, i) => /time|date|open|clos/.test(tidy(x)) && s.rows.slice(t.h + 1, t.end).some((r) => when(r[i], true) !== null || when(r[i], false) !== null)) }; }).filter((s) => s?.n > 0);
   if (!found.length) fail(`No sheet with a profit and loss column. The workbook has: ${sheets.map((s) => s.name).join(", ").slice(0, 160)}.`);
   const tv = found.find((s) => /list of trades/i.test(s.name)), main = tv ?? [...found].sort((a, c) => c.day - a.day || /trade|deal|position|history|log/i.test(c.name) - /trade|deal|position|history|log/i.test(a.name) || c.n - a.n)[0];
   // a sheet for each month: the same columns. One that repeats another's rows is a copy.
