@@ -2,6 +2,35 @@
 
 All notable changes to these indicators. Dates are UTC. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/): a change to a rule is a minor version, a change that alters past marks is a major one.
 
+## [2.5.0] - 2026-12-22
+
+### Fixed
+- **ALIVE no longer rewards a market that only rose.** Until now, a coin that says when to buy could pass on a rising market: on made-up prices that rise 9% a year, 36.9% of such backtests were called ALIVE. Now it is 4.4%. When the file has prices, ALIVE needs the luck test twice: on the trades as they stand, and with the market's own move taken out. Trades that ran at the same time count as one stretch, so ten stocks bought on one good day are not ten tests. The price: more real edges that only buy end IN DOUBT. A sheet that you made with an earlier version can change from ALIVE to IN DOUBT, never to DEAD. Both tables: `kill-sheet/README.md`, "A market that rose".
+- **A List of trades in another language is read right.** A Chinese TradingView file gave the running total as the profit, and counted each trade twice. Now the reader finds the columns by what is in them, in any language, and says which one it took as the profit.
+- The server at proea.app answers 5 tool calls in 24 hours for one network without an account. The pages and skills here still said 10.
+- The README checks compared paths in a way that fails on Windows.
+
+### Added
+- **One command:** `npx github:srarr/proea-indicators` plays the example in the terminal. With `trades.csv --tries 100` it judges yours, `overlap rsi macd` compares indicators, and `mcp` starts the server below. Nothing else is installed.
+- **The Kill Sheet as a local MCP server** (`mcp/`), MIT: six tools for Claude Code, Codex, Gemini CLI and other apps. It runs on your computer, needs no key and sends nothing. The Claude Code plugin has it in it.
+- **A count that an agent keeps.** `tried "RSI 14 over 50" --idea rsi`, or the server's `log_version`, writes each version down in a small CSV. The sheet then judges the winner by all of them.
+- **What now:** one sentence after the verdict, in the command and its JSON.
+- `--max-loss` in the command: the size at which the kill line costs what you can lose.
+- **The short front page in seven more languages:** Chinese, Japanese, Korean, Spanish, Portuguese, Russian and Thai (`docs/readme/`). A test holds every number and command to the English page.
+- `kill-sheet/markets.mjs`: how often luck passes in a rising market, and how many real edges the second test costs.
+- CONTRIBUTING: what to send directly, what to ask first and what is not open, and three recipes, each with the command that proves it. An issue form for a file the Kill Sheet can't read: it asks for the header row and two made-up rows, never for your trades. ROADMAP.md: what is open, by who can do it.
+- A page for each script that had none: ICT Levels Desk, Value Envelope, the closed-bar webhook template and `SafePreTradeCheck.mqh`.
+- GitHub runs the tests on every change: on Linux with Node 20, 22 and 24, and on Windows and macOS with Node 22.
+- `scripts/film.mjs` and `scripts/social.mjs`: the film on the front page and the picture that a shared link shows.
+
+### Changed
+- README: one product first, three ways to start it, and what the test costs beside what it finds. The prices moved to `docs/free-or-paid.md`.
+- `overlap/`: plain names such as `macd` and `ema 20` work, and a wrong name gets the nearest right ones.
+- SECURITY.md covers every part: what it reads, writes and sends, and how to pin the `npx` command to one commit.
+- The bug form names every part, and asks for a candle only for a script on a chart.
+- `LICENSE-MIT` holds the text for everything that isn't under MPL-2.0.
+- The study of the Kill Sheet takes a few minutes on four cores. It said one.
+
 ## [2.4.0] - 2026-12-22
 
 ### Added
