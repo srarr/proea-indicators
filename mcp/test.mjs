@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -24,6 +24,21 @@ const talk = (messages, cwd) => new Promise((done, fail) => {
 });
 const use = (id, name, args = {}, more = {}) => ({ id, method: "tools/call", params: { name, arguments: args, ...more } });
 const said = (message) => message.result.content[0].text;
+/** Files as an uncompressed zip, which is what an .xlsx is. */
+const zip = (files) => {
+  const n = (bytes, v = 0) => { const b = Buffer.alloc(bytes); b.writeUIntLE(v, 0, bytes); return b; }, parts = [], list = [];
+  let at = 0;
+  for (const [name, words] of files) {
+    const title = Buffer.from(name), body = Buffer.from(words), head = Buffer.concat([n(2, 20), n(2), n(2), n(4), n(4), n(4, body.length), n(4, body.length), n(2, title.length), n(2)]);
+    const part = Buffer.concat([n(4, 0x04034b50), head, title, body]);
+    parts.push(part); list.push(n(4, 0x02014b50), n(2, 20), head, n(6), n(4), n(4, at), title);
+    at += part.length;
+  }
+  const names = Buffer.concat(list);
+  return Buffer.concat([...parts, names, n(4, 0x06054b50), n(4), n(2, files.length), n(2, files.length), n(4, names.length), n(4, at), n(2)]);
+};
+/** One call, as { bad, words }. */
+const ask = async (name, args) => { const { result } = await answer({ jsonrpc: "2.0", ...use(1, name, args) }); return { bad: result.isError, words: result.content[0].text }; };
 
 test("a client of the four older revisions shakes hands and gets the tools", async (t) => {
   for (const protocolVersion of LEGACY) {
@@ -100,9 +115,11 @@ test("the report is written once and never over a file", async (t) => {
 test("a wrong argument comes back as words an agent can act on", async (t) => {
   const cwd = folder(t);
   for (const [name, args, why] of [
-    ["kill_sheet", {}, /either file, a path, or trades/], ["kill_sheet", { file: BACKTEST, tries: 0 }, /tries is not right/], ["kill_sheet", { file: BACKTEST, tries: "100" }, /tries is not right/],
+    ["kill_sheet", {}, /either file, a path, or trades/], ["kill_sheet", { file: BACKTEST, tries: 0 }, /tries is not right/], ["kill_sheet", { file: BACKTEST, tries: "many" }, /tries is not right: it needs a whole number from 1, and it got "many"\./], ["kill_sheet", { file: BACKTEST, capital: "-5" }, /capital is not right: it needs a number above 0, and it got -5\./],
+    ["kill_sheet", { file: BACKTEST, unseen: "maybe" }, /it needs true or false/], ["kill_sheet", { file: { path: "x" } }, /file is not right: it needs text/], ["kill_sheet", { file: BACKTEST, example: true }, /Give one list of trades/], ["kill_sheet", { file: BACKTEST, max_loss: "all" }, /--max-loss needs an amount above 0/],
     ["kill_sheet", { file: BACKTEST, verbose: true }, /has no argument verbose/], ["kill_sheet", { file: join(cwd, "none.csv") }, /There is no file/], ["kill_sheet", { file: BACKTEST, tries: 2, ideas: 5 }, /--ideas can't be more/],
-    ["log_version", { version: "x" }, /needs idea/], ["duplicate_indicators", { signals: ["rsi", "--csv"] }, /not a signal's name/], ["duplicate_indicators", { signals: ["rsi", "foo"] }, /Unknown signal/],
+    ["log_version", { version: "x" }, /needs idea/], ["duplicate_indicators", { signals: ["rsi", "--csv"] }, /not a signal's name/], ["duplicate_indicators", { signals: ["rsi", "foo"] }, /Unknown signal "foo"\.\nlist_signals gives the 21 names\.$/], ["duplicate_indicators", { signals: [] }, /it needs a list of 1 to 21 names/], ["duplicate_indicators", { signals: ["rsi", 5] }, /it needs a list/],
+    ["duplicate_indicators", { signals: ["rsi", "macd"] }, /^"macd" can be one of these\.[\s\S]*\n {2}macd0 [\s\S]*\n {2}macdsig /], ["duplicate_indicators", { signals: ["rsi"], csv_file: join(cwd, "none.csv") }, /There is no file/],
   ]) {
     const { result } = await answer({ jsonrpc: "2.0", ...use(1, name, args) });
     assert.ok(result.isError, name);
@@ -112,6 +129,60 @@ test("a wrong argument comes back as words an agent can act on", async (t) => {
   const other = join(cwd, "prices.csv"); writeFileSync(other, "a,b\n1,2\n");
   assert.ok((await answer({ jsonrpc: "2.0", ...use(1, "log_version", { version: "x", idea: "y", count_file: other }) })).result.isError);
   assert.equal(readFileSync(other, "utf8"), "a,b\n1,2\n");
+});
+
+test("an argument that came as another type is taken for what it means, and an empty one was left out", async (t) => {
+  const plain = await ask("kill_sheet", { file: BACKTEST, tries: 100, max_loss: "5000" });
+  assert.equal(plain.bad, false, plain.words);
+  for (const args of [{ tries: "100", max_loss: 5000 }, { tries: " 100 ", max_loss: "5000", live_file: "", symbol: null, unseen: "false", json: "false" }]) assert.deepEqual(await ask("kill_sheet", { file: BACKTEST, ...args }), plain);
+  assert.equal(JSON.parse((await ask("kill_sheet", { file: BACKTEST, tries: "2", json: "true" })).words).counted, true);
+  const stack = await ask("duplicate_indicators", { signals: ["rsi", "macd0", "ema20"] });
+  assert.match(stack.words, /^3 indicators/);
+  for (const signals of ["rsi, macd0, ema20", '["rsi","macd0","ema20"]']) assert.deepEqual(await ask("duplicate_indicators", { signals }), stack);
+  assert.match((await ask("duplicate_indicators", { signals: "RSI(14), MACD(12, 26) above 0, EMA 20", add: "adx" })).words, /^3 indicators[\s\S]*Read as {10}EMA 20: Close above EMA\(20\)/);
+  const count_file = join(folder(t), "count.csv");
+  assert.match((await ask("log_version", { version: 14, idea: "rsi", count: "26", count_file })).words, /^26 versions so far/);
+});
+
+test("a person with no file sees the example, and a person with a limit gets a size", async (t) => {
+  const cwd = folder(t);
+  writeFileSync(join(cwd, "kill-sheet-tries.csv"), "time,idea,version,count\n2026-01-01T00:00:00Z,mine,mine,7\n");
+  const { by } = await talk([use(1, "kill_sheet", { example: true }), use(2, "kill_sheet", { example: "true", max_loss: 5000 }), use(3, "kill_sheet", { file: BACKTEST, tries: 100, max_loss: "10000", json: true }), use(4, "kill_sheet_report", { example: true, page: join(cwd, "r.html") })], cwd);
+  assert.match(said(by[1]), /^Our example, not your file: [\s\S]*IN DOUBT {2}With 100 versions, luck does this well 1 time in 5\.[\s\S]*−\$16,418/); // not the 7 versions of this folder
+  assert.doesNotMatch(said(by[1]), /trades\.csv --tries/); // that line is for a keyboard
+  assert.match(said(by[2]), /SIZE {2}The most you can lose: \$5,000\. Trade \d+% of the size in this file/);
+  assert.equal(Math.floor(100 * JSON.parse(said(by[3])).maxLoss.size), 18);
+  assert.equal(by[4].result.isError, false);
+  assert.match((await ask("kill_sheet", { file: join(cwd, "none.csv") })).words, /Call this with example: true\..*Download button/);
+});
+
+test("only tables are opened, and an error repeats nothing of a file that is not one", async (t) => {
+  const cwd = folder(t), secret = "hunter2-swordfish", put = (name, words) => { writeFileSync(join(cwd, name), words); return join(cwd, name); };
+  const only = /^\w+: only \.csv, \.tsv, \.txt, \.htm, \.html and \.xlsx files are opened\.$/;
+  for (const [name, key, more] of [["kill_sheet", "file"], ["kill_sheet", "live_file", { file: BACKTEST }], ["kill_sheet", "tries_from", { file: BACKTEST }], ["kill_sheet_report", "file", { page: join(cwd, "p.html") }], ["duplicate_indicators", "csv_file", { signals: ["rsi"] }], ["log_version", "count_file", { version: "x", idea: "y" }], ["count_versions", "count_file"]])
+    for (const file of [put("id_rsa", secret), put(".env", `KEY=${secret}`), put("notes.csv.bak", secret), join(cwd, "not there")]) { const r = await ask(name, { ...more, [key]: file }); assert.ok(r.bad); assert.match(r.words, only, `${name} ${key} ${file}`); }
+  mkdirSync(join(cwd, "folder.csv")); assert.match((await ask("kill_sheet", { file: join(cwd, "folder.csv") })).words, /is a folder\. Give one file in it\./);
+  try { symlinkSync(join(cwd, "id_rsa"), join(cwd, "link.csv")); assert.match((await ask("kill_sheet", { file: join(cwd, "link.csv") })).words, /is a link to a file that is not a table/); } catch (e) { if (e.code !== "EPERM") throw e; } // Windows asks for a right to make one
+  // a table by its name only: one file for each way the reader words what it found
+  const hidden = { "passwd.csv": `root:${secret}:0:0:root:/root:/bin/bash\ndaemon:x:1:1\n`, "env.txt": `KEY=${secret}\nOTHER=${secret}\n`, "wide.csv": `date,PnL\n2020-01-01,1,${secret}\n2020-01-02,1,${secret}\n`, "words.csv": `PnL\n${secret}\n${secret}\n`, "both.csv": `note,Profit,Loss\n${secret},5,6\n${secret},7,8\n`,
+    "key.csv": `-----BEGIN KEY-----\n${secret}/${secret}\n`, "quote.csv": `PnL,note\n1,"${secret}\n`, "line.tsv": `${secret} profit and more words\nnothing\n`, "page.html": `<html><title>${secret}</title><body>${secret}</body></html>`,
+    "book.xlsx": zip([["xl/workbook.xml", `<workbook><sheets><sheet name="${secret}" sheetId="1" r:id="r1"/></sheets></workbook>`], ["xl/_rels/workbook.xml.rels", '<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/></Relationships>'], ["xl/worksheets/sheet1.xml", `<worksheet><sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>${secret}</t></is></c></row></sheetData></worksheet>`]]) };
+  for (const [name, words] of Object.entries(hidden)) for (const [tool, key, more] of [["kill_sheet", "file"], ["kill_sheet", "live_file", { file: BACKTEST }], ["duplicate_indicators", "csv_file", { signals: ["rsi", "stoch"] }]]) {
+    const r = await ask(tool, { ...more, [key]: put(name, words) });
+    assert.ok(r.bad, `${tool} ${name}: ${r.words}`);
+    assert.doesNotMatch(r.words, /hunter2|swordfish|bash|\n\s+at /, `${tool} ${name}`);
+    assert.ok(r.words.length > 20, name);
+  }
+  const count = put("count.csv", `idea,count\nx,${secret}\n`);
+  for (const r of [await ask("kill_sheet", { file: BACKTEST, tries_from: count }), await ask("count_versions", { count_file: count })]) { assert.ok(r.bad); assert.match(r.words, /Row 2 has no whole number in the column count\./); assert.doesNotMatch(r.words, /hunter2/); }
+  assert.ok(!readdirSync(cwd).includes("p.html"));
+});
+
+test("the list of tools stays small, because every session pays for it", () => {
+  assert.ok(JSON.stringify(TOOLS).length < 7000, `${JSON.stringify(TOOLS).length} characters`);
+  // the report leaves the words to kill_sheet, and takes the same arguments
+  const [sheet, report] = ["kill_sheet", "kill_sheet_report"].map((n) => Object.entries(TOOLS.find((x) => x.name === n).inputSchema.properties));
+  for (const [k, { description, ...rest }] of sheet.filter(([k]) => k !== "json")) assert.deepEqual(Object.fromEntries(report)[k], rest, k);
 });
 
 test("the tools' schemas are strict and only the two that write say so", () => {
