@@ -272,6 +272,7 @@ test("a web page that is no report is turned away with the way out, and a hostil
   const long = 400000, start = performance.now();
   for (const t of ["<a", "<td", '<td x="', "<tr><td colspan=200>a<td>b", "<!--", "&#", "&amp;amp;", "<style>", "<td a=a a=a ", "< ", "<td class='hidden' ", "<tr hidden><td>1"]) await assert.rejects(page(`<html>${t.repeat(long / t.length)}`), KillSheetError, t);
   assert.ok(performance.now() - start < 6000);
+  await assert.rejects(readBytes(Buffer.from('<?xml version="1.0"?><Workbook><Worksheet></Worksheet></Workbook>')), /This is an XML file, not a list of trades\. Save the list as CSV or XLSX/);
 });
 
 /* ---------- other platforms, with made-up trades under the real headers ---------- */
@@ -286,6 +287,10 @@ test("a log of entries and exits: a trade that made nothing counts, and each exi
   assert.deepEqual(trade(parseTrades([head, ...[...rows].reverse()].join("\n"))), want); // newest first
   // the side of the position on both rows, and the words of an exchange
   assert.deepEqual(trade(parseTrades([head, ...rows.map((r) => (/exit$/.test(r) ? r.replace(/buy|sell/, (w) => (w === "buy" ? "sell" : "buy")) : r))].join("\n"))), want);
+  // an exchange that books the fee of each row in its P&L: two buys are one position at the average price, and a turn closes and opens
+  const x = parseTrades(["time,coin,dir,px,sz,ntl,fee,closedPnl", ...[["Open Long", 100, 1, 0.1, -0.1], ["Open Long", 110, 1, 0.1, -0.1], ["Close Long", 108, 1, 0.1, 2.9], ["Long > Short", 105, 3, 0.3, -0.3], ["Close Short", 100, 2, 0.2, 9.8]].map(([d, p, q, f, w], i) => `${day(i + 1)},ETH,${d},${p},${q},${p * q},${f},${w}`)].join("\n"));
+  assert.deepEqual(trade(x), [[2.8, 1, 1, 105, 108], [-0.4, 1, 1, 105, 105], [9.8, -1, 2, 105, 100]]); assert.match(x.warnings.join(" "), /cost that stands on the row that opens a trade was taken into its profit/); assert.doesNotMatch(x.warnings.join(" "), /as it stands/);
+  assert.throws(() => parseTrades([head, ...rows.map((r) => r.replace(/,0,entry$/, ",7,entry"))].join("\n")), /rows that open a trade have a number in the column pnl too/);
   assert.deepEqual(trade(parseTrades(`Time,Symbol,Action,Price,Size,Closed PnL\n${day(1)},X,Open Long,10,1,0\n${day(2)},X,Close Long,10,1,0\n${day(3)},X,Open Short,10,1,0\n${day(4)},X,Close Short,8,1,2`)), [[0, 1, 1, 10, 10], [2, -1, 1, 10, 8]]);
 });
 

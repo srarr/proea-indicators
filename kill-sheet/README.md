@@ -242,10 +242,11 @@ Every number is seeded: the same file gives the same sheet.
   ones. The sheet warns when the size goes up after losses. With long good and bad spells it is 15.3% and 17.2%.
 - **Wild and calm weather that lasts** hardly touches the luck test (5%), but the kill line stops 11.8% of the healthy ones.
 - **Ten entries of one position, listed one by one with only the day of the close**, can't be joined when they were bought at different prices. Then the kill line stops 34.9% of the healthy ones.
-- The reader was checked on real files that other people published: 11 lists from TradingView (Chinese, Japanese, French and English), 13 statements and 8
-  tester reports from MetaTrader 4, and 5 reports from MetaTrader 5. In each MetaTrader file the trades add up to the total the report states, to within 0.15 of rounding.
-  For backtesting.py, vectorbt and backtrader it read files that their own code wrote. For NinjaTrader, TopstepX, Tradovate, Sierra Chart, QuantConnect, Binance, Bybit, Freqtrade,
-  Interactive Brokers and StrategyQuant it was tested on files we made in their layouts. None of that is your export.
+- The reader was checked on real files that other people published: 11 lists from TradingView (Chinese, Japanese, French and English), 13 statements and 8 tester
+  reports from MetaTrader 4, 5 reports from MetaTrader 5 and 3 lists of fills from Hyperliquid. In each of these MetaTrader files the trades add up to the total the report states, to
+  within 0.15 of rounding. In one more, with rows cut out of it, they don't, and the reader says so. For backtesting.py, vectorbt and backtrader it read files that their own code wrote.
+  For NinjaTrader, TopstepX, Tradovate, Sierra Chart, QuantConnect, Binance, Bybit, Freqtrade, Interactive Brokers and StrategyQuant it was tested on files we made in their
+  layouts. None of that is your export.
   If yours doesn't open or the total is wrong, open an issue and take the names and account numbers out of it first.
 
 ## Who did this before
