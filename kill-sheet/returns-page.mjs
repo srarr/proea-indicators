@@ -11,7 +11,7 @@ import { chanceWords, day, moneyWords, paceWords, plural, stampOf, versionsWords
 
 /** `kit` is what app.mjs lends: its element makers, its share row, the headline it writes and the line a screen reader hears. */
 export function curvePage({ el, svg, path, picker, button, share, head, say, home, privacy, root, onEvent }) {
-  let curve = null, prices = null, base = null, name = "", asked = { tries: 1, ideas: 1 }, counted = false, most = null, line = null, later = 0, reads = 0, lucky = [];
+  let curve = null, prices = null, base = null, name = "", asked = { tries: 1, ideas: 1 }, counted = false, most = null, line = null, later = 0, reads = 0, lucky = [], heard = "";
   const word = el("b"), why = el("span"), state = el("div", { class: "ks-state" }, word, why), chart = svg("svg", { role: "img" }), key = el("div", { class: "ks-key" }), stage = el("div", { class: "ks-stage" }, state, chart, key);
   const panel = el("div", { class: "ks-knobs" }), kills = el("div", { class: "ks-kills", style: "grid-template-columns:repeat(auto-fit,minmax(150px,1fr))" }), todo = el("p", { class: "ks-todo" }), panels = el("div", { class: "ks-panels" }), more = el("div");
   const input = picker("The prices of the market it traded", (f) => read(f)), left = el("div", { class: "ks-left" }, stage);
@@ -26,7 +26,7 @@ export function curvePage({ el, svg, path, picker, button, share, head, say, hom
       const q = await readBytes(new Uint8Array(await f.arrayBuffer()), asPrices); if (first !== reads || !curve) return;
       const was = prices; prices = { ...q, file: f.name };
       try { build(); } catch (e) { prices = was; throw e; }
-      say(spoken()); onEvent("prices", { state: vitals(base, asked).state });
+      say(heard); onEvent("prices", { state: vitals(base, asked).state });
     } catch (e) { if (first === reads) out.append(el("p", { class: "ks-err", role: "alert" }, e.message)); onEvent("error", {}); }
   }
 
@@ -72,6 +72,7 @@ export function curvePage({ el, svg, path, picker, button, share, head, say, hom
     const t = v.test, real = Math.expm1, left = t.mean - (v.count > 1 ? luckyMean(t, v.count) : 0);
     return left > 0 ? curveExpect(s, { pace: real(left), was: real(t.mean), give: real((t.sd * Math.sqrt((1 + t.rho) / (1 - t.rho))) / Math.sqrt(s.trades)) }) : null;
   }
+  /** The stamp and its reason as one text. It is taken as they are written, in English: a moment later they can stand there in Chinese. */
   const spoken = () => `${word.textContent.slice(2)}. ${[...why.childNodes].map((n) => n.textContent.trim()).filter(Boolean).join(" ")}`.replaceAll("\u2060", "");
 
   function draw() {
@@ -79,6 +80,7 @@ export function curvePage({ el, svg, path, picker, button, share, head, say, hom
     state.dataset.s = stage.dataset.s = tone; word.textContent = `${{ alive: "●", doubt: "▲", dead: "✕" }[tone]} ${own}`;
     if (ask) why.replaceChildren(el("strong", {}, "How many versions did you try?"), `If this was the only one: ${curveWhy(s, v).replace(/^L/, "l")}`);
     else why.replaceChildren(minus(curveWhy(s, v, asked)), " ", ...(expect ? [el("strong", {}, minus(expect))] : []));
+    heard = spoken();
 
     const W = Math.max(280, chart.clientWidth || 0), small = W < 560, H = small ? 210 : 400, L = 4, R = small ? 62 : 74, T = 12, B = 24, n = s.trades, run = (x) => { let g = 0; return Float64Array.from(x, (q) => 100 * Math.expm1((g += q))); };
     const mine = run(s.x), held = s.prices && s.strict.by !== "another" && !s.prices.same ? run(Float64Array.from(s.prices.months, (r) => Math.log1p(r))) : null; let luck = null;
@@ -90,7 +92,7 @@ export function curvePage({ el, svg, path, picker, button, share, head, say, hom
     const ends = [[mine, "var(--ink)", 700], held && [held, "var(--soft)", 400], luck && [luck, "var(--soft)", 400]].filter(Boolean).map(([a, fill, weight]) => ({ y: Math.min(H - B, Math.max(T + 6, Y(a.at(-1)))) + 4, words: moneyWords(a.at(-1), "%", true, true), fill, weight })).sort((a, b) => a.y - b.y);
     for (let i = 1; i < ends.length; i++) ends[i].y = Math.max(ends[i].y, ends[i - 1].y + 15); // three names never stand on one another
     const over = Math.max(0, (ends.at(-1)?.y ?? 0) - (H - B + 4)); for (let i = ends.length - 1, top = H; i >= 0; i--) { ends[i].y = Math.min(ends[i].y - (i === ends.length - 1 ? over : 0), top - 15); top = ends[i].y; }
-    chart.setAttribute("viewBox", `0 0 ${W} ${H}`); chart.setAttribute("aria-label", `The account at the end of each of ${plural(n, "month")}: ${curveNet(s)}${held ? `. Its market: ${moneyWords(held.at(-1), "%", true)}` : ""}. ${spoken()}`);
+    chart.setAttribute("viewBox", `0 0 ${W} ${H}`); chart.setAttribute("aria-label", `The account at the end of each of ${plural(n, "month")}: ${curveNet(s)}${held ? `. Its market: ${moneyWords(held.at(-1), "%", true)}` : ""}. ${heard}`);
     chart.replaceChildren(svg("line", { x1: L, x2: W - R, y1: Y(0), y2: Y(0), stroke: "var(--line)", "stroke-width": 1 }), ...(held ? [stroke(held, "var(--ghost)", 1.5)] : []), ...(luck ? [stroke(luck, "var(--luck)", 2)] : []), stroke(mine, "var(--you)", 2.5),
       text(L, H - 6, day(s.first)), text(W - R, H - 6, day(s.last), "var(--soft)", { "text-anchor": "end" }), ...ends.map((e) => text(W - R + 6, e.y, e.words, e.fill, { "font-weight": e.weight })));
     const mark = (colour, words) => el("span", {}, el("i", { style: `background:${colour}` }), words);
@@ -98,7 +100,7 @@ export function curvePage({ el, svg, path, picker, button, share, head, say, hom
   }
 
   /** What takes a moment follows when the dragging pauses: the kill line, the numbers and the spoken state. */
-  function settle(speak = false) { clearTimeout(later); later = setTimeout(() => { if (!base) return; line = curveSheet(curve, { ...(prices ? { prices } : {}), ...asked }).line; write(); if (speak) say(spoken()); }, 120); }
+  function settle(speak = false) { clearTimeout(later); later = setTimeout(() => { if (!base) return; line = curveSheet(curve, { ...(prices ? { prices } : {}), ...asked }).line; write(); if (speak) say(heard); }, 120); }
   function write() {
     const s = sheetNow(line), v = vitals(s, asked), typing = document.activeElement?.id === "ks-months-most", opened = more.querySelector("details")?.open;
     kills.replaceChildren(...(s.alive ? curveKills(s) : []).map(([n, words]) => el("div", { class: "ks-kill" }, el("b", {}, n), el("span", {}, words))));

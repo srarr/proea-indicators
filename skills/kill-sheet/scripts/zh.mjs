@@ -403,7 +403,7 @@ export const SAYS = [
   ["{o}, {o2}", "{o}，{o2}"],
   ["{m}, {m2}", "{m}，{m2}"],
   ["{n}, {n2}, {n3}", "{n}，{n2}，{n3}"],
-  ["Longest stretch without a new high", "最长多少笔没有创新高"],
+  ["Longest stretch without a new high", "最长多久没有创新高"],
   ["Trades at the end that made nothing in total", "结尾有多少笔合起来没赚钱"],
   ["none", "没有"],
   ["{n}. A healthy one has a stretch like this {n2} times in {n3}", "{n} 笔。健康的策略，每 {n3} 次有 {n2} 次会出现这样一段"],
@@ -646,10 +646,217 @@ export const SAYS = [
   ["The workbook has: {w}.", "工作簿里有：“{w}”。"],
   ["This .xlsx is damaged.", "这个 .xlsx 已损坏。"],
   ["This workbook is too large.", "这个工作簿太大了。"],
+
+  /* daily returns and equity curves. A month is 个月 here and never 笔交易: what the reader says about such a file */
+  ["The strategy was read from the column {w}, and its market from {w2}.", "策略取自“{w}”这一列，它的市场取自“{w2}”。"],
+  ["The strategy was read from the column {w}.", "策略取自“{w}”这一列。"],
+  ["The strategy was read from the column {w}. {w} was read as a running return: {m} is {m2}.", "策略取自“{w}”这一列。“{w}”按累计收益率来读：{m} 就是 {m2}。"],
+  ["The strategy was read from the column {w}, and its market from {w2}. {w} was read as a running return: {m} is {m2}.", "策略取自“{w}”这一列，它的市场取自“{w2}”。“{w}”按累计收益率来读：{m} 就是 {m2}。"],
+  ["{w} was read as a running return: {m} is {m2}.", "“{w}”按累计收益率来读：{m} 就是 {m2}。"],
+  ["Returns like {m} were read as {m2}.", "像 {m} 这样的收益率，读成了 {m2}。"],
+  ["The market's returns like {m} were read as {m2}.", "市场的收益率，像 {m} 这样的，读成了 {m2}。"],
+  ["If that is wrong, write them with a % sign.", "如果不对，请在数字后面加上 % 号。"],
+  ["The file holds {n} strategies.", "文件里有 {n} 个策略。"],
+  ["If you chose this one after you saw them all, count all {n} as versions.", "如果你是全部看过之后才选这一个的，请把 {n} 个都算作版本。"],
+  ["The rows are not evenly spaced.", "各行的间隔不均匀。"],
+  ["If each one is a trade, or the account after one, give the list of trades instead: it says more.", "如果每一行是一笔交易，或者是一笔交易之后的账户资金，请改用交易清单：清单的信息更多。"],
+  ["{n} month(s) (has|have) no row, and count(s) as (a month|months) in which nothing happened.", "有 {n} 个月没有数据，按什么都没发生的月份来算。"],
+  ["If the backtest counts dividends or interest, give prices that count them too, such as an adjusted close.", "如果回测计入了股息或利息，请提供同样计入它们的价格，例如复权收盘价。"],
+  ["Otherwise they pass for skill.", "否则它们会被当成本事。"],
+
+  /* why it can't use such a file, or its prices */
+  ["The file holds {n} strategies: {w}.", "文件里有 {n} 个策略：“{w}”。"],
+  ["Pick one.", "请选一个。"],
+  ["If you chose it after you saw them all, count all {n} as versions.", "如果你是全部看过之后才选的，请把 {n} 个都算作版本。"],
+  ["There is no column {w}.", "没有“{w}”这一列。"],
+  ["The file has: {w}.", "文件里有：“{w}”。"],
+  ["The column {w} has too few numbers.", "“{w}”这一列里的数字太少。"],
+  ["The column {w} falls to {n} or below, so the growth can't be read from it.", "“{w}”这一列跌到了 {n} 或更低，所以读不出增长。"],
+  ["The column {w} starts at 0, so it is a running profit and not an account.", "“{w}”这一列从 0 开始，所以它是累计盈亏，不是账户资金。"],
+  ["Add the account it started with to every row.", "请在每一行都加上起始账户资金。"],
+  ["The column {w} falls below -100%.", "“{w}”这一列低于 -100%。"],
+  ["The column {w} has moves like {m}.", "“{w}”这一列里有 {m} 这样的变动。"],
+  ["As returns that is too much, so it looks like money.", "当作收益率就太大了，所以看起来是金额。"],
+  ["Give the equity: a date and the account in each row.", "请提供资金曲线：每行一个日期和当时的账户资金。"],
+  ["The column {w} has a day that loses everything.", "“{w}”这一列里，有一天全部亏光。"],
+  ["The losses are larger than the account given.", "亏损比填写的账户资金还大。"],
+  ["The account loses {m} in one month, so there is nothing to test.", "账户在一个月里亏掉了 {m}，所以没什么可检验的。"],
+  ["This is an equity curve, not a list of trades.", "这是资金曲线，不是交易清单。"],
+  ["Without dates the sheet can't tell days from trades.", "没有日期，就分不清一行是一天还是一笔交易。"],
+  ["Give a table with a date and the equity in each row.", "请提供一张表，每行一个日期和当时的账户资金。"],
+  ["This is a profit for each day, not for each trade: {n} of {n2} days made exactly {n3}.", "这是每天的盈亏，不是每笔交易的盈亏：{n2} 天里有 {n} 天正好是 {n3}。"],
+  ["{n} of these {n2} numbers are exactly {n3}.", "这 {n2} 个数字里，有 {n} 个正好是 {n3}。"],
+  ["That looks like a result for each day, not for each trade.", "这看起来是每天的结果，不是每笔交易的结果。"],
+  ["A day is not a trade.", "一天不等于一笔交易。"],
+  ["Give the list of trades, or the equity: a date and the account in each row.", "请提供交易清单，或者资金曲线：每行一个日期和当时的账户资金。"],
+  ["These are a market's prices, not a strategy's results.", "这是一个品种的价格，不是策略的结果。"],
+  ["Give the strategy's returns or its equity first, and these as the prices of its market.", "请先打开策略的收益率或资金曲线，再把这个文件作为它所做品种的价格加进来。"],
+  ["Several rows have the same date, so this looks like the equity after each trade.", "有好几行的日期相同，所以这看起来是每笔交易之后的账户资金。"],
+  ["Give the list of trades: it says more.", "请提供交易清单：清单的信息更多。"],
+  ["Or one row for each day.", "或者每天只留一行。"],
+  ["There is only one row every {n} days.", "每 {n} 天才有一行。"],
+  ["The sheet counts in months, so give a row for each day, week or month.", "这张表按月来数，所以请每天、每周或每月给一行。"],
+  ["The price file can't be read.", "价格文件读不出来。"],
+  ["It needs a date and a price in each row.", "每行要有一个日期和一个价格。"],
+  ["The price file has no column with prices.", "价格文件里没有价格这一列。"],
+  ["It needs a date and a close in each row.", "每行要有一个日期和一个收盘价。"],
+  ["The price file holds several markets: {w}.", "价格文件里有好几个品种：“{w}”。"],
+  ["Give a file with one.", "请提供只有一个品种的文件。"],
+  ["The prices run from {d} to {d2}, and the strategy from {d3} to {d4}.", "价格的时间是 {d} 至 {d2}，而策略是 {d3} 至 {d4}。"],
+  ["The prices have a hole from {d} to {d2}.", "{d} 至 {d2} 这一段没有价格。"],
+  ["Give prices for all of that time.", "请提供覆盖整段时间的价格。"],
+
+  /* the top of the page, and the box for the prices */
+  ["· {w} · {n} month(s), {d} to {d2}", "· {w} · {n} 个月，{d} 至 {d2}"],
+  ["· {n} month(s), {d} to {d2}", "· {n} 个月，{d} 至 {d2}"],
+  ["{n} month(s).", "{n} 个月。"],
+  ["{m} ended up.", "赚钱的月份占 {m}。"],
+  ["{n} month(s), {m}.", "{n} 个月，{m}。"],
+  ["This file holds an equity curve, not a list of trades.", "这个文件是资金曲线，不是交易清单。"],
+  ["This file holds returns, not a list of trades.", "这个文件是收益率，不是交易清单。"],
+  ["A day is not a trade, so the sheet counts in months.", "一天不等于一笔交易，所以这张表按月来数。"],
+  ["A week is not a trade, so the sheet counts in months.", "一周不等于一笔交易，所以这张表按月来数。"],
+  ["A month is the unit here.", "这里以月为单位。"],
+  ["The market it traded", "它做的品种"],
+  ["The prices of the market it traded", "它所做品种的价格"],
+  ["A strategy that holds a rising market looks good without any skill.", "策略只要拿着一个上涨的品种，没有本事也会很好看。"],
+  ["With the market's prices, a date and a close in each row, the sheet takes that out.", "有了这个品种的价格（每行一个日期和一个收盘价），这张表就会去掉这一部分。"],
+  ["Without them it can't say ALIVE.", "没有价格，它就不会说 ALIVE（活着）。"],
+  ["Add its prices", "添加它的价格"],
+  ["Change the prices", "换一份价格"],
+  ["{w}, column {w2}.", "“{w}”里的“{w2}”这一列。"],
+  ["The price file, column {w}.", "价格文件里的“{w}”这一列。"],
+  ["In the same file, column {w}.", "同一个文件里的“{w}”这一列。"],
+  ["Another market, filter or reason to enter is another idea.", "换品种、换过滤条件、换进场理由，是另一个思路。"],
+  ["The account at the end of each of {n} month(s): {m}.", "{n} 个月里，每个月末的账户：{m}。"],
+  ["Its market: {m}.", "它做的品种：{m}。"],
+  ["Its market", "它做的品种"],
+  ["This backtest, at each month's end", "这个回测，每个月末"],
+
+  /* the stamp over months, and the next step */
+  ["Too few months to tell from luck: {n}, and the test needs {n2}.", "月份太少，分不清是不是运气：只有 {n} 个，检验需要 {n2} 个。"],
+  ["Too few losing months to tell from luck: {n}, and the test needs {n2}.", "亏损的月份太少，分不清是不是运气：只有 {n} 个，检验需要 {n2} 个。"],
+  ["Too few winning months to tell from luck: {n}, and the test needs {n2}.", "盈利的月份太少，分不清是不是运气：只有 {n} 个，检验需要 {n2} 个。"],
+  ["Every month is the same, so there is nothing to test.", "每个月都一样，没什么可检验的。"],
+  ["Only {n} of its {n2} month(s) have a result, and the test needs {n3}.", "它的 {n2} 个月里，只有 {n} 个月有结果，而检验需要 {n3} 个。"],
+  ["Luck alone does this well {o}, but a market that rose looks just like this.", "光靠运气，{o}能做到这么好，但市场上涨时，看起来也正是这样。"],
+  ["With {v}, luck does this well {o}, but a market that rose looks just like this.", "试了 {v}，光靠运气，{o}能做到这么好，但市场上涨时，看起来也正是这样。"],
+  ["Add the prices of the market it traded, a date and a close in each row, and the sheet takes the market's own move out.", "请加上它所做品种的价格（每行一个日期和一个收盘价），这张表就会去掉市场本身的涨跌。"],
+  ["These prices explain {m} of its days, and it takes {m2}.", "这些价格能解释它每日涨跌的 {m}，而至少要 {m2}。"],
+  ["So they are another market's, or it held several, or the account doesn't move with the price each day.", "所以，要么这是别的品种的价格，要么它同时持有好几个品种，要么账户不是每天跟着价格变动。"],
+  ["The market rose {n}% in that time, and this is the market itself.", "这段时间市场涨了 {n}%，而它就是市场本身。"],
+  ["The market fell {n}% in that time, and this is the market itself.", "这段时间市场跌了 {n}%，而它就是市场本身。"],
+  ["Luck alone does this well {o}, with the market's own move taken out.", "去掉市场本身的涨跌，光靠运气，{o}能做到这么好。"],
+  ["With {v}, luck does this well {o}, with the market's own move taken out.", "去掉市场本身的涨跌，试了 {v}，光靠运气，{o}能做到这么好。"],
+  ["If this was the only one: luck alone does this well {o}, with the market's own move taken out.", "如果只试过这一个：去掉市场本身的涨跌，光靠运气，{o}能做到这么好。"],
+  ["Expect about {m} a month, not {m2}.", "预期每月大约 {m}，而不是 {m2}。"],
+  ["Give the prices of the market it traded.", "请提供它所做品种的价格。"],
+  ["If it held several, make one column of what holding all of them would have returned.", "如果它同时持有好几个品种，请合成一列：全部一直持有会得到的收益率。"],
+  ["If it trades within the day, give the list of trades: it says more.", "如果它做日内交易，请提供交易清单：清单的信息更多。"],
+  ["It needs a longer history.", "它需要更长的历史。"],
+
+  /* what kills it, and what the market did */
+  ["unrelated idea(s), or over {n} settings of one, and luck usually does as well.", "个互不相关的思路，或者同一个思路超过 {n} 组参数，运气通常就能做得一样好。"],
+  ["The market's own share of it.", "其中市场本身占多少。"],
+  ["These prices don't explain its days.", "这些价格解释不了它的每日涨跌。"],
+  ["Add its prices and see.", "加上它的价格就能看到。"],
+  ["of it is the market's own move.", "来自市场本身的涨跌。"],
+  ["of it is the market's own move: it moved like {m} of the market.", "来自市场本身的涨跌：它的涨跌相当于市场的 {m} 倍。"],
+  ["of it is the market's own move: it moved like {m} of the market, turned around.", "来自市场本身的涨跌：它的涨跌相当于市场的 {m} 倍，方向相反。"],
+  ["fall, less {m} for each month it lasts, and switch it off.", "回撤到这里就停掉它。回撤每多拖一个月，这个幅度减少 {m}。"],
+  ["Too few months, wins or losses to draw one.", "月份、盈利月或亏损月太少，画不出来。"],
+  ["What the market did, and what is left", "市场带来了多少，还剩下多少"],
+  ["It moved like the market itself in every month.", "每个月，它的涨跌都和市场本身一样。"],
+  ["None of it is the market's own move: it moved like {m} of the market.", "它的结果没有一点来自市场本身的涨跌：它的涨跌相当于市场的 {m} 倍。"],
+  ["None of it is the market's own move: it moved like {m} of the market, turned around.", "它的结果没有一点来自市场本身的涨跌：它的涨跌相当于市场的 {m} 倍，方向相反。"],
+  ["The market's own move made {m} of it: it moved like {m2} of the market.", "其中 {m} 来自市场本身的涨跌：它的涨跌相当于市场的 {m2} 倍。"],
+  ["The market's own move made {m} of it: it moved like {m2} of the market, turned around.", "其中 {m} 来自市场本身的涨跌：它的涨跌相当于市场的 {m2} 倍，方向相反。"],
+  ["The market's own move made more than all of it: it moved like {m} of the market.", "市场本身的涨跌带来的，比它的全部利润还多：它的涨跌相当于市场的 {m} 倍。"],
+  ["The market's own move made more than all of it: it moved like {m} of the market, turned around.", "市场本身的涨跌带来的，比它的全部利润还多：它的涨跌相当于市场的 {m} 倍，方向相反。"],
+  ["Without it, {m} is left in an average month.", "不算这一部分，平均每月还剩 {m}。"],
+  ["As the only version, luck leaves that much {o}.", "如果只试过这一个版本，光靠运气，{o}能剩下这么多。"],
+  ["How it moved with the market is measured on these same months, against the market of that month and of the two before.", "它跟着市场涨跌的程度，就是用这些月份测出来的：拿每个月和当月、前两个月的市场相比。"],
+  ["The test allows for that.", "检验已经考虑了这一点。"],
+  ["Day by day, the prices explain {m} of what it did.", "逐日来看，这些价格能解释它涨跌的 {m}。"],
+  ["The rest counts as if the same market had moved it, so its share of the result is taken a little larger.", "其余部分也当作由同一个市场带动，所以市场在结果里占的份额会算得稍大一些。"],
+
+  /* the kill line over months, and the size */
+  ["a fall of {m}, less {m2} for each month it lasts", "回撤 {m}，回撤每多拖一个月就减少 {m2}"],
+  ["The rule: a fall of {m}, less {m2} for each month it lasts.", "规则：回撤达到 {m} 就停掉它，回撤每多拖一个月，这个幅度减少 {m2}。"],
+  ["Kill line: switch it off after a fall of {m}, less {m2} for each month it lasts.", "停用线：回撤达到 {m} 就停掉它，回撤每多拖一个月，这个幅度减少 {m2}。"],
+  ["{n} month(s) that add nothing cross it too", "连续 {n} 个月合起来没赚钱，也会越线"],
+  ["So {n} month(s) that add nothing cross it too.", "所以连续 {n} 个月合起来没赚钱，也会越线。"],
+  ["a slow fall of {m} over {n} month(s) crosses it too", "在 {n} 个月里慢慢回撤 {m} 也会越线"],
+  ["So a slow fall of {m} over {n} month(s) crosses it too.", "所以在 {n} 个月里慢慢回撤 {m} 也会越线。"],
+  ["Look when a month has ended.", "等一个月结束后再看。"],
+  ["Look when a month has ended, because it was drawn on month ends.", "等一个月结束后再看，因为这条线是按月末画的。"],
+  ["It holds for the next {n} month(s).", "它适用于接下来的 {n} 个月。"],
+  ["No kill line: too few months, wins or losses to draw one.", "没有停用线：月份、盈利月或亏损月太少，画不出来。"],
+  ["In our tests it stopped {n} to {n2} in {n3} strategies that still worked, over as many months again.", "在我们的测试里，再过同样多个月，每 {n3} 个仍然有效的策略里，有 {n} 至 {n2} 个被它停掉。"],
+  ["If the edge were gone today, over the next {n} month(s), it would catch it {o} and miss it the other {n2}.", "如果优势今天就消失，在接下来的 {n} 个月里，这条线{o}能抓到，另外 {n2} 次会漏掉。"],
+  ["If the edge were gone today, over the next {n} month(s), it would catch it {o} and miss it nearly every time.", "如果优势今天就消失，在接下来的 {n} 个月里，这条线{o}能抓到，几乎每次都会漏掉。"],
+  ["If the edge were gone today, over the next {n} month(s), it would catch it {o} and miss it hardly ever.", "如果优势今天就消失，在接下来的 {n} 个月里，这条线{o}能抓到，几乎不会漏掉。"],
+  ["If the edge were gone today, this line would catch it {o} within the next {n} month(s), and miss it the other {n2}.", "如果优势今天就消失，在接下来的 {n} 个月里，这条线{o}能抓到，另外 {n2} 次会漏掉。"],
+  ["If the edge were gone today, this line would catch it {o} within the next {n} month(s), and miss it nearly every time.", "如果优势今天就消失，在接下来的 {n} 个月里，这条线{o}能抓到，几乎每次都会漏掉。"],
+  ["If the edge were gone today, this line would catch it {o} within the next {n} month(s), and miss it hardly ever.", "如果优势今天就消失，在接下来的 {n} 个月里，这条线{o}能抓到，几乎不会漏掉。"],
+  ["Don't count on it here: the history is too thin for a sharp line.", "在这里不要指望它：历史太单薄，画不出清楚的线。"],
+  ["Compare the average live month with {m} too, and use a smaller size.", "还要拿实盘平均每月和 {m} 比一比，并且把仓位做小。"],
+  ["The backtest's worst fall, between month ends", "回测的最大回撤，按月末算"],
+  ["Usual worst fall of the next {n} month(s), while it still works", "如果它仍然有效，接下来 {n} 个月里通常的最大回撤"],
+  ["Its worst fall was {m} from month end to month end.", "按月末算，它的最大回撤是 {m}。"],
+  ["Its worst fall was {m} from month end to month end, and {m2} from day to day.", "按月末算，它的最大回撤是 {m}；逐日来算，是 {m2}。"],
+  ["Its worst fall was {m} from month end to month end, and {m2} from week to week.", "按月末算，它的最大回撤是 {m}；逐周来算，是 {m2}。"],
+  ["Trade {m} of the size in this file, and expect about {m2} a month.", "仓位用这个文件里的 {m}，预期每月大约 {m2}。"],
+  ["Trade less than {m} of the size in this file, and expect about {m2} a month.", "仓位要小于这个文件里的 {m}，预期每月大约 {m2}。"],
+  ["That leaves room for the month that crosses the line, as bad as the worst so far.", "这已经给越线的那个月留了余地，按到目前为止最差的一个月算。"],
+  ["A worse one costs more.", "如果那个月更差，亏得也更多。"],
+
+  /* every number, and what it can't see */
+  ["Months, up, down", "总月数，盈利月，亏损月"],
+  ["Months with a result", "有结果的月数"],
+  ["Rows in the file", "文件里的行数"],
+  ["{n}, one a day", "{n}，每天一行"],
+  ["{n}, one a week", "{n}，每周一行"],
+  ["{n}, one a month", "{n}，每月一行"],
+  ["Moves like this much of the market", "涨跌相当于市场的多少倍"],
+  ["Days that the prices explain", "价格能解释多少每日涨跌"],
+  ["Until luck usually does as well", "试到多少个，运气通常就能做得一样好"],
+  ["{n} unrelated idea(s), or about {n2} settings of one", "{n} 个互不相关的思路，或者同一个思路的大约 {n2} 组参数"],
+  ["{n} unrelated idea(s), or more than {n2} settings of one", "{n} 个互不相关的思路，或者同一个思路超过 {n2} 组参数"],
+  ["More than {n} versions, however you count them", "不管怎么数，都要超过 {n} 个版本"],
+  ["Months an edge this size needs to show itself", "这么大的优势，需要多少个月才能看出来"],
+  ["Worst fall, between month ends", "最大回撤，按月末算"],
+  ["Worst fall, from day to day", "最大回撤，逐日来算"],
+  ["Worst fall, from week to week", "最大回撤，逐周来算"],
+  ["What a month should still make, give or take", "每月应该还能赚多少，上下浮动"],
+  ["How much more a trade can cost, and what the best trades carried, isn't in this file.", "每笔还能多承受多少成本，最好的几笔撑起了多少利润，这个文件里没有。"],
+  ["The list of trades has it.", "交易清单里有。"],
+  ["A market that you didn't give.", "你没有给出的品种。"],
+  ["Only the prices in the box are taken out.", "去掉的只有你加进来的那份价格。"],
+  ["A strategy that rode another market up keeps that gain, and it passes for skill.", "如果策略是跟着另一个品种涨上去的，那部分利润会留下来，被当成本事。"],
+  ["A script that looks ahead.", "用了未来函数的脚本。"],
+  ["Its days never happened, and the sheet believes them.", "那些日子的结果从没发生过，而这张表会信以为真。"],
+  ["A big loss that hasn't happened yet, as when it sells insurance or doubles up.", "还没有发生的大亏损，比如策略像卖保险那样赚钱，或者亏损后加倍。"],
+  ["The months before it look like skill.", "在它发生之前的那些月份，看起来都像本事。"],
+  ["Money put in or taken out.", "中途的入金和出金。"],
+  ["An equity that rose because of a deposit counts as a gain.", "因为入金而上升的资金曲线，会被算成盈利。"],
+  ["Returns don't have that fault.", "收益率没有这个问题。"],
+
+  /* the picture and the copied text over months */
+  ["What stands against it", "对它不利的几点"],
+  ["(The|the) market's prices weren't given", "没有给出市场的价格"],
+  ["(The|the) prices given are another market's", "给出的是另一个品种的价格"],
+  ["(Only|only) {n} month(s) with a result", "只有 {n} 个月有结果"],
+  ["{v}, market taken out: luck does this well {o}.", "{v}，去掉市场涨跌：光靠运气，{o}能做到这么好。"],
+  ["is the market's own move", "来自市场本身的涨跌"],
+  ["fall, and switch it off", "回撤到这里就停掉它"],
+  ["to hold it to", "用来对照它的表现"],
+  ["too little to test", "数据太少，没法检验"],
+  ["The market's prices weren't given, so its own move is still in it.", "没有给出市场的价格，所以市场本身的涨跌还在里面。"],
 ];
 
 /** Names of our own that stand where a file's name would. */
-const OURS = { "AUD/USD, Bollinger reversion, 1990 to 1999": "AUD/USD 布林带回归，1990 至 1999" };
+const OURS = { "AUD/USD, Bollinger reversion, 1990 to 1999": "AUD/USD 布林带回归，1990 至 1999", "without a name": "没有列名" };
 const STAMPS = { ALIVE: "ALIVE（活着）", "ALIVE?": "ALIVE?（活着？）", "IN DOUBT": "IN DOUBT（存疑）", DEAD: "DEAD（死了）" };
 
 const N = "\\d[\\d,]*\\+?", MONEY = "[+−-]?(?:[$€£¥₹]\\s?)?\\d[\\d,]*(?:\\.\\d+)?(?:e[+-]?\\d+)?[KM]?(?:%(?: of the account)?| [A-Z]{3,5}\\b)?";
@@ -665,7 +872,7 @@ const FILL = {
   },
   v: (x) => { const [n, k] = x.match(/\d[\d,]*/g); return k ? `${k} 个思路的 ${n} 个版本` : `${n} 个版本`; },
   t: (x) => STAMPS[x.toUpperCase()],
-  w: (x) => OURS[x] ?? x,
+  w: (x) => OURS[x] ?? x.split(", ").map((q) => OURS[q] ?? q).join(", "),
   l: (x) => x.split(/, | and /).join("、"),
   y: (x) => x.split(/(?:, | and )(?=\d[\d,]* )/).map((q) => q.replace(/^(\S+) (.+)$/, "$2（$1 笔）")).join("、"), // 40 ES and 20 600519
 };
@@ -681,12 +888,13 @@ const RULES = SAYS.map(([en, zh]) => {
     if (/^\(.*\|.*\)$/.test(part)) return `(?:${part.slice(1, -1).split("|").map(plain).join("|")})`;
     const hole = /^\{((\w)\d*)\}$/.exec(part);
     if (!hole) return plain(part).replace(/ /g, "\\s+");
+    if (names.includes(hole[1])) return `\\${names.indexOf(hole[1]) + 1}`; // a name that stands twice in a row is the same name
     names.push(hole[1]);
     return `(${"wly".includes(hole[2]) && names.length === 1 && en.startsWith("{") ? "(?:(?![.?!] [A-Z])[\\s\\S])+?" : HOLES[hole[2]]})`;
   }).join("");
   const named = /^(?:· |KILL SHEET · |Kill Sheet: |The sheet below is still )\{w\}/.test(en), end = named ? `${stop ? "\\.?" : ""}$` : stop ? "(?:\\.(?=\\s|$)|$)" : /[?:.]$/.test(en) ? "(?=\\s|$)" : "(?=\\s+·\\s|\\s*$)", free = /^\{[wly]/.test(en);
   const open = !named && /\{[wl]\d*\}\.$/.test(en);
-  return { re: new RegExp(`^(?:${body})${end}`, open ? "d" : ""), far: free ? new RegExp(`^(?:${body.replace("(?:(?![.?!] [A-Z])[\\s\\S])", "[\\s\\S]")})${end}`) : null, names, zh, stop, en, free, open, first: /^[^{(]{3}/.exec(en)?.[0] ?? "" };
+  return { re: new RegExp(`^(?:${body})${end}`, open ? "d" : ""), far: free ? new RegExp(`^(?:${body.replace("(?:(?![.?!] [A-Z])[\\s\\S])", "[\\s\\S]")})${end}`, open ? "d" : "") : null, names, zh, stop, en, free, open, first: /^[^{(]{3}/.exec(en)?.[0] ?? "" };
 }).sort((a, b) => a.free - b.free);
 function plain(words) { return words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
 
@@ -739,7 +947,7 @@ export function zh(text) {
 export function share(words, name = "") {
   const [text, ...home] = words.split("\n\n"), own = name && zh(`Kill Sheet: ${name}`).slice(11), title = "Kill Sheet"; let lines = text.split("\n").slice(1).map(zh);
   const room = () => 280 - 2 - 23 - postLength([title, ...lines].join("\n"));
-  for (const what of [/上下浮动.*$/, /^预期每笔.*$/]) if (room() < 0) lines = lines.map((l) => l.replace(what, "")).filter(Boolean);
+  for (const what of [/上下浮动.*$/, /^预期每[笔月].*$/]) if (room() < 0) lines = lines.map((l) => l.replace(what, "")).filter(Boolean);
   const left = room() - 2;
   return [[own && left >= Math.min(8, postLength(own)) ? `${title}：${clip(own, (w) => postLength(w) <= left)}` : title, ...lines].join("\n"), ...home].join("\n\n");
 }
@@ -758,10 +966,12 @@ export function firstLanguage(asked = navigator.languages?.[0] ?? navigator.lang
 export function chinese(root, { language = null, changed = () => {} } = {}) {
   const NAMED = ["aria-label", "aria-valuetext", "placeholder"], kept = new WeakMap(), was = root.getAttribute("lang");
   let on = (language ?? firstLanguage()) === "zh";
+  /** Whether a text is a word from the file and nothing else, such as a column on a button: marked translate="no", it stays as it is. */
+  const theirs = (n) => { for (; n && n !== root; n = n.parentNode) if (n.getAttribute?.("translate") === "no") return true; return false; };
   /** One text: `is` is what stands there. English that wasn't seen before is looked up, and what we wrote ourselves is known. */
   const put = (node, slot, is, write) => {
     if (!is) return;
-    const all = kept.get(node) ?? kept.set(node, {}).get(node), one = all[slot] && (all[slot].zh === is || all[slot].en === is) ? all[slot] : (all[slot] = { en: is, zh: null }), want = on ? (one.zh ??= zh(is)) : one.en;
+    const all = kept.get(node) ?? kept.set(node, {}).get(node), one = all[slot] && (all[slot].zh === is || all[slot].en === is) ? all[slot] : (all[slot] = { en: is, zh: null }), want = on ? (one.zh ??= theirs(node) ? OURS[is] ?? is : zh(is)) : one.en;
     if (want !== is) write(want);
   };
   const words = (n) => put(n, "", n.textContent, (w) => { n.textContent = w; }), named = (n, k) => put(n, k, n.getAttribute(k), (w) => n.setAttribute(k, w));
