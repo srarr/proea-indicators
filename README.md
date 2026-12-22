@@ -11,13 +11,13 @@
 
 **We counted 39,960 trades on 3,330 real days of ETH, BTC and ARB.** Entered at 02:00 UTC, a 2R target came first 31 times in 100. At 14:00, 24. At 21:00, 7. The textbook says 33, because it forgets that the day ends.
 
-Fewer hits is not less money. Before costs the average trade came to 0.01R to 0.03R at every hour, less than costs of 0.1% take. Late in the day more trades just end in between. What the clock changes is how far price still gets.
+Fewer hits doesn't mean less money. Before costs the average trade came to 0.01R to 0.03R at every hour, less than costs of 0.1% take. Late in the day more trades just end in between. What the clock changes is how far price still gets.
 
 ## Now your trade, on your market
 
 Drop in your chart's data from TradingView, MetaTrader, NinjaTrader or Sierra Chart, and drag your stop and your target. Every real past day in your file runs on from your price, from the same clock time, and you see which line it reaches first. Below it the page draws the picture above for **your** stop, at every hour of **your** day.
 
-This is one day, 18 December at 14:00. It says 18, not 24: price had moved less than on the days before, so the same target is farther away. The page counts that in.
+This is one day, 18 December at 14:00. It says 18, not 24: that day had been quieter than the ones before it, so the same target was farther away. The page counts that in.
 
 <p align="center">
   <a href="https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=shot_ghost-days">

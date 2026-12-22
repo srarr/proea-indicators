@@ -31,7 +31,7 @@ node ghost-days/cli.mjs prices.csv --at "2026-12-18 10:15" --stop 20 --target 40
 node ghost-days/cli.mjs prices.csv --stop 20 --target 40 --html out.html           # the page, with your prices in it
 ```
 
-## A 2R target is not 1 in 3
+## Same 2R trade. Only the hour changes.
 
 The textbook says a 2R target comes first 1 time in 3. It would, if you could wait for ever. A day trade has a close.
 We counted 39,960 trades on 3,330 real days of ETH, BTC and ARB, 2023 to 2026: a stop of a fifth of a usual day's range, a target of 2R, flat by midnight UTC.
@@ -46,7 +46,7 @@ Entered at 02:00, the target came first 31 times in 100. At 14:00, 24. At 21:00,
 | 18:00 | 33 | **14** | 15 | 19 | 46 |
 | 21:00 | 33 | **7** | 8 | 8 | 69 |
 
-Fewer hits is not less money. Before costs the average trade came to 0.01R to 0.03R at every hour ([`by-hour.mjs`](by-hour.mjs) counts it again): late in the day more trades
+Fewer hits doesn't mean less money. Before costs the average trade came to 0.01R to 0.03R at every hour ([`by-hour.mjs`](by-hour.mjs) counts it again): late in the day more trades
 just end in between. What the clock changes is how far price still gets. A tighter stop moves every row toward 33, a wider one away from it.
 
 These are coins that never close, and midnight UTC is our choice of an end. Your market has other hours. That is why the page draws this table for your file, your stop and every hour of your day.
