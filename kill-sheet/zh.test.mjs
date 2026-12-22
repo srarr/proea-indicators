@@ -81,7 +81,7 @@ test("every sentence in the sources has a Chinese one", () => {
 
 /** The ways a piece of code in a hole can come out, as far as its own words go. A null is a value that only the run knows. */
 function outcomes(code) {
-  code = code.trim(); let depth = 0, quote = null, ask = -1, other = -1, deep = 0;
+  code = code.trim(); if (/^(?:span|every)\b/.test(code)) return [unit]; let depth = 0, quote = null, ask = -1, other = -1, deep = 0;
   while (code.startsWith("(") && code.endsWith(")") && literalsClose(code)) code = code.slice(1, -1).trim();
   for (let i = 0; i < code.length; i++) {
     const c = code[i];
@@ -97,6 +97,8 @@ function outcomes(code) {
   const all = literals(code), only = all.at(0);
   return only && only.at === 0 && all.length === (code[0] === "`" ? all.length : 1) && /["`]$/.test(code) && closes(code) ? expand(only.parts) : [null];
 }
+/** What a hole for the length of a row holds: the same in the whole message. */
+let unit = "day";
 const closes = (code) => literals(`${code};"end"`).at(-1).parts[0] === "end" && !/^(["`])[\s\S]*?\1\s*[^\s]/.test(code.replace(/\$\{[^}]*\}/g, "")), literalsClose = (code) => { let d = 0; for (let i = 0; i < code.length - 1; i++) { if (code[i] === "(") d++; else if (code[i] === ")" && !--d) return false; } return true; };
 const expand = (parts) => parts.reduce((list, p) => list.flatMap((head) => (typeof p === "string" ? [[...head, p]] : outcomes(p.code).map((q) => [...head, ...(Array.isArray(q) ? q : [q])]))), [[]]);
 
@@ -109,9 +111,10 @@ test("each message of the reader and of the engine is there whole, whatever stan
     const pieces = lines.filter((q) => /^[a-z]/.test(q.parts[0])).flatMap((q) => expand(q.parts)).map((q) => q.map((p) => p ?? "Zed").join(""));
     for (const how of pieces.filter((q) => /^(?:by|because) /.test(q))) checked(`The header isn't in English. The profit was read from the column Zed, ${how}.`, f);
     const last = (q) => q.parts.filter((p) => typeof p === "string" && p.trim()).at(-1), whole = lines.filter((q) => /^[A-Z]/.test(q.parts[0] || "A") && /[.?]\s*$/.test(last(q)));
-    for (const { line, parts } of whole) for (const form of expand(parts)) {
-      n++; const holes = form.filter((p) => p === null).length, fit = (fills) => { for (let k = 0; k < fills.length ** holes; k++) { let left = k; const en = form.map((p) => { if (p !== null) return p; const w = fills[left % fills.length]; left = Math.floor(left / fills.length); return w; }).join(""), cn = zh(en); if (!english(cn) && numbers(cn) === numbers(en)) return true; } return false; };
-      if (!fit(["Zed", "12", "40 ES and 20 YM trades"]) && !fit(["12", "1 Jan 2020"]) && !fit(["Zed", "12", ...pieces])) missing.push(`${f}:${line}  ${form.map((p) => p ?? "…").join("")}`);
+    const weekly = (parts) => { unit = "week"; const all = expand(parts); unit = "day"; return all; };
+    for (const { line, parts } of whole) for (const [at, form] of expand(parts).entries()) {
+      n++; const holes = form.filter((p) => p === null).length, fit = (fills, form) => { for (let k = 0; k < fills.length ** holes; k++) { let left = k; const en = form.map((p) => { if (p !== null) return p; const w = fills[left % fills.length]; left = Math.floor(left / fills.length); return w; }).join(""), cn = zh(en); if (!english(cn) && numbers(cn) === numbers(en)) return true; } return false; };
+      if (![["Zed", "12", "40 ES and 20 YM trades"], ["12", "1 Jan 2020"], ["Zed", "12", ...pieces], ["1 Jan 2020", "rose 12% in one day"], ["12", "Pick one."]].some((fills) => fit(fills, form) || fit(fills, weekly(parts)[at]))) missing.push(`${f}:${line}  ${form.map((p) => p ?? "…").join("")}`);
     }
   }
   assert.ok(n > 100, `${n} messages were found`); assert.deepEqual(missing, [], "add these to SAYS in zh.mjs");
@@ -155,19 +158,20 @@ test("the words that the page and the command line share, over every state they 
 });
 
 /** A made-up history of one kind (curves.mjs), as the reader hands it on: the first one that luck makes less than 2 times in 100, and that `fits`. */
-const history = (name, more = {}, fits = () => true) => { for (let k = 1; ; k++) { const [c, prices] = files(days({ ...HISTORIES[name], ...more }, random(k))), s = curveSheet(c, { prices, line: null }); if (s.alive && s.luck.p !== null && s.luck.p < 0.02 && fits(s)) return { c, prices, s }; } };
-const MONTHS = { an_edge: history("sides12"), half: history("half12"), other: history("other"), booked: history("booked"), often: history("often"), itself: history("holds"), close: history("close"), short: history("often", { size: -1, mu: -0.0004 }), rare: history("seldom", { gap: 200 }, (s) => s.busy < 30 && s.busy > 10) };
+const history = (name, more = {}, fits = () => true) => { for (let k = 1; ; k++) { const how = { ...HISTORIES[name], ...more }, [c, prices] = files(days(how, random(k)), how.every), s = curveSheet(c, { prices, line: null }); if (s.alive && s.luck.p !== null && s.luck.p < 0.02 && fits(s)) return { c, prices, s }; } };
+const MONTHS = { an_edge: history("sides12"), half: history("half12"), other: history("other"), booked: history("booked"), often: history("often"), itself: history("holds"), close: history("close"), short: history("often", { size: -1, mu: -0.0004 }), rare: history("seldom", { gap: 200 }, (s) => s.busy < 30 && s.busy > 10),
+  doubles: history("doubles", {}, (s) => s.strict.by === "adds"), paid: history("bonds", {}, (s) => s.strict.by === "still"), weeks: history("weeks"), other_weeks: history("other", { every: 5 }), paid_weeks: history("bonds", { every: 5 }, (s) => s.strict.by === "still") };
 for (const [name, more] of [["lost", { ...HISTORIES.flat, mu: -0.001 }], ["young", { ...HISTORIES.index, years: 2 }]]) { const [c, prices] = files(days(more, random(12))); MONTHS[name] = { c, prices }; }
 
 test("the words for daily returns and equity curves, over every state they know", () => {
   const seen = new Set(), say = (words, where) => { if (words) checked(words, where); };
-  for (const [name, { c, prices }] of Object.entries(MONTHS)) for (const given of ["none", "beside", "inside"]) for (const every of ["day", "week", "month"]) for (const asked of [{ tries: 1, ideas: 1 }, { tries: 100, ideas: 1 }, { tries: 300, ideas: 7 }, { tries: 90000, ideas: 90000 }]) {
-    if (every !== "day" && asked.tries !== 1) continue;
+  for (const [name, { c, prices }] of Object.entries(MONTHS)) for (const given of ["none", "beside", "inside"]) for (const every of new Set([c.every, "day", "week", "month"])) for (const asked of [{ tries: 1, ideas: 1 }, { tries: 100, ideas: 1 }, { tries: 300, ideas: 7 }, { tries: 90000, ideas: 90000 }]) {
+    if (every !== c.every && asked.tries !== 1) continue;
     const s = curveSheet({ ...c, every, bench: given === "inside" ? prices : null }, { ...(given === "beside" ? { prices } : {}), ...asked, paths: 200 }), v = vitals(s, asked), where = `${name}, prices ${given}, ${JSON.stringify(asked)}`; seen.add(`${v.state} ${v.by ?? v.why ?? ""}`.trim()); if (s.prices?.same) seen.add("itself");
-    for (const words of [curveWhy(s, v, asked), stampOf(s, { counted: false }).ask && `If this was the only one: ${curveWhy(s, v).replace(/^L/, "l")}`, curveNow(v), `${curveHead(s)}.`, curveMarket(s) && `${curveMarket(s)}.`, curveExpect(s), curveLine(s), curveLine(s, null), curveFall(s), ...s.warnings, ...(s.alive ? curveKills(s) : []).flat(), s.tries && curveVersions(s.tries).replace(/, and luck.*/, ""), s.tries && curveVersions(s.tries), ...(s.line ? [curveLimit(s, s.line), curveSlow(s, s.line), curveRates(s, s.line), curveCatch(s, s.line)] : [])]) say(words, where);
+    for (const words of [curveWhy(s, v, asked), stampOf(s, { counted: false }).ask && `If this was the only one: ${curveWhy(s, v).replace(/^L/, "l")}`, curveNow(v, s.every), `${curveHead(s)}.`, curveMarket(s) && `${curveMarket(s)}.`, curveExpect(s), curveLine(s), curveLine(s, null), curveFall(s), ...s.warnings, ...(s.alive ? curveKills(s) : []).flat(), s.tries && curveVersions(s.tries).replace(/, and luck.*/, ""), s.tries && curveVersions(s.tries), ...(s.line ? [curveLimit(s, s.line), curveSlow(s, s.line), curveRates(s, s.line), curveCatch(s, s.line)] : [])]) say(words, where);
     for (const counted of [true, false]) { const card = curveCard(s, { counted }); for (const words of [card.head, card.expect, card.dies, card.why, ...card.kills.flat()]) say(words, `the picture: ${where}`); say(curveShare(s, { counted }), `the copied text: ${where}`); }
   }
-  for (const state of ["alive", "doubt another", "doubt market", "doubt prices", "doubt few", "doubt untested", "doubt doubt", "dead profit", "dead luck", "itself"]) assert.ok(seen.has(state), `no history here is ${state}: ${[...seen].join(", ")}`);
+  for (const state of ["alive", "doubt another", "doubt market", "doubt rows", "doubt adds", "doubt still", "doubt prices", "doubt few", "doubt untested", "doubt doubt", "dead profit", "dead luck", "itself"]) assert.ok(seen.has(state), `no history here is ${state}: ${[...seen].join(", ")}`);
   // what those histories don't reach: how much of it was the market, which way it went, how sharp the line is, and how many versions it takes
   const s = curveSheet(MONTHS.often.c, { prices: MONTHS.often.prices, paths: 200 }), v = vitals(s), one = (what) => ({ ...s, ...what });
   for (const share of [null, -0.4, 0.01, 0.4, 1.3]) for (const beta of [0.52, -0.52, 0]) for (const same of [false, true]) for (const move of [0.84, -0.3, 12.4]) for (const by of ["market", "another"]) { const q = one({ prices: { ...s.prices, share, beta, same, move }, strict: { ...s.strict, by } }); for (const w of [curveMarket(q) && `${curveMarket(q)}.`, ...curveKills(q).flat(), ...curveCard(q).kills.flat(), curveWhy(q, { ...v, by }), curveWhy(q, { ...v, by }, { tries: 40, ideas: 2 })]) say(w, "the market's share"); }
@@ -185,13 +189,23 @@ test("what the reader says about returns, equity curves and prices, from files t
   for (const [text, how] of Object.values(REFUSED).concat([
     [table("date,return", (d, i) => `${d},${100 * R[i]}`)], [table("date,return", (d, i) => `${d},${9 * R[i]}`)], [table("date,cum_returns", (d, i) => `${d},${E[i] / 1e4 - 1}`)], [table("Date,Strategy,Benchmark", (d, i) => `${d},${100 * R[i]},${100 * R[(i + 1) % 700]}`)], [table("", (d, i) => `${d},${R[i]}`).slice(1)], [table("", (d, i) => `${d},${R[i]},${-R[i]}`).slice(1)],
     [table("date,a1,b1", (d, i) => `${d},${R[i]},${-R[i]}`), (q) => asCurve(q, { column: "a1" })], [table("date,a1,b1", (d, i) => `${d},${R[i]},${-R[i]}`), (q) => asCurve(q, { column: "c1" })], [`date,equity\n${T.filter((_, i) => i % 9 === 0 || i % 31 === 0).map((d, i) => `${iso(d + (i % 3))},${E[i]}`).join("\n")}`], [table("date,equity", (d, i) => `${d},${E[i] - 1e4}`), (q) => asCurve(q, { capital: 5 })]])) all.push(...(await told(text, how)));
-  assert.ok(all.length > 25, `${all.length}`); for (const w of all) checked(w, "a file of returns");
+  // logs, money from outside, a split, rows that are there twice or hold nothing, and a result for each day, week or month where a trade should be
+  const P = MONTHS.half.prices.g.slice(0, 700).map(Math.exp), jump = (v, f) => v.map((x, i) => (i < 350 ? x : f(x))), some = (step, head, row) => `${head}\n${T.flatMap((d, i) => (i % step ? [] : [row(iso(d), i / step)])).join("\n")}\n`, pnl = (i) => (i % 9 ? 90 * Math.sin(7 * i) + 5 : -40);
+  for (const [text, how] of [
+    [table("date,cum_log_returns", (d, i) => `${d},${Math.log(E[i] / 1e4)}`)], [table("date,cum_log_returns,note", (d, i) => `${d},${Math.log(E[i] / 1e4)},${i}`)], [table("date,cum_log_returns,Benchmark", (d, i) => `${d},${Math.log(E[i] / 1e4)},${P[i]}`)], [table("date,cum_returns,Benchmark", (d, i) => `${d},${E[i] / 1e4 - 1},${P[i]}`)], [table("date,cum_returns,note", (d, i) => `${d},${E[i] / 1e4 - 1},${i}`)],
+    ...[(x) => 2 * x, (x) => x / 2].flatMap((f) => [[table("date,equity", (d, i) => `${d},${jump(E, f)[i]}`)], [some(5, "date,equity", (d, i) => `${d},${jump(E, f)[5 * i]}`)], [table("date,close", (d, i) => `${d},${jump(P, f)[i]}`), asPrices], [some(5, "date,close", (d, i) => `${d},${jump(P, f)[5 * i]}`), asPrices]]), [table("date,equity", (d, i) => `${d},${E[i] + 900 * Math.floor(i / 60)}`)],
+    [table("date,return", (d, i) => `${d},${R[i]}${i === 9 ? `\n${d},${R[i]}` : ""}`)], [table("date,return", (d, i) => `${d},${i === 9 ? "NaN" : R[i]}`)], [`date,return\n${[...T, ...T].map((d, i) => `${iso(d)},${R[i % 700]}`).join("\n")}`],
+    [table("date,pnl", (d, i) => `${d},${pnl(i)}`)], [some(5, "date,pnl", (d, i) => `${d},${pnl(i)}`)], [some(21, "date,pnl", (d, i) => `${d},${pnl(i)}`)], [`date,pnl\n${T.flatMap((d, i) => (i % 3 ? [`${iso(d)},${pnl(i)}`] : [])).join("\n")}`],
+    ...[["Daily", 2], ["Weekly", 5], ["Monthly", 21]].flatMap(([name, k]) => [[some(k, `Date,${name} P&L`, (d, i) => `${d},${pnl(i)}`)], [some(k, `Date,${name} P&L`, (d, i) => `${d},${i % 3 ? pnl(i) : 0}`)]]), ...[1, 5, 21, 60].map((k) => [some(k, "Date,Trades,P&L", (d, i) => `${d},${1 + (i % 4)},${pnl(i)}`)]),
+    [table("date,benchmark", (d, i) => `${d},${P[i]}`)], [`return\n${R.join("\n")}`], [E.join("\n")], [T.map((_, i) => (0.01 * Math.sin(7 * i)).toFixed(6)).join("\n")], [`year,return\n${Array.from({ length: 40 }, (_, i) => `${1980 + i},0.0${1 + (i % 7)}`).join("\n")}`], [table("exit time,profit", (d, i) => `${d},${pnl(i)}`), asPrices], [table("", (d, i) => `${d},${P[i]},3,${P[i]},9`).slice(1), asPrices]]) { const said = await told(text, how); assert.ok(said.length, text.slice(0, 80)); all.push(...said); }
+  assert.ok(all.length > 60, `${all.length}`); for (const w of all) checked(w, "a file of returns");
   for (const [, , re] of Object.values(REFUSED)) assert.ok(all.some((w) => re.test(w)), `nothing says ${re}`);
   // the name we give to a column that has none is ours, and turns; a column's own name stays whole
   assert.equal(zh("The strategy was read from the column without a name."), "策略取自“没有列名”这一列。"); assert.equal(zh("The file holds 3 strategies: v2. Final, without a name, live. Pick one."), "文件里有 3 个策略：“v2. Final, 没有列名, live”。请选一个。");
   for (const w of ["v2. Final", "Adj. Close", "cum. ret", "P. & L.", "luck", "黄金。第二版"]) {
-    assert.equal(zh(`The strategy was read from the column ${w}, and its market from ${w}. The rows are not evenly spaced.`), `策略取自“${w}”这一列，它的市场取自“${w}”。各行的间隔不均匀。`); assert.equal(zh(`The strategy was read from the column ${w}. ${w} was read as a running return: 0.84 is 84%.`), `策略取自“${w}”这一列。“${w}”按累计收益率来读：0.84 就是 84%。`);
-    assert.equal(zh(`The strategy was read from the column ${w}, and its market from SPX. ${w} was read as a running return: 0.84 is 84%.`), `策略取自“${w}”这一列，它的市场取自“SPX”。“${w}”按累计收益率来读：0.84 就是 84%。`); assert.equal(zh(`${w} was read as a running return: 0.84 is 84%.`), `“${w}”按累计收益率来读：0.84 就是 84%。`);
+    assert.equal(zh(`The strategy was read from the column ${w}, and its market from ${w}. The rows are not evenly spaced.`), `策略取自“${w}”这一列，它的市场取自“${w}”。各行的间隔不均匀。`); assert.equal(zh(`The strategy was read from the column ${w}. ${w} was read as a running return: 0.84 at the end is 84%.`), `策略取自“${w}”这一列。“${w}”按累计收益率来读：最后的 0.84 就是 84%。`);
+    assert.equal(zh(`The strategy was read from the column ${w}, and its market from SPX. ${w} was read as a running return: 0.84 at the end is 84%.`), `策略取自“${w}”这一列，它的市场取自“SPX”。“${w}”按累计收益率来读：最后的 0.84 就是 84%。`); assert.equal(zh(`${w} was read as a running return: 0.84 at the end is 84%.`), `“${w}”按累计收益率来读：最后的 0.84 就是 84%。`);
+    for (const [beside, cn] of [["", "策略取自“W”这一列。"], [", and its market from SPX", "策略取自“W”这一列，它的市场取自“SPX”。"]]) assert.equal(zh(`The strategy was read from the column ${w}${beside}. ${w} was read as a running log return: 0.61 at the end is 84%.`), `${cn.replace("W", w)}“${w}”按累计对数收益率来读：最后的 0.61 就是 84%。`);
     assert.equal(zh(`prices ${w}.csv, column ${w}. The market rose 84% in that time.`), `“prices ${w}.csv”里的“${w}”这一列。这段时间市场涨了 84%。`); assert.equal(zh(` · ${w} · 116 months, 3 Jan 2005 to 27 Aug 2014`), ` · ${w} · 116 个月，3 Jan 2005 至 27 Aug 2014`); assert.equal(zh(`The column ${w} starts at 0, so it is a running profit and not an account. Add the account it started with to every row.`), `“${w}”这一列从 0 开始，所以它是累计盈亏，不是账户资金。请在每一行都加上起始账户资金。`);
   }
 });
@@ -311,8 +325,9 @@ async function tourOfMonths(p, look) {
   await price(csv.prices(M.other), "other.csv"); await see("another market's prices"); await words("another market's prices");
   // each kind of history: prices in the same file, the market itself, one that is short, prices that explain a part, and too little to tell
   await p.open(csv.both(M.often), "often.csv"); await see("prices in the same file"); await words("prices in the same file"); type("#ks-months-tries", 3); await see("prices in the same file, three"); await words("prices in the same file, three");
-  for (const [name, kind] of [["itself", "equity"], ["short", "returns"], ["close", "equity"], ["half", "equity"], ["booked", "equity"], ["rare", "returns"], ["lost", "equity"], ["young", "returns"]]) { await p.open(csv[kind](M[name]), `${name}.csv`); await see(name); await words(name); await price(csv.prices(M[name]), "prices.csv"); await see(`${name}, with prices`); await words(`${name}, with prices`); }
-  for (const [name, k] of [["weeks", 5], ["months", 21]]) { await p.open(csv.every(M.half, k), `${name}.csv`); await see(name); await words(name); }
+  for (const [name, kind] of [["itself", "equity"], ["short", "returns"], ["close", "equity"], ["half", "equity"], ["booked", "equity"], ["rare", "returns"], ["lost", "equity"], ["young", "returns"], ["paid", "returns"], ["doubles", "equity"], ["paid_weeks", "returns"]]) { await p.open(csv[kind](M[name]), `${name}.csv`); await see(name); await words(name); await price(csv.prices(M[name]), "prices.csv"); await see(`${name}, with prices`); await words(`${name}, with prices`); }
+  for (const [name, k] of [["weeks", 5], ["months", 21]]) { await p.open(csv.every(M.half, k), `${name}.csv`); await see(name); await words(name); await price(csv.prices(M.half), "prices.csv"); await see(`${name}, with prices`); await words(`${name}, with prices`); }
+  await p.open(csv.returns(M.half), "days.csv"); await price(csv.every({ c: M.half.prices }, 21), "monthly.csv"); await see("prices by the month"); await words("prices by the month");
   // several strategies in one file are a question, and each name is a button; what is no curve says so, on the sheet before
   const E = M.half.c, two = `date,momentum,live,\n${E.t.map((d, i) => `${iso(d)},${Math.exp(E.g[i])},${Math.exp(-E.g[i])},${Math.exp(E.g[i] / 2)}`).join("\n")}`;
   await p.open(`date,Share,动量\n${E.t.map((d, i) => `${iso(d)},${E.g[i] - (E.g[i - 1] ?? 0)},${(E.g[i - 1] ?? 0) - E.g[i]}`).join("\n")}`, "names.csv"); look("strategies called like our own words", texts(p));
@@ -350,7 +365,7 @@ test("the page says in Chinese what it says in English, with the same numbers", 
 test("the page over a file of returns or equity says in Chinese what it says in English, with the same numbers", async (t) => {
   const en = await driven(t, { chinese }, tourOfMonths), cn = await driven(t, { chinese, language: "zh" }, tourOfMonths), n = compared(en, cn);
   // the columns and the files above keep their names, on a button too
-  assert.deepEqual(latin(cn, "ALIVE DEAD AUD USD Close Strategy Benchmark SPY close QQQ note date equity return returns again often itself short half booked rare lost young weeks months strategies names momentum carry live Share own cum"), []);
+  assert.deepEqual(latin(cn, "ALIVE DEAD AUD USD Close Strategy Benchmark SPY close QQQ note date equity return returns again often itself short half booked rare lost young weeks months days monthly paid doubles paid_weeks strategies names momentum carry live Share own cum"), []);
   assert.ok(n > 10000, `${n} texts were compared`);
   const at = (where, list = cn) => list.find(([w]) => w === where)[1].join("\n"), says = (where, ...what) => { for (const w of what) assert.ok(at(where).includes(w), `${where}: ${w}`); };
   says("returns", "IN DOUBT（存疑）", "这个文件是收益率，不是交易清单。一天不等于一笔交易，所以这张表按月来数。", "请加上它所做品种的价格", "添加它的价格"); says("prices, not counted", "ALIVE?（活着？）", "换一份价格"); says("prices", "“prices.csv”里的“Close”这一列"); says("prices in the same file", "同一个文件里的“Benchmark”这一列"); says("from the command line", "价格文件里的");

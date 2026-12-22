@@ -93,9 +93,9 @@ test("several files: a pattern, each file once, the worst state, and a missing o
 
 test("returns, an equity curve and prices are refused in one sentence, and the lists beside them still get their sheet", () => {
   const day = (i) => new Date(Date.UTC(2015, 0, 1 + i)).toISOString().slice(0, 10), rows = (head, of) => `${head}\n${Array.from({ length: 900 }, (_, i) => `${day(i)},${of(i)}`).join("\n")}\n`, r = (i) => ((i * 7919) % 97) / 5000 - 0.0092, up = (i) => (100 * (1 + i / 900 + r(i))).toFixed(4);
-  const files = { "returns.csv": rows("date,return", r), "equity.csv": rows("Date,Equity", up), "beside.csv": rows("Date,Strategy,Benchmark", (i) => `${r(i)},${r(i + 1)}`), "several.csv": rows("date,momentum,carry", (i) => `${r(i)},${-r(i)}`), "prices.csv": rows("Date,Close", up), "a.csv": EXAMPLE };
-  const all = act(files, { FILE: "*.csv", TRIES: 100, MAX_LOSS: 5000, CARD: "true" }), said = "This looks like returns, an equity curve or prices, not a list of closed trades, and the action judges only those. The page and the command line read returns and equity curves too.";
-  assert.deepEqual([all.status, all.err, all.out.state], [1, "", "doubt"]); assert.deepEqual(all.json.files.filter((f) => f.error).map((f) => [f.file, f.error]), ["beside.csv", "equity.csv", "prices.csv", "returns.csv", "several.csv"].map((f) => [f, said]));
+  const files = { "returns.csv": rows("date,return", r), "equity.csv": rows("Date,Equity", up), "beside.csv": rows("Date,Strategy,Benchmark", (i) => `${r(i)},${r(i + 1)}`), "several.csv": rows("date,momentum,carry", (i) => `${r(i)},${-r(i)}`), "prices.csv": rows("Date,Close", up), "daily.csv": rows("date,pnl", (i) => (1e4 * r(i) + 9).toFixed(2)), "a.csv": EXAMPLE };
+  const all = act(files, { FILE: "*.csv", TRIES: 100, MAX_LOSS: 5000, CARD: "true" }), said = "This looks like returns, a profit for each day, an equity curve or prices, not a list of closed trades, and the action judges only those. The page and the command line read returns and equity curves too.";
+  assert.deepEqual([all.status, all.err, all.out.state], [1, "", "doubt"]); assert.deepEqual(all.json.files.filter((f) => f.error).map((f) => [f.file, f.error]), ["beside.csv", "daily.csv", "equity.csv", "prices.csv", "returns.csv", "several.csv"].map((f) => [f, said]));
   for (const f of Object.keys(files)) assert.ok(all.log.includes(f === "a.csv" ? "IN DOUBT  a.csv" : `NOT READ  ${f}  ${said}`), f);
   assert.match(all.summary, /168 trades, \+\$41,804/); assert.deepEqual(readdirSync(all.out.folder).sort(), ["1-a.svg", "kill-sheet.json"]);
 });

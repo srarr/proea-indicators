@@ -28,7 +28,7 @@ const INSTRUCTIONS = `Checks a trading backtest for luck, on this computer. When
 const text = (description) => ({ type: "string", description }), whole = (description) => ({ type: "integer", minimum: 1, description }), amount = (description) => ({ type: "number", exclusiveMinimum: 0, description });
 const TRADES = {
   file: text("Path of the list of trades: TradingView's List of trades (CSV or XLSX), a MetaTrader report (HTML or XLSX), a NinjaTrader export, or any table with a profit column and one row for each closed trade. Daily returns or an equity curve work too: a date and a number in each row."),
-  prices: text("Only for returns or an equity curve: the prices of the market it traded, a date and a close in each row. Without them it is never ALIVE."),
+  prices: text("Only for returns or an equity curve: the prices of the market it traded, a date and a close in each row, by the day. Without them, or with one row a month, it is never ALIVE."),
   trades: text("Instead of a file: the CSV as text, or one profit a line."),
   example: { type: "boolean", description: "Instead of a file: true shows our own example, for a human who has no file yet." },
   tries: whole("Every version that was looked at before this one was kept, the dropped ones too. An optimizer's run counts as every combination it ran. Leave it out when nobody knows: the answer then says NOT COUNTED."),

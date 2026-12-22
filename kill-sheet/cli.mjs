@@ -214,7 +214,7 @@ async function months(curve) {
       written ? `Counted in ${from}: ${soFar(written)}.` : null, v.by !== "prices" ? null : AGENT ? "The argument for them is prices." : "Here: --prices spy.csv", "",
       ...(s.alive ? [s.tries ? curveVersions(s.tries) : "Too little here to say what kills it", moved].filter(Boolean) : ["Dead on arrival: it made no profit"]).map((l) => `${paint("31", "✕")} ${l}`), "",
       curveLine(s), line ? curveCatch(s, line) : null, s.alive ? curveFall(s) : null, fit ? `\n${paint("1", "SIZE")}  The most you can lose: ${most}% of the account. ${fit}` : null,
-      ask || v.by === "prices" ? null : `\n${paint("1", "WHAT NOW")}  ${curveNow(v)}`, s.warnings.length ? `\nAbout the file: ${s.warnings.join(" ")}` : null, opts.html ? `\nReport: ${opts.html}` : null, opts.card ? `Picture: ${opts.card}` : null, ""].filter((l) => l !== null).join("\n"));
+      ask || v.by === "prices" ? null : `\n${paint("1", "WHAT NOW")}  ${curveNow(v, curve.every)}`, s.warnings.length ? `\nAbout the file: ${s.warnings.join(" ")}` : null, opts.html ? `\nReport: ${opts.html}` : null, opts.card ? `Picture: ${opts.card}` : null, ""].filter((l) => l !== null).join("\n"));
   }
   process.exit(0);
 }

@@ -63,13 +63,13 @@ function refuse(file) {
   return TABLE.test(file) && TABLE.test(realpathSync(file)) ? null : `${file} is not opened: only .csv, .tsv, .txt, .htm, .html and .xlsx files are.`;
 }
 
-/** Whether a file holds returns, an equity or prices. They need the market's prices beside them and are counted in months: the command line and the page do that, and this sheet's words are for trades. */
+/** Whether a file holds returns, an equity, prices or a profit for each day, and not a list of trades. A curve needs its market's prices beside it and is counted in months: the command line and the page do that, and this sheet's words are for trades. */
 async function curved(bytes) {
   let is = false; const ask = (q) => { try { is ||= !!asCurve(q)?.curve; } catch { is = true; } return null; };
   try { await readBytes(bytes, ask); } catch {} // what else is wrong with the file, the command line says
   return is;
 }
-const CURVE = "This looks like returns, an equity curve or prices, not a list of closed trades, and the action judges only those. The page and the command line read returns and equity curves too.";
+const CURVE = "This looks like returns, a profit for each day, an equity curve or prices, not a list of closed trades, and the action judges only those. The page and the command line read returns and equity curves too.";
 
 const folder = mkdtempSync(join(process.env.RUNNER_TEMP || tmpdir(), "kill-sheet-"));
 async function judge(file, i) {
