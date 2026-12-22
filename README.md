@@ -29,7 +29,7 @@ It reads TradingView's **List of trades** in any language, MetaTrader reports, b
 - **Was it luck?** ALIVE, IN DOUBT or DEAD, after your whole search. A market that simply rose doesn't count as skill. ALIVE isn't a promise. It means this file didn't kill it.
 - **What is a trade worth?** The backtest above showed $249. About $71 is left when the luck of picking the best of 100 comes off.
 - **What kills it?** How many more versions, how much more cost, or how many missed winners. Without 21 of its 168 trades, this one made nothing.
-- **When do I switch it off?** After a fall this deep, less a little for each trade it lasts. That line has a price: it misses 61% of the edges that go away.
+- **When do I switch it off?** The sheet names a fall for your strategy, and it shrinks with each trade the fall lasts. That line has a price: it misses 61% of the edges that go away.
 
 No score. If it kills one before your money is in it, a star on this repo helps the next trader find it.
 
