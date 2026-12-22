@@ -19,7 +19,7 @@ code, and four agent skills.
 | `strategies/bot-stack/bot-stack.pine` and its `README.md` | Bot Stack: roles with one switch each, a unique-veto table, ATR stop, risk sizing, webhook alerts | MIT |
 | `strategies/<id>/<id>.pine` and its `README.md` for `donchian-breakout`, `rsi2-pullback`, `bollinger-reversion`, `ema-trend`, `supertrend-strategy` | Five classic strategies built like Bot Stack (2 × ATR(14) stop, 1% risk, a switch per role, the veto table, webhook alerts): textbook baselines to beat | MIT |
 | `strategies/README.md` | The index of the seven strategies and their webhook alert message | |
-| `kill-sheet/` | The Kill Sheet: the reader (`reader.mjs`), the engine (`kill-sheet.mjs`), the command line (`cli.mjs`), the page (`kill-sheet.html`, packed by `build.mjs`), the pictures it draws into `assets/`, three studies and their numbers | MIT |
+| `kill-sheet/` | The Kill Sheet: the reader (`reader.mjs`), the engine (`kill-sheet.mjs`), the command line (`cli.mjs`), the page (`kill-sheet.html`, packed by `build.mjs`), the pictures it draws into `assets/`, five studies and their numbers | MIT |
 | `overlap/` | The overlap engine: 21 yes/no signals (`signals.mjs`), the score and the command line (`overlap.mjs`), the numbers (`matrix.json`) and the pictures it draws into `assets/`. Its README documents the JSON | MIT |
 | `research/<study>/` | Small studies with their code and one command that makes the results again | MIT |
 | `skills/<name>/SKILL.md` | Four agent skills: `kill-sheet` and `duplicate-indicator-finder` (each with its own copy of the engine), `pine-script-repaint-check`, `pine-script-error-fix` | MIT |
@@ -69,7 +69,7 @@ Keep every one of these, in new scripts and in edits:
 | After a change to | Run |
 |---|---|
 | Any `.md` file, a script count, an issue form, a file's place, a job in `ROADMAP.md`, the 18 lines on the front page, or a name in `kill-sheet/reader.mjs` that recipe 1 sends people to (`PNL`, `RANK`, `OUT`, `IN`, `at`) | `node --test scripts/readme.test.mjs` |
-| `kill-sheet/`, or a Kill Sheet number in the root README | `node kill-sheet/test.mjs` |
+| `kill-sheet/`, or a Kill Sheet number in the root README | `node --test kill-sheet/test.mjs kill-sheet/markets.test.mjs kill-sheet/industries.test.mjs` |
 | `overlap/`, or an overlap number in the root README or the finder's README | `node overlap/test.mjs` |
 | `duplicate-indicator-finder.pine`, `rsi-50-is-ema-27.pine` or `overlap/` | `node overlap/test-finder.mjs` |
 | `skills/`, `.claude-plugin/`, `overlap/`, `kill-sheet/` or the newest version in `CHANGELOG.md` | `node --test scripts/skills.test.mjs` |
@@ -83,7 +83,8 @@ Keep every one of these, in new scripts and in edits:
   `matrix.json`. Copy them again after a change in `overlap/`.
 - After a change in `kill-sheet/`: `node kill-sheet/build.mjs`, `node kill-sheet/hero.mjs`, then copy `app.mjs`,
   `build.mjs`, `card.mjs`, `cli.mjs`, `kill-sheet.mjs`, `reader.mjs`, `tries.mjs` and `words.mjs` to `skills/kill-sheet/scripts/`. A change to a
-  test or a line in the engine also needs `study.mjs`, `settings.mjs`, `real-prices.mjs` and `markets.mjs` run again.
+  test or a line in the engine also needs `study.mjs`, `settings.mjs`, `real-prices.mjs` and `markets.mjs` run again, and
+  `industries.mjs`, which downloads its prices. Its design stands in `industries.md`: never change it to get another answer.
   `skills/kill-sheet/example/` holds copies of the two example files.
 - proea.app shows its own copy of the Kill Sheet, and the front page links to it. After a change in `kill-sheet/` that copy
   is old until the site gets the new files. `node scripts/hosted.mjs` asks both the same questions (Playwright, network).

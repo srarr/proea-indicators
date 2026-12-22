@@ -12,7 +12,7 @@ and the proof for each.
 | A way to make the Kill Sheet call luck ALIVE | [Tell us how you made it](https://github.com/srarr/proea-indicators/issues/new?template=break_it.yml) | We make 1,000 your way and publish the count, also when we can't repair it |
 | A bug, and no fix for it | [Report it](https://github.com/srarr/proea-indicators/issues/new?template=bug_report.yml). An alert that a receiver rejected has [its own form](https://github.com/srarr/proea-indicators/issues/new?template=strategy_webhook.yml) | The form asks for what we need to see it too |
 | A new indicator or strategy | [Ask first](https://github.com/srarr/proea-indicators/issues/new?template=script_request.yml), then recipe 2 | So that you don't write one that we can't take |
-| Another rule for a script, or another way for the Kill Sheet to count | [Ask first](https://github.com/srarr/proea-indicators/issues/new?template=rule_request.yml), with its source | People's charts and alerts depend on it. For the Kill Sheet, three studies must run again |
+| Another rule for a script, or another way for the Kill Sheet to count | [Ask first](https://github.com/srarr/proea-indicators/issues/new?template=rule_request.yml), with its source | People's charts and alerts depend on it. For the Kill Sheet, its studies must run again |
 | A new signal for the overlap engine | Not open | It is a maintainer's job: the number 21 and the published ranks are fixed in many files |
 | A dependency, a network call, tracking, a score, a promise of profit | Not open | People run this beside their trades, and it says only what it measured |
 

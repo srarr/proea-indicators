@@ -22,6 +22,7 @@ Fixes go into the `main` branch. Check against its newest commit first.
 | The Kill Sheet command (`kill-sheet/cli.mjs`, and its copy in `skills/`) | The files you name, and `kill-sheet-tries.csv` in the folder you work in when you don't say `--tries` | The report and the picture you ask for (`--html`, `--card`), over a file of the same name. One row in `kill-sheet-tries.csv` when you write a version down | Nothing |
 | The overlap command (`overlap/overlap.mjs`, and its copy in `skills/`) | The price file you name | Nothing | Nothing |
 | The MCP server (`mcp/server.mjs`) | The tables your agent names, and the count file | A report or a picture, never over a file that exists. Rows in the count file, `kill-sheet-tries.csv`: in the folder the app starts it in, in your home folder when that one can't be written, or where your agent says. A copy of trades given as text, in the system's temporary folder, deleted after the answer | Its answers, to the app that started it |
+| `kill-sheet/industries.mjs`, a study | The price file you name, or the one it downloads from Kenneth French's data library | `kill-sheet/industries.json` | Only the request for that file |
 | `scripts/compile.mjs`, for contributors | The scripts in this repository | Nothing | The scripts' source, to TradingView's compiler |
 | The other build scripts, studies and tests, for contributors | Files in this repository | Pages, pictures and numbers in this repository. The tests also use the system's temporary folder | Nothing |
 

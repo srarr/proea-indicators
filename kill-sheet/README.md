@@ -243,6 +243,21 @@ So IN DOUBT on such a file doesn't mean that the strategy is bad. It means that 
 about as well. `node kill-sheet/markets.mjs` makes both tables in about a minute. We found this hole ourselves in
 December 2026: until version 2.5.0 the sheet looked at the first column only.
 
+**On real markets that rose**: the best of 68 to 100 settings that only buy, on ten US industries from 1930 to 2024. The
+design and its six questions were committed before the first run: [the design and every
+answer](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/industries.md), [`industries.mjs`](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/industries.mjs)
+
+| | Picks | The backtest, a year | The sheet expects | The next five years, a year | The same, less the market's own move |
+|---|--:|--:|--:|--:|--:|
+| Every pick | 493 | 8.38% | 3.61% | 5.76% | 0.26% |
+| ALIVE until version 2.5.0 | 224 | 11.09% | 6.27% | 7.02% | 1.17% |
+| ALIVE now | 85 | 11.38% | 7.02% | 7.65% | 2.3% |
+
+**One of the six answers is for the sheet, five can't tell, and none is against.** Where nothing can be timed, 3.8% of the best-of-many picks were ALIVE. A coin that
+only buys was ALIVE 4% to 4.8% of the time, and its trades alone passed 46.9% to 61.4%. The 2.3% proves no edge: the interval counts start years, not picks, and holds zero (−0.15% to
+4.74%). It is old, too: 71 of the 85 start before 1975, when nobody could buy a whole industry for the 0.1% we charge. From 1975 on 14 of 240 picks were ALIVE, which luck
+gives too, and those 14 lost 2.22% a year against the market's own move.
+
 ## How it counts
 
 - **Luck.** A one-sided test on the average trade: Student's t, corrected for skew (Hall, 1992) because a few large
@@ -329,7 +344,7 @@ and has a Pine block. Use pypbo when you kept the results of every version: it c
 | `reader.mjs` | Reads the trade list: CSV, XLSX, MetaTrader's web pages and others, with a warning for each guess it makes |
 | `kill-sheet.mjs` | The engine: `killSheet(parseTrades(text), { tries: 100 })`. No dependencies, no Node imports |
 | `cli.mjs` | The command line |
-| `study.mjs`, `settings.mjs`, `real-prices.mjs` | The three studies, and their numbers in `.json` |
+| `study.mjs`, `settings.mjs`, `real-prices.mjs`, `markets.mjs`, `industries.mjs` | The five studies, and their numbers in `.json`. The last one downloads its prices, and `industries.md` has its design |
 | `example/` | The picture's trades, and the five years after. `node kill-sheet/demo.mjs` writes them |
 | `test.mjs` | `node kill-sheet/test.mjs` checks all of it, this page's numbers too |
 
