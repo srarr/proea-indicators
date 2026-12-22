@@ -20,7 +20,7 @@ import { csv } from "./demo.mjs";
 import { heroWords } from "./hero.mjs";
 import { LIMITS, behind, bestOf, chanceOf, drawdown, judged, killLine, killSheet, lineOf, lining, liveOf, luck, luckyMean, quiet, random, replays, separate, shuffles, sizeFor, standsAt, tail, together, triesTo, turns, versionsFor, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, MAX_TRADES, only, parseTrades, readBytes, sample } from "./reader.mjs";
-import { askWords, catchWords, chanceWords, costPoint, expectWords, killLines, limitWords, lineWords, liveWords, moneyWords, postLength, rareWords, shareText, slowWords, stampWords, usedUp, versionsWords, whyWords } from "./words.mjs";
+import { askWords, catchWords, chanceWords, costPoint, expectWords, killLines, limitWords, lineWords, liveWords, moneyWords, nowWords, postLength, rareWords, shareText, slowWords, stampWords, usedUp, versionsWords, whyWords } from "./words.mjs";
 
 const at = (f) => fileURLToPath(new URL(f, import.meta.url)), read = (f) => readFileSync(at(f), "utf8");
 const EX = read("example/aud-usd-best-of-100.csv"), README = read("README.md");
@@ -493,6 +493,18 @@ test("the sentence under the state names what did it", () => {
   assert.match(why({ cost: 260 }), /^At \+\$260 a trade, nothing is left/); assert.match(why({ best: 21 }), /^Without its 21 best trades, nothing is left/); assert.match(why({ cost: 230, best: 10 }), /cost and without/);
   assert.equal(expectWords(s, lineOf(s, { tries: 1 })), null); assert.equal(expectWords(s, s.line), "Expect about $71 a trade, not $249. Give or take $111.");
   assert.deepEqual([versionsWords(1), versionsWords(100), versionsWords(256, 3), versionsWords(5, 50)], ["1 version", "100 versions", "256 versions of 3 ideas", "5 versions of 5 ideas"]);
+});
+
+test("one next step after each verdict: it never says to trade, and never to try one more version", async (t) => {
+  const s = EXAMPLE_SHEET, next = (k) => nowWords(vitals(s, k)), all = [{ tries: 1 }, { tries: 100 }, { tries: 5000 }, { cost: 260 }].map(next);
+  assert.match(all[0], /^Write the kill line down before the first live trade/); assert.match(all[1], /^Write the rule down and stop changing it\. Then test it once/); assert.match(all[2], /^Don't trade it because of this file\. Write the rule down/); assert.match(all[3], /^Leave it\./);
+  const few = nowWords({ why: "untested", state: "doubt" }), rose = nowWords({ why: "market", by: "market", state: "doubt" }), crowd = nowWords({ why: "together", by: "together", state: "doubt" });
+  assert.match(few, /^Collect more trades first/); assert.match(rose, /^Compare it with holding the same market/); assert.match(crowd, /^It needs more time, not more markets/);
+  for (const w of [...all, few, rose, crowd]) assert.doesNotMatch(w, /\b(?:go live|start trading|buy|sell|safe|works)\b/i);
+  const p = browser(t); await p.settled(); assert.equal(p.words(".ks-todo"), `What now? ${all[1]}`);
+  const n = p.root.querySelector("#ks-tries-n"); n.value = "5000"; n.fire("input"); await p.until(() => p.words(".ks-todo") === `What now? ${all[2]}`, "the step for a dead one");
+  await p.open(list(60, (i) => (i % 3 ? 50 : -20)), "mine.csv"); await p.settled(); assert.match(p.words(".ks-todo"), /^What now\? First count your versions/);
+  await p.open(list(20, (i) => (i % 3 ? 50 : -60)), "few.csv"); await p.settled(); assert.equal(p.words(".ks-todo"), `What now? ${few}`);
 });
 
 test("the page is what the sources give, holds the example, and can't reach the network", () => {

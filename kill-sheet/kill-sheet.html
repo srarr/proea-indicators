@@ -1552,7 +1552,7 @@ Object.assign(M,{cardSvg});}
 const { LIMITS, chanceOf, judged, killSheet, lining, liveOf, luckyMean, noEdge, sizeFor, together, turns, versionsFor, vitals }=M;
 const { cardSvg }=M;
 const { only, parseTrades, readBytes, sample }=M;
-const { adviceWords, askWords, chanceWords, costPoint, day, expectWords, fallWords, inHundred, lineWords, liveWords, moneyWords, paceWords, plural, rareWords, ratesWords, readWords, revealWords, shareText, slowWords, stampWords, turnedWords, usedUp, versionsWords, whole, whyWords }=M;
+const { adviceWords, askWords, chanceWords, costPoint, day, expectWords, fallWords, inHundred, lineWords, liveWords, moneyWords, nowWords, paceWords, plural, rareWords, ratesWords, readWords, revealWords, shareText, slowWords, stampWords, turnedWords, usedUp, versionsWords, whole, whyWords }=M;
 
 const CSS = `
 .ks{--bg:#fff;--panel:#f6f8fa;--line:#d8dee4;--ink:#191919;--soft:#57606a;--you:#257de0;--next:#bf3989;--luck:#e8590c;--ghost:#818b98;--dead:#cf222e;--doubt:#9a6700;--alive:#1a7f37;--deadbg:#ffebe9;--doubtbg:#fff8c5;--alivebg:#dafbe1;
@@ -1602,6 +1602,7 @@ color:var(--ink);background:var(--bg);font:16px/1.5 system-ui,-apple-system,"Seg
 .ks-after p{max-width:60ch}
 .ks-kills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:20px}
 .ks-kill{border-top:3px solid var(--dead);padding:10px 2px}.ks-kill b{display:block;font-size:clamp(24px,3vw,34px);line-height:1.1;font-weight:750;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.ks-todo{margin-top:20px;border-left:4px solid var(--you);padding:4px 0 4px 14px;font-size:17px;max-width:70ch}
 .ks-kill span{font-size:14px;color:var(--soft);display:block;line-height:1.4;margin-top:2px}
 .ks-panels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;margin-top:28px}
 .ks-panel{border:1px solid var(--line);border-radius:12px;padding:16px}.ks-panel h2{font-size:19px;line-height:1.25;margin:0 0 4px;text-wrap:balance}.ks-panel p{font-size:15px;color:var(--soft)}
@@ -1666,12 +1667,12 @@ function mount(root, options = {}) {
   const name = el("p", { class: "ks-name" }), intro0 = el("p", { class: "ks-what" }, ...(what ? [el("b", {}, what[0]), what[1]] : [])), busy = el("p", { class: "ks-busy", role: "status", hidden: true }), big = el(heading, { class: "ks-big" }), lede = el("p", { class: "ks-lede" }), err = el("p", { class: "ks-err", role: "alert", hidden: true });
   const stateWord = el("b"), stateWhy = el("span"), state = el("div", { class: "ks-state" }, stateWord, stateWhy), live = el("p", { class: "ks-sr", "aria-live": "polite" });
   const key = el("div", { class: "ks-key" }), chart = svg("svg", { role: "img" }), stage = el("div", { class: "ks-stage" }, state, chart, key);
-  const panel = el("div", { class: "ks-knobs" }), next = el("div", { class: "ks-after", hidden: true }), kills = el("div", { class: "ks-kills" }), panels = el("div", { class: "ks-panels" }), more = el("div");
+  const panel = el("div", { class: "ks-knobs" }), next = el("div", { class: "ks-after", hidden: true }), kills = el("div", { class: "ks-kills" }), todo = el("p", { class: "ks-todo", hidden: true }), panels = el("div", { class: "ks-panels" }), more = el("div");
   const button = (words, cls, act) => { const b = el("button", { type: "button", class: `ks-btn ${cls}` }, words); b.addEventListener("click", () => act(b)); return b; };
   const open = button("Open your trades", "ks-main", () => input.click()), kill = button("▶ Kill it for me", "", () => play());
   // under the chart, and inside its box once something was revealed: there it stays in sight on a phone
   const share = el("div", { class: "ks-row ks-share" }, sends() ? button("Share", "ks-main", sharePicture) : null, button("Save the picture", "", savePicture), button("Copy the result", "", copyResult));
-  root.replaceChildren(el("div", { class: "ks-in" }, intro0, el("div", { class: "ks-top" }, name, el("div", { class: "ks-row" }, open, input, inputLive, kill)), busy, err, big, lede, el("div", { class: "ks-grid" }, el("div", { class: "ks-left" }, stage, share, next), panel), kills, panels, more, live));
+  root.replaceChildren(el("div", { class: "ks-in" }, intro0, el("div", { class: "ks-top" }, name, el("div", { class: "ks-row" }, open, input, inputLive, kill)), busy, err, big, lede, el("div", { class: "ks-grid" }, el("div", { class: "ks-left" }, stage, share, next), panel), kills, todo, panels, more, live));
 
   root.addEventListener("dragover", (e) => { e.preventDefault(); root.classList.add("ks-drop"); });
   root.addEventListener("dragleave", (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove("ks-drop"); });
@@ -1849,6 +1850,13 @@ function mount(root, options = {}) {
     ].map(([n, words]) => el("div", { class: "ks-kill" }, el("b", {}, n), el("span", {}, words))));
   }
 
+  /** One next step for the backtest as it is and the versions that were counted, whatever the other sliders say. Live trades have their own words. */
+  function writeTodo() {
+    const { tries, ideas } = knobs, v = vitals(sheet, { tries, ideas });
+    todo.hidden = shown && !!after && !(file.ask && !whole1);
+    todo.replaceChildren(el("b", {}, "What now? "), !counted && v.state === "alive" ? "First count your versions: every setting you looked at, also the ones you threw away. Without that number there is no verdict." : nowWords(v));
+  }
+
   /** What a trade should still make after the search, on the test's scale; null when nothing is left. */
   const pace = (v) => { if (v.test.p === null || v.state === "dead") return null; const p = v.test.mean - (v.count > 1 ? luckyMean(v.test, v.count) : 0); return p > 0 ? p : null; };
 
@@ -1899,7 +1907,7 @@ function mount(root, options = {}) {
     if (s.market && s.market.gift > 0.03 * s.net) {
       const box = el("input", { type: "checkbox" });
       box.addEventListener("change", () => { stop(); knobs.market = box.checked; draw(); settle(true); onEvent("drag", { knob: "market" }); });
-      panel.append(el("div", { class: "ks-knob" }, el("label", { class: "ks-check" }, box, `Take out the market's own move (${cash(s.market.gift)})`), el("p", { style: "margin-top:6px" }, `The market went ${s.market.move > 0 ? "up" : "down"} ${whole(100 * Math.abs(s.market.move))}% from the first trade to the last. Holding the same positions at its average pace earns this much with no skill.`)));
+      panel.append(el("div", { class: "ks-knob" }, el("label", { class: "ks-check" }, box, `Take out the market's own move (${cash(s.market.gift)})`), el("p", { style: "margin-top:6px" }, `${s.market.move === null ? "The markets moved while the trades ran." : `The market went ${s.market.move > 0 ? "up" : "down"} ${whole(100 * Math.abs(s.market.move))}% from the first trade to the last.`} Holding the same positions at its average pace earns this much with no skill.`)));
     }
   }
 
@@ -1908,7 +1916,7 @@ function mount(root, options = {}) {
     clearTimeout(later); const mine = ++turn;
     later = setTimeout(async () => {
       const { tries, ideas, cost, market } = knobs, k = { tries, ideas, cost, market }, both = (ms) => { line = lineFor(k, ms); heldTo = line === undefined ? undefined : lineFor(plain(k), ms); return heldTo !== undefined; };
-      const show = () => { writePanels(); writeKills(); numbers(); tell(); draw(); };
+      const show = () => { writePanels(); writeKills(); writeTodo(); numbers(); tell(); draw(); };
       if (!view) for (const p of [panel.tries, panel.cost, panel.best]) p?.marks();
       if (!both(60)) { show(); do { await pause(); if (mine !== turn) return; } while (!both(24)); }
       show();
