@@ -1,6 +1,6 @@
 ---
 name: duplicate-indicator-finder
-description: "Finds which indicators on a TradingView chart, or which entry conditions in a Pine Script, say the same thing: how many separate votes the stack holds, the closest pair, which one to drop first, and what one more indicator would add. Runs on this computer with Node, no account and no network. Use when someone asks whether their indicators are redundant, duplicate or correlated, whether they need both RSI and MACD, which indicator to remove, or shares a Pine Script or a list of indicators and asks about confluence or overlap. Not for finding a profitable setup."
+description: "Finds which indicators on a TradingView chart, or which entry conditions in a Pine Script, say the same thing: how many separate votes the stack holds, the closest pair, which one to drop first, and what one more would add. Runs on this computer with Node, no account and no network. Use when someone asks whether their indicators are redundant, duplicate or correlated, whether they need both RSI and MACD, which one to remove, or asks about confluence or overlap in a script or a list. Not for finding a profitable setup."
 argument-hint: "[a Pine Script, or a list such as: RSI, MACD, EMA 20]"
 license: MIT
 ---
@@ -99,6 +99,8 @@ node "${CLAUDE_SKILL_DIR}/scripts/overlap.mjs" rsi stoch cci pctb ema20
 - `--csv bars.csv`: the same on the human's own bars (TradingView's Export chart data or an MT5 export, 500 bars or
   more). The script reads the file on this computer and sends nothing. Don't paste the file into the chat.
 - `--list`: the 21 ids and their rules.
+- Plain names work as well: `"ema 20" stochastic`. The script prints the rule it took for each. For a name with two rules, such as `macd`,
+  it asks which one, and a name that it doesn't have gets the nearest ones back. Don't take one of those without checking the rule.
 
 No id left? Don't run it: say that nothing here could be measured, and why. One id? There is nothing to compare.
 No Node 20 on this computer? Read `scripts/matrix.json`. Rows and columns of `phi` and `agree` follow the order of

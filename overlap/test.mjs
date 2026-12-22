@@ -7,13 +7,13 @@
 // Checks the maths, the shipped files and the numbers written in the READMEs. Node 20+, no dependencies, no network.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { IDS, SIGNALS, aboveEma27, answers, dmi, ema, highest, lowest, rma, rsi, sma, stdev } from "./signals.mjs";
-import { WALKS, WARMUP, addEffect, agree, allAgree, allStacks, closestPair, dropFirst, measure, measuredWalks, parseCsv, phi, random, rank, repeats, votes, walk } from "./overlap.mjs";
+import { WALKS, WARMUP, addEffect, agree, allAgree, allStacks, closestPair, dropFirst, measure, measuredWalks, named, parseCsv, phi, random, rank, repeats, votes, walk } from "./overlap.mjs";
 import { STACKS, TEN, fedCharts, fedWeekly, files } from "./build.mjs";
 
 const HERE = new URL("./", import.meta.url);
@@ -232,6 +232,44 @@ test("the command line prints a card, and says no with exit code 1", () => {
   const wrong = spawnSync(process.execPath, [cli, "rsi", "magic"], { encoding: "utf8" });
   assert.equal(wrong.status, 1);
   assert.match(wrong.stderr, /Unknown signal "magic"/);
+});
+
+test("plain names find their signal, and a name with two rules asks which one", () => {
+  const ids = (...names) => named(names).map((s) => s.id).join(" ");
+  for (const s of SIGNALS) assert.equal(ids(s.id), s.id);
+  for (const s of SIGNALS) assert.equal(ids(s.label), s.id, s.label); // what the card calls it can be typed back
+  for (const [names, want] of [[["adx"], "adx25"], [["ema", "20"], "ema20"], [["ema 20"], "ema20"], [["EMA20"], "ema20"], [["20 EMA"], "ema20"], [["stochastic"], "stoch"], [["RSI (14)", "MACD histogram"], "rsi macdsig"],
+    [["%B"], "pctb"], [["Bollinger", "width"], "bbw"], [["rsi,", "ema", "50,", "adx"], "rsi ema50 adx25"], [["MACD(12, 26) above 0"], "macd0"], [["Close > SMA(200)"], "sma200"], [["RSI > 50 and MACD > 0"], "rsi macd0"], [["Williams %R above -50", "+DI/-DI"], "stoch di"], [["EMA 20 > 50"], "ema20x50"]]) assert.equal(ids(...names), want, names.join(" "));
+  for (const [name, ...choices] of [["macd", "macd0", "macdsig"], ["bollinger", "pctb", "bbw"], ["ema", "ema20", "ema50"], ["ichimoku", "kijun"]]) assert.throws(() => named(name), (e) => new RegExp(`^"${name}" can be [\\s\\S]*${choices.map((c) => `^  ${c} `).join("[\\s\\S]*")}`, "m").test(e.message), name);
+  // a length or a level that no signal here has is never taken for the one that is here
+  for (const [name, close] of [["ema 21", "ema20"], ["rsi 7", "rsi"], ["rsi above 70", "rsi"], ["stoch rsi", "stoch"], ["supertend", "supertrend"], ["mcgingley", "mcginley"]]) assert.throws(() => named([name]), (e) => e.message.startsWith(`Unknown signal "${name}"`) && e.message.includes(`\n  ${close} `), name);
+  for (const name of ["vwap", "constructor", "__proto__", "toString", "!!!"]) assert.throws(() => named(name), /^Error: Unknown signal "[^"]+"\.$/, name);
+});
+
+test("what a person types wrong comes back as one clear sentence and the command as it was called", (t) => {
+  const folder = mkdtempSync(join(tmpdir(), "overlap words ")), cli = fileURLToPath(new URL("overlap.mjs", import.meta.url)), root = fileURLToPath(HERE.href.replace(/overlap\/$/, ""));
+  t.after(() => rmSync(folder, { recursive: true, force: true }));
+  const env = { ...process.env }; delete env.KILL_SHEET_AS;
+  const say = (args, more = {}) => spawnSync(process.execPath, [more.cli ?? cli, ...args], { encoding: "utf8", cwd: more.cwd ?? root, env: { ...env, ...more.env } });
+  writeFileSync(join(folder, "one.csv"), "time,open,high,low,close\n2020-01-01,1,2,1,2\n");
+  writeFileSync(join(folder, "head.csv"), "time,open,high,low,close\n");
+  writeFileSync(join(folder, "book.csv"), "PK\u0003\u0004\0\0");
+  for (const [args, words] of [[["rsi", "macd"], /^"macd" can be one of these\./], [["rsi", "--csv", "none.csv"], /^There is no file none\.csv\. TradingView's Export chart data makes one/], [["rsi", "--csv", folder], /is a folder\. Give one CSV file/],
+    [["rsi", "--csv", join(folder, "one.csv")], /^The file has 1 bar\. It needs/], [["rsi", "--csv", join(folder, "book.csv")], /is not a text file/], [["rsi", "--csv", join(folder, "head.csv")], /^The file has no bars\. It needs a line that names the columns/], [["rsi", "--add", "macd0, cci"], /^--add takes one signal/]]) {
+    const r = say(args);
+    assert.equal(r.status, 1, args.join(" "));
+    assert.match(r.stderr, words);
+    assert.doesNotMatch(r.stderr, /ENOENT|EISDIR|\n\s+at /);
+  }
+  const plainly = say(["ema 20", "stochastic", "STOCH"]).stdout;
+  assert.match(plainly, /^2 indicators,[\s\S]*^Counted once {5}stochastic and stoch are one signal here\nRead as {10}ema 20: Close above EMA\(20\)$/m);
+  assert.doesNotMatch(say(["ema20", "stoch"]).stdout, /Read as/);
+  assert.deepEqual(JSON.parse(say(["ema 20", "stoch", "--json"]).stdout).read_as, { "ema 20": "ema20" });
+  // the command to type again: from the repository, through the kill sheet's command, and from an installed skill
+  assert.match(say(["-h"]).stdout, /^Usage: node overlap\/overlap\.mjs rsi/m);
+  assert.match(say(["magic"], { env: { KILL_SHEET_AS: "npx here overlap" } }).stderr, /^Usage: npx here overlap rsi macd0/m);
+  const skill = join(folder, "finder/scripts"); for (const f of ["overlap.mjs", "signals.mjs", "matrix.json"]) cpSync(new URL(f, import.meta.url), join(skill, f));
+  assert.ok(say([], { cli: join(skill, "overlap.mjs"), cwd: tmpdir() }).stdout.includes("finder/scripts/overlap.mjs\" rsi macd0 stoch"));
 });
 
 // ── The shipped files ────────────────────────────────────────────────────────────────────────────────────────────
