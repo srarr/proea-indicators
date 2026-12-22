@@ -13,13 +13,14 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { mount } from "./app.mjs";
 import { EXAMPLE, html } from "./build.mjs";
 import { cardSvg } from "./card.mjs";
 import { csv } from "./demo.mjs";
 import { heroWords } from "./hero.mjs";
-import { LIMITS, behind, bestOf, chanceOf, drawdown, judged, killLine, killSheet, lineOf, liveOf, luck, luckyMean, quiet, random, replays, separate, shuffles, sizeFor, standsAt, tail, together, triesTo, turns, versionsFor, vitals } from "./kill-sheet.mjs";
+import { LIMITS, behind, bestOf, chanceOf, drawdown, judged, killLine, killSheet, lineOf, lining, liveOf, luck, luckyMean, quiet, random, replays, separate, shuffles, sizeFor, standsAt, tail, together, triesTo, turns, versionsFor, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, MAX_TRADES, only, parseTrades, readBytes, sample } from "./reader.mjs";
-import { askWords, catchWords, chanceWords, expectWords, killLines, limitWords, lineWords, liveWords, moneyWords, rareWords, shareText, slowWords, stampWords, usedUp, versionsWords, whyWords } from "./words.mjs";
+import { askWords, catchWords, chanceWords, costPoint, expectWords, killLines, limitWords, lineWords, liveWords, moneyWords, postLength, rareWords, shareText, slowWords, stampWords, usedUp, versionsWords, whyWords } from "./words.mjs";
 
 const at = (f) => fileURLToPath(new URL(f, import.meta.url)), read = (f) => readFileSync(at(f), "utf8");
 const EX = read("example/aud-usd-best-of-100.csv"), README = read("README.md");
@@ -448,11 +449,42 @@ test("trades that the file marks as out of sample can be judged alone", () => {
 test("money and odds in words", () => {
   assert.deepEqual([moneyWords(41804.4, "USD", true), moneyWords(-2.149, "EUR"), moneyWords(1500, "THB"), moneyWords(0.00123, "USD")], ["+$41,804", "−€2.15", "1,500 THB", "$0.0012"]);
   assert.deepEqual([0.0199, 0.33, 0.87, 0.999, 0.00001].map(chanceWords), ["1 time in 50", "33 times in 100", "87 times in 100", "almost every time", "1 time in 100,000"]);
-  const words = shareText(EXAMPLE_SHEET); for (const w of ["1 time in 50", "100 versions", "1 time in 5", "Expect about $71", "1,186 settings", "35 unrelated", "$249", "21 best trades", "would catch it", moneyWords(EXAMPLE_SHEET.line.line, "USD")]) assert.ok(words.includes(w), w);
+  // what the example says about itself, in the lines that the command line prints
+  const line = EXAMPLE_SHEET.line, words = [chanceWords(EXAMPLE_SHEET.luck.p), whyWords(EXAMPLE_SHEET, vitals(EXAMPLE_SHEET, { tries: 100 }), { tries: 100 }), expectWords(EXAMPLE_SHEET, line), ...killLines(EXAMPLE_SHEET), lineWords(EXAMPLE_SHEET), catchWords(EXAMPLE_SHEET, line)].join("\n"); for (const w of ["1 time in 50", "100 versions", "1 time in 5", "Expect about $71", "1,186 settings", "35 unrelated", "$249", "21 best trades", "would catch it", moneyWords(EXAMPLE_SHEET.line.line, "USD")]) assert.ok(words.includes(w), w);
   // a file whose versions nobody counted gets no green stamp, and live trades that crossed the line say so
   const s = killSheet(parseTrades(EX)), live = liveOf(s, { trades: Array.from({ length: 40 }, () => ({ pnl: -4000, exit: null })) }, s.line, { size: 1 });
-  assert.match(shareText(s, { counted: false }), /Versions not counted\. If this was the only one: luck does this well 1 time in 50/); assert.match(shareText(s, { live }), /LIVE: 40 trades since, at 100% of the backtest's size: .*crossed the kill line/);
+  assert.match(shareText(s, { counted: false }), /Versions not counted\. If this was the only one: luck does this well 1 time in 50/); assert.match(shareText(s, { live }), /\nLive: 40 trades, −\$160,000\. It crossed the kill line at trade \d+\./);
   assert.match(cardSvg(s, { counted: false }), />ALIVE\?</); assert.match(cardSvg(s, { counted: false }), /Versions not counted\. As the only one/); assert.match(cardSvg(s, { live }), />CROSSED</); assert.match(cardSvg(s), />ALIVE</);
+});
+
+test("the copied text fits a post: the state, the odds, what to expect, and what was revealed", () => {
+  const s = EXAMPLE_SHEET, one = killSheet(parseTrades(EX)), late = { ...liveOf(s, parseTrades(NEXT)), lead: "The next 68, never seen before" }, home = "github.com/srarr/proea-indicators", say = (q, o) => shareText(q, { name: "AUD/USD, Bollinger reversion, 1990 to 1999", home, ...o });
+  assert.equal(say(s, { reveal: late }), `Kill Sheet: AUD/USD, Bollinger reversion, 1990 to 1999\nIN DOUBT. With 100 versions, luck does this well 1 time in 5.\nExpect about $71 a trade, not $249. Give or take $111.\n168 trades: +$41,804. The next 68, never seen before: −$16,418.\n\n${home}`);
+  assert.match(say(s, { reveal: { ...late, net: 9120 } }), /never seen before: \+\$9,120\./, "a gain as plainly as a loss"); assert.match(say(one), /\nALIVE: this file didn't kill it\. Luck alone does this well 1 time in 50, if its big loss is already in the file\.\n168 trades, \+\$41,804\./); assert.match(say(one, { counted: false }), /\nALIVE\? Versions not counted\./);
+  const bad = liveOf(s, { trades: Array.from({ length: 40 }, () => ({ pnl: -4000, exit: null })) }, s.line, { size: 1 }), rare = killSheet(parseTrades(Array.from({ length: 200 }, (_, i) => (i % 20 === 19 ? -600 - i : 100 + (i % 7))).join("\n")), { tries: 3 }), few = killSheet(parseTrades("5\n-2\n4\n8"));
+  for (const q of [s, one, rare, few, judged(s, { tries: 9999, ideas: 877 })]) for (const o of [{}, { counted: false }, { reveal: late }, { live: bad }, { live: bad, reveal: late }, { market: 5000 }, { cost: 3 }]) for (const name of ["", "x".repeat(300), "กลยุทธ์ทองคำ ".repeat(30), "黄金策略".repeat(60)]) { const words = say(q, { ...o, name }), body = words.slice(0, -home.length - 2); assert.ok(postLength(body) <= 280, `${postLength(body)}: ${body}`); assert.ok(words.endsWith(`\n\n${home}`) && words.startsWith("Kill Sheet")); assert.doesNotMatch(body, /undefined|null|NaN/); }
+});
+
+test("the picture carries the reveal: a line, the hidden part in its own colour, and one sentence that is fair both ways", () => {
+  const s = EXAMPLE_SHEET, q = liveOf(s, parseTrades(NEXT)), card = (o) => cardSvg(s, { name: "x", ...o }), draw = (d) => (card(d).match(/<path /g) ?? []).length, colour = "#db61a2";
+  const reveal = { ...q, lead: "The next 68, never seen before", how: "never seen before" }, svg = card({ reveal }), up = card({ reveal: { ...reveal, x: q.x.map((v) => -v), net: -q.net } });
+  assert.doesNotMatch(card(), new RegExp(`${colour}|never seen before`)); assert.match(svg, new RegExp(`<path [^>]*stroke="${colour}"`)); assert.equal(draw({ reveal }), draw({}) + 2);
+  assert.match(svg, />168 trades: \+\$41,804\.</); assert.match(svg, />The next 68, never seen before: −\$16,418\.</); assert.match(svg, />since then</); assert.match(svg, />−\$16\.4K</); assert.match(svg, />IN DOUBT</); assert.match(svg, />Expect about \$71 a trade, not \$249/);
+  assert.match(up, />The next 68, never seen before: \+\$16,418\.</); assert.match(up, />\+\$16\.4K</); assert.match(svg, /viewBox="0 0 1200 630"/);
+  // live trades are drawn behind the line too; at another size the end says what it is
+  assert.match(card({ live: q }), />The 68 trades since it went live: −\$16,418\.</); assert.match(card({ live: liveOf(s, parseTrades(NEXT), s.line, { size: 0.1 }) }), />at full size<.*>−\$164K</);
+});
+
+test("the cost that kills it is one number, with the search counted, on the sliders, under the chart and on the picture", () => {
+  const s = EXAMPLE_SHEET, one = killSheet(parseTrades(EX)), flat = killSheet(parseTrades(Array.from({ length: 20 }, (_, i) => (i % 2 ? 30 : -20)).join("\n")));
+  assert.deepEqual([moneyWords(costPoint(s).at, "USD"), costPoint(s).luck], ["$71", true]); assert.equal(costPoint(s).at, turns(s, "cost", { tries: 100 }).dead); assert.equal(costPoint(one).at, turns(one, "cost", {}).dead);
+  assert.match(cardSvg(s), />\$71<.*>more cost a trade</); assert.doesNotMatch(cardSvg(s), />\$249</); assert.equal(costPoint(flat).luck, false, "nothing to test: the profit itself"); assert.equal(costPoint(judged(s, { tries: 5000 })).at, s.cost.profit);
+});
+
+test("the kill line drawn in steps is the kill line, and a sheet can wait for it", () => {
+  const set = parseTrades(EX);
+  for (const how of [{ tries: 100 }, { tries: 7, ideas: 2, cost: 12 }]) { const job = lining(EXAMPLE_SHEET, how); let steps = 0, q; while (!(q = job.next()).done) steps++; assert.equal(steps, LIMITS.paths - 1); assert.deepEqual(q.value, lineOf(EXAMPLE_SHEET, how)); }
+  const bare = killSheet(set, { tries: 100, line: null }); assert.equal(bare.line, null); assert.deepEqual(judged(bare, { tries: 100, line: lineOf(bare, { tries: 100 }) }), EXAMPLE_SHEET);
 });
 
 test("the sentence under the state names what did it", () => {
@@ -469,6 +501,91 @@ test("the page is what the sources give, holds the example, and can't reach the 
   assert.match(page, /default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'/);
   assert.doesNotMatch(page, /\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|<script src|<link|import\(/);
   assert.equal(page.match(/<\/script>/g).length, 1);
+});
+
+/* ---------- the page at work, in a stand-in for a browser ---------- */
+
+/** Enough of a document for app.mjs: elements, attributes, text, events and the few selectors it uses. It lays nothing out. */
+function browser(t) {
+  const camel = (k) => `data-${k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}`, seen = { copied: [], pictures: [], downloads: 0, shared: [], busy: [] };
+  class Text { constructor(words) { this.textContent = String(words); } remove() { this.parentNode?.drop(this); } }
+  class El {
+    childNodes = []; attrs = new Map(); on = {}; parentNode = null; clientWidth = 600; offsetWidth = 120; offsetHeight = 300;
+    style = { setProperty() {} }; classList = { add: (c) => this.setAttribute("class", `${this.className} ${c}`), remove: (c) => this.setAttribute("class", this.className.split(" ").filter((q) => q !== c).join(" ")) };
+    dataset = new Proxy({}, { get: (_, k) => this.attrs.get(camel(k)), set: (_, k, v) => (this.attrs.set(camel(k), String(v)), true), deleteProperty: (_, k) => (this.attrs.delete(camel(k)), true) });
+    constructor(tag) { this.tag = tag; }
+    get className() { return this.attrs.get("class") ?? ""; } get id() { return this.attrs.get("id") ?? ""; } get children() { return this.childNodes.filter((n) => n instanceof El); } get isConnected() { return this === body || !!this.parentNode?.isConnected; }
+    get hidden() { return this.attrs.has("hidden"); } set hidden(v) { this.toggleAttribute("hidden", !!v); } get open() { return this.attrs.has("open"); } set open(v) { this.toggleAttribute("open", !!v); }
+    get value() { return this.own ?? this.attrs.get("value") ?? ""; } set value(v) { this.own = String(v ?? ""); }
+    get textContent() { return this.childNodes.map((n) => n.textContent).join(""); } set textContent(v) { this.replaceChildren(...(v === "" ? [] : [v])); if (this.className === "ks-busy") seen.busy.push(String(v)); }
+    setAttribute(k, v) { this.attrs.set(k, String(v)); } getAttribute(k) { return this.attrs.get(k) ?? null; } toggleAttribute(k, on = !this.attrs.has(k)) { if (on) this.attrs.set(k, ""); else this.attrs.delete(k); }
+    drop(n) { this.childNodes = this.childNodes.filter((q) => q !== n); n.parentNode = null; } remove() { this.parentNode?.drop(this); }
+    put(at, list) { for (const k of list) { const n = k instanceof El || k instanceof Text ? k : new Text(k); n.remove(); n.parentNode = this; this.childNodes.splice(at++, 0, n); } }
+    append(...list) { this.put(this.childNodes.length, list); } after(...list) { this.parentNode.put(this.parentNode.childNodes.indexOf(this) + 1, list); } replaceChildren(...list) { for (const n of this.childNodes) n.parentNode = null; this.childNodes = []; this.append(...list); }
+    contains(n) { return n === this || this.children.some((k) => k.contains(n)); } all() { return this.children.flatMap((k) => [k, ...k.all()]); }
+    fits(one) { const [, tag, rest] = one.match(/^(\w*)(.*)$/s); return (!tag || this.tag === tag) && [...rest.matchAll(/([.#])([\w-]+)|\[([\w-]+)(?:=([^\]]+))?\]/g)].every(([, kind, name, key, v]) => (kind === "." ? this.className.split(" ").includes(name) : kind === "#" ? this.id === name : v === undefined ? this.attrs.has(key) : this.attrs.get(key) === v)); }
+    querySelectorAll(sel) { const path = sel.split(" "); return this.all().filter((n) => { if (!n.fits(path.at(-1))) return false; let up = n.parentNode; for (const one of path.slice(0, -1).reverse()) { while (up && !up.fits(one)) up = up.parentNode; if (!up) return false; up = up.parentNode; } return true; }); }
+    querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; }
+    addEventListener(k, f) { (this.on[k] ??= []).push(f); } fire(k, e = {}) { for (const f of this.on[k] ?? []) f({ preventDefault() {}, ...e }); } click() { if (this.tag === "a") seen.downloads++; this.fire("click"); } focus() { document.activeElement = this; } select() {} setCustomValidity() {} reportValidity() {}
+    getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, height: 0 }; }
+    getContext() { return { drawImage() {} }; } toBlob(then) { then(new Blob(["png"], { type: "image/png" })); }
+  }
+  const body = new El("body"), document = { createElement: (tag) => new El(tag), createElementNS: (_, tag) => new El(tag), activeElement: null, execCommand: () => true }, still = class { observe() {} disconnect() {} };
+  const fakes = { document, ResizeObserver: still, IntersectionObserver: still, matchMedia: () => ({ matches: true }), innerHeight: 844, requestAnimationFrame: (f) => setTimeout(() => f(performance.now())), cancelAnimationFrame: clearTimeout, getComputedStyle: () => ({ getPropertyValue: () => "#fff" }),
+    navigator: { clipboard: { writeText: async (w) => { seen.copied.push(w); } }, canShare: (d) => d.files?.[0]?.type === "image/png", share: async (d) => { seen.shared.push(d); } }, Image: class { set src(v) { seen.pictures.push(decodeURIComponent(v)); setTimeout(() => this.onload()); } } };
+  const was = Object.fromEntries(Object.keys(fakes).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  for (const [k, value] of Object.entries(fakes)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  const root = new El("main"), app = (body.append(root), mount(root, { example: { ...EXAMPLE, csv: EX, after: NEXT }, home: "home.example" }));
+  t.after(() => { app.destroy(); for (const k of Object.keys(fakes)) if (was[k]) Object.defineProperty(globalThis, k, was[k]); else delete globalThis[k]; });
+  const words = (sel) => root.querySelector(sel)?.textContent.replaceAll("\u2060", "") ?? null, button = (re) => root.querySelectorAll("button").find((b) => re.test(b.textContent)), until = async (f, what) => { for (let i = 0; i < 2000; i++) { const v = f(); if (v) return v; await new Promise((r) => setTimeout(r, 5)); } assert.fail(`never happened: ${what}`); };
+  const open = async (text, name = "mine.csv") => { const i = root.querySelector("input[type=file]"), was = `${words(".ks-name")}|${words(".ks-err")}`; i.files = [{ name, size: text.length, arrayBuffer: async () => new TextEncoder().encode(text).buffer }]; root.querySelector(".ks-err").textContent = ""; i.fire("change"); await until(() => `${words(".ks-name")}|${words(".ks-err")}` !== was && (words(".ks-err") || root.querySelector(".ks-err").hidden) && root.querySelector(".ks-busy").hidden, `opening ${name}`); };
+  return { root, words, button, until, open, seen, settled: () => until(() => /When to switch it off|made no profit/.test(root.textContent) && !/Drawing your trades again/.test(root.textContent) && root.querySelector(".ks-kills").style.visibility !== "hidden", "the kill line") };
+}
+const list = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join("\n");
+
+test("a stranger reads what the page is, sees the next five years and takes them along", async (t) => {
+  const p = browser(t), stage = p.root.querySelector(".ks-stage"), row = p.root.querySelector(".ks-share"); await p.settled();
+  assert.match(p.words(".ks-what"), /^Is your backtest skill or luck\? A backtest is a trading rule tried on past prices\. This one is an example\. Open your own list of trades, or press Kill it for me\.$/); assert.ok(p.button(/Kill it for me/)); assert.equal(row.parentNode === stage, false); assert.doesNotMatch(stage.textContent, /since then/);
+  p.button(/^Copy/).click(); await p.until(() => p.seen.copied.length, "a copy"); assert.doesNotMatch(p.seen.copied[0], /never seen/, "nothing is given away before it was shown");
+  p.button(/^Show the next five years$/).click(); assert.equal(row.parentNode, stage, "the buttons stand under the revealed chart, in the box that stays in sight");
+  const ends = stage.querySelectorAll("svg text").map((n) => n.textContent.replaceAll("\u2060", "")); assert.ok(ends.includes("since then") && ends.includes("−$16.4K") && ends.includes("never seen before"), ends.join()); assert.ok(stage.querySelectorAll("path").some((n) => n.getAttribute("stroke") === "var(--next)"));
+  const copy = p.button(/^Copy the result|^Copied/); copy.click(); await p.until(() => copy.textContent === "Copied" && p.seen.copied.length === 2, "Copied"); assert.match(p.seen.copied[1], /168 trades: \+\$41,804\. The next 68, never seen before: −\$16,418\.\n\nhome\.example$/); assert.equal(p.words("[aria-live=polite].ks-sr"), "Copied.");
+  await p.until(() => p.seen.pictures.length === 1, "the picture, drawn ahead of the tap: a phone shares only what is ready");
+  const save = p.button(/^Save/); save.click(); await p.until(() => save.textContent === "Saved", "Saved"); assert.equal(p.seen.downloads, 1); assert.match(p.seen.pictures.at(-1), />The next 68, never seen before: −\$16,418\.</);
+  const share = p.button(/^Share$/); share.click(); await p.until(() => p.seen.shared.length, "a share"); assert.equal(p.seen.shared[0].files[0].type, "image/png"); assert.match(p.seen.shared[0].text, /never seen before/); assert.equal(p.seen.pictures.length, 1, "one picture is drawn once");
+  await p.until(() => copy.textContent === "Copy the result" && save.textContent === "Save the picture" && share.textContent === "Share", "the buttons go back");
+});
+
+test("a person's own file: the last third is hidden, shown and shared, whichever way it went", async (t) => {
+  for (const [name, late, said] of [["good.csv", 60, /The last 40, hidden until now: \+2,400\./], ["bad.csv", -20, /The last 40, hidden until now: −800\./], ["lost.csv", 90, /80 trades: −\d+\. The last 40, hidden until now: \+3,600\./]]) {
+    const p = browser(t); await p.open(list(120, (i) => (i < 80 ? (name === "lost.csv" ? (i % 2 ? 30 : -50) : i % 3 ? 50 : -60) : late)), name); await p.settled();
+    assert.equal(p.root.querySelector(".ks-what").hidden, true, "the line about the example is gone"); p.button(/^Hide my last third$/).click(); assert.doesNotMatch(p.root.textContent, new RegExp(moneyWords(40 * late, null, true).replace("+", "\\+")));
+    p.button(/^Show the last 40 trades$/).click(); await p.settled(); assert.equal(p.root.querySelector(".ks-share").parentNode, p.root.querySelector(".ks-stage")); assert.doesNotMatch(p.words(".ks-stage"), /never seen/, "only the example can say that"); assert.doesNotMatch(p.words(".ks-state"), /Live/);
+    p.button(/^Copy/).click(); await p.until(() => p.seen.copied.length, "a copy"); assert.match(p.seen.copied[0], said); p.button(/^Save/).click(); await p.until(() => p.seen.pictures.length, "a picture"); assert.match(p.seen.pictures[0], said.source.startsWith("80") ? />The last 40, hidden/ : new RegExp(`>${said.source}<`));
+    p.button(/^Back to all the trades$/).click(); await p.settled(); assert.match(p.words(".ks-big"), /^120 trades/); assert.notEqual(p.root.querySelector(".ks-share").parentNode, p.root.querySelector(".ks-stage"));
+  }
+});
+
+test("the page says what is true for a small file and for one it can't read", async (t) => {
+  const p = browser(t); await p.settled();
+  await p.open("a,b\n1,2\n", "bad.csv"); assert.match(p.words(".ks-err"), /No profit and loss column found\..* The sheet below is still our example\.$/); assert.equal(p.root.querySelector(".ks-what").hidden, false);
+  await p.open(list(20, (i) => (i % 3 ? 50 : -60)), "few.csv"); assert.equal(p.root.querySelector(".ks-err").hidden, true); await p.settled(); assert.match(p.words(".ks-lede"), /^Too few trades to tell from luck: 20, and the test needs 30\. You can still drag/); assert.equal(p.root.querySelector("#ks-tries"), null); assert.doesNotMatch(p.root.textContent, /Say how many versions|how much of its kill line/);
+  await p.open("a,b\n1,2\n", "bad.csv"); assert.match(p.words(".ks-err"), /The sheet below is still few\.$/);
+  await p.open(list(40, (i) => (i % 3 ? 50 : -60)), "more.csv"); assert.match(p.words(".ks-lede"), /^Say how many versions you tried/); assert.ok(p.root.querySelector("#ks-tries"));
+});
+
+test("a long file: the page says that it reads, draws the chart, and then finds the same kill line in pieces", async (t) => {
+  const p = browser(t), text = list(5000, (i) => ((i * 7919) % 97) - 45 - (i % 5)), s = killSheet(parseTrades(text)); await p.settled(); await p.open(text, "long.csv");
+  assert.equal(p.seen.busy.at(-1), "Reading 5,000 trades..."); assert.match(p.words(".ks-big"), /^5,000 trades\./); assert.ok(p.root.querySelectorAll(".ks-stage path").length >= 2, "the chart is there first"); assert.match(p.words(".ks-panels"), /Drawing your trades again 2,000 times/); assert.doesNotMatch(p.root.textContent, /No kill line/); assert.equal(p.root.querySelector(".ks-kills").style.visibility, "hidden", "the example's numbers don't stand under another file");
+  await p.settled(); assert.ok(s.line); assert.match(p.words(".ks-panels"), new RegExp(`after a fall of ${moneyWords(s.line.line).replace(".", "\\.")}`)); assert.ok(p.words(".ks-kills").includes(moneyWords(s.line.line)));
+});
+
+test("one cost under the slider and under the chart, and the kill line's price in sight with the rest folded", async (t) => {
+  const p = browser(t); await p.settled(); assert.match(p.root.querySelectorAll(".ks-kill")[1].textContent, /^\$71more cost a trade, and luck does as well\. At \$249 the profit is gone\.$/); assert.ok(p.root.querySelectorAll(".ks-tick").some((n) => n.textContent === "dead $71"));
+  const more = p.root.querySelector(".ks-panels details"), all = more.parentNode.textContent, folded = more.textContent, open = all.replace(folded, ""); assert.equal(more.open, false);
+  assert.match(open, /it stops a strategy that still works about 1 time in 20\. If the edge were gone today, it would catch it 2 times in 100 and miss it the other 98\./);
+  assert.match(folded, /^More about this line/); for (const w of ["The limit is more than the whole backtest made.", "Don't count on it here", "The line stopped 2 to 9 in 100 healthy ones", "Too slow counts too.", slowWords(EXAMPLE_SHEET, EXAMPLE_SHEET.line), "If the edge turned against you by as much, it would catch it 9 times in 100.", "far more when they double up after a loss", "falls past it at least 81 times in 100"]) assert.ok(folded.includes(w), w);
+  more.open = true; const n = p.root.querySelector("#ks-tries-n"); n.value = "50"; n.fire("input"); await p.until(() => /50 versions/.test(p.words(".ks-panels")), "the new line"); assert.equal(p.root.querySelector(".ks-panels details").open, true, "it stays open while something is dragged");
 });
 
 test("a file name or a trade list can't break out of the page or the picture", () => {

@@ -48,7 +48,7 @@ export function tail(z) {
   return y / 2;
 }
 
-const sum = (x) => { let s = 0; for (const v of x) s += v; return s; };
+const sum = (x) => { let s = 0; for (let i = 0; i < x.length; i++) s += x[i]; return s; };
 export const quantile = (sorted, q) => { const i = q * (sorted.length - 1), k = Math.floor(i); return sorted[k] + (i - k) * ((sorted[k + 1] ?? sorted[k]) - sorted[k]); };
 
 /**
@@ -138,12 +138,16 @@ export function behind(x, pace) {
  * redraw's own average taken out, and then with `expect` taken out once more: an edge that ended on the first live trade,
  * and one that turned against you by as much. Returns sorted samples.
  */
-export function replays(x, { paths = LIMITS.paths, seed = 20261222, length = x.length, shift = 0, pace = 0, expect = 0 } = {}) {
+export const replays = (x, how) => finish(replaying(x, how));
+/** Runs a job that can stop between two steps to its end. The page runs the same jobs a few milliseconds at a time. */
+export function finish(job) { let s; do s = job.next(); while (!s.done); return s.value; }
+function* replaying(x, { paths = LIMITS.paths, seed = 20261222, length = x.length, shift = 0, pace = 0, expect = 0 } = {}) {
   const n = x.length, R = random(seed), block = Math.max(1, Math.round(Math.cbrt(n))), go = 1 / block;
   const deep = new Float64Array(paths), slow = new Float64Array(paths), end = new Float64Array(paths), still = new Float64Array(paths), gone = new Float64Array(paths), turned = new Float64Array(paths);
   const own = new Float64Array(n), path = new Float64Array(length);
-  const fill = (from, to, off) => { let i = 0; for (let k = 0; k < to.length; k++) { i = k === 0 || R() < go ? Math.floor(R() * n) : (i + 1) % n; to[k] = from[i] - off; } };
+  const fill = (from, to, off) => { let i = 0; for (let k = 0; k < to.length; k++) { if (k === 0 || R() < go) i = Math.floor(R() * n); else if (++i === n) i = 0; to[k] = from[i] - off; } };
   for (let b = 0; b < paths; b++) {
+    if (b) yield;
     fill(x, own, shift); fill(own, path, 0);
     const own1 = sum(own) / n;
     let total = 0, fall = 0, worst = 0, late = 0, latest = 0, g = 0, gs = 0, t = 0, ts = 0;
@@ -184,11 +188,12 @@ export const oddsOf = (raw, mean, k, n) => tail((raw.pace - (raw.lucky * raw.spr
  * that luck alone would have given the best of them comes off first; what is left is the pace to expect. Null when
  * nothing is left (the sheet says DEAD) or when the trades can't be tested: then there is no healthy strategy to hold it to.
  */
-export function killLine(x, test, { count = 1, paths = LIMITS.paths, seed = 20261222, length = x.length } = {}) {
+export const killLine = (x, test, how) => finish(drawing(x, test, how));
+function* drawing(x, test, { count = 1, paths = LIMITS.paths, seed = 20261222, length = x.length } = {}) {
   if (test.p === null || !(test.mean > 0)) return null;
   const pace = test.mean - (count > 1 ? luckyMean(test, count) : 0);
   if (!(pace > 0)) return null;
-  const climb = LIMITS.climb * pace, r = replays(x, { paths, seed, length, shift: test.mean - pace, pace: climb, expect: pace }), share = (a, keep) => a.filter(keep).length / a.length, was = drawdown(x).worst, at = standsAt(count), line = quantile(r.slow, at.line);
+  const climb = LIMITS.climb * pace, r = yield* replaying(x, { paths, seed, length, shift: test.mean - pace, pace: climb, expect: pace }), share = (a, keep) => a.filter(keep).length / a.length, was = drawdown(x).worst, at = standsAt(count), line = quantile(r.slow, at.line);
   return { pace, climb, line, lucky: overshoot(test, count), spread: test.sd * Math.sqrt((1 + test.rho) / (1 - test.rho)), catches: { gone: share(r.gone, (v) => v > line), turned: share(r.turned, (v) => v > line) }, watch: quantile(r.slow, at.watch), usual: quantile(r.deep, 0.5), past: share(r.deep, (v) => v > was), loses: share(r.end, (v) => v <= 0), still: r.still };
 }
 
@@ -376,8 +381,8 @@ function follows(value, account) {
  * add up). `size` settles it by hand: "money" or "account".
  */
 function scale(set, size = "auto") {
-  const { trades, capital } = set, pnl = trades.map((t) => t.pnl), sized = trades.every((t) => t.qty > 0);
-  const value = sized ? trades.map((t) => t.qty * (trades.every((q) => q.in > 0) ? t.in : 1)) : null;
+  const { trades, capital } = set, pnl = trades.map((t) => t.pnl), sized = trades.every((t) => t.qty > 0), priced = trades.every((t) => t.in > 0);
+  const value = sized ? trades.map((t) => t.qty * (priced ? t.in : 1)) : null;
   let account = null;
   if (capital) {
     account = []; let e = set.start > 0 ? set.start : capital;
@@ -395,10 +400,9 @@ function scale(set, size = "auto") {
 export function series(base, cost = 0, gifts = null) {
   const { pnl, value, account, compounding } = base;
   const mean = value ? sum(value) / value.length : 1;
-  return Float64Array.from(pnl, (p, i) => {
-    const net = p - cost * (value ? value[i] / mean : 1) - (gifts ? gifts[i] : 0);
-    return compounding ? Math.log(Math.max(1e-9, 1 + net / account[i])) : net;
-  });
+  const x = new Float64Array(pnl.length);
+  for (let i = 0; i < x.length; i++) { const net = pnl[i] - cost * (value ? value[i] / mean : 1) - (gifts ? gifts[i] : 0); x[i] = compounding ? Math.log(Math.max(1e-9, 1 + net / account[i])) : net; }
+  return x;
 }
 
 function solve(f, lo, hi) { // f(lo) > 0 >= f(hi)
@@ -496,7 +500,7 @@ export function vitals(sheet, { tries = 1, ideas = 1, cost = 0, best = 0, market
   const x = series(sheet.base, cost, out && sheet.market ? sheet.market.gifts : null), count = separate(tries, ideas);
   let test = luck(x);
   if (out && sheet.market) test = { ...test, p: roomier(test, sheet.market.room) };
-  const taken = best > 0 ? bestTrades(x).order.slice(0, best) : [], y = Float64Array.from(x);
+  const taken = best > 0 ? bestTrades(x).order.slice(0, best) : [], y = x.slice();
   for (const i of taken) y[i] = 0;
   const left = sum(y), plain = test.p === null ? null : bestOf(test.p, count);
   const net = sheet.base.compounding ? sheet.base.account[0] * Math.expm1(left) : left;
@@ -519,8 +523,8 @@ export function turns(sheet, what, knobs = {}) {
   return { doubt: v.test.p === null ? null : find((q) => q.state === "alive"), dead: find((q) => q.state !== "dead") };
 }
 
-/** Everything on the sheet, judged as the pick of `tries` versions from `ideas` different ideas. */
-export function killSheet(set, { tries = 1, ideas = 1, paths = LIMITS.paths, seed = 20261222, capital = null, size = "auto", whole = false } = {}) {
+/** Everything on the sheet, judged as the pick of `tries` versions from `ideas` different ideas. `line: null` leaves the kill line for later (lining). */
+export function killSheet(set, { tries = 1, ideas = 1, paths = LIMITS.paths, seed = 20261222, capital = null, size = "auto", whole = false, line } = {}) {
   const joined = together(set, whole ? { entries: true } : {}), input = capital ? { ...joined, capital, start: capital } : joined, warnings = [...set.warnings];
   warnings.push(...joinedWords(joined));
   if (set.symbols?.length > 1) warnings.push(`The file holds ${symbolWords(set.symbols)}. All were taken as one strategy.`);
@@ -547,12 +551,12 @@ export function killSheet(set, { tries = 1, ideas = 1, paths = LIMITS.paths, see
     drawdown: { backtest: show(dd.worst), from: dd.from, to: dd.to, flat: dd.flat, flatFrom: dd.flatFrom, flatTo: dd.flatTo, share: base.compounding },
     quiet: { trades: last, share: last / n, since: last ? (input.trades[n - last].exit ?? null) : null },
   });
-  return judged(sheet, { tries, ideas, paths, seed });
+  return judged(sheet, { tries, ideas, paths, seed, line });
 }
 
-/** The same sheet, judged as the pick of another number of versions: what hangs on that number, and nothing else. */
-export function judged(sheet, { tries = 1, ideas = 1, paths, seed } = {}) {
-  const count = separate(tries, ideas), line = lineOf(sheet, { tries, ideas, paths, seed }), at = sheet.alive ? turns(sheet, "cost", { tries, ideas }) : null, { trades: last } = sheet.quiet, { chance, by } = vitals(sheet, { tries, ideas });
+/** The same sheet, judged as the pick of another number of versions: what hangs on that number, and nothing else. `line` is the one for that number, when it is drawn already. */
+export function judged(sheet, { tries = 1, ideas = 1, paths, seed, line = lineOf(sheet, { tries, ideas, paths, seed }) } = {}) {
+  const count = separate(tries, ideas), at = sheet.alive ? turns(sheet, "cost", { tries, ideas }) : null, { trades: last } = sheet.quiet, { chance, by } = vitals(sheet, { tries, ideas });
   return {
     ...sheet, line, asked: { tries, ideas, count, chance, by },
     cost: { ...sheet.cost, doubt: at?.doubt ?? null, dead: at?.dead ?? null }, quiet: { ...sheet.quiet, usual: line ? line.still.filter((v) => v >= last).length / line.still.length : null },
@@ -560,9 +564,11 @@ export function judged(sheet, { tries = 1, ideas = 1, paths, seed } = {}) {
 }
 
 /** The kill line as people read it: money, or a share of the account when the strategy sizes from it. */
-export function lineOf(sheet, { tries = 1, ideas = 1, cost = 0, market: out = false, paths = LIMITS.paths, seed = 20261222 } = {}) {
+export const lineOf = (sheet, how) => finish(lining(sheet, how));
+/** The same as a job in steps, one redraw each. */
+export function* lining(sheet, { tries = 1, ideas = 1, cost = 0, market: out = false, paths = LIMITS.paths, seed = 20261222 } = {}) {
   const x = cost || out ? series(sheet.base, cost, out && sheet.market ? sheet.market.gifts : null) : sheet.x, test = cost || out ? luck(x) : sheet.luck;
-  const k = killLine(x, test, { count: separate(tries, ideas), paths, seed });
+  const k = yield* drawing(x, test, { count: separate(tries, ideas), paths, seed });
   if (!k) return null;
   const show = (v) => (sheet.compounding ? -Math.expm1(-v) : v);
   const give = k.spread / Math.sqrt(x.length);

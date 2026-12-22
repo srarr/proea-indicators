@@ -1,7 +1,7 @@
 // The sheet's words: money, odds and dates, and the lines people paste. Shared by the page, the card and the command line.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
-import { symbolWords } from "./kill-sheet.mjs";
+import { LIMITS, symbolWords, vitals } from "./kill-sheet.mjs";
 
 const SIGN = { USD: "$", EUR: "€", GBP: "£", JPY: "¥", INR: "₹", USDT: "$", USDC: "$" };
 export const whole = (v) => Math.round(v).toLocaleString("en-US");
@@ -44,8 +44,10 @@ export const adviceWords = (s, line) => `${line.catches.gone < 0.2 ? ` Don't cou
 const OFTEN = "It wins often and loses big. The line stopped 2 to 9 in 100 healthy ones like that in our tests, and 43 in 100 when a loss as large as 100 wins was still to come. This file can't say which yours is.";
 /** What the line is worth on this file, and what to do when that is little. */
 export const catchWords = (s, line) => `If the edge were gone today, this line would catch it ${inHundred(line.catches.gone)} within the next ${plural(s.trades, "trade")}, and miss it ${missed(line.catches.gone)}.${adviceWords(s, line)}`;
-/** The same with what it does to a strategy that still works beside it, for the page. */
-export const ratesWords = (s, line) => `Over the next ${plural(s.trades, "trade")} it stops a strategy that still works about 1 time in 20. If the edge were gone today, it would catch it ${inHundred(line.catches.gone)} and miss it ${missed(line.catches.gone)}. If the edge turned against you by as much, it would catch it ${inHundred(line.catches.turned)}.`;
+/** The same with what it does to a strategy that still works beside it: the two sentences the page always shows. */
+export const ratesWords = (s, line) => `Over the next ${plural(s.trades, "trade")} it stops a strategy that still works about 1 time in 20. If the edge were gone today, it would catch it ${inHundred(line.catches.gone)} and miss it ${missed(line.catches.gone)}.`;
+/** And when the edge doesn't only end. */
+export const turnedWords = (line) => `If the edge turned against you by as much, it would catch it ${inHundred(line.catches.turned)}.`;
 
 /** "100 versions", "256 versions of 3 ideas". */
 export const versionsWords = (tries, ideas = 1) => { const k = Math.min(tries, ideas); return `${plural(tries, "version")}${k > 1 ? ` of ${k.toLocaleString("en-US")} ideas` : ""}`; };
@@ -102,17 +104,45 @@ export function lineWords(s, line = s.line) {
   return `Kill line: switch it off after ${limitWords(s, line)}. So ${slowWords(s, line)}. It holds for the next ${plural(s.trades, "trade")}.`;
 }
 
-export function shareText(s, { name = "", home = "", cost = 0, best = 0, market = 0, counted = true, live = null, line = s.line } = {}) {
-  const { tries, ideas, chance } = s.asked, changed = [cost > 0 ? `${moneyWords(cost, s.currency, true)} a trade` : null, best > 0 ? `without its ${plural(best, "best trade", "best trades")}` : null, market ? "market" : null].filter(Boolean).join(" and ");
-  return [
-    `KILL SHEET${name ? `: ${name}` : ""}`,
-    `${plural(s.trades, "trade")}, ${moneyWords(s.net, s.currency, true)}${changed ? " as tested" : ""}${market ? `, with the market's own move (${moneyWords(market, s.currency, true)}) in it` : ""}`,
-    live?.trades ? `LIVE: ${liveWords(s, live, line)}` : null, "",
-    s.luck.p !== null && s.alive ? `${counted ? "One version" : "Versions not counted. If this was the only one"}: luck does this well ${chanceWords(s.luck.p)}.${tries > 1 ? ` After ${versionsWords(tries, ideas)}: ${chanceWords(chance)}.` : ""}` : null,
-    s.alive && expectWords(s, s.line), s.alive ? "\nIt dies at:" : null, ...killLines(s).map((l) => `✕ ${l}`),
-    s.alive ? `\n${lineWords(s)}${s.line ? ` ${catchWords(s, s.line)}` : ""}` : null,
-    home ? `\n${home}` : null,
-  ].filter(Boolean).join("\n").replace(/\n{3,}/g, "\n\n");
+/**
+ * The stamp on the picture and in the copied text: the page's own word, and its colour. Live trades speak first when they
+ * crossed the line, lag behind it, can't be judged yet or passed the watch line. A file whose versions nobody counted gets
+ * no green ALIVE.
+ */
+export function stampOf(s, { counted = true, live = null } = {}) {
+  const { tries, ideas } = s.asked, v = vitals(s, { tries, ideas }), open = live?.trades || live?.ask ? live : null, crossed = open?.crossed ?? null, waits = askWords(open), lags = !!open && !crossed && open.like !== null && open.like < LIMITS.pace;
+  const held = !!open && !waits && open.room !== null, used = held && !crossed && !!open.warned, ask = !counted && v.state === "alive" && tries === 1, own = ask ? "ALIVE?" : { alive: "ALIVE", doubt: "IN DOUBT", dead: "DEAD" }[v.state];
+  return { v, open, crossed, waits, lags, held, used, ask, own, tone: crossed ? "dead" : (waits || lags || used || ask) && v.state !== "dead" ? "doubt" : v.state, word: crossed ? "CROSSED" : waits ? "LIVE?" : lags ? "LAGGING" : used ? `${usedUp(open)}% USED` : own };
+}
+
+/**
+ * How much more each trade could cost, for the page and the picture alike: the point where the sheet says DEAD with the
+ * search counted. `luck` says that luck catches up there, before the profit itself is gone.
+ */
+export function costPoint(s, dead = s.cost.dead, gone = s.cost.profit) {
+  const luck = dead > 0 && moneyWords(dead, s.currency) !== moneyWords(gone, s.currency);
+  return { at: luck ? dead : gone, luck };
+}
+
+/** The backtest and the trades it had not been judged on, in one sentence. `lead` names those: "The next 68, never seen before". */
+export const revealWords = (s, late) => `${plural(s.trades, "trade")}: ${moneyWords(s.net, s.currency, true)}. ${late.lead}: ${moneyWords(late.net, s.currency, true)}.`;
+
+/** How long a text is where posts are counted: a minus sign, an ellipsis and most Asian scripts count twice. */
+export const postLength = (words) => [...words].reduce((n, c) => n + (c.codePointAt(0) > 4351 ? 2 : 1), 0);
+/** What people paste: the state, the odds, what to expect and what came after, in one post (280, and then the link). */
+export function shareText(s, { name = "", home = "", cost = 0, best = 0, market = 0, counted = true, live = null, reveal = null } = {}) {
+  const { tries, ideas } = s.asked, q = stampOf(s, { counted, live }), { v, open } = q, net = moneyWords(s.net, s.currency, true);
+  const after = q.crossed ? `It crossed the kill line at trade ${q.crossed.toLocaleString("en-US")}.` : q.lags ? `Results this bad come ${chanceWords(open.like).replace(/^1 time/, "about 1 time")} while it works.` : reveal ? null : q.waits ? "Not judged yet." : q.held ? `${usedUp(open)}% of the kill line is used up.` : null;
+  const lines = [
+    `${q.own}${{ "ALIVE": ": this file didn't kill it.", "ALIVE?": "" }[q.own] ?? "."} ${q.ask ? `Versions not counted. If this was the only one: luck does this well ${chanceWords(v.chance)}.` : whyWords(s, v, { tries, ideas })}`,
+    s.alive && expectWords(s, s.line),
+    reveal ? revealWords(s, reveal) : `${plural(s.trades, "trade")}, ${net}${market ? ", with the market's own move in it" : cost > 0 || best > 0 ? " as tested" : ""}.`,
+    open && !reveal ? `Live: ${plural(open.trades, "trade")}, ${moneyWords(open.net, s.currency, true)}. ${after ?? ""}`.trim() : after,
+  ], say = () => lines.filter(Boolean).join("\n"); if (lines[1] && postLength(say()) > 268) lines[1] = lines[1].replace(/ Give or take .*$/, "");
+  const body = say();
+  const title = `Kill Sheet${name ? `: ${name}` : ""}`, room = 279 - postLength(body);
+  let head = title; while (postLength(head) > room && head.length > 11) head = `${head.replace(/…$/, "").slice(0, -1).trimEnd()}…`;
+  return `${head}\n${body}${home ? `\n\n${home}` : ""}`;
 }
 
 const percent = (v) => `${v < 0.1 ? Number((100 * v).toPrecision(2)) : whole(100 * v)}%`;

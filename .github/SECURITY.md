@@ -21,7 +21,7 @@ Fixes go into the `main` branch. Check against its newest commit first.
 | The page from disk (`kill-sheet/kill-sheet.html`) | The files you drop on it | The picture you save and the text you copy | Nothing. Its own policy blocks background requests, and it stores nothing in the browser |
 | The Kill Sheet command (`kill-sheet/cli.mjs`, and its copy in `skills/`) | The files you name, and `kill-sheet-tries.csv` in the folder you work in when you don't say `--tries` | The report and the picture you ask for (`--html`, `--card`), over a file of the same name. One row in `kill-sheet-tries.csv` when you write a version down | Nothing |
 | The overlap command (`overlap/overlap.mjs`, and its copy in `skills/`) | The price file you name | Nothing | Nothing |
-| The MCP server (`mcp/server.mjs`) | The files your agent names, and the count file | A report or a picture, never over a file that exists. Rows in the count file, `kill-sheet-tries.csv`: in the folder the app starts it in, in your home folder when that one can't be written, or where your agent says. A copy of trades given as text, in the system's temporary folder, deleted after the answer | Its answers, to the app that started it |
+| The MCP server (`mcp/server.mjs`) | The tables your agent names, and the count file | A report or a picture, never over a file that exists. Rows in the count file, `kill-sheet-tries.csv`: in the folder the app starts it in, in your home folder when that one can't be written, or where your agent says. A copy of trades given as text, in the system's temporary folder, deleted after the answer | Its answers, to the app that started it |
 | `scripts/compile.mjs`, for contributors | The scripts in this repository | Nothing | The scripts' source, to TradingView's compiler |
 | The other build scripts, studies and tests, for contributors | Files in this repository | Pages, pictures and numbers in this repository. The tests also use the system's temporary folder | Nothing |
 
@@ -33,8 +33,9 @@ is a page of a website: the site counts that it was used, and sends nothing from
 
 - **A report holds your trades.** The page that `--html` writes has the whole list in it, and the picture shows the name
   of your file. Look before you share one.
-- **The MCP server has the rights of the app that starts it.** It is no sandbox. It opens whatever file your agent names,
-  if your account on the computer may read it, and an error can quote the first row of that file. The answer goes to your
+- **The MCP server has the rights of the app that starts it.** It is no sandbox. It opens tables only (.csv, .tsv,
+  .txt, .htm, .html and .xlsx), any of them that your account on the computer may read, and an error never repeats a line of
+  the file. The answer goes to your
   agent, and so to the company behind it. Read what your agent asks for before you allow it.
 - **`npx github:srarr/proea-indicators` runs the code that is on our `main` branch at that moment.** To run the same code
   each time, read a commit and put its full id behind a `#`:
