@@ -146,13 +146,14 @@ test("the front page's code is the proof script, line for line", () => {
   const block = /```pine\n([\s\S]*?)\n```/.exec(README)[1].split("\n");
   const file = read("indicators/rsi-50-is-ema-27/rsi-50-is-ema-27.pine").trimEnd().split("\n");
   assert.deepEqual(block, [file[0], ...file.slice(file.findIndex((l) => l.startsWith("indicator(")))]);
-  assert.ok(README.includes(`The ${block.length} lines at the top of this page`));
+  assert.ok(README.includes(`The ${block.length} lines near the top of this page`));
 });
 
-test("no price stands above the pictures, and one line asks for a star", () => {
+test("no price of ours stands above the pictures, and one line asks for a star", () => {
   const gallery = README.lastIndexOf('width="49%"');
   assert.ok(gallery > 0);
-  assert.doesNotMatch(README.slice(0, gallery), /\$\d/);
+  // The Kill Sheet's example is money too: trades in dollars, none of them a price.
+  assert.doesNotMatch(README.slice(0, gallery), /\$\d+(?:\.\d+)? once|\$(?:29|39|49|149)\b(?![,.]\d)|Complete Suite|Pine Pro Library/);
   assert.equal(README.match(/\ba star\b|⭐/gi).length, 1);
 });
 

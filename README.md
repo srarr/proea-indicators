@@ -1,4 +1,52 @@
-# Free TradingView indicators in Pine Script v6, and a finder for the duplicates on your chart
+# Drag your backtest until it dies. And 19 free TradingView indicators in Pine Script v6
+
+**This backtest made $41,804 on ten years of real prices.** It is the best of 100 settings of one rule. Count them, and luck does this well about 1 time in 5, and a trade is worth about $71, not $249. In the next five years it lost $16,418.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/kill-sheet-dark.svg">
+    <img src="assets/kill-sheet-light.svg" width="100%" alt="A backtest of 168 trades on real prices that made $41,804. As the number of versions tried goes from 1 to 100, the usual best of that many strategies with no edge climbs toward it, the stamp turns from ALIVE to IN DOUBT, luck does this well 1 time in 5, and what to expect falls from $249 to $71 a trade. Then the next five years, never seen before: −$16,418.">
+  </picture>
+</p>
+
+**Now kill yours.** Download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**), open it, and drop in your **List of trades** from TradingView (CSV or XLSX), a MetaTrader 5 report or a journal. One file, no install, no account, and no code that sends your trades anywhere. Or [ask your AI](#ask-your-ai).
+
+Then press **Hide my last third**: it judges the rest, asks if you would trade it, and shows you what came next. (Fair only if those trades had no part in picking the strategy.)
+
+No score. What it takes to kill it, and what is left. For the backtest above:
+
+| | | |
+|---|--:|---|
+| **Expect** | about $71 a trade | Not the $249 of the backtest. The rest is what picking the best of 100 adds |
+| **Versions** | 35 | That many unrelated ideas, or about 1,186 settings of one, and luck usually does as well |
+| **Cost** | $71 | That much more cost a trade, after 100 versions, and luck does as well. At $249 the profit is gone |
+| **Best trades** | 21 of 168 | Without those 21, it made nothing |
+| **Kill line** | $49,620 | Switch it off after a fall that deep, less $35.51 for each trade it lasts. That is more than the whole backtest made: 168 trades are too few for a sharp line, and the sheet says so. To lose about $10,000 at most, trade 18% of the size |
+
+What we measured, on strategies whose truth we knew and then on real prices:
+
+- **Stopping at the backtest's worst fall switches off 64.2% of the strategies that passed the test and are fine.** The kill line stops 4.6%. It has a price: it misses 61% of the edges that go away.
+- **The best of 10 equal strategies showed 2.0 times the edge it had.** What the sheet said to expect was 0.93 of it.
+- **Shuffling the order of your trades, which some tools call Monte Carlo, can't tell luck from skill.** It found 5.8% of the real edges. This sheet found 70.2%, for one version. A plain t-test does that part as well. It doesn't count your search.
+- **On real dollar rates it was still too hopeful.** 115 best-of-many backtests showed 3.95% a year. The sheet expected 1.22%. The next five years gave 0.24%.
+
+[Every number, and where it stops](kill-sheet/README.md).
+
+If it kills one before your money is in it, a star on this repo helps the next trader find it.
+
+<p>
+  <a href="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml"><img alt="Compiles on TradingView" src="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml/badge.svg"></a>
+  <a href="#license-and-disclaimer"><img alt="License: MPL-2.0 / MIT" src="https://img.shields.io/badge/license-MPL--2.0%20%2F%20MIT-2f81f7"></a>
+  <img alt="Pine Script v6" src="https://img.shields.io/badge/Pine%20Script-v6-089981">
+  <a href="#indicators"><img alt="19 indicators" src="https://img.shields.io/badge/indicators-19-e3b341"></a>
+  <a href="#strategies"><img alt="7 strategies" src="https://img.shields.io/badge/strategies-7-e3b341"></a>
+  <a href="https://github.com/srarr/proea-indicators/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/srarr/proea-indicators?label=release&color=8b949e"></a>
+  <a href="https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/"><img alt="Published on TradingView" src="https://img.shields.io/badge/TradingView-published-2962ff"></a>
+</p>
+
+[Kill Sheet](kill-sheet/README.md) · [Duplicate finder](#are-your-indicators-copies-of-each-other) · [Indicators](#indicators) · [Strategies](#strategies) · [Free or paid](#free-or-paid) · [Install](#install-in-60-seconds) · [Ask your AI](#ask-your-ai) · [FAQ](#faq) · [Datasets](#datasets)
+
+## Are your indicators copies of each other?
 
 **RSI(14) above 50 and price above the 27 EMA are the same signal.** Not similar: the same.
 
@@ -37,20 +85,6 @@ if barstate.islast
 **Which of yours are duplicates?** Find out, free: [paste the finder into TradingView](indicators/duplicate-indicator-finder/README.md) · [use it in your browser](https://proea.app/en/tools/duplicate-indicator-finder?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=overlap_top) · [ask your AI](#ask-your-ai)
 
 Our own code counted 0 disagreements in 333,653 bars of random walks and Federal Reserve rates. The script above and the finder compile on TradingView with 0 errors, but we haven't yet seen either on a live chart. If yours shows a disagreement, [tell us](https://github.com/srarr/proea-indicators/issues).
-
-If the finder shows you a duplicate, a star on this repo helps the next trader find it.
-
-<p>
-  <a href="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml"><img alt="Compiles on TradingView" src="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml/badge.svg"></a>
-  <a href="#license-and-disclaimer"><img alt="License: MPL-2.0 / MIT" src="https://img.shields.io/badge/license-MPL--2.0%20%2F%20MIT-2f81f7"></a>
-  <img alt="Pine Script v6" src="https://img.shields.io/badge/Pine%20Script-v6-089981">
-  <a href="#indicators"><img alt="19 indicators" src="https://img.shields.io/badge/indicators-19-e3b341"></a>
-  <a href="#strategies"><img alt="7 strategies" src="https://img.shields.io/badge/strategies-7-e3b341"></a>
-  <a href="https://github.com/srarr/proea-indicators/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/srarr/proea-indicators?label=release&color=8b949e"></a>
-  <a href="https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/"><img alt="Published on TradingView" src="https://img.shields.io/badge/TradingView-published-2962ff"></a>
-</p>
-
-[Indicators](#indicators) · [Strategies](#strategies) · [Free or paid](#free-or-paid) · [Install](#install-in-60-seconds) · [Ask your AI](#ask-your-ai) · [FAQ](#faq) · [Datasets](#datasets)
 
 ## How many votes these stacks cast
 
@@ -120,7 +154,7 @@ The top right one is a real chart, the others are drawings.
 | **[Previous Hour High & Low](indicators/previous-hour-high-low/README.md)** | The last full UTC hour on 15-minute candles: two closes beyond a line, or a wick out and a close back |
 | **[Risk Ticket](indicators/risk-ticket/README.md)** | The size of one trade from the money you risk, your entry and your stop, and a daily loss lock line |
 | **[Trade Log in R](indicators/trade-log-r/README.md)** | Trades you type, drawn on the chart and totalled in R |
-| **[RSI 50 is EMA 27](indicators/rsi-50-is-ema-27/README.md)** | The 18 lines at the top of this page |
+| **[RSI 50 is EMA 27](indicators/rsi-50-is-ema-27/README.md)** | The 18 lines near the top of this page |
 | **[ICT Levels Desk](indicators/ict-levels-desk-mit.pine)** (MIT) | A complete [Pine Pro Library](https://proea.app/en/pine-library?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=mit_ict-levels#sample-ict) desk: the rules of ICT Killzones above |
 | **[Value Envelope](indicators/value-envelope-mit.pine)** (MIT) | A complete [Pine Pro Library](https://proea.app/en/pine-library?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=mit_value-envelope#sample) desk: a volume profile of the last 200 bars, drawn as its busiest price (POC) and its 70% value area. 9 alerts |
 
@@ -191,11 +225,25 @@ No ProEA account. Screenshots and paste errors: [how to add a Pine Script to Tra
 
 ## Ask your AI
 
-**Find the duplicates in your script or your list.** Your AI says which conditions repeat, which to drop first, and which it could not measure. In Claude Code, one line at a time:
+**Kill a backtest.** Your AI asks how many versions were tried, or counts its own when it ran the search, and then gives you what kills it and a page to drag. In Claude Code, one line at a time:
 
 ```text
 /plugin marketplace add srarr/proea-indicators
 /plugin install proea-indicators@proea-indicators
+/proea-indicators:kill-sheet trades.csv, 100 settings of one idea
+```
+
+In Codex and other agents that take skills:
+
+```bash
+npx skills add srarr/proea-indicators --skill kill-sheet
+```
+
+It counts on your computer with Node 20 or newer, and your AI app sees the result: [the skill](https://github.com/srarr/proea-indicators/blob/main/skills/kill-sheet/SKILL.md).
+
+**Find the duplicates in your script or your list.** Your AI says which conditions repeat, which to drop first, and which it could not measure. With the plugin above:
+
+```text
 /proea-indicators:duplicate-indicator-finder RSI, MACD, Stochastic, EMA 20
 ```
 
@@ -205,7 +253,7 @@ In Codex and other agents that take skills:
 npx skills add srarr/proea-indicators --skill duplicate-indicator-finder
 ```
 
-The [finder skill](https://github.com/srarr/proea-indicators/blob/main/skills/duplicate-indicator-finder/SKILL.md) counts on your computer with Node 20 or newer: no account, and nothing you type is sent to ProEA. It still goes to your AI app. The `npx` line installs that skill alone and connects to nothing of ours. The Claude Code plugin also connects to ProEA's server, `proea.app/api/mcp`, each time Claude Code starts, for its two other skills, [pine-script-repaint-check](https://github.com/srarr/proea-indicators/blob/main/skills/pine-script-repaint-check/SKILL.md) and [pine-script-error-fix](https://github.com/srarr/proea-indicators/blob/main/skills/pine-script-error-fix/SKILL.md). The server is read-only: 10 tool calls in 24 hours without an account.
+The [finder skill](https://github.com/srarr/proea-indicators/blob/main/skills/duplicate-indicator-finder/SKILL.md) counts on your computer with Node 20 or newer: no account, and nothing you type is sent to ProEA. It still goes to your AI app. The `npx` line installs that skill alone and connects to nothing of ours. The Claude Code plugin also connects to ProEA's server, `proea.app/api/mcp`, each time Claude Code starts, for its two Pine skills, [pine-script-repaint-check](https://github.com/srarr/proea-indicators/blob/main/skills/pine-script-repaint-check/SKILL.md) and [pine-script-error-fix](https://github.com/srarr/proea-indicators/blob/main/skills/pine-script-error-fix/SKILL.md). The server is read-only: 10 tool calls in 24 hours without an account.
 
 **Build a strategy from your own rules.** Open this repo in Codex, Cursor, Claude Code or Gemini CLI. They read [`AGENTS.md`](https://github.com/srarr/proea-indicators/blob/main/AGENTS.md). Paste:
 
@@ -216,6 +264,18 @@ every house rule in AGENTS.md. Compile it with node scripts/compile.mjs and show
 ```
 
 ## FAQ
+
+<details>
+<summary><b>How do I know if my backtest is overfit?</b></summary>
+
+Count what you tried. The best of 100 worthless strategies looks good, and one test on the winner can't see the other 99. The [Kill Sheet](kill-sheet/README.md) says how often luck does as well after a search of that size, how many versions your result survives, and what a trade is still worth. Then run the same rules, unchanged and once, on data the search never saw. Surviving is not a promise: it means this file didn't kill it.
+</details>
+
+<details>
+<summary><b>When should I stop trading a strategy?</b></summary>
+
+Not at the backtest's worst fall: in our tests 64.2% of the healthy strategies that had passed the luck test fell past it. The Kill Sheet's kill line is a limit on the fall that gets smaller the longer the fall lasts, so a strategy that only stands still crosses it in the end too. About 1 in 20 healthy strategies cross it over as many trades as the backtest had. Crossing it says something probably broke. Staying above it does not say all is well: it misses 61% of the edges that go away. So the sheet also says how often a strategy that still works does as badly as your live trades. Traded smaller than the backtest? It puts each trade back on the full size first.
+</details>
 
 <details>
 <summary><b>Which TradingView indicators are redundant?</b></summary>
@@ -272,7 +332,7 @@ No, they are Pine Script v6 for TradingView. For MetaTrader 5 there is the free 
 
 Yes. The indicators in their own folders are under the [Mozilla Public License 2.0](LICENSE): use, change and ship them, publicly or privately. If you distribute a changed version of those files, keep the license notice and make those files' source available. Your own files can stay under any license.
 
-These are MIT, where you keep only the copyright and license notice: the seven strategies, [ICT Levels Desk](indicators/ict-levels-desk-mit.pine), [Value Envelope](indicators/value-envelope-mit.pine), [`SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh), and the code in `overlap/`, `research/` and `skills/`.
+These are MIT, where you keep only the copyright and license notice: the seven strategies, [ICT Levels Desk](indicators/ict-levels-desk-mit.pine), [Value Envelope](indicators/value-envelope-mit.pine), [`SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh), and the code in `overlap/`, `kill-sheet/`, `research/` and `skills/`.
 </details>
 
 <details>
@@ -323,7 +383,7 @@ A useful bug report has the symbol, timeframe and date. Before a rule change: [C
 
 ## License and disclaimer
 
-© ProEA (FLAWLESS FRANCIUM CO., LTD.). `indicators/<name>/` is under [MPL-2.0](LICENSE). The two `-mit` desks, `strategies/`, `mql5/`, `overlap/`, `research/` and `skills/` are MIT. Trading involves substantial risk of loss. These are engineering tools, not financial advice.
+© ProEA (FLAWLESS FRANCIUM CO., LTD.). `indicators/<name>/` is under [MPL-2.0](LICENSE). The two `-mit` desks, `strategies/`, `mql5/`, `overlap/`, `kill-sheet/`, `research/` and `skills/` are MIT. Trading involves substantial risk of loss. These are engineering tools, not financial advice.
 
 [how-to-add]: https://proea.app/en/blog/how-to-add-pine-script-to-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=how-to-add
 [opener]: https://proea.app/en/blog/open-pine-file?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=opener
