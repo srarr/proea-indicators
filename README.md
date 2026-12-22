@@ -20,7 +20,7 @@ No account, no API key, and your trades stay on your computer.
 - **In your browser:** [open the Kill Sheet](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=hero_kill-sheet). It starts on the backtest above, so you need no file: press **Kill it for me**. Then open your own list of trades.
 - **In a terminal:** `npx github:srarr/proea-indicators` plays the example. Add `trades.csv --tries 100` to judge yours. (Node 20 or newer, and git.)
 - **In your AI app:** `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`, then ask *"Judge trades.csv. I tried about 100 versions."* [Codex, Cursor, Gemini CLI and others](mcp/README.md).
-- **Offline:** download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**). It is the whole page in one file, with no code that sends anything.
+- **Offline:** download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**). It is the whole page in one file, with no code that sends anything. It speaks English and Chinese (中文). A machine wrote the Chinese, and no native reader has checked it yet.
 
 <p align="center"><a href="https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=film_kill-sheet"><img src="assets/kill-sheet-demo.gif" width="600" alt="Ten seconds of the Kill Sheet's page. The number of versions goes from 1 to 100 and the stamp turns from ALIVE to IN DOUBT. Then a button shows the next five years: −$16.4K."></a></p>
 

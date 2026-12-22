@@ -12,22 +12,22 @@ const LOOK = {
 /** Text for the picture: what XML can't hold (half an emoji, a control character) would leave no picture at all. */
 const esc = (t) => String(t).replace(/\p{Cs}|[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/gu, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-/** About how wide a text is, in pixels: enough to keep two of them apart without a browser. */
-const wide = (words, size) => { let w = 0; for (const ch of String(words)) w += /[MWmw@%]/.test(ch) ? 0.88 : /[A-Z0-9$€£¥₹+−_#&]/.test(ch) ? 0.64 : /[ .,:;'|!iljtfr()]/.test(ch) ? 0.32 : 0.55; return w * size; };
+/** About how wide a text is, in pixels: enough to keep two of them apart without a browser. A Chinese character is a square. */
+const HAN = /[\u2e80-\u9fff\uf900-\ufaff\uff01-\uff60]/, wide = (words, size) => { let w = 0; for (const ch of String(words)) w += HAN.test(ch) ? 1 : /[MWmw@%]/.test(ch) ? 0.88 : /[A-Z0-9$€£¥₹+−_#&]/.test(ch) ? 0.64 : /[ .,:;'|!iljtfr()]/.test(ch) ? 0.32 : 0.55; return w * size; };
 const cut = (words, size, room) => clip(String(words), (t) => wide(t, size) <= room);
 
 /**
  * The sheet as a picture, as tested: `cost` and `best` say in words what else was dragged. The stamp is the one on the
  * page (stampOf). `reveal` is what the page has just shown: the trades that were kept back, from liveOf(), with `lead` and
  * `how` naming them. They stand behind a line in a colour of their own, and the headline says what they made, a gain as
- * plainly as a loss. Trades since it went live are drawn the same way.
+ * plainly as a loss. Trades since it went live are drawn the same way. `say` puts the words into the language `lang`.
  */
-export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best = 0, market = 0, counted = true, live = null, reveal = null } = {}) {
-  const c = LOOK[dark ? "dark" : "light"], out = [], W = 1200, H = 630, { tries, ideas, count } = s.asked, knobs = { tries, ideas }, q = stampOf(s, { counted, live }), { v, open } = q, w = q.word.length * 21 + 48;
-  const text = (x, y, size, fill, words, more = "", room = Infinity) => { const w = wide(words, size) * (/font-weight="7|font-weight="8/.test(more) ? 1.06 : 1), fit = Math.min(size, (size * room) / w); out.push(`<text x="${x}" y="${y}" font-size="${Number(fit.toFixed(1))}" fill="${fill}"${more}>${esc(words)}</text>`); return Math.min(w, room); };
+export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best = 0, market = 0, counted = true, live = null, reveal = null, say = (words) => words, lang = "en" } = {}) {
+  const c = LOOK[dark ? "dark" : "light"], out = [], W = 1200, H = 630, { tries, ideas, count } = s.asked, knobs = { tries, ideas }, q = stampOf(s, { counted, live }), { v, open } = q, stamp = say(q.word), w = [...stamp].reduce((t, ch) => t + (HAN.test(ch) ? 36 : 21), 48);
+  const text = (x, y, size, fill, english, more = "", room = Infinity) => { const words = say(english), w = wide(words, size) * (/font-weight="7|font-weight="8/.test(more) ? 1.06 : 1), fit = Math.min(size, (size * room) / w); out.push(`<text x="${x}" y="${y}" font-size="${Number(fit.toFixed(1))}" fill="${fill}"${more}>${esc(words)}</text>`); return Math.min(w, room); };
   const cash = (v, plus, small) => moneyWords(v, s.currency, plus, small), bold = ' font-weight="750"', end = ' text-anchor="end"';
   const late = reveal ?? (open && !open.ask && open.trades ? { ...open, lead: `The ${plural(open.trades, "trade")} since it went live`, how: "live" } : null);
-  text(48, 62, 26, c.soft, cut(`KILL SHEET${name ? `  ·  ${name.replace(/\.(csv|txt|tsv|xlsx|html?)$/i, "")}` : ""}`, 26, W - 48 - w - 48 - 40), ' font-weight="650" letter-spacing="0.5"');
+  text(48, 62, 26, c.soft, cut(say(`KILL SHEET${name ? `  ·  ${name.replace(/\.(csv|txt|tsv|xlsx|html?)$/i, "")}` : ""}`), 26, W - 48 - w - 48 - 40), ' font-weight="650" letter-spacing="0.5"');
   const key = (x, y, fill) => out.push(`<rect x="${x}" y="${y}" width="34" height="7" rx="3.5" fill="${fill}"/>`);
   if (late) { key(48, 108, c.you); text(96, 126, 44, c.ink, `${plural(s.trades, "trade")}: ${cash(s.net, true)}.`, bold, 540); key(48, 164, c.next); text(96, 182, 44, c.ink, `${late.lead}: ${cash(late.net, true)}.`, bold, 1056); } else text(48, 124, 54, c.ink, `${plural(s.trades, "trade")}, ${cash(s.net, true)}`, bold, 590);
   const as = (q) => (s.compounding ? s.start * Math.expm1(q) : q), run = (x, from = 0) => { let t = from; return Array.from(x, (q) => (t += q)); }, own = run(s.x), mine = own.map(as), next = late && run(late.x, own.at(-1)).map(as);
@@ -48,8 +48,8 @@ export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best =
     draw(line(next, s.trades, at0), c.next, 4);
     const moved = next.at(-1) - at0, full = Math.abs(moved - late.net) > 0.01 * Math.abs(moved), y = Math.min(y1 + 4, Math.max(y0 + 22, Y(next.at(-1)) + 8)); // live trades at another size are drawn at the backtest's
     text(x1 + 14, y - 26, 19, c.soft, full ? "at full size" : "since then", "", 130); text(x1 + 14, y, 26, c.ink, cash(moved, true, true), bold, 130);
-    const how = wide(late.how, 21); text(x1, y1 + 38, 21, c.soft, late.how, end); let x = x0;
-    for (const [fill, words] of [[c.you, "this backtest"], luck ? [c.luck, tries > 1 ? `luck's usual best of ${versionsWords(tries, ideas)}` : "one strategy with no edge"] : null].filter(Boolean)) { if (x + 46 + wide(words, 21) > x1 - how - 24) break; key(x, y1 + 28, fill); x += 46 + text(x + 46, y1 + 38, 21, c.soft, words) + 30; }
+    const how = wide(say(late.how), 21); text(x1, y1 + 38, 21, c.soft, late.how, end); let x = x0;
+    for (const [fill, words] of [[c.you, "this backtest"], luck ? [c.luck, tries > 1 ? `luck's usual best of ${versionsWords(tries, ideas)}` : "one strategy with no edge"] : null].filter(Boolean)) { if (x + 46 + wide(say(words), 21) > x1 - how - 24) break; key(x, y1 + 28, fill); x += 46 + text(x + 46, y1 + 38, 21, c.soft, words) + 30; }
   } else {
     let a = Y(at0) + 7, b = luck ? Y(luck.at(-1)) + 7 : null;
     if (luck && Math.abs(a - b) < 26) { const m = (a + b) / 2, up = a <= b ? -13 : 13; a = m + up; b = m - up; }
@@ -70,5 +70,5 @@ export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best =
     kills.forEach(([n, words], i) => { const x = 48 + i * 372; text(x, 524, 58, c.ink, n, bold, 340); text(x, 558, 23, c.soft, words, "", 345); });
   }
   text(48, 606, 21, c.soft, home); text(W - 48, 606, 21, c.soft, cost > 0 || best > 0 || market ? `Shown as tested${market ? ", with the market's own move in it" : ""}.` : s.line ? `Kill line: a fall of ${s.drawdown.share ? `${(100 * s.line.line).toFixed(1)}%` : cash(s.line.line)}` : "No score. Just what kills it.", end);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" font-family="${FONT}"><title>${esc(`Kill Sheet: ${name}`)}</title><rect width="${W}" height="${H}" fill="${c.bg}"/>${out.join("")}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img"${lang === "en" ? "" : ` lang="${lang}"`} font-family="${lang === "en" ? FONT : FONT.replace("Arial", "'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', Arial")}"><title>${esc(say(`Kill Sheet: ${name}`))}</title><rect width="${W}" height="${H}" fill="${c.bg}"/>${out.join("")}</svg>`;
 }

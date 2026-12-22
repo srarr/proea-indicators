@@ -50,13 +50,14 @@ It is one of the shortest pages here, and a reader can check its claim on any ch
 
 ### Read our page in your language as a native speaker
 
-The short front page exists in Chinese, Japanese, Korean, Spanish, Portuguese, Russian and Thai. No native speaker has
-checked them yet. Someone who trades in that language every day will find words that nobody uses. Fix them. A language that
+The short front page exists in Chinese, Japanese, Korean, Spanish, Portuguese, Russian and Thai, and the Kill Sheet's own page
+in Chinese. No native speaker has checked them yet. Someone who trades in that language every day will find words that nobody uses. Fix them. A language that
 is missing is just as welcome.
 
-- **Files:** `docs/readme/README.<code>.md`, or `indicators/fractal-model/README.zh-CN.md`.
-- **Done when:** `node --test scripts/translations.test.mjs scripts/readme.test.mjs` passes (it holds every number and command
-  to the English page), and your pull request says why each word is better.
+- **Files:** `docs/readme/README.<code>.md`, `indicators/fractal-model/README.zh-CN.md`, or `kill-sheet/zh.mjs` (one row a
+  sentence, English and then Chinese), with the page and the copies that recipe 1 makes.
+- **Done when:** `node --test scripts/translations.test.mjs scripts/readme.test.mjs kill-sheet/zh.test.mjs` passes (it holds every
+  number and command to the English page), and your pull request says why each word is better.
 
 ## Help wanted
 
@@ -81,6 +82,6 @@ is missing is just as welcome.
   isn't in the file yet. The sheet names that loss. We have no better answer.
 - **Doubling up after a loss.** It breaks both halves of the sheet: luck passes up to 12.2% of the time, and the kill line
   stops 39.8% of the healthy ones. The sheet warns about such a file. It can't judge it yet.
-- **The Kill Sheet's page in other languages.** Its words are in several files and the tests hold many of them, so this
-  needs a plan first.
+- **The Kill Sheet's page in a third language.** It speaks English and Chinese. `kill-sheet/zh.mjs` and its test show how,
+  but the switch knows two languages, so this needs a plan first.
 - **A new signal in the overlap engine.** The number 21, the ranks and the pictures are fixed in many files.

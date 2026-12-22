@@ -18,7 +18,7 @@ const NAMES = ["duplicate-indicator-finder", "kill-sheet", "pine-script-error-fi
 const FINDER = "skills/duplicate-indicator-finder";
 const ENGINE = ["matrix.json", "overlap.mjs", "signals.mjs"];
 const SHEET = "skills/kill-sheet";
-const SHEET_FILES = ["app.mjs", "build.mjs", "card.mjs", "cli.mjs", "kill-sheet.mjs", "reader.mjs", "tries.mjs", "words.mjs"];
+const SHEET_FILES = ["app.mjs", "build.mjs", "card.mjs", "cli.mjs", "kill-sheet.mjs", "reader.mjs", "tries.mjs", "words.mjs", "zh.mjs"];
 const skill = Object.fromEntries(NAMES.map((name) => [name, read(`skills/${name}/SKILL.md`)]));
 const plugin = JSON.parse(read(".claude-plugin/plugin.json"));
 const market = JSON.parse(read(".claude-plugin/marketplace.json"));
