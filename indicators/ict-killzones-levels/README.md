@@ -97,7 +97,8 @@ The script has 60 settings in all.
 ## Install
 
 1. Copy [`ict-killzones-levels.pine`](ict-killzones-levels.pine). On GitHub, use **Copy raw file**.
-2. On TradingView, open the **Pine Editor**, then **Open → New indicator**, select all, paste.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Indicator**.
+   Select all, paste.
 3. **Save**, then **Add to chart**. Or open its [TradingView page](https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/) and add it from there.
 
 ## What it leaves out on purpose
@@ -106,7 +107,8 @@ No signals, no bias, no entries, stops or targets, and no win rate. It marks whe
 there. Reading that is yours.
 
 The same rules are in this repository under MIT as [ICT Levels Desk](../ict-levels-desk-mit.pine), the desk that
-Pine Pro Library ($49 once) holds with 18 other desks ([see it](https://proea.app/en/pine-library/ict-levels-desk?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ict-killzones-levels_desk)). What differs is
+Pine Pro Library ($49 once) holds with 18 other desks, so the library adds nothing to this one
+([what it adds to our other free scripts](https://proea.app/en/from-github?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ict-killzones-levels_compare#two-desks)). What differs is
 the name, the license header, the dashboard title, the alert texts and the JSON `src` field (`ICTLevels` here,
 `ICTLevelsDesk` there), so a webhook that filters on `src` needs the right one.
 

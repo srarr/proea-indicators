@@ -5,9 +5,10 @@ Read this before you change a script here or build one from it. Codex, Cursor an
 
 ## What this repository is
 
-Free Pine Script v6 for TradingView by ProEA (FLAWLESS FRANCIUM CO., LTD.): 17 indicators (15 under MPL-2.0, 2
-complete desks under MIT), six MIT strategies and an MIT MQL5 utility. Every Pine script (23 files) is compiled on
-TradingView's own Pine compiler in CI, and any error or warning fails the build.
+Free Pine Script v6 for TradingView by ProEA (FLAWLESS FRANCIUM CO., LTD.): 19 indicators (17 under MPL-2.0, 2
+complete desks under MIT), seven MIT strategies and an MIT MQL5 utility. Every Pine script (26 files) is compiled on
+TradingView's own Pine compiler in CI, and any error or warning fails the build. Beside them: the overlap engine (which
+indicators say the same thing), small studies with their code, and three agent skills.
 
 | Path | What it holds | License |
 |---|---|---|
@@ -15,12 +16,18 @@ TradingView's own Pine compiler in CI, and any error or warning fails the build.
 | `indicators/*-mit.pine` | Two complete desks (Value Envelope, ICT Levels Desk) | MIT |
 | `strategies/closed-bar-webhook-strategy-mit.pine` | A closed-bar `strategy()` template with webhook `alert_message` builders | MIT |
 | `strategies/bot-stack/bot-stack.pine` and its `README.md` | Bot Stack: roles with one switch each, a unique-veto table, ATR stop, risk sizing, webhook alerts | MIT |
-| `strategies/<id>/<id>.pine` and its `README.md` for `donchian-breakout`, `rsi2-pullback`, `bollinger-reversion`, `ema-trend` | Four classic strategies built like Bot Stack (2 × ATR(14) stop, 1% risk, a switch per role, the veto table, webhook alerts): textbook baselines to beat | MIT |
-| `strategies/README.md` | The index of the six strategies and their webhook alert message | |
+| `strategies/<id>/<id>.pine` and its `README.md` for `donchian-breakout`, `rsi2-pullback`, `bollinger-reversion`, `ema-trend`, `supertrend-strategy` | Five classic strategies built like Bot Stack (2 × ATR(14) stop, 1% risk, a switch per role, the veto table, webhook alerts): textbook baselines to beat | MIT |
+| `strategies/README.md` | The index of the seven strategies and their webhook alert message | |
+| `overlap/` | The overlap engine: 21 yes/no signals (`signals.mjs`), the score and the command line (`overlap.mjs`), the numbers (`matrix.json`) and the pictures it draws into `assets/`. Its README documents the JSON | MIT |
+| `research/<study>/` | Small studies with their code and one command that makes the results again | MIT |
+| `skills/<name>/SKILL.md` | Three agent skills: `duplicate-indicator-finder` (with its own copy of the engine), `pine-script-repaint-check`, `pine-script-error-fix` | MIT |
+| `.claude-plugin/` | The Claude Code plugin and its marketplace, both named `proea-indicators` | |
 | `mql5/SafePreTradeCheck.mqh` | An MQL5 new-bar guard, spread gate, lot normalization and margin check | MIT |
 | `datasets/*.csv` | Research data behind ProEA's published studies | see the README |
 | `scripts/compile.mjs` | Sends every script to TradingView's compiler; used by `.github/workflows/compile.yml` | |
+| `scripts/skills.test.mjs`, `scripts/readme.test.mjs` | Checks for the skills and the plugin, and for the links, counts and numbers in the READMEs | |
 | `assets/` | Screenshots and diagrams for the READMEs | |
+| `.github/` | `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, the issue forms and the workflow | |
 
 ## House rules for any script change
 
@@ -45,8 +52,29 @@ Keep every one of these, in new scripts and in edits:
 7. **Compile before you finish:** `node scripts/compile.mjs` (Node 20+; behind an HTTP proxy, set
    `NODE_USE_ENV_PROXY=1` so Node's `fetch` uses it). Every script must report 0 errors and 0 warnings.
 8. **The README is the rule.** Change a script's README (rule, settings, alerts) and `CHANGELOG.md` in the same change.
-   Comparisons stay strict where the README says so. For Bot Stack and the four classics, the Pine inputs' defaults
+   Comparisons stay strict where the README says so. For Bot Stack and the five classics, the Pine inputs' defaults
    and the JSON in the strategy's `README.md` stay equal: they are the same rules ProEA's engine runs.
+
+## Checks to run
+
+The workflow runs the compile check only. Run the others yourself after a change, and all of them before a release. Node
+20+, nothing to install, no network.
+
+| After a change to | Run |
+|---|---|
+| A README, a script count, an issue form, a file's place, or the 18 lines on the front page | `node --test scripts/readme.test.mjs` |
+| `overlap/`, or an overlap number in the root README or the finder's README | `node overlap/test.mjs` |
+| `duplicate-indicator-finder.pine`, `rsi-50-is-ema-27.pine` or `overlap/` | `node overlap/test-finder.mjs` |
+| `skills/`, `.claude-plugin/`, `overlap/` or the newest version in `CHANGELOG.md` | `node --test scripts/skills.test.mjs` |
+| `fractal-model.pine` or `research/` | `node research/cisd-on-random-prices/test.mjs` |
+
+- One signal has one rule: the words in `overlap/signals.mjs`, in the finder's tooltip and in its README stay the same.
+- `skills/duplicate-indicator-finder/scripts/` holds byte-for-byte copies of `overlap.mjs`, `signals.mjs` and
+  `matrix.json`. Copy them again after a change in `overlap/`.
+- The 18 lines on the front page are lines of `rsi-50-is-ema-27.pine`. Change the file first, then the page.
+- The plugin's version is the newest version in `CHANGELOG.md`, or installed copies never update.
+- The word "votes" stands near "overlap, not edge" or "a coin flip adds votes too". The score says what repeats, not
+  what works.
 
 ## Build a TradingView bot from your rules
 
@@ -62,8 +90,10 @@ server lists them.
    and out-of-sample numbers.
 3. **Start from the closest strategy.** A breakout trader starts from `strategies/donchian-breakout`, a pullback
    trader from `strategies/rsi2-pullback`, a mean-reversion trader from `strategies/bollinger-reversion`, a trend
-   follower from `strategies/ema-trend`, and a stack of filters from `strategies/bot-stack`. Each is a textbook
+   follower from `strategies/ema-trend` or `strategies/supertrend-strategy`, and a stack of filters from `strategies/bot-stack`. Each is a textbook
    baseline to beat, not a recommendation. Switch off the roles that changed no trade in that run (0 unique vetoes).
+   To see which filters repeat each other before you run anything: `node overlap/overlap.mjs rsi macd0 adx25` (`--list`
+   prints the names). It counts overlap, not edge.
    Change rules only where the user asked, and keep the house rules above.
 4. **`pine_script_check`** on the result, then `node scripts/compile.mjs` locally.
 5. **`tradingview_webhook_check`** on the alert message for the user's receiver (TradersPost, PickMyTrade,

@@ -60,7 +60,8 @@ One alert on **Any alert() function call** sends each flip once per bar close, w
 ## Install
 
 1. Copy [`atr-trailing-stop.pine`](atr-trailing-stop.pine). On GitHub, use **Copy raw file**.
-2. On TradingView, open the **Pine Editor**, then **Open → New indicator**, select all, paste.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Indicator**.
+   Select all, paste.
 3. **Save**, then **Add to chart**.
 
 ## What it leaves out on purpose
@@ -70,22 +71,27 @@ flip. It draws no trade and counts nothing.
 
 ### Its full desk
 
-**Drift Desk** is the full desk built on a SuperTrend-style trail: an ATR band that ratchets and flips on a close, with
-its centre shifted by a candle-pressure read, and entry checks and plan rules around each flip. It is one of 19 desks
-in **Pine Pro Library, $49 once**, each with its full Pine v6 source
-([see Drift Desk](https://proea.app/en/pine-library/drift-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_atr-trailing-stop_desk)).
+**Drift Desk** plans the trade at each flip of a trail like this one. Its trail leans with a candle-pressure read. At a
+flip it checks the trend, then sets a stop past the last swing, a target and a size from your cash risk. A strategy
+file is beside it. It has one kind of trail, so keep this script for the Chandelier Exit and the close-based stop. It is
+one of 19 desks in **Pine Pro Library, $49 once**, each with its full Pine v6 source. An earlier release,
+[Drift Desk 1.3.0](https://github.com/srarr/proea-free-pine), is free under MIT: the same trail, checks and plan. The
+library's 1.5.0 adds a long-only switch, markets without volume and the strategy file.
+[See this file beside the paid one](https://proea.app/en/from-github?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=atr-trailing-stop_compare#atr-trailing-stop).
+
 **Drift Desk Premium** reads the bigger trend, waits for the pullback, sizes each plan with fees in R, manages it on
 the chart and scans 20 symbols
-([see it](https://proea.app/en/premium-vault/drift-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_atr-trailing-stop_premium)).
-It is in the **Complete Suite, $149 once**, with Pine Pro Library and ProEA's other paid tools
-([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_atr-trailing-stop_suite#suite)).
-7-day refund before you view, copy or download any file's full code.
+([see it](https://proea.app/en/premium-vault/drift-desk?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=atr-trailing-stop_premium)).
+It is $49 on its own, and in the **Complete Suite, $149 once**, with Pine Pro Library and ProEA's other paid tools
+([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=atr-trailing-stop_suite#suite)).
+7-day refund before you view, copy or download any file's full code; a broken or incomplete file is
+replaced or refunded at any time.
 
 ## Related reading
 
-- [The ATR trailing stop indicators on TradingView, code-read](https://proea.app/en/blog/best-atr-trailing-stop-indicator-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_atr-trailing-stop_roundup)
-- [SuperTrend settings, read from the code](https://proea.app/en/blog/supertrend-indicator-settings?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_atr-trailing-stop_supertrend) · [Chandelier Exit settings](https://proea.app/en/blog/chandelier-exit-settings?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_atr-trailing-stop_chandelier)
-- [UT Bot Alerts settings, read from the code](https://proea.app/en/blog/ut-bot-alerts-settings?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_atr-trailing-stop_ut-bot)
+- [The ATR trailing stop indicators on TradingView, code-read](https://proea.app/en/blog/best-atr-trailing-stop-indicator-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_atr-trailing-stop_roundup)
+- [SuperTrend settings, read from the code](https://proea.app/en/blog/supertrend-indicator-settings?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_atr-trailing-stop_supertrend) · [Chandelier Exit settings](https://proea.app/en/blog/chandelier-exit-settings?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_atr-trailing-stop_chandelier)
+- [UT Bot Alerts settings, read from the code](https://proea.app/en/blog/ut-bot-alerts-settings?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=ported_atr-trailing-stop_ut-bot)
 
 ---
 

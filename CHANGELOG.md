@@ -2,6 +2,29 @@
 
 All notable changes to these indicators. Dates are UTC. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/): a change to a rule is a minor version, a change that alters past marks is a major one.
 
+## [2.3.0] - 2026-12-22
+
+### Added
+- **Duplicate Indicator Finder** (`indicators/duplicate-indicator-finder`), MPL-2.0: 21 common yes/no signals and four slots for your own indicators, compared on your chart's closed bars. It names the closest pair, the one to drop first (or says that nothing repeats), how many separate votes the set casts, and what one more signal would do. It measures overlap, not edge: a coin flip adds votes too.
+- **RSI 50 is EMA 27** (`indicators/rsi-50-is-ema-27`), MPL-2.0: 18 lines that count, on your own chart, the closed bars on which RSI(14) above 50 and price above the 27 EMA differ. The same 18 lines are on the front page.
+- **The overlap engine** (`overlap/`), MIT: the 21 rules, the score, a command line that also reads your own price file, the numbers in `matrix.json`, and two pictures. Measured on seeded random walks and on weekly bars built from the Federal Reserve's H.10 exchange rates. No market data feed, no network call, nothing to install. Its README credits Giorgos Siligardos (*Reverse Engineering RSI*, Stocks & Commodities V.21:6) and a TradingView idea by Zeiierman.
+- **Supertrend Strategy** (`strategies/supertrend-strategy`), MIT, the fifth textbook baseline, built like the other four: long while the Supertrend(10, 3) points up above the 200-bar average with ADX(14) at least 20, short on the mirror; out when the Supertrend flips on a closed bar. A 2 × ATR(14) stop from the fill, 1% risk, a switch per role, the unique-veto table and webhook alerts whose exits only close. Its README gives the same rules as ProEA strategy JSON.
+- **Three agent skills** (`skills/`), MIT, and a Claude Code plugin with its marketplace (`.claude-plugin/`): `duplicate-indicator-finder`, which counts on your computer, and `pine-script-repaint-check` and `pine-script-error-fix`, which use ProEA's read-only server.
+- **CISD on random prices** (`research/cisd-on-random-prices`), MIT: the study behind Fractal Model's coin line, with its code. On random prices, setups with a CISD reached the target 50% of the time and setups without one 34%. Both made nothing. This does not show the CISD is useless on a real market. It shows a higher hit rate alone proves nothing.
+- A Chinese README for Fractal Model (`indicators/fractal-model/README.zh-CN.md`).
+- Tests to run by hand: `overlap/test.mjs`, `overlap/test-finder.mjs`, `scripts/skills.test.mjs`, `scripts/readme.test.mjs` and `research/cisd-on-random-prices/test.mjs`. `AGENTS.md` says which one goes with which change.
+
+### Changed
+- **Fractal Model:** C3 and C4 labels; six new alerts (C3 open, C4 open and C2's swept extreme broken, both sides); C2's swept extreme as a level; the last four higher-timeframe candles beside price; an optional JSON `alert()` that places no order; and the coin line, a count of the setups beside a coin flip. The rule, the four old alert names and the old defaults are unchanged. TradingView alerts keep the version they were created with, so create yours again to get the new events.
+- README: it opens with the duplicate finder, its picture and 18 lines to paste. The pictures stand two in a row, the prices come after the free scripts, and the table of full desks and the datasets are folded. 19 indicators (17 under MPL-2.0, 2 complete desks under MIT) and 7 strategies, five of them classic baselines.
+- Folder READMEs link each free script to its own section of [the page that puts the free file beside the paid one](https://proea.app/en/from-github?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=changelog). Expected Move Lines and ETF Levels say that they have no paid version.
+- `strategies/README.md` and `AGENTS.md` list seven strategies, five of them classic baselines. `AGENTS.md` also has the new folders and the checks to run.
+- `CONTRIBUTING.md`, `SECURITY.md` and `CODE_OF_CONDUCT.md` are in `.github/`.
+- The social preview picture shows ten indicators beside ten coin flips.
+
+### Removed
+- `CITATION.cff` and the old banner, `assets/banner.png`.
+
 ## [2.2.0] - 2026-12-21
 
 ### Added
@@ -86,7 +109,8 @@ First public release. Every script compiles on TradingView's Pine v6 compiler wi
 - **Expected Move Lines.** ±1 and ±2 standard deviations around yesterday's close from the VIX or a typed IV.
 - CI: every script compiled on TradingView on each push, pull request and Monday.
 
-[2.2.0]: https://github.com/srarr/proea-indicators/compare/6ca8989...main
+[2.3.0]: https://github.com/srarr/proea-indicators/compare/5947767...main
+[2.2.0]: https://github.com/srarr/proea-indicators/compare/6ca8989...5947767
 [2.1.0]: https://github.com/srarr/proea-indicators/compare/5b4a62c...6ca8989
 [2.0.0]: https://github.com/srarr/proea-indicators/compare/v1.0.0...5b4a62c
 [1.0.0]: https://github.com/srarr/proea-indicators/releases/tag/v1.0.0

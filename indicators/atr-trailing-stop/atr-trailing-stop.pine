@@ -2,7 +2,7 @@
 // This Pine Script™ code is subject to the terms of the Mozilla Public License 2.0 at https://mozilla.org/MPL/2.0/
 // © ProEA
 // Docs: https://github.com/srarr/proea-indicators/blob/main/indicators/atr-trailing-stop/README.md
-// Full desk: https://proea.app/en/pine-library/drift-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ported_atr-trailing-stop_header
+// Full desk: https://proea.app/en/pine-library/drift-desk?utm_source=github&utm_medium=pine_header&utm_campaign=proea_indicators&utm_content=ported_atr-trailing-stop_header
 //
 // ATR Trailing Stop [ProEA]: an ATR trailing stop in one of three modes (SuperTrend, Chandelier Exit or Close-based),
 // a mark on each flip, and the stop's distance from the close in price and in ATR.

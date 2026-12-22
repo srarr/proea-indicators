@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 584" width="980" height="584" role="img" aria-labelledby="t d" font-family="system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif">
+<title id="t">C2 closures on random prices, beside a coin flip</title>
+<desc id="d">All setups: 45.3% reached, coin 45.2%. With CISD: 50.3% reached, coin 50.1%. Without CISD: 33.7% reached, coin 33.8%. 400 random charts, 16 chart candles per higher-timeframe candle.</desc>
+<rect width="980" height="584" rx="12" fill="#ffffff"/>
+<text x="30" y="58" font-size="38" fill="#191919" font-weight="700">Random prices. Same rule. No money made.</text>
+<text x="30" y="100" font-size="27" fill="#57606a">C2 closures that reached C1's other side before C2's extreme</text>
+<rect x="30" y="126" width="24" height="24" rx="3" fill="#257de0"/>
+<text x="64" y="147" font-size="27" fill="#57606a">reached</text>
+<rect x="190" y="126" width="24" height="24" rx="3" fill="#8c959f"/>
+<text x="224" y="147" font-size="27" fill="#57606a">a coin flip with the same stops and targets</text>
+<text x="252" y="211" font-size="27" fill="#191919" font-weight="700" text-anchor="end">All setups</text>
+<text x="252" y="241" font-size="23" fill="#57606a" text-anchor="end">41,444 setups</text>
+<path d="M270 184h449.0a4 4 0 0 1 4 4v22a4 4 0 0 1 -4 4H270z" fill="#257de0"/>
+<text x="735" y="209" font-size="27" fill="#191919" font-weight="700">45.3%</text>
+<path d="M270 216h448.2a4 4 0 0 1 4 4v22a4 4 0 0 1 -4 4H270z" fill="#8c959f"/>
+<text x="734.2" y="241" font-size="27" fill="#191919">45.2%</text>
+<text x="252" y="315" font-size="27" fill="#191919" font-weight="700" text-anchor="end">With CISD</text>
+<text x="252" y="345" font-size="23" fill="#57606a" text-anchor="end">29,022 setups</text>
+<path d="M270 288h498.8a4 4 0 0 1 4 4v22a4 4 0 0 1 -4 4H270z" fill="#257de0"/>
+<text x="784.8" y="313" font-size="27" fill="#191919" font-weight="700">50.3%</text>
+<path d="M270 320h497.1a4 4 0 0 1 4 4v22a4 4 0 0 1 -4 4H270z" fill="#8c959f"/>
+<text x="783.1" y="345" font-size="27" fill="#191919">50.1%</text>
+<text x="252" y="419" font-size="27" fill="#191919" font-weight="700" text-anchor="end">Without CISD</text>
+<text x="252" y="449" font-size="23" fill="#57606a" text-anchor="end">12,422 setups</text>
+<path d="M270 392h332.7a4 4 0 0 1 4 4v22a4 4 0 0 1 -4 4H270z" fill="#257de0"/>
+<text x="618.7" y="417" font-size="27" fill="#191919" font-weight="700">33.7%</text>
+<path d="M270 424h333.8a4 4 0 0 1 4 4v22a4 4 0 0 1 -4 4H270z" fill="#8c959f"/>
+<text x="619.8" y="449" font-size="27" fill="#191919">33.8%</text>
+<path d="M270 176v292" stroke="#57606a" stroke-width="2"/>
+<text x="30" y="516" font-size="27" fill="#191919">Average per setup, before costs: 0.00, 0.00, 0.00 times the risk.</text>
+<text x="30" y="554" font-size="27" fill="#191919">A CISD puts you closer to the target and further from the stop.</text>
+</svg>

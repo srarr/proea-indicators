@@ -1,7 +1,7 @@
 # GitHub Pages (Jekyll) for this repository: README.md is the home page, each folder README its own page, with SEO
 # tags, a sitemap and links between the Markdown files rewritten to pages.
 title: "Free TradingView indicators and strategies with Pine Script v6 source"
-description: "Free TradingView indicators and strategies with Pine Script v6 source: Fractal Model, CRT, ICT killzones, IFVG, order blocks & FVG, gold sweeps, prop drawdown lines, and Bot Stack, a trading bot strategy with webhook alerts."
+description: "Free TradingView indicators and strategies with Pine Script v6 source: a duplicate indicator finder, Fractal Model, CRT, ICT killzones, IFVG, order blocks & FVG, gold sweeps, prop drawdown lines, and Bot Stack, a trading bot strategy with webhook alerts."
 theme: jekyll-theme-primer
 plugins:
   - jekyll-seo-tag
@@ -17,10 +17,8 @@ relative_links:
 exclude:
   - scripts
   # instructions for coding agents, not pages
+  - skills
   - AGENTS.md
   - CLAUDE.md
   - GEMINI.md
   - .github
-  - CITATION.cff
-  - CODE_OF_CONDUCT.md
-  - SECURITY.md

@@ -38,6 +38,8 @@ script follows. Open an issue first, quoting the source, before you write code.
 - Update the indicator's `README.md` (its rule, settings and alerts) in the same pull request, plus `CHANGELOG.md`.
 - The **compile check** must pass. It sends each script to TradingView's compiler, and any error or warning fails it.
   Run it locally with `node scripts/compile.mjs` (Node 20+).
+- Changed a number, a link, a rule in `overlap/`, a skill or a study? Run the matching test from
+  [AGENTS.md](../AGENTS.md#checks-to-run). The workflow runs the compile check only.
 
 ## Publishing a script on TradingView
 
@@ -50,9 +52,9 @@ script follows. Open an issue first, quoting the source, before you write code.
 
    Publish `<file>-tv.pine`, not the file in this repository.
 2. Publish it as **Open-source** under MPL-2.0. The description names no paid product and carries no link.
-3. [`indicators/ict-killzones-levels/ict-killzones-levels.pine`](indicators/ict-killzones-levels/ict-killzones-levels.pine)
+3. [`indicators/ict-killzones-levels/ict-killzones-levels.pine`](../indicators/ict-killzones-levels/ict-killzones-levels.pine)
    is the published copy and stays link-free: don't add the header lines to it.
 
 ## Code of conduct
 
-This project follows the [Contributor Covenant](https://github.com/srarr/proea-indicators/blob/main/CODE_OF_CONDUCT.md).
+This project follows the [Contributor Covenant](CODE_OF_CONDUCT.md).

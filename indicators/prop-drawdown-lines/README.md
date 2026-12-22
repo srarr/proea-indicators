@@ -45,7 +45,8 @@ Floor touched (the bar's worst price touched the binding floor) · Floor near (t
 ## Install
 
 1. Copy [`prop-drawdown-lines.pine`](prop-drawdown-lines.pine). On GitHub, use **Copy raw file**.
-2. On TradingView, open the **Pine Editor**, then **Open → New indicator**, select all, paste.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Indicator**.
+   Select all, paste.
 3. **Save**, then **Add to chart**.
 
 ## What it leaves out on purpose
@@ -54,7 +55,12 @@ Firm presets, the verdict (ON TRACK, AT RISK, FAILED) and the health score, the 
 
 ### Its full toolkit
 
-**Prop Firm Challenge Toolkit, $29 once** ([see it](https://proea.app/en/indicators/prop?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_full)), is that full toolkit. It is also inside Pine Complete Bundle, and so in the Complete Suite, $149 once, which holds Pine Pro Library plus 12 tools with their source and all 8 PDF guides ([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_suite#suite)). 7-day refund before download; in the Suite, before you view, copy or download any file's full code.
+**Prop Firm Challenge Toolkit, $29 once** ([see it](https://proea.app/en/indicators/prop?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_full)),
+is that full toolkit. It is also in the **Complete Suite, $149 once**, which holds Pine Pro Library plus 12 tools with
+their source and all 8 PDF guides ([see it](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_suite#suite)). 7-day refund before download; in the
+Suite, before you view, copy or download any file's full code; a broken or incomplete file is
+replaced or refunded at any time. Pine Pro Library on its own has no desk for this script
+([what it adds to our other free scripts](https://proea.app/en/from-github?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=prop-drawdown-lines_compare#prop-drawdown)).
 
 ## Related reading
 

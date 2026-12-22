@@ -20,8 +20,8 @@ fees, with an out-of-sample part. The veto table here counts the way that test d
 ## Add it to TradingView
 
 1. Copy [`bot-stack.pine`](bot-stack.pine) (on GitHub: **Copy raw file**).
-2. On TradingView, open the **Pine Editor**, then **Open → New strategy**, select everything, paste, **Save** and
-   **Add to chart**.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Strategy**.
+   Select everything, paste, **Save** and **Add to chart**.
 3. Open the **Strategy Tester** for the trades, and read the veto table in the chart's corner.
 
 ## Which indicators should a trading bot use?
@@ -43,8 +43,9 @@ Around the roles, the parts every bot needs and none of the switches touch:
 - **Stop:** 1.5 × ATR(14) from the fill, set with `strategy.exit` as a loss in ticks.
 - **Size:** 1% of equity ÷ (the stop distance × the symbol's point value), so a stop-out costs about 1% of equity,
   capped at equity ÷ (close × point value), so the position is never worth more than the account (no leverage). On a
-  futures chart that cap means a fraction of a contract unless the account covers one contract's full value: raise
-  the initial capital in the strategy's properties to see whole contracts.
+  futures chart that cap is a fraction of a contract unless the account covers one contract's full value, and
+  TradingView doesn't fill less than one: raise the initial capital in the strategy's properties first, or there are no
+  trades and no alerts.
 - **Exit:** a close below the lowest low of the 20 bars before (long), or above the highest high of the 20 bars
   before (short).
 - **Reversal:** with Side set to Both, a short signal while long closes the long and opens the short at the next open,
@@ -209,8 +210,8 @@ blocked.
   - The last bar: the engine closes a position still open on the last bar at its close; TradingView leaves it open.
   - Margin: `margin_long` and `margin_short` are 0, so TradingView simulates no margin calls, as the engine doesn't;
     the size cap keeps the position within the account's value.
-  - Point value: the engine has none, so on a futures chart its units are this script's contracts × the point value;
-    risk and the size cap come out the same in money.
+  - Point value: the engine has none, so on a futures chart its units are this script's contracts × the point value.
+    TradingView then rounds down to whole contracts, and the engine doesn't, so futures sizes differ.
   - Data: your exported file and TradingView's chart can differ in session, adjustments and the first bar.
 - **Commission:** 0.1% a fill on both. Initial capital: 10,000 in the script.
 
@@ -254,7 +255,8 @@ would.
 
 Any symbol and timeframe TradingView charts: forex, futures, crypto, stocks. Size comes from the symbol's point value,
 so a stop-out costs about 1% of equity on each, or less where the size cap applies. On futures, the cap at the
-account's value means a fraction of a contract unless the initial capital covers one contract's full value. Whether a
+account's value means a fraction of a contract, which TradingView doesn't fill, unless the initial capital covers one
+contract's full value. Whether a
 market suits these rules is what the veto table and the out-of-sample run are for.
 </details>
 
@@ -276,19 +278,19 @@ loss and drawdown rules. A backtest doesn't tell you a challenge would pass.
 </details>
 
 <details>
-<summary><b>How is it different from the four classic strategies?</b></summary>
+<summary><b>How is it different from the five classic strategies?</b></summary>
 
 The [classics](../README.md) each test one textbook idea (a channel breakout, an RSI(2) pullback, a Bollinger
-reversion, an EMA trend) with a 2 × ATR(14) stop and their own exit. Bot Stack stacks five roles with a 1.5 × ATR(14)
-stop and a 20-bar exit channel. All five have a switch per role, the veto table and the same webhook alerts. Start from
-the one closest to how you trade, and treat it as a baseline to beat.
+reversion, an EMA trend, a Supertrend) with a 2 × ATR(14) stop and their own exit. Bot Stack stacks five roles with a
+1.5 × ATR(14) stop and a 20-bar exit channel. All six have a switch per role, the veto table and the same webhook
+alerts. Start from the one closest to how you trade, and treat it as a baseline to beat.
 </details>
 
 ## Free, Library or Suite
 
 | | What you get | Price |
 |---|---|---|
-| Free, here | This strategy, five more MIT strategies (the closed-bar webhook template and four classics) and 17 indicators with their Pine v6 source | $0 (MIT and MPL-2.0) |
+| Free, here | This strategy, six more MIT strategies (the closed-bar webhook template and five classics) and 19 indicators with their Pine v6 source | $0 (MIT and MPL-2.0) |
 | [Pine Pro Library](https://proea.app/en/pine-library?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=bot_stack_library) | 19 desks with their full Pine v6 source, among them 11 strategy twins of ICT, SMC and price-action desks, 8 of them with JSON alerts | $49 once |
 | [Complete Suite](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=bot_stack_suite#suite) | Pine Evolution Lab (tries many variants of a strategy and keeps a record of the ones that failed), Pine Quant Studio (one out-of-sample run with costs and Monte Carlo, inside Pine Complete Bundle), Pine Pro Library and more | $149 once |
 

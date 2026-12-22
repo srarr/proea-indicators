@@ -14,16 +14,17 @@ It is a textbook baseline to beat, not a recommendation; a backtest is the past 
 - The same rules run on ProEA's engine, from the JSON below
 - JSON or text alerts for TradersPost, PickMyTrade, PineConnector and your own endpoint
 
-The four classic baselines: **Donchian Breakout** ·
+The five classic baselines: **Donchian Breakout** ·
 [RSI(2) Pullback](../rsi2-pullback/README.md) ·
 [Bollinger Reversion](../bollinger-reversion/README.md) ·
-[EMA Trend](../ema-trend/README.md)
+[EMA Trend](../ema-trend/README.md) ·
+[Supertrend Strategy](../supertrend-strategy/README.md)
 
 ## Add it to TradingView
 
 1. Copy [`donchian-breakout.pine`](donchian-breakout.pine) (on GitHub: **Copy raw file**).
-2. On TradingView, open the **Pine Editor**, then **Open → New strategy**, select everything, paste, **Save** and
-   **Add to chart**.
+2. On TradingView, open the **Pine Editor**, click the script's name at its top left, then **Create new → Strategy**.
+   Select everything, paste, **Save** and **Add to chart**.
 3. Open the **Strategy Tester** for the trades, and read the veto table in the chart's corner.
 
 ## The rules
@@ -43,7 +44,7 @@ Around the roles, the parts no switch touches:
 |---|---|
 | Exit | Long: a close below the lowest low of the 10 bars before. Short: a close above the highest high of the 10 bars before. |
 | Stop | 2 × ATR(14) from the fill. |
-| Size | 1% of equity at risk to the stop, capped so the position is never worth more than the account. |
+| Size | 1% of equity at risk to the stop, capped so the position is never worth more than the account. **On futures, raise Initial capital first** (the strategy's settings, Properties). At 10,000 the cap is under one contract, for example 0.25 MNQ at 20,000, and TradingView doesn't fill less than one: the veto table counts signals, but there are no trades and no alerts, even with a fixed alert quantity. The capital must cover price × point value of one contract, and 1% of it must cover one contract's stop. |
 | Reversal | With Side set to Both, a short signal while long closes the long and opens the short at the next open (and the other way round). The reversal is tested before the exit. |
 | Costs | 0.1% commission a fill on both. Slippage: 0.05% of price in the engine, 2 ticks in the script. |
 
@@ -85,11 +86,11 @@ high or low is not in its channel.
 
 1. **TradingView's Strategy Tester.** Add the script as above. The properties are set: 10,000 initial capital, 0.1%
    commission a fill, 2 ticks of slippage.
-2. **ProEA's strategy backtester, in your browser.** [Open it with these rules loaded](https://proea.app/en/tools/strategy-backtester?preset=donchian-breakout&utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=classics_donchian-breakout).
+2. **ProEA's strategy backtester, in your browser.** [Open it with these rules loaded](https://proea.app/en/tools/strategy-backtester?preset=donchian-breakout&utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=classics_donchian-breakout).
    Open your own price file (TradingView's **Export chart data**, an MT5 export, or an exchange download you make)
    and keep 30% out of sample. The file is read in your browser and isn't uploaded.
 3. **Your AI agent, with ProEA's free MCP server.** Connect `https://proea.app/api/mcp` (no key; 10 calls in 24 hours
-   for one network; [how to connect it](https://proea.app/en/mcp?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=classics_donchian-breakout_mcp)).
+   for one network; [how to connect it](https://proea.app/en/mcp?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=classics_donchian-breakout_mcp)).
    Call `backtest_strategy` with the JSON above, your bars, `out_of_sample_percent: 30` and `remove_each: true`. The
    answer runs the rules again without each entry condition, from the same first bar, after fees, and gives each
    run's trades, unique vetoes and out-of-sample numbers.
@@ -143,8 +144,8 @@ The rules are the same. ADX(14) and ATR(14) are written out in the script with t
   Compare the two trade lists on those bars.
 - **The last bar:** the engine closes a position still open on the last bar at its close; TradingView leaves it open.
 - **Margin:** `margin_long` and `margin_short` are 0, so TradingView simulates no margin calls, as the engine doesn't.
-- **Point value:** the engine has none, so on a futures chart its units are the script's contracts × the point value;
-  risk and the size cap come out the same in money.
+- **Point value:** the engine has none, so on a futures chart its units are the script's contracts × the point value.
+  TradingView then rounds down to whole contracts, and the engine doesn't, so futures sizes differ.
 - **Data:** export the bars from the same chart you test on, so both start on the same first bar. Your file and the
   chart can still differ in session, adjustments and history.
 - **Side:** the JSON trades both sides. Set Side to Both to compare.
@@ -166,9 +167,9 @@ what the paid tools do:
 
 | | What you get | Price |
 |---|---|---|
-| Free, here | This strategy, the three other classics, Bot Stack and the indicators in this repo, with their Pine v6 source | $0 (MIT and MPL-2.0) |
-| [Pine Pro Library](https://proea.app/en/pine-library?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=classics_donchian-breakout_library) | 19 desks with their full Pine v6 source, among them 11 strategy twins of ICT, SMC and price-action desks | $49 once |
-| [Complete Suite](https://proea.app/en/pricing?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=classics_donchian-breakout_suite#suite) | Pine Evolution Lab (tries many variants of a strategy against a random-entry baseline and keeps a record of the ones that failed) and Pine Quant Studio (runs the one you keep out of sample once, with costs and Monte Carlo; inside Pine Complete Bundle), plus Pine Pro Library and more | $149 once |
+| Free, here | This strategy, the four other classics, Bot Stack and the indicators in this repo, with their Pine v6 source | $0 (MIT and MPL-2.0) |
+| [Pine Pro Library](https://proea.app/en/pine-library?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=classics_donchian-breakout_library) | 19 desks with their full Pine v6 source, among them 11 strategy twins of ICT, SMC and price-action desks | $49 once |
+| [Complete Suite](https://proea.app/en/pricing?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=classics_donchian-breakout_suite#suite) | Pine Evolution Lab (tries many variants of a strategy against a random-entry baseline and keeps a record of the ones that failed) and Pine Quant Studio (runs the one you keep out of sample once, with costs and Monte Carlo; inside Pine Complete Bundle), plus Pine Pro Library and more | $149 once |
 
 ## Alerts for your bot
 
@@ -188,7 +189,7 @@ only**, your receiver's webhook URL, and this as the whole message:
 Exits only close: they never open the other side. A reversal sends the close and the new entry as two alerts. The
 alert's stop price is set from the signal bar's close (the fill isn't known yet); the strategy's own stop is set from
 the fill. **Alert quantity** sends a fixed number by default: set it before you go live. Check any message with the
-free [webhook JSON checker](https://proea.app/en/tools/tradingview-webhook-json-builder?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=classics_donchian-breakout_webhook)
+free [webhook JSON checker](https://proea.app/en/tools/tradingview-webhook-json-builder?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=classics_donchian-breakout_webhook)
 before real money follows it.
 
 ## License
