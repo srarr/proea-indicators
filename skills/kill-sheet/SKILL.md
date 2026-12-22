@@ -59,7 +59,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/cli.mjs" trades.csv --tries 100 --ideas 1
 - `--unseen`: only the trades that the file marks as out of sample.
 - `--max-loss 5000`: the size that keeps the most they can lose under that sum. When the size grows with the account, write a share of it: `20%`.
 - `--prices spy.csv`: only for a file of daily returns or an equity curve, as Python backtests save it: the market it traded, a date and a close in each row.
-  Such a file is counted in months, and it is never ALIVE without those prices. Ask for them. `--column "RSI"` picks one strategy when the file holds several.
+  Such a file is counted in months, and it is never ALIVE without those prices, or with only one row a month. Ask for them, and for a row for each day. `--column "RSI"` picks one strategy when the file holds several.
 - `--html report.html`: one page they can open and drag. Offer it: it shows more than you can say.
 - `--card card.svg`: a picture of the result, as SVG. For a PNG, open the page and press "Save the picture".
 - `--json`: every number, for your own checks.

@@ -87,8 +87,8 @@ Keep every one of these, in new scripts and in edits:
   `skills/kill-sheet/example/` holds copies of the two example files.
 - proea.app shows its own copy of the Kill Sheet, and the front page links to it. After a change in `kill-sheet/` that copy
   is old until the site gets the new files. `node scripts/hosted.mjs` asks both the same questions (Playwright, network).
-- A file of daily returns or equity is counted in months, never in trades (`returns.mjs`), and without its market's prices it is
-  never ALIVE. No kind without an edge in `curves.json` may pass more than 8 times in 100.
+- A file of daily returns or equity is counted in months, never in trades (`returns.mjs`), and without its market's prices, or with
+  one row a month, it is never ALIVE. No kind without an edge in `curves.json` may pass more than 8 times in 100.
 - The Kill Sheet never scores and never promises: ALIVE means that this file didn't kill it. Where its kill line is named,
   its price is named too: how many of the edges that go away it misses.
 - The 18 lines on the front page are lines of `rsi-50-is-ema-27.pine`. Change the file first, then the page.
