@@ -20,6 +20,9 @@ tester or the account history: drop it in as it is. An Interactive Brokers state
 number a line. It tells you about every guess it makes. Fees in a column of their own come off only when the numbers show that the profit
 is before them, and it says so. When StrategyQuant marks trades as out of sample, it can judge those alone.
 
+**In a repository.** A [GitHub Action](../docs/action.md) writes this sheet into the summary of each run. It reads the list you
+commit and doesn't run your strategy. In a public repository everyone can read it.
+
 **Test yourself.** With 90 trades or more, press **Hide my last third**. It judges the first two thirds, asks whether you
 would trade them, and then shows the rest. It is a fair test only when those trades had no part in choosing the strategy. If you picked it on
 the whole file, they were picked too: the best of 10 versions with no edge at all still made money in its last third 85% of the time.

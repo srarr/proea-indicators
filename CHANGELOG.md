@@ -15,6 +15,7 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 ### Added
 - **One command:** `npx github:srarr/proea-indicators` plays the example in the terminal. With `trades.csv --tries 100` it judges yours, `overlap rsi macd` compares indicators, and `mcp` starts the server below. Nothing else is installed.
 - **The Kill Sheet as a local MCP server** (`mcp/`), MIT: six tools for Claude Code, Codex, Gemini CLI and other apps. It runs on your computer, needs no key and sends nothing. The Claude Code plugin has it in it.
+- **A GitHub Action:** `uses: srarr/proea-indicators@main` writes a Kill Sheet into the job summary for each list of trades in a repository, and can turn the job red on DEAD or IN DOUBT. Without a count of versions, a file that would pass reads NOT COUNTED. It needs no install, no secret and no write permission. It doesn't run the strategy, and in a public repository everyone can read the summary. [How to use it](docs/action.md)
 - **A count that an agent keeps.** `tried "RSI 14 over 50" --idea rsi`, or the server's `log_version`, writes each version down in a small CSV. The sheet then judges the winner by all of them.
 - **What now:** one next step after the verdict, on the page, in the command and in its JSON. It never tells you to trade.
 - **MetaTrader's web pages.** Kill Sheet reads the reports that MetaTrader 4 and 5 save as `.htm` or `.html`, from the tester or the account history. Any other web page gets a sentence that says what to do.

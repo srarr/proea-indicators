@@ -14,7 +14,7 @@ sheet is about the old one.
 ## Start
 
 1. Export the list of trades. On TradingView: open the Strategy Report, the **List of trades** tab, and press **Download**.
-   A MetaTrader 5 report works too, and so does any table with a profit column, up to 20,000 trades.
+   A MetaTrader report (HTML or XLSX) works too, and so does any table with a profit column, up to 20,000 trades.
 2. Commit it, for example as `exports/breakout.csv`.
 3. Save this as `.github/workflows/kill-sheet.yml`, with your own number at `tries`:
 
