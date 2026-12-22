@@ -10,8 +10,9 @@ and when to switch it off. No score.
   </picture>
 </p>
 
-**Open it.** Download [`kill-sheet.html`](kill-sheet.html) (GitHub: **Download raw file**) and open it in a browser. One
-file, nothing to install, no account. The page has no code that sends anything, and its own policy blocks background requests.
+**Open it.** [In your browser](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=kill-sheet_open), or download [`kill-sheet.html`](kill-sheet.html) (GitHub: **Download raw file**)
+and open it with the network off. Nothing to install, no account. The file has no code that sends anything, and its own policy blocks
+background requests. The site counts that the sheet was used, and sends nothing from your trades.
 
 **Give it your trades.** On TradingView, open the strategy's report and download the **List of trades** as CSV, or the
 whole report as XLSX. A MetaTrader 5 report, an Interactive Brokers statement and most journals work too, and so does one
