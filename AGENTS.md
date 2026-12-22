@@ -26,12 +26,13 @@ code, and four agent skills.
 | `.claude-plugin/` | The Claude Code plugin and its marketplace, both named `proea-indicators` | |
 | `cli/`, `package.json` | The one command: `npx github:srarr/proea-indicators`. It plays the example, or hands over to the Kill Sheet, the overlap engine or the server below | MIT |
 | `mcp/` | The Kill Sheet and the overlap engine as a local MCP server over stdio, with a tool that counts the versions an agent tried | MIT |
+| `action.yml`, `scripts/action.mjs` | The GitHub Action: a Kill Sheet in the job summary for each list of trades. Its page is `docs/action.md`, and `.github/workflows/action.yml` runs it | MIT |
 | `mql5/SafePreTradeCheck.mqh` and `mql5/README.md` | An MQL5 new-bar guard, spread gate, lot normalization and margin check. No build here compiles it | MIT |
 | `datasets/*.csv` | Research data behind ProEA's published studies | see the README |
 | `scripts/compile.mjs` | Sends every script to TradingView's compiler; used by `.github/workflows/compile.yml` | |
 | `scripts/skills.test.mjs`, `scripts/readme.test.mjs` | Checks for the skills and the plugin, and for the links, counts and numbers in the READMEs | |
 | `assets/` | Screenshots and diagrams for the READMEs. `kill-sheet-demo.gif` comes from `scripts/film.mjs` and `social-preview.png` from `scripts/social.mjs`; both need Playwright with Chromium, and the film needs ffmpeg | |
-| `.github/` | `CONTRIBUTING.md` (three recipes, each with its proof), `SECURITY.md` (what each part reads, writes and sends), `CODE_OF_CONDUCT.md`, the issue forms and the two workflows | |
+| `.github/` | `CONTRIBUTING.md` (three recipes, each with its proof), `SECURITY.md` (what each part reads, writes and sends), `CODE_OF_CONDUCT.md`, the issue forms and the three workflows | |
 | `ROADMAP.md` | What is open, by who can do it. Take a job out in the change that does it | |
 
 ## House rules for any script change
@@ -74,6 +75,7 @@ Keep every one of these, in new scripts and in edits:
 | `skills/`, `.claude-plugin/`, `overlap/`, `kill-sheet/` or the newest version in `CHANGELOG.md` | `node --test scripts/skills.test.mjs` |
 | `mcp/`, or an option of `kill-sheet/cli.mjs` or `overlap/overlap.mjs` | `node --test mcp/test.mjs` |
 | `package.json`, `cli/`, or a file that the command needs | `node --test scripts/package.test.mjs` |
+| `action.yml`, `docs/action.md`, or the words and the `--json` of `kill-sheet/` | `node --test scripts/action.test.mjs` |
 | `fractal-model.pine` or `research/` | `node research/cisd-on-random-prices/test.mjs` |
 
 - One signal has one rule: the words in `overlap/signals.mjs`, in the finder's tooltip and in its README stay the same.

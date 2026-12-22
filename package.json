@@ -12,7 +12,7 @@
   "bin": { "kill-sheet": "cli/main.mjs" },
   "files": ["cli/", "kill-sheet/*.mjs", "kill-sheet/*.html", "kill-sheet/README.md", "kill-sheet/example/", "overlap/overlap.mjs", "overlap/signals.mjs", "overlap/matrix.json", "mcp/server.mjs", "mcp/README.md"],
   "scripts": {
-    "test": "node --test scripts/readme.test.mjs scripts/skills.test.mjs scripts/package.test.mjs scripts/translations.test.mjs kill-sheet/test.mjs kill-sheet/markets.test.mjs overlap/test.mjs overlap/test-finder.mjs mcp/test.mjs research/cisd-on-random-prices/test.mjs"
+    "test": "node --test scripts/readme.test.mjs scripts/skills.test.mjs scripts/package.test.mjs scripts/action.test.mjs scripts/translations.test.mjs kill-sheet/test.mjs kill-sheet/markets.test.mjs overlap/test.mjs overlap/test-finder.mjs mcp/test.mjs research/cisd-on-random-prices/test.mjs"
   },
   "keywords": ["backtest", "backtesting", "overfitting", "monte-carlo", "trading", "tradingview", "pine-script", "algorithmic-trading", "quant", "mcp", "mcp-server", "agent-skills", "claude-code"]
 }
