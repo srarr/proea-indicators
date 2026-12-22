@@ -19,7 +19,7 @@ import { adviceWords, catchWords, chanceWords, expectWords, killLines, limitWord
 import { SAYS, chinese, firstLanguage, share, used, zh } from "./zh.mjs";
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8"), EX = read("example/aud-usd-best-of-100.csv"), NEXT = read("example/aud-usd-the-next-five-years.csv");
-const SHOWN = ["reader.mjs", "kill-sheet.mjs", "words.mjs", "card.mjs", "app.mjs"]; // the modules whose words land on the page
+const SHOWN = ["reader.mjs", "kill-sheet.mjs", "words.mjs", "card.mjs", "app.mjs", "returns.mjs", "returns-page.mjs"]; // the modules whose words land on the page
 
 /* ---------- what counts as Chinese ---------- */
 
