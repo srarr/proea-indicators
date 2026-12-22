@@ -6,8 +6,10 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 
 ### Fixed
 - **ALIVE no longer rewards a market that only rose.** Until now, a coin that says when to buy could pass on a rising market: on made-up prices that rise 9% a year, 36.9% of such backtests were called ALIVE. Now it is 4.4%. When the file has prices, ALIVE needs the luck test twice: on the trades as they stand, and with the market's own move taken out. Trades that ran at the same time count as one stretch, so ten stocks bought on one good day are not ten tests. The price: more real edges that only buy end IN DOUBT. A sheet that you made with an earlier version can change from ALIVE to IN DOUBT, never to DEAD. Both tables: `kill-sheet/README.md`, "A market that rose".
-- **A List of trades in another language is read right.** A Chinese TradingView file gave the running total as the profit, and counted each trade twice. Now the reader finds the columns by what is in them, in any language, and says which one it took as the profit. A short or filtered list is read right or turned away with one sentence.
-- A log of entries and exits keeps its break-even trades, and each exit finds its own entry. Exchange fills with the fee booked in the P&L are read this way too.
+- **A List of trades in another language is read right.** A Chinese TradingView file gave the running total as the profit, and counted each trade twice. Now the reader finds the columns by what is in them, in any language, and says which one it took as the profit. A list that is short, filtered, has a total under it or lost some columns is read right or turned away with one sentence.
+- Prices and sizes with three decimals in every row, such as 151.204, were read as thousands. The rest of the file now settles it.
+- One very long number in a file could freeze the page.
+- A log of entries and exits keeps its break-even trades, and each exit finds its own entry, also when a position was closed in parts. Exchange fills with the fee booked in the P&L are read this way too.
 - Kill Sheet page: hiding the last third of a file whose first part lost money left no way to show it again.
 - Live or hidden trades were called "at or above" the pace to expect when they made less than it. Now the sheet says so only when it is true, on the page and in the command.
 - The server at proea.app answers 5 tool calls in 24 hours for one network without an account. The pages and skills here still said 10.
@@ -21,7 +23,7 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 - **What now:** one next step after the verdict, on the page, in the command and in its JSON. It never tells you to trade.
 - **MetaTrader's web pages.** Kill Sheet reads the reports that MetaTrader 4 and 5 save as `.htm` or `.html`, from the tester or the account history. Any other web page gets a sentence that says what to do.
 - **A picture that tells the end.** After "Show the next five years" or "Show the last 40 trades", the saved picture and the copied text carry what came next, a gain as plainly as a loss. The buttons stand under the chart, and a phone that can share a picture gets a Share button.
-- A fee in its own column comes off the profit when the prices and sizes prove that it isn't in yet, or when the file is from TopstepX or QuantConnect, and the sheet says so. Where it can't be proven, the warning stays.
+- A fee in its own column comes off the profit when the prices and sizes prove that it isn't in yet, or when the file is from TopstepX or QuantConnect, and the sheet says so. Where it can't be proven, the warning stays. A rebate among the fees is added back.
 - More files say which way a trade went: Tradovate, Sierra Chart, backtesting.py, Bybit, Freqtrade and vectorbt. A file that was cut off, a list with missing trade numbers and a report whose trades don't add up to its own total each get a warning.
 - `--max-loss` in the command: the size at which the kill line costs what you can lose.
 - **The short front page in seven more languages:** Chinese, Japanese, Korean, Spanish, Portuguese, Russian and Thai (`docs/readme/`). A test holds every number and command to the English page.
