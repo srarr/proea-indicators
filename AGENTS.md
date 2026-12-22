@@ -14,8 +14,8 @@ code, and four agent skills.
 | Path | What it holds | License |
 |---|---|---|
 | `indicators/<name>/<name>.pine` and its `README.md` | One indicator per folder; the README states the rule in the order the code applies it | MPL-2.0 |
-| `indicators/*-mit.pine` | Two complete desks (Value Envelope, ICT Levels Desk) | MIT |
-| `strategies/closed-bar-webhook-strategy-mit.pine` | A closed-bar `strategy()` template with webhook `alert_message` builders | MIT |
+| `indicators/*-mit.pine` and the `.md` beside each | Two complete desks (Value Envelope, ICT Levels Desk). The `.md` states the rule, as a folder's README does | MIT |
+| `strategies/closed-bar-webhook-strategy-mit.pine` and its `.md` | A closed-bar `strategy()` template with webhook `alert_message` builders | MIT |
 | `strategies/bot-stack/bot-stack.pine` and its `README.md` | Bot Stack: roles with one switch each, a unique-veto table, ATR stop, risk sizing, webhook alerts | MIT |
 | `strategies/<id>/<id>.pine` and its `README.md` for `donchian-breakout`, `rsi2-pullback`, `bollinger-reversion`, `ema-trend`, `supertrend-strategy` | Five classic strategies built like Bot Stack (2 × ATR(14) stop, 1% risk, a switch per role, the veto table, webhook alerts): textbook baselines to beat | MIT |
 | `strategies/README.md` | The index of the seven strategies and their webhook alert message | |
@@ -26,12 +26,13 @@ code, and four agent skills.
 | `.claude-plugin/` | The Claude Code plugin and its marketplace, both named `proea-indicators` | |
 | `cli/`, `package.json` | The one command: `npx github:srarr/proea-indicators`. It plays the example, or hands over to the Kill Sheet, the overlap engine or the server below | MIT |
 | `mcp/` | The Kill Sheet and the overlap engine as a local MCP server over stdio, with a tool that counts the versions an agent tried | MIT |
-| `mql5/SafePreTradeCheck.mqh` | An MQL5 new-bar guard, spread gate, lot normalization and margin check | MIT |
+| `mql5/SafePreTradeCheck.mqh` and `mql5/README.md` | An MQL5 new-bar guard, spread gate, lot normalization and margin check. No build here compiles it | MIT |
 | `datasets/*.csv` | Research data behind ProEA's published studies | see the README |
 | `scripts/compile.mjs` | Sends every script to TradingView's compiler; used by `.github/workflows/compile.yml` | |
 | `scripts/skills.test.mjs`, `scripts/readme.test.mjs` | Checks for the skills and the plugin, and for the links, counts and numbers in the READMEs | |
 | `assets/` | Screenshots and diagrams for the READMEs. `kill-sheet-demo.gif` comes from `scripts/film.mjs` and `social-preview.png` from `scripts/social.mjs`; both need Playwright with Chromium, and the film needs ffmpeg | |
-| `.github/` | `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, the issue forms and the workflow | |
+| `.github/` | `CONTRIBUTING.md` (three recipes, each with its proof), `SECURITY.md` (what each part reads, writes and sends), `CODE_OF_CONDUCT.md`, the issue forms and the two workflows | |
+| `ROADMAP.md` | What is open, by who can do it. Take a job out in the change that does it | |
 
 ## House rules for any script change
 
@@ -66,7 +67,7 @@ Keep every one of these, in new scripts and in edits:
 
 | After a change to | Run |
 |---|---|
-| A README, a script count, an issue form, a file's place, or the 18 lines on the front page | `node --test scripts/readme.test.mjs` |
+| Any `.md` file, a script count, an issue form, a file's place, a job in `ROADMAP.md`, or the 18 lines on the front page | `node --test scripts/readme.test.mjs` |
 | `kill-sheet/`, or a Kill Sheet number in the root README | `node kill-sheet/test.mjs` |
 | `overlap/`, or an overlap number in the root README or the finder's README | `node overlap/test.mjs` |
 | `duplicate-indicator-finder.pine`, `rsi-50-is-ema-27.pine` or `overlap/` | `node overlap/test-finder.mjs` |

@@ -3,15 +3,15 @@
 // checked for its form only. overlap/test.mjs checks the overlap numbers.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
-import { dirname, join, normalize, relative } from "node:path";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { basename, dirname, join, normalize } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const read = (path) => readFileSync(join(ROOT, path), "utf8");
 const walk = (dir) =>
   readdirSync(join(ROOT, dir), { withFileTypes: true }).flatMap((e) => {
-    const path = join(dir, e.name);
+    const path = join(dir, e.name).replaceAll("\\", "/"); // Windows
     if (e.isDirectory()) return [".git", "node_modules"].includes(e.name) ? [] : walk(path);
     return [path];
   });
@@ -81,37 +81,120 @@ test("links to this repository use /blob/main/, and every proea.app link says wh
   assert.deepEqual(wrong, []);
 });
 
+/** The page of a script: its folder's README.md, or for a script without a folder the .md beside it. */
+const pageOf = (f) => (/^[^/]+\/[^/]+$/.test(f) ? f.replace(/\.pine$/, ".md") : `${dirname(f)}/README.md`);
+const SCRIPTS = FILES.filter((f) => f.endsWith(".pine"));
+
 test("script counts match the folders", () => {
-  const scripts = FILES.filter((f) => f.endsWith(".pine"));
-  const indicators = scripts.filter((f) => f.startsWith("indicators"));
-  const strategies = scripts.filter((f) => f.startsWith("strategies"));
+  const indicators = SCRIPTS.filter((f) => f.startsWith("indicators")), strategies = SCRIPTS.filter((f) => f.startsWith("strategies"));
   const mit = indicators.filter((f) => f.endsWith("-mit.pine"));
   const words = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"];
-  const [n, m, s] = [indicators.length, indicators.length - mit.length, strategies.length];
-  for (const said of [`${n} indicators by [ProEA]`, `${m} under MPL-2.0, ${mit.length} complete desks under MIT`, `[${n} indicators](#indicators)`, `[${s} strategies](#strategies)`,
-    `badge/indicators-${n}-`, `badge/strategies-${s}-`, `the ${words[s]} strategies`]) assert.ok(README.includes(said), `README.md should say: ${said}`);
-  assert.ok(PAID.includes(`${n} indicators and ${s} strategies`));
-  const agents = read("AGENTS.md").replace(/\s+/g, " ");
-  for (const said of [`${n} indicators (${m} under MPL-2.0, ${mit.length} complete desks under MIT), ${words[s]} MIT strategies`, `Every Pine script (${scripts.length} files)`])
-    assert.ok(agents.includes(said), `AGENTS.md should say: ${said}`);
-  assert.match(read("strategies/README.md"), new RegExp(`^${words[s][0].toUpperCase()}${words[s].slice(1)} Pine Script v6 strategies`, "m"));
-  // Every script has its row, on the front page and in the strategies index.
-  const page = (f) => (statSync(join(ROOT, dirname(f), "README.md"), { throwIfNoEntry: false }) && dirname(f).includes("/") ? `${dirname(f)}/README.md` : f);
-  for (const f of scripts) assert.ok(README.includes(`| **[`) && README.includes(`](${page(f)})**`), `README.md has no row for ${f}`);
-  for (const f of strategies) assert.ok(read("strategies/README.md").includes(`](${relative("strategies", page(f))})`), `strategies/README.md has no row for ${f}`);
+  const [n, m, s] = [indicators.length, indicators.length - mit.length, strategies.length], cap = (w) => w[0].toUpperCase() + w.slice(1);
+  const SAID = {
+    "README.md": [`${n} indicators by [ProEA]`, `${m} under MPL-2.0, ${mit.length} complete desks under MIT`, `[${n} indicators](#indicators)`, `[${s} strategies](#strategies)`,
+      `badge/indicators-${n}-`, `badge/strategies-${s}-`, `alt="${n} indicators"`, `alt="${s} strategies"`, `the ${words[s]} strategies`],
+    "docs/free-or-paid.md": [`${n} indicators and ${s} strategies`],
+    "AGENTS.md": [`${n} indicators (${m} under MPL-2.0, ${mit.length} complete desks under MIT), ${words[s]} MIT strategies`, `Every Pine script (${SCRIPTS.length} files)`],
+    "strategies/README.md": [`${cap(words[s])} Pine Script v6 strategies`],
+    "strategies/bot-stack/README.md": [`${n} indicators with their Pine v6 source`],
+  };
+  // All of them at once: whoever adds a script reads here every place that still has the old number.
+  const stale = Object.entries(SAID).flatMap(([page, all]) => { const text = read(page).replace(/\s+/g, " "); return all.filter((said) => !text.includes(said)).map((said) => `${page} should say: ${said}`); });
+  // The title may say any of these numbers, or none. A number it says is the folders' own.
+  const title = README.split("\n").find((l) => l.startsWith("# ")), count = { indicators: n, strategies: s, scripts: SCRIPTS.length };
+  for (const [, number, of] of title.matchAll(/(\d+) (?:[\w-]+ )*?(indicators|strategies|scripts)\b/gi))
+    if (Number(number) !== count[of.toLowerCase()]) stale.push(`README.md's title should say: ${count[of.toLowerCase()]} ${of}, not ${number}`);
+  assert.deepEqual(stale, []);
 });
 
+test("every script has a page, and a row on the front page and in the strategies index", () => {
+  const index = read("strategies/README.md"), wrong = [];
+  for (const f of SCRIPTS) {
+    // The row of a script without a folder may open its page or its source.
+    const rows = [...new Set([pageOf(f), pageOf(f).endsWith("/README.md") ? pageOf(f) : f])];
+    if (!existsSync(join(ROOT, pageOf(f)))) wrong.push(`${pageOf(f)} is missing`);
+    else if (!read(pageOf(f)).includes(`](${basename(f)})`)) wrong.push(`${pageOf(f)} doesn't link ${basename(f)}`);
+    if (!rows.some((r) => new RegExp(`^\\| \\*\\*\\[[^\\]]+\\]\\(${r.replace(/[.]/g, "\\.")}\\)\\*\\*`, "m").test(README))) wrong.push(`README.md has no row for ${f}`);
+    if (f.startsWith("strategies") && !rows.some((r) => index.includes(`](${r.slice("strategies/".length)})`))) wrong.push(`strategies/README.md has no row for ${f}`);
+  }
+  assert.deepEqual(wrong, []);
+});
+
+test("the page of a script without a folder has the settings, the defaults and the alerts of its code", () => {
+  const wrong = [], alone = SCRIPTS.filter((f) => !pageOf(f).endsWith("/README.md"));
+  assert.ok(alone.length >= 3);
+  for (const f of alone) {
+    const code = read(f), text = read(pageOf(f)), flat = text.replace(/\s+/g, " ");
+    const inputs = [...code.matchAll(/= input(?:\.\w+)?\(("[^"]*"|[^,]+), "([^"]*)"/g)].map(([, value, name]) => [name.trim(), value.replace(/^"|"$/g, "")]);
+    const word = (v) => ({ true: "on", false: "off", "": "blank" })[v] ?? v;
+    const rows = text.split("## Settings")[1].split("\n## ")[0].split("\n").filter((l) => l.startsWith("| ")).slice(1).map((l) => l.split("|").slice(1, 3).map((x) => x.trim()));
+    for (const [name, value] of rows) if (!inputs.some(([n, v]) => n === name && word(v) === value)) wrong.push(`${pageOf(f)}: no setting "${name}" with the default ${value}`);
+    const all = /The script has (\d+) settings in all/.exec(flat)?.[1] ?? rows.length;
+    if (Number(all) !== inputs.length) wrong.push(`${pageOf(f)} says ${all} settings, the code has ${inputs.length}`);
+    for (const [, name] of code.matchAll(/^\s*alertcondition\([^"]*"([^"]+)"/gm)) if (!flat.includes(name)) wrong.push(`${pageOf(f)} doesn't name the alert ${name}`);
+  }
+  const mql5 = read("mql5/README.md");
+  for (const [, name] of read("mql5/SafePreTradeCheck.mqh").matchAll(/^\w+ (ProEA_\w+)\(/gm)) if (!mql5.includes(`| \`${name}(`)) wrong.push(`mql5/README.md has no row for ${name}`);
+  assert.deepEqual(wrong, []);
+});
+
+const FORMS = ".github/ISSUE_TEMPLATE/";
+const options = (form) => [...read(FORMS + form).matchAll(/^ +- "(.+)"$/gm)].map((m) => m[1]);
+
 test("both issue forms list every script", () => {
-  const squash = (words) => words.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const squash = (words) => words.toLowerCase().replace(/[^a-z0-9]/g, ""), missing = [];
   for (const form of ["bug_report.yml", "script_request.yml"]) {
-    const options = [...read(`.github/ISSUE_TEMPLATE/${form}`).matchAll(/^ +- "(.+)"$/gm)].map((m) => m[1]);
-    for (const f of FILES.filter((x) => x.endsWith(".pine"))) {
+    for (const f of SCRIPTS) {
       // indicators/etf-levels/etf-levels.pine is "ETF Levels on Futures": every word of the file's name is in its option.
       const words = f.split("/").at(-1).replace(/(-mit)?\.pine$/, "").split("-");
-      const found = options.some((o) => o.endsWith("(strategy)") === f.startsWith("strategies") && words.every((w) => squash(o).includes(w)));
-      assert.ok(found, `${form} has no option for ${f}`);
+      const found = options(form).some((o) => o.endsWith("(strategy)") === f.startsWith("strategies") && words.every((w) => squash(o).includes(w)));
+      if (!found) missing.push(`${form} has no option for ${f}`);
     }
   }
+  assert.deepEqual(missing, []);
+});
+
+test("the bug form names every other part too, and asks for a candle only where there is a chart", () => {
+  // Folders that are no part of their own: the scripts have an option each, and nobody runs the rest.
+  const NOT = new Set(["indicators", "strategies", "scripts", "assets"]);
+  const parts = [...new Set(FILES.map((f) => f.split("/")).filter((p) => p.length > 1 && !p[0].startsWith(".") && !NOT.has(p[0])).map((p) => p[0]))];
+  assert.ok(parts.length >= 8);
+  assert.deepEqual(parts.filter((p) => !options("bug_report.yml").some((o) => o.endsWith(`(${p}/)`))), []);
+  const fields = (form) => new Map(read(FORMS + form).split(/^  - type: /m).slice(1).map((b) => [/^    id: (\S+)/m.exec(b)?.[1], b]));
+  const bug = fields("bug_report.yml"), file = fields("kill_sheet_file.yml"), must = (b) => /^      required: true/m.test(b);
+  assert.ok(must(bug.get("script")) && must(bug.get("what")));
+  for (const id of ["symbol", "timeframe", "when"]) assert.ok(!must(bug.get(id)) && bug.get(id).includes("only for a script on a chart"), id);
+  for (const id of ["platform", "header", "rows", "right"]) assert.ok(must(file.get(id)), id);
+  assert.match(read(`${FORMS}kill_sheet_file.yml`), /Don't attach your file\.[^]*your name, your account number and your real trades/);
+});
+
+test("every link to an issue form opens one that exists", () => {
+  const wrong = [];
+  for (const f of FILES.filter((x) => /\.(md|yml|html|mjs)$/.test(x)))
+    for (const [, form] of read(f).matchAll(/issues\/new\?template=([\w.-]+)/g)) if (!existsSync(join(ROOT, FORMS, form))) wrong.push(`${f}: ${form}`);
+  assert.deepEqual(wrong, []);
+});
+
+test("the recipes, the security page and the roadmap name files that exist", () => {
+  const wrong = [];
+  for (const page of [".github/CONTRIBUTING.md", ".github/SECURITY.md", "ROADMAP.md"])
+    for (const [path] of read(page).replace(/https?:\/\/[^\s)"]+|\]\([^)]*\)/g, "").matchAll(/(?:[\w.-]+\/)+[\w.-]+\.(?:mjs|md|yml|pine|mqh|html|json)\b/g))
+      if (!existsSync(join(ROOT, path))) wrong.push(`${page}: ${path}`);
+  assert.deepEqual(wrong, []);
+  // What recipe 1 tells a reader to look for.
+  const reader = read("kill-sheet/reader.mjs");
+  for (const name of [/^const PNL = /m, /^const RANK = /m, /^export (?:async )?function parseTrades\(/m, /^ +const at = \{/m]) assert.match(reader, name);
+  assert.match(read("kill-sheet/test.mjs"), /\bpnl = \(text\) =>/);
+});
+
+test("a good first job names its files and its proof, and the scripts without a picture are the ones that have none", () => {
+  const jobs = read("ROADMAP.md").split("\n## Good first job")[1].split("\n## ")[0].split("\n### ").slice(1);
+  assert.ok(jobs.length > 0);
+  for (const job of jobs) for (const part of [/^- \*\*Files:\*\* .*`/m, /^- \*\*Done when:\*\*[^]*(?:`node |picture)/m]) assert.match(job, part);
+  const said = [.../\*\*Still without one:\*\*([^]*?)\.\n/.exec(jobs.join("\n"))[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]);
+  const none = SCRIPTS.filter((f) => !/<img |!\[/.test(read(pageOf(f)))).map((f) => basename(f, ".pine"));
+  assert.deepEqual([...none.filter((f) => !said.includes(f)).map((f) => `${f} has no picture: add it to the list in ROADMAP.md`),
+    ...said.filter((f) => !none.includes(f)).map((f) => `${f} has a picture now: take it out of the list in ROADMAP.md`)], []);
 });
 
 test("line counts of the free scripts in docs/free-or-paid.md are the files' own", () => {
@@ -129,9 +212,9 @@ test("alert counts on the front page are the scripts' own", () => {
   const rows = [...README.matchAll(/^\| \*\*\[[^\]]+\]\((indicators\/[^)]+)\)\*\*.*$/gm)];
   assert.ok(rows.length >= 19);
   for (const [row, target] of rows) {
-    const file = target.endsWith(".pine") ? target : `${dirname(target)}/${dirname(target).split("/")[1]}.pine`;
+    const file = SCRIPTS.find((f) => f === target || pageOf(f) === target);
     const alerts = (read(file).match(/^\s*alertcondition\(/gm) ?? []).length;
-    const said = Number(/\b(\d+) alerts/.exec(row)?.[1] ?? 0);
+    const said = Number(/\b(\d+) alerts?\b/.exec(row)?.[1] ?? 0);
     // The ICT Levels Desk row only points at the row of ICT Killzones.
     if (said || !row.includes("the rules of ICT Killzones above")) assert.equal(said, alerts, file);
   }
