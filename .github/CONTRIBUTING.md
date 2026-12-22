@@ -6,7 +6,7 @@ and the proof for each.
 | You have | Do this | Why |
 |---|---|---|
 | A typo, a dead link, a wrong number | Send it | It takes a minute to check |
-| A broker's file the Kill Sheet can't read | Send it, recipe 1 | One line, one test. The best first job here |
+| A broker's file the Kill Sheet can't read | Send it, recipe 1 | A line or two and a test. The best first job here |
 | A picture, or a short page in your language | Send it, recipe 3 | It breaks nothing |
 | A script that breaks its README's rule | Send it, with the symbol, timeframe and candle | The rule is written, so we can both check it |
 | A new indicator or strategy | [Ask first](https://github.com/srarr/proea-indicators/issues/new?template=script_request.yml), then recipe 2 | You don't write one that we can't take |
@@ -37,8 +37,9 @@ macOS. On Windows, run the commands below in Git Bash.
    ```
 
 3. **Teach the reader,** in `kill-sheet/reader.mjs`. It finds columns by their names: `PNL` and `RANK` hold the names of
-   the profit, and `at` in `parseTrades` holds the size, the side and the symbol. When it guesses, it adds a warning. If
-   the test passes without a change, send the test alone: that file is then known to work.
+   the profit, and `at` in `parseTrades` holds the size, the side and the symbol. A date column is found by the words time,
+   date or day in its name. When the reader guesses, it adds a warning. If the test passes without a change, send the test
+   alone: that file is then known to work.
 4. **Pack the page and copy the files:**
 
    ```sh
@@ -46,14 +47,15 @@ macOS. On Windows, run the commands below in Git Bash.
    (cd skills/kill-sheet/scripts && for f in *; do cp ../../../kill-sheet/$f .; done)
    ```
 
-5. **Proof:** `node --test kill-sheet/test.mjs scripts/skills.test.mjs`, about 20 seconds.
+5. **Proof:** `node --test kill-sheet/test.mjs scripts/skills.test.mjs`, about half a minute.
 
 ## Recipe 2: add an indicator
 
 1. `indicators/<name>/<name>.pine`: Pine v6, with the header of a neighbour, and the
-   [house rules](../AGENTS.md#house-rules-for-any-script-change). The first two matter most: decide on closed candles, and
-   never read a candle that isn't finished.
-2. `indicators/<name>/README.md`: what it draws, how it decides, settings, alerts, install. Copy a neighbour's headings.
+   [house rules](../AGENTS.md#house-rules-for-any-script-change). Two of them matter most: decide on closed candles, and
+   never read a higher timeframe's candle before it is finished.
+2. `indicators/<name>/README.md`: what it draws, how it decides, settings, alerts, install. Copy a neighbour's headings. No
+   picture yet? Put the name in the list in `ROADMAP.md`.
 3. `README.md`: a row in the table of indicators, with the number of alerts if there are any (`2 alerts`), and the new
    count in six places: the title, the badge (its text and its address), the line above the table (two numbers) and the
    table under **Free or paid**.
@@ -75,17 +77,19 @@ of the list in `ROADMAP.md`:
 <img src="../../assets/<name>.png" alt="ATR Trailing Stop on EURUSD, 1 hour: three flips" width="100%">
 ```
 
-**A page in your language:** `README.<code>.md` beside the English one, with a link to the other language under each title. [The Chinese page](../indicators/fractal-model/README.zh-CN.md) shows how. Keep
-every number, every limit and the names of the settings as they are on the chart.
+**A page in your language:** `README.<code>.md` beside the English one, with a link to the other language under each title.
+[The Chinese page](../indicators/fractal-model/README.zh-CN.md) shows how. Keep every number, every limit and the names of
+the settings as they are on the chart.
 
-**Proof:** `node --test scripts/readme.test.mjs`, one second. It opens every link and every picture's address.
+**Proof:** `node --test scripts/readme.test.mjs`, one second. It checks that every file, heading and picture that a
+page links to is there.
 
 ## What we ask of every change
 
 - Say what you ran and what it printed. A test that was made softer to pass is sent back.
 - **Written with an AI?** Welcome, when you ran the checks and can explain each line.
 - **License:** your contribution goes under the license that the file already carries, and you keep your copyright. A new
-  file takes its folder's: MPL-2.0 in `indicators/<name>/`, MIT elsewhere.
+  file takes its folder's: MPL-2.0 in `indicators/<name>/`, MIT in the other code folders.
 - Be kind: the [Contributor Covenant](CODE_OF_CONDUCT.md).
 
 Found a hole, not a bug? [SECURITY.md](SECURITY.md) says how to tell us in private.

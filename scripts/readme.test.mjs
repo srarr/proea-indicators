@@ -191,7 +191,9 @@ test("a good first job names its files and its proof, and the scripts without a 
   assert.ok(jobs.length > 0);
   for (const job of jobs) for (const part of [/^- \*\*Files:\*\* .*`/m, /^- \*\*Done when:\*\*[^]*(?:`node |picture)/m]) assert.match(job, part);
   const said = [.../\*\*Still without one:\*\*([^]*?)\.\n/.exec(jobs.join("\n"))[1].matchAll(/`([^`]+)`/g)].map((m) => m[1]);
-  assert.deepEqual(said.sort(), SCRIPTS.filter((f) => !/<img |!\[/.test(read(pageOf(f)))).map((f) => basename(f, ".pine")).sort());
+  const none = SCRIPTS.filter((f) => !/<img |!\[/.test(read(pageOf(f)))).map((f) => basename(f, ".pine"));
+  assert.deepEqual([...none.filter((f) => !said.includes(f)).map((f) => `${f} has no picture: add it to the list in ROADMAP.md`),
+    ...said.filter((f) => !none.includes(f)).map((f) => `${f} has a picture now: take it out of the list in ROADMAP.md`)], []);
 });
 
 test("line counts of the free scripts on the front page are the files' own", () => {
@@ -211,7 +213,7 @@ test("alert counts on the front page are the scripts' own", () => {
   for (const [row, target] of rows) {
     const file = SCRIPTS.find((f) => f === target || pageOf(f) === target);
     const alerts = (read(file).match(/^\s*alertcondition\(/gm) ?? []).length;
-    const said = Number(/\b(\d+) alerts/.exec(row)?.[1] ?? 0);
+    const said = Number(/\b(\d+) alerts?\b/.exec(row)?.[1] ?? 0);
     // The ICT Levels Desk row only points at the row of ICT Killzones.
     if (said || !row.includes("the rules of ICT Killzones above")) assert.equal(said, alerts, file);
   }
