@@ -1,0 +1,54 @@
+name: Kill Sheet
+description: Could luck alone have made this backtest? A verdict for each list of trades, in the job summary.
+author: ProEA (FLAWLESS FRANCIUM CO., LTD.)
+branding:
+  icon: activity
+  color: red
+inputs:
+  file:
+    description: The list of trades. A path, a pattern such as exports/*.csv, or several of them, one a line.
+    required: true
+  tries:
+    description: Every version you looked at, such as 100, or the CSV that counts them. Without it a file that would pass reads NOT COUNTED.
+    default: ""
+  max-loss:
+    description: The most you can lose, to get the size that fits it. Money, such as 5000, or a share of the account, such as 20%.
+    default: ""
+  fail-on:
+    description: When the job turns red. never, dead, or doubt (which also stops on DEAD and on NOT COUNTED).
+    default: never
+  card:
+    description: true saves the picture (SVG) in the output folder.
+    default: "false"
+  report:
+    description: true saves the page (HTML) in the output folder. It holds every trade.
+    default: "false"
+outputs:
+  state:
+    description: alive, not-counted, doubt or dead. With several files, the worst one.
+    value: ${{ steps.sheet.outputs.state }}
+  json:
+    description: The path of a JSON file with every number.
+    value: ${{ steps.sheet.outputs.json }}
+  folder:
+    description: The path of the folder that holds the JSON file, the pictures and the pages.
+    value: ${{ steps.sheet.outputs.folder }}
+runs:
+  using: composite
+  steps:
+    - id: sheet
+      shell: bash
+      # an input goes through the environment, never into the command: a file's name can hold a command of its own
+      env:
+        INPUT_FILE: ${{ inputs.file }}
+        INPUT_TRIES: ${{ inputs.tries }}
+        INPUT_MAX_LOSS: ${{ inputs.max-loss }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_CARD: ${{ inputs.card }}
+        INPUT_REPORT: ${{ inputs.report }}
+      run: |
+        if ! node -e 'process.exit(parseInt(process.versions.node, 10) >= 20 ? 0 : 1)' 2>/dev/null; then
+          echo "::error title=Kill Sheet::This runner has no Node 20 or newer. Put actions/setup-node before this step."
+          exit 1
+        fi
+        node "$GITHUB_ACTION_PATH/scripts/action.mjs"

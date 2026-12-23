@@ -1,5 +1,5 @@
-*.pine text eol=lf
-*.md text eol=lf
+# The same bytes on every computer: the skills hold byte-for-byte copies, and the page is packed from the sources.
+* text=auto eol=lf
 # The compile check is tooling, not the project: keep it out of the language bar.
 scripts/** linguist-detectable=false
 # Linguist does not detect .pine, so the small .mqh would label the whole repository MQL5. No language label is the honest one.

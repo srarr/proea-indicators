@@ -8,8 +8,10 @@
 //   node overlap/overlap.mjs rsi macd0 stoch --csv my.csv      your own bars; they never leave this computer
 //   node overlap/overlap.mjs --list                            the 21 signal ids and their rules
 //
+// Plain names work too: stochastic, "ema 20", RSI(14), adx. A name that can mean two signals gets both to choose from.
+//
 // Node 20+, no dependencies. This file and everything it imports makes no network call.
-import { readFileSync, realpathSync } from "node:fs";
+import { readFileSync, realpathSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { IDS, SIGNALS, aboveEma27, answers } from "./signals.mjs";
 
@@ -244,12 +246,99 @@ export function rank(ids, table = shipped()) {
   return { size: ids.length, stacks: all.length, more, fewer_than: more / all.length };
 }
 
+// ── Names as people write them ───────────────────────────────────────────────────────────────────────────────────
+
+// What each signal is called elsewhere, as `bare` writes it. Only names for the same rule: a stand-in is a choice.
+const CALLED = {
+  rsi: "rsi rsi14 rsi50 relativestrengthindex", stoch: "stoch stochastic stochastics stoch14 stochastic14 stochasticoscillator stochk stochastick stochpercentk stochasticpercentk percentk percentk14 williams williamsr williamsr14 williamspercentr williamspercentr14 percentr percentr14 willr",
+  cci: "cci cci20 commoditychannelindex", pctb: "pctb percentb bollingerb bollingerpercentb bollingerbandspercentb bbpercentb bbpercent sma20 20sma bollingermiddle",
+  macd0: "macd0 macdzero macd12260 macd122690 ema1226 ema12x26 ema12xema26", macdsig: "macdsig macdsignal macdxsignal macd1226signal macd1226xsignal macd12269signal macd12269xsignal macdcross macdsignalcross macdhist macdhistogram", mom: "mom momentum mom10 momentum10 roc10", ao: "ao awesome awesomeoscillator awesomeosc",
+  supertrend: "supertrend supertrend310 supertrend103", kijun: "kijun kijunsen kijun26 ichimokukijun", di: "di dmi di14 dmi14 didi dixdi plusdi directionalmovement", psar: "psar sar parabolic parabolicsar", ha: "ha heikinashi heikenashi",
+  mcginley: "mcginley mcginleydynamic mcginley14 mcginleydynamic14", ema20: "ema20 20ema", ema50: "ema50 50ema", sma200: "sma200 200sma", ema9x21: "ema9x21 ema921 921ema ema9xema21 9emax21ema ema921cross 921emacross", ema20x50: "ema20x50 ema2050 2050ema ema20xema50 20emax50ema ema2050cross 2050emacross",
+  adx25: "adx25 adx adx14 adx1425 adxx25 adx14x25", bbw: "bbw bbwidth bandwidth bollingerwidth bollingerbandwidth bollingerbandswidth",
+};
+/**
+ * "RSI (14) above 50" as rsi14, "Close > EMA(20)" as ema20, "MACD above 0" as macd0, "EMA 20 > EMA 50" as ema20xema50. A level or a
+ * comparison that no rule here has stays in the word, so it fits no signal: rsix30, macdbelow0.
+ */
+const bare = (words) => words.toLowerCase().replace(/\bcross(?:es|ed|ing|over)\b/g, "cross").replace(/\b(?:its|the|line|day|period)\b/g, "").replace(/\b(?:(exponential|simple) )?moving averages?\b/g, (_, kind = "") => `${kind[0] ?? ""}ma`)
+  .replace(/^\s*(?:close|price)\s*(?:above\b|over\b|>)/, "").replace(/(?:\bcross\s*)?(?:\babove\b|\bover\b|>)\s*(0|zero|0?\.5|[-−]?50)\s*$/, (all, level) => (/50/.test(level) ? /rsi|stoch|williams|%[rk]/ : /5/.test(level) ? /%b|pctb/ : /macd|cci|ao|awesome|mom|roc/).test(words.toLowerCase()) ? (/macd/i.test(words) ? "0" : "") : all)
+  .replace(/<|\b(?:below|under)\b/g, "below").replace(/\bcross\s*(?:above\b|over\b|>)|\bcross\b(?=\s*\S)|\babove\b|\bover\b|>/g, "x").replace(/%/g, "percent").replace(/[^a-z0-9]/g, "");
+const NAMED = new Map([...Object.entries(CALLED).flatMap(([id, names]) => names.split(" ").map((name) => [name, id])), ...SIGNALS.flatMap(({ id, rule }) => [rule, rule.replace(/ \(the [^()]*(?:\([^()]*\)[^()]*)*\)$/, "")].map((words) => [bare(words), id]))]);
+// A name that says no rule yet, and the signals it can be.
+const CHOICES = new Map([["macd macd1226 macd12269", "macd0 macdsig"], ["bollinger bollingerband bollingerbands bb bbands bb20 bb202 bollinger20 bollingerbands20 bollingerbands202", "pctb bbw"],
+  ["ema ma average", "ema20 ema50 sma200 ema9x21 ema20x50"], ["emacross macross", "ema9x21 ema20x50"], ["sma", "pctb sma200"], ["roc rateofchange", "mom"], ["ichimoku ichimokucloud", "kijun"]].flatMap(([names, ids]) => names.split(" ").map((name) => [name, ids.split(" ")])));
+const meant = (name) => (NAMED.has(name) ? [NAMED.get(name)] : CHOICES.get(name));
+/** How many letters to change, add or drop to turn one word into the other. */
+function apart(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) row = row.reduce((next, up, j) => (next.push(j ? Math.min(up + 1, next[j - 1] + 1, row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)) : i), next), []);
+  return row[b.length];
+}
+/** The signals nearest to words that name none of them, at most three: an average by its length, then a name inside the words, then a name written almost like it. */
+function near(phrase) {
+  const letters = (name) => name.replace(/\d/g, ""), name = bare(phrase.slice(0, 80)), numbers = phrase.match(/\d+/g) ?? [], only = (ids) => [...new Set(ids)].slice(0, 3);
+  if (/^(?:[es]?ma)?x?[es]?ma(?:cross)?$/.test(letters(name)) && numbers.length) {
+    if (numbers.length > 1) return ["ema9x21", "ema20x50"];
+    const length = Math.max(1, Number(numbers[0]));
+    return [["ema20", 20], ["ema50", 50], ["sma200", 200]].sort((a, b) => Math.abs(Math.log(a[1] / length)) - Math.abs(Math.log(b[1] / length))).slice(0, 2).map(([id]) => id);
+  }
+  const words = phrase.split(/[\s/+&|;]+/).slice(0, 12), inside = [];
+  for (let i = 0; i < words.length; ) {
+    let size = 3, ids; // "volume above average" is not about an average of the price
+    const at = () => { const n = bare(words.slice(i, i + size).join(" ")); return /^(?:[es]?ma|average)$/.test(letters(n)) ? meant(NAMED.has(n) ? n : "") : meant(n) ?? meant(letters(n)); };
+    while (size && !(ids = at())) size--;
+    inside.push(...(ids ?? []));
+    i += size || 1;
+  }
+  if (inside.length) return only(inside);
+  const like = letters(name), all = [...[...NAMED].map(([n, id]) => [n, [id]]), ...CHOICES].map(([n, ids]) => [letters(n), ids]).filter(([n]) => n);
+  return only(like ? all.map(([n, ids]) => [apart(n, like) / Math.max(n.length, like.length), ids]).filter(([share]) => share <= 0.4).sort((a, b) => a[0] - b[0]).flatMap(([, ids]) => ids) : []);
+}
+const ruleOf = (id) => SIGNALS.find((s) => s.id === id).rule;
+const listed = (ids) => ids.map((id) => `  ${id.padEnd(11)}${ruleOf(id)}`).join("\n");
+
+const NUMBER = /^\(?[-−]?[\d\s.,]+\)?$/, OPEN = /^(?:[<>=]+|above|over|below|under|at|cross\w*|day|period)$/i; // a word that can't end a name
+/**
+ * The signals that names mean, one string or several: [{ typed, id }] in their order. A comma ends a name and a space may
+ * not, so the longest run of words that is a name counts as one: ema 20, bollinger width, RSI (14). A name that fits no signal, or
+ * more than one, is an error that lists the ones to choose from.
+ */
+export function named(names) {
+  const found = [], phrases = [];
+  const unknown = (name) => { const close = near(name); throw new Error(`Unknown signal "${name.slice(0, 40)}".${close.length ? ` Near it:\n${listed(close)}` : ""}`); };
+  // words in quotes belong together, and words side by side may: ema 20
+  for (const text of [names].flat()) { const quoted = /\s/.test(text.trim()), last = phrases.at(-1); if (!quoted && last && !last.quoted) last.text += ` ${text}`; else phrases.push({ text, quoted }); }
+  for (const { text, quoted } of phrases) for (const group of text.replace(/\s(?:and|plus|with|vs|&|\+|\||\/(?!\s*\d))\s|;|(?<=[\w)])[+&](?=[a-z])/gi, ",").match(/(?:\([^)]*\)?|[^,(])+/g) ?? []) {
+    const words = group.match(/(?:\([^)]*\)?|[^\s(])+/g) ?? [], run = (i, size) => words.slice(i, i + size).join(" ");
+    // in quotes it is one indicator, and not one of these: the RSI put through a Stochastic
+    if (quoted && /^stoch(?:astic)?rsi/.test(bare(group))) unknown(group.trim());
+    for (let i = 0, last = 0; i < words.length; ) {
+      let size = i === 0 && words.length > 6 && meant(bare(group)) ? words.length : Math.min(6, words.length - i);
+      while (size && !meant(bare(run(i, size)))) size--;
+      const next = words[i + size] ?? "";
+      if (!size || NUMBER.test(next) || OPEN.test(next)) { // what is left over is a length, a level or a side that no signal here has: ema 21, rsi above 70, macd below 0
+        let end = i + (size || 1);
+        while (end < words.length && (NUMBER.test(words[end]) || OPEN.test(words[end]) || OPEN.test(words[end - 1]) || (end === i + 1 && NUMBER.test(words[i])))) end++;
+        unknown(quoted && !i && words.length <= 6 ? run(0, words.length) : run(quoted && !size ? last : i, end - (quoted && !size ? last : i)));
+      }
+      const typed = run(i, size), ids = meant(bare(typed));
+      if (!NAMED.has(bare(typed))) throw new Error(`"${typed}" can be ${ids.length > 1 ? "one of these. Give the one you use" : "more than one signal. This is the one measured here"}:\n${listed(ids)}`);
+      found.push({ typed, id: ids[0] });
+      last = i;
+      i += size;
+    }
+  }
+  return found;
+}
+
 // ── Reading a price file ─────────────────────────────────────────────────────────────────────────────────────────
 
 /** Bars from CSV text with a header row: TradingView's Export chart data, an MT5 export, or time,open,high,low,close. */
 export function parseCsv(text) {
-  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim() !== "");
-  if (lines.length < 2) throw new Error("The file is empty.");
+  // without the codes that a terminal would act on: the file may come from somebody else
+  const lines = text.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]+/g, "").replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim() !== "");
+  if (lines.length < 2) throw new Error("The file has no bars. It needs a line that names the columns, and one line for each bar.");
   const mark = ["\t", ";", ","].find((m) => lines[0].split(m).length >= 4);
   const split = (line) => line.split(mark).map((v) => v.trim().replace(/^"|"$/g, ""));
   const head = mark ? split(lines[0]).map((v) => v.toLowerCase().replace(/[<>]/g, "")) : [];
@@ -274,7 +363,7 @@ export function parseCsv(text) {
   const older = /^\d+$/.test(first) && /^\d+$/.test(last) ? Number(last) < Number(first) : /^\d{4}\D/.test(first) && last < first;
   if (older) for (const k of Object.keys(bars)) bars[k].reverse();
   if (bars.close.length < WARMUP + 100)
-    throw new Error(`The file has ${bars.close.length} bars. It needs at least ${WARMUP + 100}: the first ${WARMUP} are warm-up.`);
+    throw new Error(`The file has ${count(bars.close.length, "bar")}. It needs at least ${WARMUP + 100}: the first ${WARMUP} are warm-up.`);
   return bars;
 }
 
@@ -282,6 +371,7 @@ export function parseCsv(text) {
 
 const label = (id) => SIGNALS.find((s) => s.id === id).label;
 const percent = (share) => `${Math.round(share * 100)}%`;
+const count = (n, one) => `${n.toLocaleString("en-US")} ${one}${n === 1 ? "" : "s"}`;
 /** A Unix time, in seconds or milliseconds, as a date a person can read. Any other text as it stands in the file. */
 const when = (time) => (/^\d{10}(\d{3})?$/.test(time) ? `${new Date(Number(time.slice(0, 10)) * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC` : time);
 
@@ -294,11 +384,11 @@ export function describe(ids, table, joint = table, add = null) {
   };
 }
 
-function card(d, source, constant = []) {
+function card(d, source, constant = [], read = [], typed = []) {
   const n = d.ids.length;
   const line = (name, value) => `${name.padEnd(17)}${value}`;
-  const count = d.votes.toFixed(1);
-  const out = [`${n} indicator${n === 1 ? "" : "s"}, about ${count} vote${count === "1.0" ? "" : "s"}`, d.ids.map(label).join(", "), ""];
+  const held = d.votes.toFixed(1);
+  const out = [`${count(n, "indicator")}, about ${held} vote${held === "1.0" ? "" : "s"}`, d.ids.map(label).join(", "), ""];
   if (n > 1) {
     out.push(line("Closest pair", `${label(d.closest.a)} and ${label(d.closest.b)}: the same answer on ${percent(d.closest.agree)} of bars`));
     if (n > 2) out.push(line("Drop first", d.repeats ? `${label(d.drop.id)} (the other ${n - 1} hold about ${d.drop.votes.toFixed(1)} votes)`
@@ -313,45 +403,81 @@ function card(d, source, constant = []) {
   out.push(line("Measured on", source));
   for (const id of constant.filter((c) => d.ids.includes(c)))
     out.push(line("Note", `${label(id)} gave one answer on every bar here, so it counts as unrelated to the others.`));
+  for (const id of d.ids) {
+    const names = [...new Set(typed.filter((s) => s.id === id).map((s) => s.typed.toLowerCase()))];
+    if (names.length > 1) out.push(line("Counted once", `${names.join(" and ")} are one signal here`));
+  }
+  for (const s of read) out.push(line("Read as", `${s.typed}: ${ruleOf(s.id)}`));
   out.push("", "Overlap, not edge. A coin flip adds votes too.");
   return out.join("\n");
 }
 
-const HELP = `Usage: node overlap/overlap.mjs <signal> [<signal> ...] [--add <signal>] [--csv <file>] [--json]
-       node overlap/overlap.mjs --list
+/** A command as it can be typed again: "node overlap/overlap.mjs", or the path of the copy that a skill installed. */
+const typedAs = (file, folder = process.cwd()) => { const short = file.startsWith(folder) && /^[\\/]/.test(file.slice(folder.length)) ? file.slice(folder.length + 1) : file; return `node ${/[^\w@%+=:,.~\\/-]/.test(short) ? `"${short}"` : short}`; };
+const ME = () => process.env.KILL_SHEET_AS ?? typedAs(process.argv[1]);
+const USAGE = () => `Usage: ${ME()} rsi macd0 stoch [--add cci] [--csv bars.csv] [--json]
+       ${ME()} --list    the 21 signals and their rules`;
+const HELP = () => `Which of your indicators say the same thing, and how many separate votes they hold.
 
-Signals: ${IDS.join(" ")}`;
+${USAGE()}
+
+  --add cci         what one more signal does
+  --csv bars.csv    measure on your own bars: TradingView's Export chart data or an MT5 export, ${WARMUP + 100} bars or more
+  --json            every number
+
+Signals: ${IDS.join(" ")}
+Plain names work too, such as stochastic, "ema 20" or adx.`;
+
+/** The bars of a file, or a sentence that says why it can't be read. */
+function barsOf(file) {
+  if (statSync(file, { throwIfNoEntry: false })?.isDirectory()) throw new Error(`${file} is a folder. Give one CSV file in it.`);
+  let text;
+  try { text = readFileSync(file, "utf8"); } catch (e) {
+    throw new Error(["ENOENT", "ENOTDIR"].includes(e.code) ? `There is no file ${file}. TradingView's Export chart data makes one: it needs time, open, high, low and close.`
+      : ["EACCES", "EPERM"].includes(e.code) ? `${file} can't be opened: you have no permission to read it.` : `${file} can't be read (${e.code}).`);
+  }
+  if (text.slice(0, 2000).includes("\0")) throw new Error(`${file} is not a text file. Save the bars as CSV.`);
+  return parseCsv(text);
+}
 
 function main(args) {
+  if (args.includes("-h") || args.includes("--help")) return HELP();
+  const wrong = (words) => { throw new Error(`${words}\n\n${USAGE()}`); };
   const option = (name) => {
     const i = args.indexOf(name);
     if (i < 0) return null;
     const [, value] = args.splice(i, 2);
-    if (value === undefined || value.startsWith("--")) throw new Error(`${name} needs a value.`);
+    if (value === undefined || value.startsWith("--")) wrong(`${name} needs a value.`);
     return value;
   };
   const flag = (name) => args.includes(name) && Boolean(args.splice(args.indexOf(name), 1));
   if (flag("--list")) return SIGNALS.map((s) => `${s.id.padEnd(11)}${s.rule}`).join("\n");
   const csv = option("--csv");
-  const add = option("--add")?.toLowerCase() ?? null;
+  const more = option("--add");
   const json = flag("--json");
   const strange = args.find((a) => a.startsWith("-"));
-  if (strange && !["-h", "--help"].includes(strange)) throw new Error(`Unknown option ${strange}.\n\n${HELP}`);
-  const ids = [...new Set(args.filter((a) => !a.startsWith("-")).flatMap((a) => a.toLowerCase().split(",")).filter(Boolean))];
-  if (strange || ids.length === 0) return HELP;
-  for (const id of add ? [...ids, add] : ids) if (!IDS.includes(id)) throw new Error(`Unknown signal "${id}".\n\n${HELP}`);
+  if (strange) wrong(`Unknown option ${strange}.`);
+  let stack, extra;
+  try { [stack, extra] = [named(args), more === null ? [] : named(more)]; } catch (e) { wrong(e.message); }
+  if (stack.length === 0) return HELP();
+  if (more !== null && extra.length !== 1) wrong("--add takes one signal.");
+  const ids = [...new Set(stack.map((s) => s.id))];
+  const add = extra[0]?.id ?? null;
   if (ids.includes(add)) throw new Error(`${add} is already in the stack.`);
+  // a name that isn't the id itself says which rule was measured, because the person may read that indicator another way
+  const read = [...stack, ...extra].filter((s) => s.typed.toLowerCase() !== s.id);
+  const told = read.length ? { read_as: Object.fromEntries(read.map((s) => [s.typed, s.id])) } : {};
   if (!csv) {
     const d = describe(ids, shipped(), measuredWalks(), add);
-    return json ? JSON.stringify(d, null, 2) : card(d, `${d.bars.toLocaleString("en-US")} bars of seeded random walks, no market data. Use --csv for your own bars.`);
+    return json ? JSON.stringify({ ...d, ...told }, null, 2) : card(d, `${count(d.bars, "bar")} of seeded random walks, no market data. Use --csv for your own bars.`, [], read, stack);
   }
-  const bars = parseCsv(readFileSync(csv, "utf8"));
+  const bars = barsOf(csv);
   const table = measure([bars]);
   const d = describe(ids, table, table, add);
-  if (json) return JSON.stringify({ ...d, rsi50_against_ema27: table.ema27 }, null, 2);
+  if (json) return JSON.stringify({ ...d, ...told, rsi50_against_ema27: table.ema27 }, null, 2);
   const span = bars.time[WARMUP] ? `, ${when(bars.time[WARMUP])} to ${when(bars.time.at(-1))}` : "";
-  const twin = `\n\nRSI(14) above 50 against close above EMA(27): ${table.ema27.disagreements} disagreements in ${table.bars.toLocaleString("en-US")} bars.`;
-  return card(d, `your file: ${d.bars.toLocaleString("en-US")} bars${span}`, table.constant) + (ids.includes("rsi") ? twin : "");
+  const twin = `\n\nRSI(14) above 50 against close above EMA(27): ${count(table.ema27.disagreements, "disagreement")} in ${count(table.bars, "bar")}.`;
+  return card(d, `your file: ${count(d.bars, "bar")}${span}`, table.constant, read, stack) + (ids.includes("rsi") ? twin : "");
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

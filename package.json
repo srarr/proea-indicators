@@ -1,0 +1,18 @@
+{
+  "name": "kill-sheet",
+  "version": "2.6.0",
+  "description": "Drag your backtest until it dies: what luck does after your search, what a trade is still worth, and when to switch it off. One command, nothing to install, no account, and your trades are sent nowhere.",
+  "license": "MPL-2.0 AND MIT",
+  "author": "ProEA (FLAWLESS FRANCIUM CO., LTD.)",
+  "homepage": "https://github.com/srarr/proea-indicators#readme",
+  "repository": { "type": "git", "url": "git+https://github.com/srarr/proea-indicators.git" },
+  "bugs": "https://github.com/srarr/proea-indicators/issues",
+  "type": "module",
+  "engines": { "node": ">=20.12" },
+  "bin": { "kill-sheet": "cli/main.mjs" },
+  "files": ["LICENSE-MIT", "cli/", "kill-sheet/*.mjs", "!kill-sheet/test.mjs", "!kill-sheet/*.test.mjs", "!kill-sheet/stand-in.mjs", "!kill-sheet/{study,settings,real-prices,markets,industries,curves,demo,hero}.mjs", "kill-sheet/*.html", "kill-sheet/README.md", "kill-sheet/example/", "overlap/overlap.mjs", "overlap/signals.mjs", "overlap/matrix.json", "mcp/server.mjs", "mcp/README.md"],
+  "scripts": {
+    "test": "node --test scripts/readme.test.mjs scripts/skills.test.mjs scripts/package.test.mjs scripts/action.test.mjs scripts/translations.test.mjs kill-sheet/test.mjs kill-sheet/lists.test.mjs kill-sheet/zh.test.mjs kill-sheet/markets.test.mjs kill-sheet/industries.test.mjs kill-sheet/curves.test.mjs ghost-days/test.mjs ghost-days/desk.test.mjs ghost-days/hand.test.mjs ghost-days/docs.test.mjs ghost-days/app.test.cjs overlap/test.mjs overlap/test-finder.mjs mcp/test.mjs research/cisd-on-random-prices/test.mjs"
+  },
+  "keywords": ["backtest", "backtesting", "overfitting", "monte-carlo", "trading", "tradingview", "pine-script", "algorithmic-trading", "quant", "mcp", "mcp-server", "agent-skills", "claude-code"]
+}

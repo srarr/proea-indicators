@@ -1,0 +1,69 @@
+name: Kill Sheet action
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: action-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sheet:
+    name: ${{ matrix.os }}, the runner's own Node
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Our example, the best of 100 settings
+        id: sheet
+        uses: ./
+        with:
+          file: kill-sheet/example/aud-usd-best-of-100.csv
+          tries: 100
+          card: true
+          report: true
+      - name: It is in doubt, and the files are there
+        shell: bash
+        env:
+          STATE: ${{ steps.sheet.outputs.state }}
+          JSON: ${{ steps.sheet.outputs.json }}
+          FOLDER: ${{ steps.sheet.outputs.folder }}
+        run: |
+          echo "$STATE"
+          ls "$FOLDER"
+          test "$STATE" = doubt
+          test -s "$JSON"
+          test -s "$FOLDER/1-aud-usd-best-of-100.svg"
+          test -s "$FOLDER/1-aud-usd-best-of-100.html"
+      - name: A folder with a space in its name, for the next step
+        shell: bash
+        run: |
+          mkdir "my exports"
+          cp kill-sheet/example/aud-usd-the-next-five-years.csv "my exports/five years.csv"
+      - name: The five years after, which lost money
+        id: gate
+        continue-on-error: true
+        uses: ./
+        with:
+          file: my exports/*.csv
+          tries: 100
+          fail-on: dead
+      - name: It is dead, and fail-on turned the step red
+        shell: bash
+        env:
+          STATE: ${{ steps.gate.outputs.state }}
+          OUTCOME: ${{ steps.gate.outcome }}
+        run: |
+          echo "$STATE, $OUTCOME"
+          test "$STATE" = dead
+          test "$OUTCOME" = failure

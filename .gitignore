@@ -1,0 +1,4 @@
+node_modules/
+*.tgz
+kill-sheet-tries.csv
+.DS_Store

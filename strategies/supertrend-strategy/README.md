@@ -99,7 +99,7 @@ made-up bars we test with (a random walk, not a market), an entry on the flip to
 2. **ProEA's strategy backtester, in your browser.** [Open it with these rules loaded](https://proea.app/en/tools/strategy-backtester?preset=supertrend-strategy&utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=classics_supertrend-strategy).
    Open your own price file (TradingView's **Export chart data**, an MT5 export, or an exchange download you make)
    and keep 30% out of sample. The file is read in your browser and isn't uploaded.
-3. **Your AI agent, with ProEA's free MCP server.** Connect `https://proea.app/api/mcp` (no key; 10 calls in 24 hours
+3. **Your AI agent, with ProEA's free MCP server.** Connect `https://proea.app/api/mcp` (no key; 5 calls in 24 hours
    for one network; [how to connect it](https://proea.app/en/mcp?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=classics_supertrend-strategy_mcp)).
    Call `backtest_strategy` with the JSON above, your bars, `out_of_sample_percent: 30` and `remove_each: true`. The
    answer runs the rules again without each entry condition, from the same first bar, after fees, and gives each

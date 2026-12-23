@@ -20,6 +20,9 @@ node overlap/overlap.mjs rsi macd0 stoch --add cci       # what one more signal 
 node overlap/overlap.mjs rsi macd0 stoch --csv my.csv    # the same on your own bars
 ```
 
+Plain names work too: `"ema 20"`, `adx`, `stochastic`. The card then says which rule it took (`Read as`, or `read_as` with `--json`).
+`macd` and `bollinger` can each be two rules, so it asks which one you mean. A length that no signal has, such as `ema 21`, is refused.
+
 Node 20 or newer, nothing to install. Your price file stays on your computer: the code makes no network call. For the
 same answer inside TradingView, use the
 [Duplicate Indicator Finder](../indicators/duplicate-indicator-finder/README.md).
@@ -69,6 +72,8 @@ rest. It measures overlap, not edge: **a coin flip adds votes too**, and it know
 | Supertrend + Kijun + Parabolic SAR | 3 | 1.97 | 1.81 | 62% |
 | RSI + MACD over signal + EMA 20 over 50 | 3 | 2.34 | 2.33 | 47% |
 | Bot Stack, our own: McGinley + ADX 25 + Supertrend + RSI + Bollinger width | 5 | 2.98 | 2.97 | 21% |
+
+In this table every score of the Fed bars is within 0.2 votes of the walks.
 
 Our own [Bot Stack](../strategies/bot-stack/README.md) is in the table, under 3 votes for 5 roles. McGinley and RSI
 give the same answer on 97% of bars, so those two roles are close to one. Its two filters, ADX and band width, take no

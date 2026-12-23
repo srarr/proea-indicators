@@ -1,5 +1,7 @@
 // Checks the five agent skills and the plugin files. Run it before each release: node --test scripts/skills.test.mjs
 // Node 20+, no dependencies, no network.
+// License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
+// SPDX-License-Identifier: MIT
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -20,7 +22,7 @@ const ENGINE = ["matrix.json", "overlap.mjs", "signals.mjs"];
 const DAYS = "skills/ghost-days";
 const DAYS_FILES = ["app.mjs", "build.mjs", "card.mjs", "chain.mjs", "cli.mjs", "desk.mjs", "ghost.mjs", "picture.mjs", "prices.mjs", "words.mjs"];
 const SHEET = "skills/kill-sheet";
-const SHEET_FILES = ["app.mjs", "build.mjs", "card.mjs", "cli.mjs", "kill-sheet.mjs", "reader.mjs", "words.mjs"];
+const SHEET_FILES = ["app.mjs", "build.mjs", "card.mjs", "cli.mjs", "kill-sheet.mjs", "reader.mjs", "returns-page.mjs", "returns.mjs", "tries.mjs", "words.mjs", "zh.mjs"];
 const skill = Object.fromEntries(NAMES.map((name) => [name, read(`skills/${name}/SKILL.md`)]));
 const plugin = JSON.parse(read(".claude-plugin/plugin.json"));
 const market = JSON.parse(read(".claude-plugin/marketplace.json"));
@@ -170,7 +172,8 @@ test("the plugin and its marketplace agree, and the plugin holds the server the 
   assert.equal(market.description, plugin.description);
   assert.deepEqual(market.plugins[0].tags, plugin.keywords);
   for (const name of NAMES) assert.ok(plugin.description.includes(name));
-  assert.deepEqual(plugin.mcpServers, { proea: { type: "http", url: "https://proea.app/api/mcp" } });
+  assert.deepEqual(plugin.mcpServers, { "kill-sheet": { command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/mcp/server.mjs"] }, proea: { type: "http", url: "https://proea.app/api/mcp" } });
+  assert.ok(read("mcp/server.mjs").length > 0);
 });
 
 test("the plugin's version is the newest one in CHANGELOG.md, or an installed copy never updates", () => {

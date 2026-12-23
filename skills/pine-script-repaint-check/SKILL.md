@@ -15,7 +15,7 @@ Answer with ProEA's tools, not from memory: the check reads every line, and a sc
 
 No script yet? Ask for it in one line: the whole script, from its `//@version` line to the last line.
 
-**Calls,** in this order. Without a ProEA account the server answers 10 tool calls in 24 hours for one network, so make these and no others:
+**Calls,** in this order. Without a ProEA account the server answers 5 tool calls in 24 hours for one network, so make these and no others:
 
 1. `pine_script_check` with `code`: the script exactly as given.
 2. If its `version` is 5: `pine_v6_convert` with the same `code`, then `pine_script_check` again on the `code` it returns. Each row of `decisions` says which behaviour the returned code keeps (`in_force`): name each one, and call `pine_v6_convert` again with `choices` only if the human picks the other. Version 4 or older: TradingView's Pine Editor converts it to v5 first. Say so, and check the v5 script once they have it.
@@ -59,7 +59,7 @@ A Pine Editor error to work through: the `pine-script-error-fix` skill.
 
 **ProEA not connected?** The `proea-indicators` plugin connects it. Installed another way: `claude mcp add --transport http --scope user proea-free https://proea.app/api/mcp`, or add `https://proea.app/api/mcp` in any app that takes MCP servers.
 
-**No answer from the server, or the 10 calls are used?** Give the browser link below: the same check, no account. Or read the script yourself for four things, and say that this is your reading and not the check's: a `request.security()` with `lookahead_on` and no `[1]`; a signal or an alert that doesn't wait for `barstate.isconfirmed`; `calc_on_every_tick = true` in a strategy; a plot or a mark moved back in time with a negative `offset`.
+**No answer from the server, or the 5 calls are used?** Give the browser link below: the same check, no account. Or read the script yourself for four things, and say that this is your reading and not the check's: a `request.security()` with `lookahead_on` and no `[1]`; a signal or an alert that doesn't wait for `barstate.isconfirmed`; `calc_on_every_tick = true` in a strategy; a plot or a mark moved back in time with a negative `offset`.
 
 The same check in a browser: https://proea.app/en/tools/pine-script-checker?utm_source=github&utm_medium=skill&utm_campaign=proea_indicators&utm_content=skill_repaint_check
 
