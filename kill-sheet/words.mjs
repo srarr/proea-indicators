@@ -52,11 +52,14 @@ export const turnedWords = (line) => `If the edge turned against you by as much,
 /** "100 versions", "256 versions of 3 ideas". */
 export const versionsWords = (tries, ideas = 1) => { const k = Math.min(tries, ideas); return `${plural(tries, "version")}${k > 1 ? ` of ${k.toLocaleString("en-US")} ideas` : ""}`; };
 /** Why the state is what it is, in one sentence. `v` comes from vitals(). */
-export function whyWords(s, v, { tries = 1, ideas = 1, cost = 0, best = 0 } = {}) {
-  const need = { trades: ["trades", s.trades, 30], losses: ["losing trades", s.losses, 5], wins: ["winning trades", s.wins, 5] }[v.test.why ?? s.luck.why];
+export function whyWords(s, v, { tries = 1, ideas = 1, cost = 0, best = 0, market = false } = {}) {
+  // the wins and losses of the test that failed: a cost, or the market's move taken out, turns some of them around
+  const n = v.test.why ? v.test : s, need = { trades: ["trades", s.trades, 30], losses: ["losing trades", n.losses, 5], wins: ["winning trades", n.wins, 5] }[v.test.why ?? s.luck.why];
   if (!s.alive) return "It made no profit.";
   if (v.why === "profit") return cost > 0 && best > 0 ? "With that cost and without those trades, nothing is left." : cost > 0 ? `At ${moneyWords(cost, s.currency, true)} a trade, nothing is left.` : best > 0 ? `Without its ${plural(best, "best trade", "best trades")}, nothing is left.` : "Nothing is left.";
-  if (v.why === "untested") return need ? `Too few ${need[0]} to tell from luck: ${need[1]}, and the test needs ${need[2]}.` : "Every trade is the same, so there is nothing to test.";
+  if (v.why === "untested" && (v.test.why ?? s.luck.why) === "size") return "The amounts are too large or too small to test.";
+  const under = v.test.why === s.luck.why ? "" : cost > 0 && market ? " with that cost and without the market's own move" : cost > 0 ? " with that cost" : market ? " without the market's own move" : "";
+  if (v.why === "untested") return need ? `Too few ${need[0]} to tell from luck: ${need[1]}${under}, and the test needs ${need[2]}.` : "Every trade is the same, so there is nothing to test.";
   if (v.by) return `${strictWords(s, v, { tries, ideas })}${best > 0 ? ` Without its ${plural(best, "best trade", "best trades")} it made ${moneyWords(v.net, s.currency)}.` : ""}`;
   const many = tries > 1 ? `With ${versionsWords(tries, ideas)}, luck` : "Luck alone";
   const luck = `${many} ${v.why === "luck" ? "usually does" : "does"} this well${v.why === "luck" ? ": " : " "}${chanceWords(v.chance)}${v.state === "alive" && s.rare ? ", if its big loss is already in the file" : ""}.`;
@@ -65,7 +68,9 @@ export function whyWords(s, v, { tries = 1, ideas = 1, cost = 0, best = 0 } = {}
 /** Why it is in doubt though its trades alone look good: the market did the work, or the trades ran together. */
 export function strictWords(s, v, { tries = 1, ideas = 1 } = {}) {
   const luck = `${tries > 1 ? `with ${versionsWords(tries, ideas)} ` : ""}luck does this well`, run = s.stretches, days = run && run.long / 864e5, long = run && (days >= 1.5 ? `${Math.round(days)} days` : days >= 0.75 ? "a day" : `${plural(Math.max(1, Math.round(24 * days)), "hour")}`);
-  if (v.by === "market") return `${s.market.move === null ? "Its markets moved its way." : `The market ${s.market.move > 0 ? "rose" : "fell"} ${Math.round(Math.abs(100 * s.market.move)).toLocaleString("en-US")}% in that time.`} Take that out, and ${luck} ${chanceWords(v.chance)}.`;
+  // a buyer isn't helped by a fall: where the market ended lower and its average move was still up, as in large swings, the sentence says so
+  const sides = s.base.list.reduce((t, q) => t + (q.dir ?? 0), 0) / s.trades, against = Math.abs(sides) > 0.4 && sides * s.market?.move < 0;
+  if (v.by === "market") return `${s.market.move === null ? "Its markets moved its way." : against ? "On average its market moved its way." : `The market ${s.market.move > 0 ? "rose" : "fell"} ${Math.round(Math.abs(100 * s.market.move)).toLocaleString("en-US")}% in that time.`} Take that out, and ${luck} ${chanceWords(v.chance)}.`;
   return v.chance === null ? `Its trades run at the same time and come from only ${plural(run.count, "separate stretch", "separate stretches")} of ${long}. The test needs 30.` : `Its trades run at the same time, so they are not ${s.trades.toLocaleString("en-US")} separate tests. Counted in stretches of ${long}, ${luck} ${chanceWords(v.chance)}.`;
 }
 /** The step after the verdict. It never says to trade, and never to try one more version. */

@@ -64,13 +64,13 @@ function literals(src) {
 /** Two words or more, apart from code, style and the names of columns. */
 const talks = (t) => /(?:^|[\s(])[A-Za-z’',.%]{2,}\s+[A-Za-z’',.]{2,}/.test(t);
 const NOT_SHOWN = [/^\s*\.ks\{/, /^system-ui,/, /^'PingFang SC'/, /^jan feb mar/, /^(?:Order|Ticket),Open Time,/, /^Another language than English/,
-  /^(?:date and time|size qty|stake amount|(?:entry|exit) bar|contract name|(?:entered|exited) at|(?:entry|exit) time|no picture)$/, /^take that off with the cost slider$/];
+  /^(?:date and time|size qty|stake amount|(?:entry|exit) bar|contract name|(?:entered|exited) at|(?:entry|exit) time|open rate|no picture)$/, /^take that off with the cost slider$/];
 
 test("every sentence in the sources has a Chinese one", () => {
   const forms = (en) => { const m = /\(([^()]*\|[^()]*|s)\)/.exec(en); return m ? (m[1] === "s" ? ["", "s"] : m[1].split("|")).flatMap((w) => forms(en.slice(0, m.index) + w + en.slice(m.index + m[0].length))) : [en]; };
   const have = SAYS.flatMap(([en]) => forms(en)).join("\n").replace(/\{\w+\}/g, "\0"), missing = [];
   // what a hole of zh.mjs holds is said by the functions behind it, which the next tests ask
-  const holes = /^(?:almost every time|(?:less than )?1 time in(?: over a million| 100)?|% of the account|times in 100|(?:more than|over) 10,000|less than 1%|the other|the (?:last|day)|(?:ahead of|behind)|separate stretch(?:es)?|losing trades|winning trades|other symbols|trades and)$/;
+  const holes = /^(?:almost every time|(?:less than )?1 time in(?: over a million| 100)?|% of the account|times in 100|(?:more than|over) 10,000|less than 1%|the other|the (?:last|day)|(?:ahead of|behind)|separate stretch(?:es)?|losing trades|winning trades|other symbols|trades and|the (?:side|size|entry and exit (?:prices|times|prices and times)))$/;
   const parts = [...SHOWN.flatMap((f) => literals(read(f)).map((q) => ({ ...q, f }))), { f: "build.mjs", line: 0, parts: Object.values(EXAMPLE).filter((q) => typeof q === "string" && q !== EXAMPLE.name) }];
   for (const { f, line, parts: list } of parts) for (const part of list) {
     if (typeof part !== "string" || !talks(part) || NOT_SHOWN.some((re) => re.test(part))) continue;
@@ -145,6 +145,8 @@ test("the words that the page and the command line share, over every state they 
     for (const words of [...killLines(s), lineWords(s), lineWords(s, null), expectWords(s, s.line), rareWords(s), nowWords(v), `What luck makes in ${versionsWords(tries, ideas)}.`, ...(s.line ? [adviceWords(s, s.line), catchWords(s, s.line), ratesWords(s, s.line), turnedWords(s.line), limitWords(s, s.line), slowWords(s, s.line)] : []), ...[0, 0.001, 0.02, 0.5, 1].flatMap((p) => { const q = { catches: { gone: p, turned: p }, pace: 1 }; return [catchWords(s, q), ratesWords(s, q), turnedWords(q)]; })]) if (words) checked(words, "words");
     for (const why of ["profit", "luck", "untested", null]) for (const [cost, best] of [[0, 0], [3, 0], [0, 4], [3, 4]]) for (const state of why === "luck" ? ["dead"] : ["alive", "doubt"]) checked(whyWords(s, { why, state, test: s.luck, chance: why === "luck" ? 0.7 : 0.02, net: 500 }, { tries, ideas, cost, best }), "why");
     checked(whyWords({ ...s, luck: { why: "same" } }, { why: "untested", test: {} }), "why");
+    for (const why of ["wins", "losses", "size"]) for (const cost of why === "wins" ? [0, 3] : [0]) for (const market of [false, true]) checked(whyWords(s, { why: "untested", test: { why, wins: 4, losses: 4 } }, { cost, market }), "why"); // what a cost, or the market's move taken out, leaves
+    checked(whyWords(s, { why: "untested", test: { why: "losses", wins: 9, losses: 4 } }, { cost: 3, market: true }), "why");
     for (const by of ["market", "together"]) for (const move of [null, 0.4, -0.4]) for (const hours of [1, 5, 24, 200]) for (const chance of [null, 0.08]) checked(strictWords({ ...s, market: { move }, stretches: { count: 12, long: hours * 36e5 } }, { by, chance: by === "market" ? 0.08 : chance }, { tries, ideas }), "strict");
     for (const by of ["market", "together"]) checked(nowWords({ by, state: "doubt" }), "now");
   }

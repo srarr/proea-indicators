@@ -12,6 +12,7 @@
 //
 //   {n} a count   {m} money, a share or any other number   {d} a date   {o} the odds ("1 time in 5")
 //   {v} versions ("256 versions of 3 ideas")   {t} a stamp   {w} words from the file   {l} a list of them   {y} symbols
+//   {f} what a trade lacks ("the side and the size")
 //   A second one of a kind is {n2}. (a|b) is one of them, and (s) an s or none. The full stop at the end may be missing.
 //
 // The words are those of docs/readme/README.zh-CN.md. A machine wrote them, and no native reader has checked them yet.
@@ -98,6 +99,12 @@ export const SAYS = [
   ["Too few trades to tell from luck: {n}, and the test needs {n2}.", "交易太少，分不清是不是运气：只有 {n} 笔，检验需要 {n2} 笔。"],
   ["Too few losing trades to tell from luck: {n}, and the test needs {n2}.", "亏损的交易太少，分不清是不是运气：只有 {n} 笔，检验需要 {n2} 笔。"],
   ["Too few winning trades to tell from luck: {n}, and the test needs {n2}.", "盈利的交易太少，分不清是不是运气：只有 {n} 笔，检验需要 {n2} 笔。"],
+  ["Too few losing trades to tell from luck: {n} without the market's own move, and the test needs {n2}.", "亏损的交易太少，分不清是不是运气：不算市场本身的涨跌，只有 {n} 笔，检验需要 {n2} 笔。"],
+  ["Too few losing trades to tell from luck: {n} with that cost and without the market's own move, and the test needs {n2}.", "亏损的交易太少，分不清是不是运气：算上这笔成本、不算市场本身的涨跌，只有 {n} 笔，检验需要 {n2} 笔。"],
+  ["Too few winning trades to tell from luck: {n} with that cost, and the test needs {n2}.", "盈利的交易太少，分不清是不是运气：算上这笔成本，只有 {n} 笔，检验需要 {n2} 笔。"],
+  ["Too few winning trades to tell from luck: {n} without the market's own move, and the test needs {n2}.", "盈利的交易太少，分不清是不是运气：不算市场本身的涨跌，只有 {n} 笔，检验需要 {n2} 笔。"],
+  ["Too few winning trades to tell from luck: {n} with that cost and without the market's own move, and the test needs {n2}.", "盈利的交易太少，分不清是不是运气：算上这笔成本、不算市场本身的涨跌，只有 {n} 笔，检验需要 {n2} 笔。"],
+  ["The amounts are too large or too small to test.", "金额太大或太小，没法检验。"],
   ["Every trade is the same, so there is nothing to test.", "每笔交易都一样，没什么可检验的。"],
   ["With {v}, luck does this well {o}.", "试了 {v}，光靠运气，{o}能做到这么好。"],
   ["With {v}, luck does this well {o}, if its big loss is (already in|in) the file.", "试了 {v}，光靠运气，{o}能做到这么好，前提是大亏损已经出现在文件里。"],
@@ -108,6 +115,7 @@ export const SAYS = [
   ["The market rose {n}% in that time.", "这段时间市场涨了 {n}%。"],
   ["The market fell {n}% in that time.", "这段时间市场跌了 {n}%。"],
   ["Its markets moved its way.", "它做的品种正好朝它的方向走。"],
+  ["On average its market moved its way.", "平均来看，它做的品种正好朝它的方向走。"],
   ["Take that out, and luck does this well {o}.", "去掉这部分，光靠运气，{o}能做到这么好。"],
   ["Take that out, and with {v} luck does this well {o}.", "去掉这部分，试了 {v}，光靠运气，{o}能做到这么好。"],
   ["Its trades run at the same time and come from only {n} separate stretch(es|) of a day.", "它的交易同时进行，只来自 {n} 段互不重叠的时间，每段一天。"],
@@ -525,7 +533,13 @@ export const SAYS = [
   ["If they follow the account, give the account it started with.", "如果仓位跟着账户变，请填起始账户资金。"],
   ["The size goes up after a loss.", "亏损之后仓位会加大。"],
   ["The luck test is too kind to a strategy like that, and the kill line stops healthy ones far more often than {o}.", "运气检验对这种策略太宽松，而停用线误停健康策略的次数，远远多于{o}。"],
-  ["Without the entry and exit prices and times of every trade, the sheet can't take the market's own move out.", "没有每笔交易的进出场价格和时间，就没法去掉市场本身的涨跌。"],
+  ["The sheet didn't find {f} of every trade in the file, so it can't take the market's own move out.", "文件里没有找到每笔交易的{f}，所以没法去掉市场本身的涨跌。"],
+  ["The sheet didn't find {f} of {n} trades in the file, so it can't take the market's own move out of them.", "文件里有 {n} 笔交易没有找到{f}，所以没法去掉其中市场本身的涨跌。"],
+  ["{n} trades close before they open, by the times in the file, so the market's own move can't be taken out of them.", "按文件里的时间，有 {n} 笔交易的平仓早于开仓，所以没法去掉其中市场本身的涨跌。"],
+  ["Options have a price for each strike, so the market's own move can't be taken out.", "期权的每个行权价都有自己的价格，所以没法去掉市场本身的涨跌。"],
+  ["{n} trades are in options. Those have a price for each strike, so the market's own move can't be taken out of them.", "有 {n} 笔是期权。每个行权价都有自己的价格，所以没法去掉其中市场本身的涨跌。"],
+  ["{n} trades are in markets with fewer than five trades, so the market's own move can't be seen there.", "有 {n} 笔交易所在的品种还不到五笔，所以看不出那里市场本身的涨跌。"],
+  ["The prices in the file don't move, so the market's own move can't be taken out.", "文件里的价格没有变化，所以没法去掉市场本身的涨跌。"],
   ["If you only bought and the market rose, the rise can be all there is.", "如果你只做多，而市场在涨，那么赚的可能全是涨幅。"],
 
   /* what the reader says it did */
@@ -536,6 +550,12 @@ export const SAYS = [
   ["{n} line(s) left out, because (it is|they are) not a number: {w}.", "去掉了 {n} 行，因为不是数字：“{w}”。"],
   ["The file holds several tables.", "文件里有好几张表。"],
   ["The one named {w} was read.", "读取的是名为“{w}”的那张。"],
+  ["The file holds several lists with different columns.", "文件里有好几份清单，列各不相同。"],
+  ["Only the first was read, and {n} row(s) of the others left out.", "只读取了第一份，去掉了其他清单里的 {n} 行。"],
+  ["{n} row(s) left out, because (it stands|they stand) in the file twice.", "去掉了 {n} 行，因为文件里出现了两次。"],
+  ["The file holds profits in {l}.", "文件里的盈亏有这几种货币：{l}。"],
+  ["They can't be added up, so only the {w} trades were read.", "它们不能相加，所以只读取了 {w} 的交易。"],
+  ["The amounts have no minus sign, so {n} row(s) that the column {w} calls a loss got one.", "金额都没有负号，所以“{w}”这一列标为亏损的 {n} 行加上了负号。"],
   ["The P&L was read from the column {w}, because {w2} adds it up.", "盈亏取自“{w}”这一列，因为“{w2}”是它的累计。"],
   ["The P&L was read from the column {w}.", "盈亏取自“{w}”这一列。"],
   ["The file looks cut off: its last row has {n} cell(s) and the header has {n2}.", "文件像是被截断了：最后一行有 {n} 格，而表头有 {n2} 格。"],
@@ -949,7 +969,8 @@ const STAMPS = { ALIVE: "ALIVE（活着）", "ALIVE?": "ALIVE?（活着？）", 
 
 const N = "\\d[\\d,]*\\+?", MONEY = "[+−-]?(?:[$€£¥₹]\\s?)?\\d[\\d,]*(?:\\.\\d+)?(?:e[+-]?\\d+)?[KM]?(?:%(?: of the account)?| [A-Z]{3,5}\\b)?";
 const ODDS = `almost every time|less than 1 time in ${N}|${N} times in ${N}|(?:about )?1 time in (?:over a million|${N})`;
-const HOLES = { n: N, m: MONEY, d: "\\d{1,2} [A-Z][a-z]{2,4} \\d{4}", o: ODDS, v: `${N} versions?(?: of ${N} ideas?)?`, t: "ALIVE\\??|IN DOUBT|DEAD|alive|in doubt|dead", w: "[\\s\\S]+?", l: "[\\s\\S]+?", y: "[\\s\\S]+?" };
+const HOLES = { n: N, m: MONEY, d: "\\d{1,2} [A-Z][a-z]{2,4} \\d{4}", o: ODDS, v: `${N} versions?(?: of ${N} ideas?)?`, t: "ALIVE\\??|IN DOUBT|DEAD|alive|in doubt|dead", w: "[\\s\\S]+?", l: "[\\s\\S]+?", y: "[\\s\\S]+?", f: "the (?:entry|side|size)[a-z ,]*?" };
+const LACKS = { "the entry and exit prices and times": "进出场价格和时间", "the entry and exit prices": "进出场价格", "the entry and exit times": "进出场时间", "the side": "方向", "the size": "仓位" };
 /** What stands in a hole, in Chinese. Only its words change. */
 const FILL = {
   m: (x) => (x.endsWith(" of the account") ? `账户的 ${x.slice(0, -15)}` : x),
@@ -962,6 +983,7 @@ const FILL = {
   t: (x) => STAMPS[x.toUpperCase()],
   w: (x) => OURS[x] ?? x.split(", ").map((q) => OURS[q] ?? q).join(", "),
   l: (x) => x.split(/, | and /).join("、"),
+  f: (x) => x.split(/, | and (?=the )/).map((q) => LACKS[q] ?? q).join("、"),
   y: (x) => x.split(/(?:, | and )(?=\d[\d,]* )/).map((q) => q.replace(/^(\S+) (.+)$/, "$2（$1 笔）")).join("、"), // 40 ES and 20 600519
 };
 const FULL = "[，。：；！？、（）“”…]", ends = new RegExp(`${FULL}$`), starts = new RegExp(`^${FULL}`);

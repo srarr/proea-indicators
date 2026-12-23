@@ -74,6 +74,7 @@ export function luck(x) {
   const rho = lag > 1 / Math.sqrt(n) ? Math.min(LIMITS.streak, lag + 1 / n) : 0;
   const test = { p: null, why: null, n, mean, sd, wins, losses, sharpe, stat: null, rho, skew };
   test.stat = score(test, mean);
+  if (!Number.isFinite(test.stat)) return { ...test, stat: null, why: "size" }; // amounts so large or so small that their cube is no number
   test.p = chanceOf(test, mean);
   return test;
 }
@@ -424,36 +425,65 @@ const DAY = 864e5;
  * same time at its market's average pace between the first entry and the last exit in the file. That is an average of
  * returns, so half of the market's variance is added to its log pace. `test` asks how often luck makes what is left. A
  * strategy that holds half of the time keeps only half of the market's swings in what is left, so there is less noise to
- * beat than its trades show: `room` is that share. A market traded fewer than five times in a file of several can't
- * show its pace, and its trades are left as they are.
+ * beat than its trades show: `room` is that share. The trades that outside() names are left as they are, and so is their
+ * noise; `seen` is how many the comparison holds, and stays() says it when it holds too few.
  */
-function market(set, base) {
-  const { trades } = set, n = trades.length;
-  if (!base.value || !trades.every((t) => t.entry != null && t.exit != null && t.exit >= t.entry && t.in > 0 && t.out > 0 && t.dir)) return null;
+function market({ trades }, base) {
+  const n = trades.length, { many, why } = outside(trades);
   const lists = new Map(), gifts = new Float64Array(n), moves = [];
-  trades.forEach((t, i) => lists.set(t.sym ?? "", [...(lists.get(t.sym ?? "") ?? []), i]));
-  let left = 0, held = 0, worth = 0, busy = 0, whole = 0;
+  trades.forEach((t, i) => { if (why[i]) return; const k = t.sym ?? ""; if (!lists.has(k)) lists.set(k, []); lists.get(k).push(i); });
+  let left = 0, held = 0, worth = 0, busy = 0, whole = 0, seen = 0, loud = 0;
   for (const ids of lists.values()) {
     const list = ids.map((i) => trades[i]);
     let first = list[0], last = first, made = 0, moved = 0;
     for (const t of list) { if (t.entry < first.entry) first = t; if (t.exit > last.exit) last = t; if (t.out !== t.in) { made += Math.abs(t.pnl); moved += Math.abs(t.out - t.in) * t.qty; } }
     const span = last.exit - first.entry;
-    if (lists.size > 1 && list.length < 5) continue;
-    if (!(span > 0 && moved > 0)) { if (lists.size > 1) continue; return null; }
+    if (!(span > 0 && moved > 0)) continue;
     const point = made / moved; // the money one unit makes per point: 1 for shares and spot, 50 for ES
     const slow = Math.log(last.out / first.in) / span;
     let swing = 0, time = 0;
     for (const t of list) { swing += (Math.log(t.out / t.in) - slow * (t.exit - t.entry)) ** 2; time += t.exit - t.entry; }
     const pace = slow + (time > 0 ? swing / time / 2 : 0), size = (i) => trades[i].dir * trades[i].qty * trades[i].in * point / (base.compounding ? base.account[i] : 1), steps = [];
     let total = 0, on = 0, at = first.entry;
-    for (const i of ids) { const t = trades[i]; gifts[i] = t.dir * t.qty * t.in * point * Math.expm1(pace * (t.exit - t.entry)); worth += t.qty * t.in * point; total += size(i) * (t.exit - t.entry); steps.push([t.entry, size(i)], [t.exit, -size(i)]); }
+    for (const i of ids) { const t = trades[i]; gifts[i] = t.dir * t.qty * t.in * point * Math.expm1(pace * (t.exit - t.entry)); worth += t.qty * t.in * point; seen++; loud += t.pnl ** 2; total += size(i) * (t.exit - t.entry); steps.push([t.entry, size(i)], [t.exit, -size(i)]); }
     // the position through time, and the steady one that would have held as much
     for (const [when, by] of steps.sort((a, b) => a[0] - b[0])) { left += (on - total / span) ** 2 * (when - at); held += on * on * (when - at); on += by; at = when; }
     moves.push(last.out / first.in - 1); busy += time; whole += span;
   }
   if (!moves.length) return null;
-  const gift = sum(gifts), room = held > 0 ? Math.min(1, Math.max(0.05, left / held)) : 1, test = luck(series(base, 0, gifts));
-  return { gift, gifts, rest: sum(base.pnl) - gift, move: moves.length === 1 && lists.size === 1 ? moves[0] : null, held: busy / whole, room, value: worth / n, test: { ...test, p: roomier(test, room) } };
+  const gift = sum(gifts), own = held > 0 ? Math.min(1, Math.max(0.05, left / held)) : 1, room = seen === n ? own : 1 - (1 - own) * loud / sum(base.pnl.map((p) => p * p)), test = luck(series(base, 0, gifts));
+  return { gift, gifts, rest: sum(base.pnl) - gift, move: many ? null : moves[0], held: busy / whole, room, seen, value: worth / seen, test: { ...test, p: roomier(test, room) } };
+}
+/**
+ * What keeps each trade out of that comparison, or null: "blank" (no entry, exit, price, side or size), "turned" (it closes
+ * before it opens), "option" (each strike has a price of its own, so two contracts are no price series) or "few" (a market
+ * traded fewer than five times, in a file of several, can't show its pace).
+ */
+function outside(trades) {
+  const why = trades.map((t) => (t.option ? "option" : LACKS.some(([, lacks]) => lacks(t)) ? "blank" : t.exit < t.entry ? "turned" : null)), n = new Map(), many = new Set(trades.map((t) => t.sym ?? "")).size > 1;
+  trades.forEach((t, i) => { if (!why[i]) n.set(t.sym ?? "", (n.get(t.sym ?? "") ?? 0) + 1); });
+  return { many, why: many ? why.map((w, i) => w ?? (n.get(trades[i].sym ?? "") < 5 ? "few" : null)) : why };
+}
+const LACKS = [["the entry and exit prices", (t) => !(t.in > 0 && t.out > 0)], ["the entry and exit times", (t) => t.entry == null || t.exit == null], ["the side", (t) => !t.dir], ["the size", (t) => !(t.qty > 0)]];
+/**
+ * Why the market's own move is still in the result, for all of the trades or for more than a tenth of them: the true
+ * reason in a sentence, and null when it was taken out. A list that goes both ways about as often needs none: a rise
+ * helps and hurts it.
+ */
+function stays({ trades }, m) {
+  const n = trades.length, { why } = outside(trades), out = m ? trades.filter((_, i) => why[i]) : trades, sides = out.map((t) => t.dir), said = [];
+  if (n - (m?.seen ?? 0) <= 0.1 * n || (out.length && sides.every(Boolean) && Math.abs(sum(sides)) <= 0.4 * out.length)) return null;
+  const count = (w) => why.filter((q) => q === w).length, [blank, turned, option, few] = ["blank", "turned", "option", "few"].map(count), top = Math.max(blank, turned, option, few), tells = (k) => k > 0 && (k > 0.1 * n || k === top), n0 = (k) => k.toLocaleString("en-US");
+  if (tells(blank)) {
+    const each = LACKS.map(([, lacks]) => trades.filter((t, i) => why[i] === "blank" && lacks(t)).length), gone = LACKS.map(([words]) => words).filter((_, i) => each[i] > 0.1 * blank || (each[i] && each[i] === Math.max(...each))), list = /prices/.test(gone[0]) && /times/.test(gone[1] ?? "") ? ["the entry and exit prices and times", ...gone.slice(2)] : gone;
+    const what = list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : list[0];
+    said.push(blank === n ? `The sheet didn't find ${what} of every trade in the file, so it can't take the market's own move out.` : `The sheet didn't find ${what} of ${n0(blank)} trades in the file, so it can't take the market's own move out of them.`);
+  }
+  if (tells(turned)) said.push(`${n0(turned)} trades close before they open, by the times in the file, so the market's own move can't be taken out of them.`);
+  if (tells(option)) said.push(option === n ? "Options have a price for each strike, so the market's own move can't be taken out." : `${n0(option)} trades are in options. Those have a price for each strike, so the market's own move can't be taken out of them.`);
+  if (tells(few)) said.push(`${n0(few)} trades are in markets with fewer than five trades, so the market's own move can't be seen there.`);
+  if (!said.length) said.push("The prices in the file don't move, so the market's own move can't be taken out.");
+  return `${said.join(" ")} If you only bought and the market rose, the rise can be all there is.`;
 }
 /** The chance in a luck test when only this share of the noise in the trades is really there. */
 const roomier = (test, room) => (test.p === null ? null : Math.min(1, Math.max(1e-300, tail(test.stat / Math.sqrt(room)))));
@@ -539,8 +569,7 @@ export function killSheet(set, { tries = 1, ideas = 1, paths = LIMITS.paths, see
   const sheet = { source: set.source, currency: set.currency, warnings, capital: input.capital ?? null, start: base.account?.[0] ?? input.capital ?? null, compounding: base.compounding, size: base.size, trades: n, net, wins: test.wins, losses: test.losses, first: input.trades[0].entry ?? input.trades[0].exit ?? null, last: input.trades.at(-1).exit ?? null, alive, luck: test, x: Array.from(x), base, rare: hides(base.pnl, net), unseen: set.unseen ?? 0, symbols: set.symbols ?? null };
   sheet.market = market(input, base);
   sheet.stretches = stretches(input.trades);
-  const sides = input.trades.map((t) => t.dir), one = !sides.every(Boolean) || Math.abs(sum(sides)) > 0.4 * n; // both sides taken about as often: a rise helps and hurts
-  if (alive && !sheet.market && one && n >= LIMITS.minTrades) warnings.push("Without the entry and exit prices and times of every trade, the sheet can't take the market's own move out. If you only bought and the market rose, the rise can be all there is.");
+  const still = alive && n >= LIMITS.minTrades ? stays(input, sheet.market) : null; if (still) warnings.push(still);
   const last = quiet(x), q = alive && test.p !== null, gone = alive ? (base.compounding ? solve((c) => sum(series(base, c)), 0, (net / n) * 20) : net / n) : null;
   Object.assign(sheet, {
     // the number of versions that puts it in doubt and kills it: settings of one idea, and ideas that have nothing in common
