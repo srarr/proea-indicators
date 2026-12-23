@@ -459,7 +459,7 @@ test("returns that drift from week to week stay returns, and a running return by
   }
   assert.ok(asked > 5, `${asked} asked`);
   // a credit fund by the month, in percent: 1% to 2% and never a loss
-  for (const name of ["Monthly Return", "Monthly Return (%)", "月净值增长率(%)", "Monatsrendite"]) for (const seed of [2, 3, 5, 7]) { const v = drift(60, 1.2, seed).map((x) => x.toFixed(2)); near(end(await file(name, at(60, "m"), v.map((x) => `${x}%`))), made(v, 0.01), `${name} ${seed}`); }
+  for (const name of ["Monthly Return", "Monthly Return (%)", "Monthly Growth", "Portfolio Monatsrendite", "月净值增长率(%)", "Monatsrendite"]) for (const seed of [2, 3, 5, 7]) { const v = drift(60, 1.2, seed).map((x) => x.toFixed(2)); near(end(await file(name, at(60, "m"), v.map((x) => `${x}%`))), made(v, 0.01), `${name} ${seed}`); }
   // a running return under such a name begins near 0 or walks away. And 每月定投 is a strategy that buys each month, not a return of each month
   const run = grow(X.slice(0, 500).map((x) => x + 0.0006)).map((x) => 1.04 * x - 1), days = at(500, 1), truth = (1 + run.at(-1)) / (1 + run[0]); near(end(await file("Daily Return", days, run.map((x) => `${(100 * x).toFixed(3)}%`))), truth, "running"); near(end(await file("每月定投收益率", days, run.map((x) => x.toFixed(5)))), truth, "每月定投");
   // 48 months of a total return, up to 112%. Row by row that would be a fortune, so the sheet asks, with % signs too
