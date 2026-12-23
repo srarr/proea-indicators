@@ -367,7 +367,8 @@ to hide one that we made up, and there are others.
 **Files it can misread.** A date and a profit for every working day is a profit for each day, so the sheet asks for the trades or the equity instead. When days are missing,
 or when there is one row a week or a month, such a file can be a list of trades too. Then it is read as trades, and the sheet warns that its test is worth nothing if they aren't. A
 list of small numbers without dates gets the same warning. Numbers that stand for percent but are very small, such as 0.04 for 0.04%, are read as 4%. The sheet says how it read
-them: write a % sign, or give the equity. Log returns in a column that doesn't say `log` are read as plain returns, without a warning, and the total comes out too low.
+them: write a % sign, or give the equity. A running return is read as percent or as fractions, whichever makes its moves steadier and more usual. If it ran at a very small size for its first
+years, that can go wrong. The sheet says here too how it read it. Log returns in a column that doesn't say `log` are read as plain returns, without a warning, and the total comes out too low.
 
 The prices and the strategies are made up. The reader was checked on files that pandas, backtesting.py and bt wrote here, and on files made here in the shapes that
 exchanges and brokers use, on made-up prices too, and on no stranger's file yet. `node kill-sheet/curves.mjs` makes the tables again in some minutes.
