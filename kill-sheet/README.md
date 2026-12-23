@@ -382,7 +382,7 @@ or when there is one row a week or a month, such a file can be a list of trades 
 list of small numbers without dates gets the same warning.
 
 Returns are percent or fractions by their size, and the sheet says each time how it read them. A % in the name of the column counts too: 0.08 is 0.08% under `Return (%)`, and 8% under a name
-without it. When days move by about 0.015 to 0.06 under such a name, it can be a calm fund or a wild coin, and the sheet asks. Below that it goes by the size, and says so. In a workbook, and under `pct`, only the size
+without it. When days move by about 0.015 to 0.06 under such a name (months by 0.08 to 0.2), it can be a calm fund or a wild coin, and the sheet asks. Below that it goes by the size, and says so. In a workbook, and under `pct`, only the size
 counts, because there a fraction can stand under such a name.
 A % sign behind each number settles it everywhere.
 

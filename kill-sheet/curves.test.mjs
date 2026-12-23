@@ -334,6 +334,8 @@ test("a % in the name counts: an account that was calm at first, a calm fund, an
   const calm = (by, name) => read(table(`date,${name}`, (d, i) => `${d},${by * (i % 2 ? 1.2 : -0.8)}`)), end = (by) => 2000 * Math.log1p(by * 0.01 * 0.2);
   for (const name of ["Return (%)", "Rendite in %", "收益率(%)", "Daily percent return"]) { const c = await calm(0.08, name); assert.ok(Math.abs(c.g.at(-1) - end(0.08)) < 0.01, `${name}: ${c.g.at(-1)}`); assert.match(c.warnings.join(" "), /^Returns like -?0\.0\d+ were read as -?0\.0\d+%\. If that is wrong, write them with a % sign\./); }
   for (const by of [0.02, 0.03, 0.04, 0.05]) await says(calm(by, "Return (%)"), /By its name that is .*%, by its size .*%\. Write a % sign behind each number/); // 4% a day of a coin, or a calm fund
+  // by the month 0.3 is a bond fund's, because nothing moves by 30% in every one, and 0.15 can be a coin's
+  const monthly = (by) => read(`Month,Return (%)\n${Array.from({ length: 60 }, (_, i) => `${iso(T[0] + 30.4 * i).slice(0, 7)},${(by * (i % 2 ? 1.4 : -0.6)).toFixed(4)}`).join("\n")}`); assert.ok((await monthly(0.3)).g.at(-1) < 0.1); await says(monthly(0.15), /By its name that is .*%, by its size .*%\./);
   // below that the size wins over the name, and the sheet doesn't sound sure
   assert.match((await calm(0.01, "Return (%)")).warnings.join(" "), /^Returns like -0\.008 were read as -0\.8%\. If that is wrong, write them with a % sign\./);
   // fractions of a running return under a name that says percent: a sum of 1.5 is 1.5% or 150%, so the sheet asks, and a % sign settles it

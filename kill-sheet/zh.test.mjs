@@ -318,8 +318,8 @@ async function tourOfMonths(p, look) {
   const drag = (v) => { const n = $("#ks-months-range"); n.value = v; n.fire("input"); n.fire("change"); }, narrow = async (name) => { const chart = p.root.querySelectorAll(".ks-stage")[1].children[1]; chart.clientWidth = 340; type("#ks-months-tries", 12); await see(`${name}, as narrow as a phone`); chart.clientWidth = 600; };
   const opened = () => p.root.querySelectorAll("details").forEach((d) => { d.open = true; });
 
-  // without prices: the box asks for them, and no version makes it green
-  await p.open(csv.returns(M.an_edge), "returns.csv"); await see("returns"); await words("returns"); opened(); press(/only version/); await see("returns, only version"); await words("returns, only version");
+  // without prices: the box asks for them, and no version makes it green. The example is drawn first: on a busy machine a part of it would be missing in one of the two runs
+  await p.settled(); await p.open(csv.returns(M.an_edge), "returns.csv"); await see("returns"); await words("returns"); opened(); press(/only version/); await see("returns, only version"); await words("returns, only version");
   for (const [n, k] of [[2, 1], [256, 3], [100, 1], [90000, 90000]]) { type("#ks-months-tries", n); type("#ks-months-ideas", k); await see(`returns, ${n} of ${k}`); await words(`returns, ${n} of ${k}`); }
   type("#ks-months-ideas", 1); for (const v of [0, 300, 700, 1000]) { drag(v); await see(`returns, dragged to ${v}`); }
   drag(300); await see("returns, back"); opened(); for (const most of [0.1, 5, 90]) { type("#ks-months-most", most); await tick(); look(`the most to lose: ${most}%`, texts(p)); } await words("returns, with a size"); await narrow("returns");
