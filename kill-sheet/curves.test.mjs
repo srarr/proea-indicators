@@ -11,9 +11,9 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { cardSvg } from "./card.mjs";
 import { CASES, days, files } from "./curves.mjs";
-import { random, vitals } from "./kill-sheet.mjs";
+import { killSheet, liveOf, random, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, readBytes } from "./reader.mjs";
-import { CURVE, asCurve, asPrices, curveCard, curveCatch, curveExpect, curveFall, curveJson, curveKills, curveLine, curveMarket, curveNow, curveRates, curveShare, curveSheet, curveWhy, monthsOf } from "./returns.mjs";
+import { CURVE, asCurve, asPrices, curveCard, curveCatch, curveExpect, curveFall, curveJson, curveKills, curveLine, curveMarket, curveNow, curveRates, curveRule, curveShare, curveSheet, curveWhy, monthsOf } from "./returns.mjs";
 import { browser } from "./stand-in.mjs";
 import { postLength } from "./words.mjs";
 
@@ -217,8 +217,123 @@ test("a month is never called a trade: not in a sentence, on the picture, in the
 
 test("the kill line is a fall in percent over as many months, and it doubles as nothing else", () => {
   const { s, c, prices } = lucky("half12"), q = curveSheet(c, { prices }); assert.ok(q.line.line > 0 && q.line.line < 1); assert.equal(q.line.share, true);
-  assert.match(curveLine(q), new RegExp(`^Kill line: switch it off after a fall of [\\d.]+%, less [\\d.]+% of the account for each month it lasts\\. So .* Look when a month has ended\\. It holds for the next ${q.trades} months\\.$`));
+  assert.match(curveLine(q), new RegExp(`^Kill line: write down the account as a mark\\. After each month raise the mark by [\\d.]+%, or to the account when that is higher\\. Then, if the account is more than [\\d.]+% under the mark, switch the strategy off\\. So .* Look when a month has ended\\. It holds for the next ${q.trades} months\\.$`));
   assert.ok(s.drawdown.share); assert.ok(q.daily >= q.drawdown.backtest - 1e-9); assert.match(curveFall(q), /from month end to month end, and [\d.]+% from day to day\.$/); assert.equal(q.cost, null); assert.equal(q.best, null);
+});
+
+test("the kill line that a person follows month by month from the sentence crosses in the month in which the sheet's own line does", () => {
+  const seen = { crossed: 0, kept: 0, stopped: 0, lines: 0 };
+  for (const [name, more] of [["half12", { size: 2 }], ["half8", { size: 2 }], ["sides12", { size: 2 }], ["seldom8", { size: 0.2 }]]) for (let k = 1; k <= 30; k++) {
+    const how = { ...CASES[name], ...more }, h = days({ ...how, years: 20 }, random(k)), half = h.own.length / 2, [c, prices] = files({ own: h.own.slice(0, half), given: h.given.slice(0, half) }), s = curveSheet(c, { prices, paths: 200 }); if (!s.line) continue;
+    const [, up, under] = /raise the mark by ([\d.]+)%, .* more than ([\d.]+)% under the mark/.exec(curveRule(s, s.line)).map(Number); seen.lines++;
+    // ten more years: with the edge it was tested with, and with its last third taken away month by month
+    for (const lost of [0, 0.01]) {
+      const later = monthsOf(files({ own: h.own.slice(half), given: h.given.slice(half) })[0]).months.slice(0, s.trades).map((q) => q.r - lost); let mark = 1000, account = 1000, hand = null, sheet = null;
+      later.forEach((r, i) => { account *= 1 + r; mark = Math.max(mark * (1 + up / 100), account); if (hand === null && account < mark * (1 - under / 100)) hand = i + 1; });
+      let f = 0; later.forEach((r, i) => { f = Math.max(0, f + s.line.raw.climb - Math.log1p(r)); if (sheet === null && f > s.line.raw.line) sheet = i + 1; });
+      assert.equal(hand, sheet, `${name} ${k}: ${curveRule(s, s.line)}`); if (hand === null) seen.kept++; else { seen.crossed++; if (!lost) seen.stopped++; }
+    }
+  }
+  assert.ok(seen.crossed > 20 && seen.kept > 20 && seen.stopped < 0.2 * seen.lines, JSON.stringify(seen));
+});
+
+test("days that are known to be wild and were sat out don't hide how much of the market it held", () => {
+  // it holds the market on four days of five, or on seven of eight, and the wild days are the ones it is out
+  for (const [name, true_] of [["weekday", 0.8], ["news", 7 / 8]]) { let held = 0, green = 0; for (let k = 1; k <= 20; k++) { const [c, prices] = files(days(CASES[name], random(k))), s = curveSheet(c, { prices, line: null }); held += s.prices.beta / 20; green += vitals(s).state === "alive"; } assert.ok(Math.abs(held - true_) < 0.1, `${name}: ${held}`); assert.ok(green <= 2, `${name}: ${green}`); }
+  for (const k of ["weekday", "news", "split"]) assert.ok(rates[k].stamp < 0.05, `${k}: ${rates[k].stamp}`);
+});
+
+test("a split that was left in the prices is said, and it never makes a market that rose look flat", () => {
+  let green = 0, said = 0;
+  for (let k = 1; k <= 20; k++) {
+    const [c, prices] = files(days(CASES.split, random(k))), s = curveSheet(c, { prices, line: null }), v = vitals(s), whole = days(CASES.split, random(k)).given; green += v.state === "alive"; if (v.by !== "split" || s.prices.splits.count < 2) continue; said++; // a split on a day that moved more than 5% by itself is not seen
+    const market = whole.reduce((g, r, i) => g * (1 + (i && i % Math.floor(whole.length / 3) === 0 ? 4 * (1 + r) - 1 : r)), 1) - 1; assert.ok(Math.abs(Math.log1p(s.prices.move) - Math.log1p(market)) < 0.05, `${s.prices.move} ${market}`);
+    assert.match(curveWhy(s, v), /^On \d+ \w+ \d+ the market fell \d+% in one day, as in a split\. 1 more day looks like that\. If those were splits, the market (?:rose|fell) [\d,]+% in that time\. Take that out, and luck does this well /); assert.match(curveNow(v), /^Give prices that are adjusted for splits\. If the market really moved like that/); assert.equal(curveCard(s).why, "The market's prices look like a split");
+  }
+  assert.ok(green <= 2 && said >= 10, `${green} ${said}`);
+  // every one of them is in the note about the file, not only the first; and a wild month that wasn't one stays what it is
+  const B = grow(M, 100), cut = (at) => { let by = 1; return B.map((v, i) => v / (by *= at.includes(i) ? 4 : 1)); }, note = (v) => asPrices(table("date,close", (d, i) => `${d},${v[i]}`)).warnings.join(" ");
+  assert.match(note(cut([500])), /^On \d+ \w+ \d+ the market fell 7\d% in one day\. If that was a split, give prices that are adjusted for it\.$/); assert.match(note(cut([500, 900, 1500])), /^On \d+ \w+ \d+ the market fell 7\d% in one day\. 2 more days look like that\. If those were splits, give prices that are adjusted for them\.$/); assert.equal(note(B), "");
+});
+
+test("a rest without the market that hardly ever loses is in doubt because it can't be tested, and never because luck does it always", () => {
+  // half of the market, and a little more on each day that it moves: without the market no month loses
+  const { given } = days(CASES.index, random(5)), [c, prices] = files({ own: given.map((v) => v / 2 + 0.15 * Math.abs(v)), given }), s = curveSheet(c, { prices }), v = vitals(s); assert.deepEqual([v.state, v.by, v.chance], ["doubt", "clean", null]);
+  assert.equal(curveWhy(s, v), `Without the market's own move, only 0 of its ${s.trades} months lost, and the test needs 5. So luck can't be ruled out here.`); assert.match(curveNow(v), /^So few are rare\. First look for a script that looks ahead/);
+  for (const w of [curveWhy(s, v), curveShare(s, {}), JSON.stringify(curveJson(s))]) assert.doesNotMatch(w, /1 time in 1\b|10,000 in 10,000|every time|"p":1\b/);
+});
+
+test("a strategy by the week that was paid while its market stood still can also have got in and out within the week", () => {
+  const week = (() => { for (let k = 1; ; k++) { const how = { ...CASES.bonds, every: 5 }, [q, p] = files(days(how, random(k)), 5), w = curveSheet(q, { prices: p, line: null }); if (vitals(w).by === "still") return w; } })(), day = lucky("bonds").s;
+  assert.match(curveWhy(week, vitals(week)), /^In weeks in which its market stood still, .* So something else paid it too, or it got in and out within the week\. /); assert.match(curveWhy(day, vitals(day)), /So something else paid it too\. Without/);
+});
+
+test("a running profit in money is never read as percent", async () => {
+  const E = grow(X), money = E.map((v) => 1e4 * (v - 1)), made = (c) => Math.exp(c.g.at(-1));
+  for (const name of ["Cumulative PnL", "Cum P&L", "cum_profit", "Total Profit", "Cumulative Gain"]) {
+    const text = table(`date,${name}`, (d, i) => `${d},${money[i].toFixed(2)}`); await assert.rejects(read(text), (e) => { assert.equal(e.needs, "capital", name); assert.match(e.message, /is a running profit in money, and not an account\. Add the account it started with to every row\.$/); return true; });
+    const c = asCurve(text, { capital: 1e4 }); assert.equal(c.source, "equity"); assert.ok(Math.abs(made(c) - end / E[0]) < 1e-3, name);
+  }
+});
+
+test("a running return tells percent from fractions by its first moves, however large it grew", async () => {
+  const made = (c) => Math.exp(c.g.at(-1)); // eight years of a strategy that made seven times the account: its last days move like percent
+  const Y = grow(X.map((x) => 6 * x + 0.0006)); assert.ok(Y.at(-1) > 5);
+  for (const [name, by] of [["cum_returns", 1], ["Cumulative Return %", 100], ["cum_returns", 100]]) { const c = await read(table(`date,${name}`, (d, i) => `${d},${by * (Y[i] - 1)}`)); assert.ok(Math.abs(made(c) / (Y.at(-1) / Y[0]) - 1) < 1e-3, `${name} by ${by}: ${made(c)}`); assert.match(c.warnings.join(" "), new RegExp(`at the end is ${Number((100 * (Y.at(-1) - 1)).toPrecision(4))}%`)); }
+});
+
+test("a workbook's own dates are read, whatever the account is", async () => {
+  // Excel keeps a date as the days since 1900. An account of 25,000 or 50,000 has the size of one
+  for (const from of [20000, 25000, 50000, 75000]) for (const order of [[0, 1], [1, 0]]) { const E = grow(X, from), put = (row) => order.map((k) => row[k]), c = asCurve({ rows: [put(["Date", "Equity"]), ...T.map((d, i) => put([d + 25569, Number(E[i].toFixed(2))]))] }); assert.equal(c?.column, "Equity", `${from}`); assert.equal(c.t[0], T[0]); assert.ok(Math.abs(Math.exp(c.g.at(-1)) - end / (1 + X[0])) < 1e-3); }
+  const P = grow(M, 100), rows = asPrices({ rows: [["Date", "Close"], ...T.map((d, i) => [d + 25569, Number(P[i].toFixed(4))])] }); assert.equal(rows.t.at(-1), T.at(-1));
+  // a list of trades in a workbook stays one
+  assert.equal(asCurve({ rows: [["Entry", "Exit", "Profit"], ...T.slice(0, 90).map((d, i) => [d + 25569, d + 25570, i % 3 ? 5 : -7])] }), null);
+});
+
+test("a close and a benchmark are known by their names in other languages", async () => {
+  const P = grow(M, 100);
+  for (const [date, head] of [["日期", "收盘价"], ["日期", "收盘"], ["日付", "終値"], ["날짜", "종가"], ["Datum", "Schlusskurs"], ["Fecha", "Cierre"], ["Data", "Fechamento"], ["Дата", "Закрытие"]]) { const text = table(`${date},${head}`, (d, i) => `${d},${P[i]}`); await says(read(text), /^These are a market's prices, not a strategy's results/); assert.equal(asPrices(text).column, head); }
+  for (const heads of ["日期,开盘,最高,最低,收盘", "日期,开盘价,最高价,最低价,收盘价", "日付,始値,高値,安値,終値", "Datum,Eröffnung,Hoch,Tief,Schluss", "Fecha,Apertura,Máximo,Mínimo,Cierre"]) assert.equal(asPrices(table(heads, (d, i) => `${d},${P[i]},${1.01 * P[i]},${0.99 * P[i]},${P[i]}`)).column, heads.split(",")[4], heads);
+  const both = await read(table("日期,策略净值,基准净值", (d, i) => `${d},${grow(X)[i % 9] * 1.0001 ** i},${P[i] / 100}`)); assert.deepEqual([both.column, both.bench?.column], ["策略净值", "基准净值"]);
+  for (const head of ["基准收益率", "ベンチマーク", "沪深300", "Бенчмарк"]) { const c = await read(table(`date,returns,${head}`, (d, i) => `${d},${X[i]},${M[i]}`)); assert.deepEqual([c.column, c.bench?.column], ["returns", head]); }
+});
+
+test("a file of twenty strategies offers each of them, and the sentence stays short", async (t) => {
+  const E = grow(X), names = Array.from({ length: 20 }, (_, k) => `Rule ${k + 1} with a name of its own`), text = `date,${names.join()}\n${T.map((d, i) => `${iso(d)},${names.map((_, k) => (E[i] ** (1 + k / 10)).toFixed(6)).join()}`).join("\n")}\n`;
+  await assert.rejects(read(text), (e) => { assert.deepEqual(e.columns, names); assert.match(e.message, /^The file holds 20 strategies: Rule 1 with a name of its own, .* and \d+ more\. Pick one\./); const [, said, n] = /strategies: (.*) and (\d+) more\./.exec(e.message); for (const w of said.split(", ")) assert.ok(names.includes(w), w); assert.equal(said.split(", ").length + Number(n), 20); return true; });
+  const p = browser(t), err = p.root.querySelector(".ks-err"); await p.settled(); await p.open(text, "twenty.csv"); const list = err.querySelector("select"); assert.deepEqual(list.children.map((n) => n.value), names); assert.equal(list.getAttribute("aria-label"), "The strategies in this file"); assert.equal(err.querySelectorAll("button").length, 1);
+  list.value = names[19]; p.button(/^Open this one$/).click(); await p.until(() => p.seen.events.includes("file"), "the last one"); assert.ok(err.hidden);
+  assert.match(p.root.textContent, /Rule 20 with a name of its own/);
+  // a dozen are still buttons
+  await p.open(`date,${names.slice(0, 12).join()}\n${T.map((d, i) => `${iso(d)},${names.slice(0, 12).map((_, k) => (E[i] ** (1 + k / 10)).toFixed(6)).join()}`).join("\n")}\n`, "twelve.csv"); assert.equal(err.querySelectorAll("button").length, 12); assert.equal(err.querySelector("select"), null);
+});
+
+/** The page with a curve and its prices: `give` hands it a price file, as the button does, and `type` a number of versions and of ideas. */
+const priced = async (t) => {
+  const { c, prices } = lucky("sides12"), p = browser(t), wait = () => new Promise((r) => setTimeout(r, 200)), box = () => p.root.querySelector("[data-prices] button"), field = p.root.querySelector.bind(p.root);
+  const give = async () => { const i = p.root.querySelectorAll("input[type=file]")[2], n = p.seen.events.length; i.files = [{ name: "p.csv", size: 10, arrayBuffer: async () => new TextEncoder().encode(`Date,Close\n${prices.t.map((d, i) => `${iso(d)},${100 * Math.exp(prices.g[i])}`).join("\n")}\n`).buffer }]; i.fire("change"); await p.until(() => p.seen.events.slice(n).includes("prices"), "prices"); };
+  const type = async (tries, ideas = 1) => { for (const [id, v] of [["#ks-months-tries", tries], ["#ks-months-ideas", ideas]]) { const i = field(id); i.value = v; i.fire("input"); } await wait(); };
+  await p.settled(); p.app.load(c, { name: "sides" }); await wait(); return { p, box, give, type, field };
+};
+
+test("prices that can be read take the error of the file before away", async (t) => {
+  const { p, give } = await priced(t), err = p.root.querySelector(".ks-err"); await p.open("a,b\n1,2\n", "bad.csv"); assert.ok(!err.hidden); await give(); assert.ok(err.hidden);
+});
+
+test("the focus stays on the button for prices, and goes to the button for the file when a strategy was picked", async (t) => {
+  const { p, box, give } = await priced(t); box().focus(); await give(); assert.ok(box().isConnected); assert.equal(document.activeElement, box());
+  // a person who was somewhere else stays there
+  const range = p.root.querySelector("#ks-months-range"), other = p.button(/^Open your trades$/); other.focus(); await give(); assert.equal(document.activeElement, other); assert.ok(range);
+  const n = p.seen.events.length; await p.open(table("date,momentum,carry", (d, i) => `${d},${X[i]},${-X[i]}`), "two.csv"); document.activeElement = null; p.button(/^carry$/).click(); await p.until(() => p.seen.events.slice(n).includes("file"), "carry"); assert.equal(document.activeElement, p.button(/^Open your trades$/));
+});
+
+test("the key under the chart has a short name for its third line on a phone, and room to grow", async (t) => {
+  const { p, give, type } = await priced(t), [, chart, key] = p.root.querySelectorAll(".ks-stage")[1].children; await give(); await type(100, 3); assert.match(key.textContent, /The usual best of 100 versions of 3 ideas with no edge$/);
+  chart.clientWidth = 330; await type(100, 3); assert.match(key.textContent, /The best of 100 with no edge$/); assert.ok(key.className.split(" ").includes("ks-grows")); assert.match(readFileSync(new URL("./app.mjs", import.meta.url), "utf8"), /\.ks-key\.ks-grows\{height:auto/);
+});
+
+test("the slider for versions says a number, and not its place", async (t) => {
+  const { type, field } = await priced(t), range = field("#ks-months-range"); assert.equal(range.getAttribute("aria-valuetext"), "1"); await type(5000); assert.equal(range.getAttribute("aria-valuetext"), "5,000"); range.value = 0; range.fire("input"); assert.equal(range.getAttribute("aria-valuetext"), "1");
 });
 
 test("what a person unfolded stays open while the numbers change", async (t) => {
@@ -241,6 +356,7 @@ test("the command: prices, a column, the size, the page, the picture and the num
     writeFileSync(join(at, "both.csv"), table("Date,Strategy,Benchmark", (d, i) => `${d},${X[i]},${M[i]}`)); run("both.csv", "--html", "both.html");
     for (const [page, from] of [["o.html", /p\.csv, column Close\. The market/], ["both.html", /In the same file, column Benchmark\. The market/]]) { const p = browser(t, JSON.parse(readFileSync(join(at, page), "utf8").match(/\{\.\.\.(\{"example".*\}),language:null/)[1])); assert.match(p.root.querySelector("[data-prices]").textContent, from); p.app.destroy(); }
     assert.match(bad("two.csv"), /holds 2 strategies: a1, b1\. Pick one.*Here: --column "a1"/); assert.match(run("two.csv", "--column", "a1"), /months, \+/);
+    writeFileSync(join(at, "money.csv"), table("date,Cumulative PnL", (d, i) => `${d},${(1e4 * (grow(X)[i] - 1)).toFixed(2)}`)); assert.match(bad("money.csv"), /^The column Cumulative PnL is a running profit in money, .* Or give it here: --capital 10000$/m); assert.match(run("money.csv", "--capital", "10000"), /An equity curve, one row a day/);
     assert.match(bad("r.csv", "--live", "r.csv"), /^--live needs a list of trades, and this file holds returns\. Hold the live account to the kill line/); assert.match(bad("r.csv", "--max-loss", "5000"), /share of the account here/); assert.match(bad("p.csv"), /^These are a market's prices/);
     writeFileSync(join(at, "t.csv"), `profit\n${Array.from({ length: 40 }, (_, i) => (i % 3 ? 5 : -7)).join("\n")}\n`); assert.match(bad("t.csv", "--prices", "p.csv"), /^--prices belongs to a file of returns/);
   } finally { rmSync(at, { recursive: true, force: true }); }

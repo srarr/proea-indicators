@@ -13,7 +13,7 @@
 //   const sheet = curveSheet(curve, { prices: await readBytes(more, asPrices), tries: 100 });
 import { LIMITS, bestOf, killSheet, lineOf, luck, quantile, separate, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, cells, parseTrades, when } from "./reader.mjs";
-import { POST, chanceWords, clip, day, inHundred, moneyWords, nowWords, paceWords, plural, postLength, stampOf, versionsWords, whole } from "./words.mjs";
+import { POST, chanceWords, clip, day, inHundred, moneyWords, nowWords, paceWords, plural, postLength, ruleWords, shareWords, slowWords, stampOf, underWords, versionsWords, whole } from "./words.mjs";
 
 /**
  * `window`: the rows in a stretch, in which the exposure is measured. `fit`: the share of the strategy's days that the prices
@@ -28,9 +28,15 @@ const fail = (words, more = {}) => { throw Object.assign(new KillSheetError(word
 /* ---------- reading ---------- */
 
 const EQUITY = /\b(?:equity|nav|net asset value|net liquidation|net worth|portfolio|account|balance|capital|wealth|growth|value|cum\w*)\b/, RETURN = /\b(?:returns?|rets?|pct change|perf(?:ormance)?)\b/, OWN = /\b(?:strateg(?:y|ies)|portfolio|system|algo\w*|bot|model)\b/;
-const MARKET = /bench|\bmarket\b(?! value)|\basset\b(?! value)|buy ?(?:and|&|n)? ?(?:and )?hold|\bb ?& ?h\b|\bhodl\b|^(?:spy|spx|qqq|gspc|\^gspc|sp ?500|s&p ?500|btc|btcusdt?|btc-usd)(?: (?:returns?|rets?|close|price|index))?$/, LOG = /\blog(?!in)|\bln\b/, PRICE = [/\badj\w* close\b/, /\bclos(?:e|ing)\b(?! (?:time|date|at)\b)/, /^(?:price|last|settle\w*|rate)\b/];
+const MARKET = /基准|基準|大盘|大盤|买入(?:并|後|后)?持有|ベンチマーク|벤치마크|бенчмарк|^(?:沪深 ?300|上证(?:综指|指数)?|中证 ?\d+|恒生指数|日経(?:平均|225)?|코스피)|bench|\bmarket\b(?! value)|\basset\b(?! value)|buy ?(?:and|&|n)? ?(?:and )?hold|\bb ?& ?h\b|\bhodl\b|^(?:spy|spx|qqq|gspc|\^gspc|sp ?500|s&p ?500|btc|btcusdt?|btc-usd)(?: (?:returns?|rets?|close|price|index))?$/, LOG = /\blog(?!in)|\bln\b/, PRICE = [/\badj\w* close\b|(?:复权|復權|调整|調整)[后後]?(?:收盘|收盤|收市|終値)/, /\bclos(?:e|ing)\b(?! (?:time|date|at)\b)|^(?:收盘|收盤|收市)(?!时间|時間|日)|^終値|^종가|^(?:schluss(?:kurs)?|cierre|fechamento|chiusura|cl[oô]ture)(?: |$)|^закрытие/, /^(?:price|last|settle\w*|rate)\b/];
+/** The word for the day's high says that a table holds prices. */
+const HIGH = /\bhigh\b(?! ?water)|^(?:最高|高値|고가|hoch|m[aá]ximo|m[aá]xima|massimo|plus haut|максимум)/;
 /** Columns that stand beside a result and are none, and columns that only a list of trades has. */
-const ASIDE = /draw ?down|under ?water|duration|\bdd\b|exposure|leverage|position|signal|turn ?over|sharpe|sortino|rolling|volatil|\bvol(?:ume)?\b|\bcash\b|holding|\bcount\b|\btrades?\b|\bfees?\b|commission|\bweight|\bload\b|high ?water|\bpeak\b|risk ?free|\brf\b|^(?:open|high|low)\b/;
+const ASIDE = /^(?:开盘|開盤|始値|시가|er[oö]ffnung|apertura|abertura|ouverture|открытие|最高|高値|고가|hoch|m[aá]xim[oa]|massimo|plus haut|максимум|最低|安値|저가|tief|m[ií]nim[oa]|minimo|plus bas|минимум|前收|昨收|涨跌|漲跌|振幅|换手|成交|出来高|거래량|volum[ei]n?|объ[её]м)|回撤|仓位|倉位|持仓|draw ?down|under ?water|duration|\bdd\b|exposure|leverage|position|signal|turn ?over|sharpe|sortino|rolling|volatil|\bvol(?:ume)?\b|\bcash\b|holding|\bcount\b|\btrades?\b|\bfees?\b|commission|\bweight|\bload\b|high ?water|\bpeak\b|risk ?free|\brf\b|^(?:open|high|low)\b/;
+/** A profit in money, by its name: not one in percent. And the names that an account has. */
+const MONEY = /\b(?:p ?& ?l|p\/l|pnl|profits?|gains?|loss)\b(?! ?(?:%|pct|percent))/, ACCOUNT = /\b(?:equity|nav|net asset value|net liquidation|net worth|balance|capital|wealth)\b/;
+/** The names that a column of dates has. */
+const WHEN = /\b(?:date|time|datetime|timestamp|day|week|month|period|fecha|data|datum)\b|日期|时间|時間|日付|날짜|дата/i;
 const TRADES = /\b(?:side|type|direction|action|qty|quantity|contracts?|shares|lots?|entry|exit|open(?:ed)? (?:time|date|at)|clos(?:ed?|ing) (?:time|date|at)|symbol|ticket|order|trade (?:#|id|no|number))\b/;
 
 /** A count of trades beside a profit, and a profit that says how long it took: such a row is a day or a month, not a trade. */
@@ -40,6 +46,8 @@ const PLAIN = /^\s*[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?\s*%?\s*$/i, blank = (x
 /** Whether a column writes 0,0123 for 0.0123. A curve's 1.012 is never a thousand. */
 const comma = (col, sep) => col.some((x) => typeof x === "string" && x.includes(",") && (x.includes(".") ? x.lastIndexOf(",") > x.lastIndexOf(".") : /,(?!\d{3}(?!\d))/.test(x) || (sep !== "," && /^\D*0,/.test(x))));
 const number = (x, by) => (typeof x === "number" ? x : blank(x) ? null : !by && PLAIN.test(x) ? parseFloat(x) : by && /^\s*[-+]?\d+,?\d*e[-+]?\d+\s*$/i.test(x) ? parseFloat(x.replace(",", ".")) : amount(x, by));
+/** The names of some columns, never cut inside one: what doesn't fit is counted. */
+const listing = (cols, most = 200) => { const all = cols.map((c) => c.shown); let n = 0, size = 0; while (n < all.length && (n < 1 || size + all[n].length <= most)) size += all[n++].length + 2; return `${all.slice(0, n).join(", ")}${n < all.length ? ` and ${all.length - n} more` : ""}`; };
 /** A cell's time. "2024-03" is the last day of March: that is when the month's result was known. */
 const time = (x, how) => { const m = /^\s*(\d{4})[-/](\d{1,2})\s*$/.exec(x ?? ""); return m ? Date.UTC(+m[1], +m[2], 0) : when(x, how); };
 
@@ -54,9 +62,13 @@ function dated(input) {
   if (!rows || rows.length < 5) return null;
   const isDay = (x) => (typeof x === "number" ? x > 20000 && x < 80000 : !PLAIN.test(x ?? "") || /^\s*(?:(?:19|20)\d{6}|1\d{9}(?:\d{3})?)\s*$/.test(x)) && [false, true, "year"].some((how) => time(x, how) !== null);
   // the first row with a date and a number; what stands above it are names, in one row or more (as some price downloads have)
-  const from = rows.slice(0, 12).findIndex((r) => r.some(isDay) && r.some((x) => !isDay(x) && (number(x, false) ?? number(x, true)) !== null));
+  // A workbook's dates are plain numbers, and so is an account of $50,000: one of them is the date and the others are numbers
+  const from = rows.slice(0, 12).findIndex((r) => { const k = r.findIndex(isDay); return k >= 0 && r.some((x, i) => i !== k && (typeof x === "number" || !isDay(x)) && (number(x, false) ?? number(x, true)) !== null); });
   if (from < 0) return null;
-  const width = rows[from].length, at = rows[from].findIndex(isDay), head = rows.slice(0, from).filter((r) => !isDay(r[at])), body = rows.slice(from).filter((r) => isDay(r[at]));
+  // which one: written as a date, or called one, or the one that goes up from row to row
+  const like = rows[from].flatMap((x, i) => (isDay(x) ? [i] : [])), climbs = (i) => { let up = 0, down = 0; for (let k = from + 1; k < rows.length; k++) if (rows[k][i] > rows[k - 1][i]) up++; else if (rows[k][i] < rows[k - 1][i]) down++; return Math.max(up, down); };
+  const at = like.length < 2 || typeof rows[from][like[0]] !== "number" ? like[0] : like.find((i) => typeof rows[from][i] !== "number") ?? like.find((i) => rows.slice(0, from).some((r) => WHEN.test(tidy(r[i])))) ?? [...like].sort((a, b) => climbs(b) - climbs(a))[0];
+  const width = rows[from].length, head = rows.slice(0, from).filter((r) => !isDay(r[at])), body = rows.slice(from).filter((r) => isDay(r[at]));
   if (body.length < 5 || body.length < 0.95 * (rows.length - from) - 2) return null;
   // the order of day and month that reads every date, and keeps them in order
   const read = [false, true, "year"].map((how) => body.map((r) => time(r[at], how))).filter((t) => t.every((x) => x !== null)).map((t) => { const up = t.filter((x, i) => i && x > t[i - 1]).length, down = t.filter((x, i) => i && x < t[i - 1]).length; return { t, off: Math.min(up, down), falls: down > up }; }).sort((a, b) => a.off - b.off)[0];
@@ -90,16 +102,30 @@ const level = (v, name = "") => { const q = v.filter((x) => x !== null), least =
 
 /** Whether the numbers jump about their middle, as returns do, and don't walk away from where they were, as an account does. A name can't tell: `equity.pct_change()` is still called equity. */
 const walks = (v) => { const q = v.filter((x) => x !== null), m = sum(q) / q.length; return sum(q.slice(1).map((x, i) => (x - q[i]) ** 2)) / sum(q.map((x) => (x - m) ** 2)); }, jumpy = (v) => walks(v) > 1;
+/** How many shares one became, or the other way round, as a log. A move is taken for a split when it is this large within 5%: the day has a move of its own. */
+const SPLITS = [1.5, 2, 3, 4, 5, 6, 7, 8, 10, 15, 20, 25, 50, 100].map(Math.log), round = (x) => Math.sign(x) * (SPLITS.find((k) => Math.abs(Math.abs(x) - k) < 0.05) ?? 0);
 /**
- * A move that no strategy made: money put in or taken out, or a split. In a sentence, or nothing. `g` is the running log, `t` the
- * days. It has to stand out from the 30 rows on each side, because a wild market has wild weeks, and a split has a round ratio.
+ * The moves that no strategy and no market made: money put in or taken out, or a split. { found: [move, row], far }, the largest first.
+ * `g` is the running log, `t` the days. A move has to stand out from the 30 rows on each side, because a wild market has wild weeks, and a split has a round ratio.
  */
+function jumps(t, g, market) {
+  const near = 3 * middle(t.slice(1).map((d, i) => d - t[i])) + 2, moves = g.slice(1).map((x, i) => (t[i + 1] - t[i] > near ? 0 : x - g[i])), usual = (x) => middle(x.filter((v) => v).map(Math.abs)) || 0, all = usual(moves), far = moves.map((x, i) => [x, i + 1]).filter(([x]) => Math.abs(x) > 6 * all);
+  return { far, found: far.filter(([x, i]) => Math.abs(x) > Math.max(market ? 0.35 : 0.12, 15 * Math.max(all, usual(moves.slice(Math.max(0, i - 31), i + 30)))) && (!market || round(x))).sort((a, b) => Math.abs(b[0]) - Math.abs(a[0])) };
+}
+const moved = (x) => `${x > 0 ? "rose" : "fell"} ${whole(100 * Math.abs(Math.expm1(x)))}%`;
+/** What they mean, in a sentence, or nothing. */
 function leaps(t, g, every, market) {
-  const near = 3 * middle(t.slice(1).map((d, i) => d - t[i])) + 2, moves = g.slice(1).map((x, i) => (t[i + 1] - t[i] > near ? 0 : x - g[i])), usual = (x) => middle(x.filter((v) => v).map(Math.abs)) || 0, all = usual(moves), far = moves.map((x, i) => [x, i]).filter(([x]) => Math.abs(x) > 6 * all);
-  const pays = "If money was put in or taken out, every number here is wrong. Then give returns, or the equity without it.", split = (x) => [1.5, 2, 3, 4, 5, 6, 7, 8, 10, 15, 20, 25, 50, 100].some((k) => Math.abs(Math.abs(x) - Math.log(k)) < 0.05);
-  const [big, at] = far.filter(([x, i]) => Math.abs(x) > Math.max(market ? 0.35 : 0.12, 15 * Math.max(all, usual(moves.slice(Math.max(0, i - 30), i + 31)))) && (!market || split(x))).reduce((a, b) => (Math.abs(b[0]) > Math.abs(a[0]) ? b : a), [0, 0]), says = `${big > 0 ? "rose" : "fell"} ${whole(100 * Math.abs(Math.expm1(big)))}% in one ${every}`;
-  if (big) return market ? `On ${day(t[at + 1] * DAY)} the market ${says}. If that was a split, give prices that are adjusted for it.` : `On ${day(t[at + 1] * DAY)} the account ${says}, far more than it moves otherwise. ${pays}`;
+  const { far, found: [[big, at] = [0, 0], ...more] } = jumps(t, g, market), pays = "If money was put in or taken out, every number here is wrong. Then give returns, or the equity without it.", says = `${moved(big)} in one ${every}`;
+  if (big && market) return `On ${day(t[at] * DAY)} the market ${says}. ${more.length ? `${plural(more.length, "more day looks", "more days look")} like that. If those were splits, give prices that are adjusted for them.` : "If that was a split, give prices that are adjusted for it."}`;
+  if (big) return `On ${day(t[at] * DAY)} the account ${says}, far more than it moves otherwise. ${pays}`;
   const rose = far.filter(([x]) => x > 0); return !market && rose.length >= 6 && rose.length > 0.9 * far.length && sum(rose.map(([x]) => x)) > 0.3 * Math.abs(g.at(-1) - g[0]) ? `On ${rose.length} days the account rose far more than it moves otherwise. ${pays}` : null;
+}
+
+/** The same prices with each move that looks like a split taken out, and what the day did beside it left in. Null when there is none. */
+function mended(prices) {
+  const { found } = jumps(prices.t, prices.g, true); if (!found.length) return null;
+  const off = new Map(found.map(([x, i]) => [i, round(x)])); let run = 0;
+  return { ...prices, g: prices.g.map((x, i) => x - (run += off.get(i) ?? 0)), splits: { count: found.length, day: prices.t[found[0][1]] * DAY, move: found[0][0], every: spacing(prices.t).gap <= 1.5 ? "day" : "row" } };
 }
 
 /** The running growth (as a log) that a column holds, one number a day: { t, g }. Says in `notes` how it was read. */
@@ -108,17 +134,19 @@ function growth(table, col, { notes = [], capital = null, market = false } = {})
   if (seen.length < 5) fail(`The column ${col.shown} has too few numbers.`);
   let g;
   const percent = (list) => { const moves = list.filter((x) => x !== 0), usual = Math.sqrt(sum(moves.map((x) => x * x)) / Math.max(1, moves.length)), bar = 0.12 * Math.sqrt(Math.max(1, gap)); return { money: usual / 100 > bar && !col.signed, is: col.signed || usual > bar || list.some((x) => x <= -1), sure: col.signed || usual > 2.5 * bar || usual < 0.4 * bar, like: moves.find((x) => Math.abs(x) >= 0.5 * usual) ?? 0 }; };
-  if (flat || (called && !cum)) {
+  // The first moves tell percent from fractions, and money from both: later ones are as large as the account grew
+  const first = cum || flat ? percent(seen.slice(1).map((x, i) => x - seen[i]).filter((x) => x).slice(0, 60)) : null, profit = !market && first?.is && !col.signed && MONEY.test(col.name) && !RETURN.test(col.name) && !ACCOUNT.test(col.name) && (cum || Math.abs(seen[0]) < 0.2 * Math.max(...seen.map(Math.abs)));
+  if (flat || profit || (called && !cum)) {
     let from = 0;
-    if (seen.some((x) => x <= 0)) {
-      if (Math.abs(seen[0]) > 0.02 * Math.max(...seen.map(Math.abs)) || (seen[0] > 0 && seen.every((x) => x >= 0))) fail(`The column ${col.shown} falls to 0 or below, so the growth can't be read from it.`);
-      if (!(capital > 0)) fail(`The column ${col.shown} starts at 0, so it is a running profit and not an account. Add the account it started with to every row.`, { needs: "capital" });
+    if (profit || seen.some((x) => x <= 0)) {
+      if (!profit && (Math.abs(seen[0]) > 0.02 * Math.max(...seen.map(Math.abs)) || (seen[0] > 0 && seen.every((x) => x >= 0)))) fail(`The column ${col.shown} falls to 0 or below, so the growth can't be read from it.`);
+      if (!(capital > 0)) fail(`The column ${col.shown} ${profit ? "is a running profit in money," : "starts at 0, so it is a running profit"} and not an account. Add the account it started with to every row.`, { needs: "capital" });
       from = capital;
     }
     if (seen.some((x) => x + from <= 0)) fail("The losses are larger than the account given.");
     g = v.map((x) => (x === null ? null : Math.log(x + from)));
   } else if (cum) {
-    const q = percent(seen.slice(1).map((x, i) => x - seen[i])), by = q.is ? 100 : 1;
+    const by = first.is ? 100 : 1;
     if (!log && seen.some((x) => x / by <= -1)) fail(`The column ${col.shown} falls below -100%.`);
     g = v.map((x) => (x === null ? null : log ? x / by : Math.log1p(x / by)));
     notes.push(`${col.shown} was read as a running ${log ? "log " : ""}return: ${seen.at(-1)} at the end is ${Number((100 * (log ? Math.expm1(seen.at(-1) / by) : seen.at(-1) / by)).toPrecision(4))}%.`);
@@ -180,8 +208,8 @@ export function asCurve(input, { column = null, capital = null } = {}) {
   // Words beside the numbers, and no name that says returns or equity: that is no curve either
   if (!profit.length && listed(input)) return null;
   const prices = PRICE.map((re) => all.filter((c) => re.test(c.name) && !level0(c))).find((q) => q.length) ?? [], notes = [];
-  if (!named.length && prices.length && (all.some((c) => /\bhigh\b/.test(c.name)) || used.every((c) => prices.includes(c) || says(c, MARKET)))) fail("These are a market's prices, not a strategy's results. Give the strategy's returns or its equity first, and these as the prices of its market.");
-  if (!named.length && used.length && used.every((c) => says(c, MARKET))) fail(`This file holds a market, not a strategy's results: ${used.map((c) => c.shown).join(", ").slice(0, 100)}. Give the strategy's returns or its equity first, and this file as the prices of its market.`);
+  if (!named.length && prices.length && (all.some((c) => HIGH.test(c.name)) || used.every((c) => prices.includes(c) || says(c, MARKET)))) fail("These are a market's prices, not a strategy's results. Give the strategy's returns or its equity first, and these as the prices of its market.");
+  if (!named.length && used.length && used.every((c) => says(c, MARKET))) fail(`This file holds a market, not a strategy's results: ${listing(used, 100)}. Give the strategy's returns or its equity first, and this file as the prices of its market.`);
   if (!named.length && columns.some((c) => !c.v)) return null;
   if (table.twice && !table.hours) { if (table.twice > 0.01 * days.length) { if (named.some((c) => says(c, EQUITY))) fail("Several rows have the same date, so this looks like the equity after each trade. Give the list of trades: it says more. Or one row for each day."); if (named.length) fail("Several rows have the same date, so this isn't one return for each day. If each row is a trade, give the list of trades with its profit. Or give one row for each day."); return null; } }
   if (!every) fail(`There is only one row every ${whole(gap)} days. The sheet counts in months, so give a row for each day, week or month.`);
@@ -189,8 +217,8 @@ export function asCurve(input, { column = null, capital = null } = {}) {
   const score = (c) => (says(c, OWN) ? -5 : 0) + (says(c, EQUITY) ? 0 : 1) + (/\bcum/.test(c.name) ? 0.6 : 0) + (/\bbalance\b/.test(c.name) ? 0.3 : 0) + (/gross/.test(c.name) ? 0.7 : 0), others = used.filter((c) => !says(c, MARKET) && !prices.includes(c) && !profit.includes(c));
   const best = [...named].sort((a, b) => score(a) - score(b)), pool = named.length ? best.filter((c) => score(c) === score(best[0])) : others, want = column === null ? null : tidy(column);
   const called = used.filter((c) => c.shown === column || c.name === want), pick = want !== null ? called.find((c) => c.shown === column) ?? (called.length === 1 ? called[0] : null) : pool.length === 1 ? pool[0] : null;
-  if (want !== null && !pick) fail(`There is no column ${column}. The file has: ${used.map((c) => c.shown).join(", ").slice(0, 200)}.`);
-  if (!pick) { if (!pool.length) return null; fail(`The file holds ${pool.length} strategies: ${pool.map((c) => c.shown).join(", ").slice(0, 200)}. Pick one. If you chose it after you saw them all, count all ${pool.length} as versions.`, { columns: pool.map((c) => c.shown) }); }
+  if (want !== null && !pick) fail(`There is no column ${column}. The file has: ${listing(used)}.`);
+  if (!pick) { if (!pool.length) return null; fail(`The file holds ${pool.length} strategies: ${listing(pool)}. Pick one. If you chose it after you saw them all, count all ${pool.length} as versions.`, { columns: pool.map((c) => c.shown) }); }
   let own; try { own = growth(table, pick, { notes, capital }); } catch (e) { if (e.money && !named.length) return null; throw e; } // without a name it can be anything
   if (want !== null && pool.length > 1) notes.push(`The file holds ${pool.length} strategies. If you chose this one after you saw them all, count all ${pool.length} as versions.`);
   // its market in the same table: a benchmark, a price, or the plain returns beside the strategy's own
@@ -222,7 +250,7 @@ export function asPrices(input) {
   const all = table.columns.filter((c) => c.v && !ASIDE.test(c.name)), notes = [], bare = all.every((c) => !c.name) && all.length > 3, bars = bare && all[1].v.every((x, i) => all[2].v[i] <= Math.min(all[0].v[i], all[3].v[i]) && x >= Math.max(all[0].v[i], all[3].v[i]));
   const pool = bars ? [all[3]] : PRICE.map((re) => all.filter((c) => re.test(c.name))).find((q) => q.length) ?? all; // open, high, low and close without their names, as exchanges store them
   if (!pool.length || (bare && !bars)) fail(`The price file has ${pool.length ? "several columns without a name" : "no column with prices"}. It needs a date and a close in each row.`);
-  if (pool.length > 1) fail(`The price file holds several markets: ${pool.map((c) => c.shown).join(", ").slice(0, 160)}. Give a file with one.`);
+  if (pool.length > 1) fail(`The price file holds several markets: ${listing(pool, 160)}. Give a file with one.`);
   return { ...growth(table, pool[0], { notes, market: true }), column: pool[0].shown, warnings: notes };
 }
 
@@ -260,16 +288,18 @@ const alike = (y, x, b) => { const rest = y.map((v, i) => v - b * x[i]), [mr, my
  * prices, and for an equity that only moves when a trade closes. The market's row may be the one before or after (`at`): a clock
  * can be a day off.
  * `held`: its average exposure, the mean of those stretches. Not one slope through everything: wild months weigh most in that, so
- * one that holds more while the market is calm would look as if it held little, and the market's rise would pass for skill.
- * `still`: what it made in a row in which the market didn't move. One that only gets in and out of this market makes nothing then.
- * So this is another market, interest, dividends or insurance that it sold. The quiet rows say it best: each one is weighed by how
+ * one that holds more while the market is calm would look as if it held little, and the market's rise would pass for skill. Inside
+ * a stretch the wild days weigh most in the same way, so one that steps aside on days that are known to be wild, a weekday or the
+ * days of news, is measured a second way: its return over the market's, day by day, each day alike. The larger of the two counts.
+ * `still`: what it made in a row in which the market didn't move. One that only gets in and out of this market makes nothing then,
+ * when a row is a day: within a week it can get in and out and be paid for that. So this is another market, interest, dividends or insurance that it sold. The quiet rows say it best: each one is weighed by how
  * much the market's own move blurs it.
  * `adds`: how much it holds after 20 rows that lost, over what it holds after 20 that gained. 1 for a steady size.
  */
 export function holding(r, m) {
   const W = CURVE.window, n = r.length, rest = Float64Array.from(r), after = [0, 0, 0, 0];
   const sizes = [0, -1, 1].map((k) => { const y = [], x = []; for (let i = 0; i < n; i++) if (r[i] && m[i + k] !== undefined) { y.push(Math.abs(r[i])); x.push(Math.abs(m[i + k])); } const q = slope(y, x); return { k, share: y.length >= 20 && q.b > 0 ? 1 - q.left / (q.all || 1) : 0 }; }).sort((a, b) => b.share - a.share);
-  const at = Float64Array.from({ length: n }, (_, i) => m[i + sizes[0].k] ?? 0); let left = 0, all = 0, rows = 0, parts = 0, slopes = 0, looked = 0, run = 0;
+  const at = Float64Array.from({ length: n }, (_, i) => m[i + sizes[0].k] ?? 0); let left = 0, all = 0, rows = 0, parts = 0, slopes = 0, looked = 0, run = 0, each = 0, seen = 0;
   for (let i = 0; i + W <= n; i += W) {
     looked++; const y = r.slice(i, i + W); if (y.every((v) => v === y[0])) continue;
     const q = slope(y, at.slice(i, i + W)); left += q.left; all += q.all; rows += W; parts++; slopes += q.b;
@@ -277,14 +307,17 @@ export function holding(r, m) {
   }
   const local = parts && all > 0 ? 1 - left / (rows - 2 * parts) / (all / (rows - parts)) : 0, moves = at.map(Math.abs).sort(), quiet = quantile(moves, 0.1), usual = quantile(moves, 0.3);
   const own = square(rest.filter((_, i) => Math.abs(at[i]) <= quiet)), blur = Math.max(0, square(rest) - own) / (square(at) || 1), least = Math.max(own, 1e-3 * blur * square(at), 1e-16), weigh = at.map((v) => 1 / (least + blur * v * v));
+  for (let i = 0; i < n; i++) if (Math.abs(at[i]) > usual) { each += Math.max(-5, Math.min(5, r[i] / at[i])); seen++; }
+  const part = looked ? slopes / looked : 0, row = seen ? each / seen : 0;
   for (let i = 0; i < n; i++) { if (i >= W && Math.abs(at[i]) > usual && Math.abs(r[i]) > 0.05 * Math.abs(at[i])) { const j = run < 0 ? 0 : 2; after[j] += Math.abs(r[i]); after[j + 1] += Math.abs(at[i]); } run += r[i] - (r[i - W] ?? 0); }
-  return { at, fit: Math.max(0, local, sizes[0].share), held: looked ? slopes / looked : 0, still: sum(weigh.map((v, i) => v * rest[i])) / sum(weigh), adds: after.every((v) => v > 0) ? after[0] / after[1] / (after[2] / after[3]) : 1 };
+  return { at, fit: Math.max(0, local, sizes[0].share), held: row * part > 0 && Math.abs(row) > Math.abs(part) ? row : part, still: sum(weigh.map((v, i) => v * rest[i])) / sum(weigh), adds: after.every((v) => v > 0) ? after[0] / after[1] / (after[2] / after[3]) : 1 };
 }
 
 /**
  * The market beside the curve: its months, how well it explains the days, and what is left without it. Its exposure times the
  * market's month comes off each month, and so does what it made while the market stood still. What is left has to pass the luck
  * test twice, by months and by the file's own rows: a strategy that doubles up looks calmer by the month than it is.
+ * `short`: what is left can't be tested, because it hardly ever loses, or hardly ever wins. That is no p of 1, and no pass.
  */
 function beside(curve, prices, months) {
   const at = known(prices), ends = months.map((q) => q.end), last = ends.at(-1), gap = spacing(prices.t).gap, say = (d) => day(d * DAY), inside = prices.t.filter((d) => d >= curve.from && d <= last);
@@ -295,8 +328,22 @@ function beside(curve, prices, months) {
   const own = curve.t.filter((d) => d >= curve.from), grid = inside.length < own.length ? inside : own, mine = known(curve), steps = (f) => Float64Array.from(grid.slice(1), (d, i) => Math.expm1((f(d) ?? 0) - (f(grid[i]) ?? 0)));
   const r = Float64Array.from(months, (q) => q.r), rs = steps(mine), every = spacing(grid).every ?? "month", { at: near, fit, held, still, adds } = holding(rs, steps((d) => at(d) ?? start)), each = rs.length / m.length, extra = Math.max(0, still) * each;
   const same = alike(rs, near, held) > CURVE.same || alike(r, Float64Array.from(m), held) > CURVE.same;
-  const test = (off) => Math.max(...[[r, m, off], [rs, near, off / each]].map(([x, y, o]) => luck(x.map((v, i) => v - held * y[i] - o)).p ?? 1)), plain = same ? 1 : test(0), taken = plain < LIMITS.level ? extra : 0, p = taken ? test(taken) : plain, help = held * sum(m), made = sum(r);
-  return { column: prices.column, every, move: Math.expm1(was - start), beta: held, left: (made - help) / m.length - taken, still: extra, taken, adds: every === "day" ? adds : 1, elsewhere: plain < LIMITS.level && p >= LIMITS.level, share: made > 0 ? help / made : null, fit, same, p, months: Float64Array.from(m) };
+  const test = (off) => {
+    const all = [[r, m, off, "month"], [rs, near, off / each, every]].map(([x, y, o, unit]) => ({ ...luck(x.map((v, i) => v - held * y[i] - o)), unit })), p = Math.max(...all.map((q) => q.p ?? (q.mean > 0 && (q.why === "losses" || q.why === "wins") ? 0 : 1)));
+    return { p, short: p < LIMITS.level ? all.find((q) => q.p === null) ?? null : null };
+  };
+  const plain = same ? { p: 1, short: null } : test(0), taken = plain.p < LIMITS.level ? extra : 0, { p, short } = taken ? test(taken) : plain, help = held * sum(m), made = sum(r);
+  return { column: prices.column, every, move: Math.expm1(was - start), beta: held, left: (made - help) / m.length - taken, still: extra, taken, adds: every === "day" ? adds : 1, elsewhere: plain.p < LIMITS.level && p >= LIMITS.level, splits: prices.splits ?? null, share: made > 0 ? help / made : null, fit, same, p: short ? null : p, short, months: Float64Array.from(m) };
+}
+
+/**
+ * Prices with a split left in them hide most of what the market made, and a real crash can have the round ratio of a split. So a
+ * market with such a day is taken out both ways, as the prices stand and with the split taken out of them, and the harder one counts.
+ */
+function besides(curve, prices, months) {
+  const own = beside(curve, prices, months), fixed = mended(prices); if (!fixed) return own;
+  const other = beside(curve, fixed, months), hard = (q) => q.p ?? LIMITS.level, fit = Math.max(own.fit, other.fit);
+  return { ...(hard(other) > hard(own) ? other : own), fit };
 }
 
 /* ---------- the sheet ---------- */
@@ -311,10 +358,10 @@ export function curveSheet(curve, { prices = curve.bench, tries = 1, ideas = 1, 
   const { months, empty } = monthsOf(curve), warnings = [...curve.warnings, ...(prices && prices !== curve.bench ? prices.warnings ?? [] : [])];
   if (months.some((q) => q.r <= -0.99)) fail("The account loses 99% in one month, so there is nothing to test.");
   let e = 100; const trades = months.map(({ end, r }) => { const pnl = e * r; e += pnl; return { pnl, exit: end * DAY, entry: null }; });
-  const market = prices ? beside(curve, prices, months) : null, busy = months.filter((q) => Math.abs(q.r) > 1e-9).length;
+  const market = prices ? besides(curve, prices, months) : null, busy = months.filter((q) => Math.abs(q.r) > 1e-9).length;
   if (empty) warnings.push(`${plural(empty, "month has", "months have")} no row, and count${empty === 1 ? "s" : ""} as ${empty === 1 ? "a month" : "months"} in which nothing happened.`);
-  if (market && !/adj/i.test(market.column) && prices !== curve.bench) warnings.push("If the backtest counts dividends or interest, give prices that count them too, such as an adjusted close.");
-  const strict = busy < LIMITS.minTrades ? { by: "few", p: null } : curve.every === "month" || market?.every === "month" ? { by: "rows", p: null } : !market ? { by: "prices", p: null } : market.fit < CURVE.fit && !market.same ? { by: "another", p: null } : market.adds > CURVE.adds ? { by: "adds", p: null } : { by: market.elsewhere ? "still" : "market", p: market.p };
+  if (market && !/adj|复权|復權|调整|調整/i.test(market.column) && prices !== curve.bench) warnings.push("If the backtest counts dividends or interest, give prices that count them too, such as an adjusted close.");
+  const strict = busy < LIMITS.minTrades ? { by: "few", p: null } : curve.every === "month" || market?.every === "month" ? { by: "rows", p: null } : !market ? { by: "prices", p: null } : market.fit < CURVE.fit && !market.same ? { by: "another", p: null } : market.adds > CURVE.adds ? { by: "adds", p: null } : { by: market.short ? "clean" : market.elsewhere ? "still" : market.splits ? "split" : "market", p: market.p };
   const base = killSheet({ source: curve.source, currency: "%", warnings: [], capital: 100, start: 100, trades }, { size: "account", line: null });
   let high = 0, deep = 0; for (const g of curve.g) { high = Math.max(high, g); deep = Math.max(deep, high - g); }
   const sheet = { ...base, unit: "month", busy, prices: market, strict, warnings, rare: null, first: curve.from * DAY, last: curve.t.at(-1) * DAY, daily: -Math.expm1(-deep), every: curve.every, column: curve.column, rows: curve.rows };
@@ -328,7 +375,7 @@ export function curveJudged(sheet, { tries = 1, ideas = 1, line = null } = {}) {
 
 /* ---------- the words ---------- */
 
-const many = (s) => plural(s.trades, "month"), fell = (v) => `${(100 * v).toFixed(1)}%`;
+const many = (s) => plural(s.trades, "month"), fell = shareWords;
 /** +84%, −12.5%, +1,240%: what the whole curve made. */
 export const curveNet = (s) => moneyWords(s.net, "%", true);
 /** "120 months, +84%". */
@@ -348,7 +395,9 @@ export function curveWhy(s, v, { tries = 1, ideas = 1 } = {}) {
   if (v.by === "prices") return `${who} does this well ${chanceWords(odds(v))}, but a market that rose looks just like this. ${ASK}`;
   if (v.by === "another") return `These prices explain ${Math.round(100 * q.fit)}% of its ${q.every}s, and it takes ${Math.round(100 * CURVE.fit)}%. So they are another market's, or it held several, or the account doesn't move with the price each day.`;
   if (v.by === "adds") return `It holds ${q.adds.toFixed(1)} times as much after it lost as after it gained. That can look like skill for years, until one loss is too many. So luck can't be ruled out here.`;
-  if (v.by === "still") return `In ${q.every}s in which its market stood still, it still made ${paceWords(s, q.still)} a month. So something else paid it too. Without that and the market's own move, ${tries > 1 ? `with ${versionsWords(tries, ideas)} ` : ""}${luck} ${chanceWords(v.chance)}.`;
+  if (v.by === "clean") return `Without the market's own move, only ${q.short[q.short.why]} of its ${plural(q.short.n, q.short.unit)} ${q.short.why === "losses" ? "lost" : "gained"}, and the test needs 5. So luck can't be ruled out here.`;
+  if (v.by === "split") return `On ${day(q.splits.day)} the market ${moved(q.splits.move)} in one ${q.splits.every}, as in a split. ${q.splits.count > 1 ? `${plural(q.splits.count - 1, "more day looks", "more days look")} like that. If those were splits` : "If it was one"}, the market ${moved(Math.log1p(q.move))} in that time. Take that out, and ${tries > 1 ? `with ${versionsWords(tries, ideas)} ` : ""}${luck} ${chanceWords(v.chance)}.`;
+  if (v.by === "still") return `In ${q.every}s in which its market stood still, it still made ${paceWords(s, q.still)} a month. So something else paid it too${q.every === "day" ? "" : `, or it got in and out within the ${q.every}`}. Without that and the market's own move, ${tries > 1 ? `with ${versionsWords(tries, ideas)} ` : ""}${luck} ${chanceWords(v.chance)}.`;
   if (v.by === "market") return `The market ${q.move > 0 ? "rose" : "fell"} ${whole(Math.abs(100 * q.move))}% in that time${q.same ? ", and this is the market itself." : `. Take that out, and ${tries > 1 ? `with ${versionsWords(tries, ideas)} ` : ""}${luck} ${chanceWords(v.chance)}.`}`;
   return `${who} does this well ${chanceWords(odds(v))}${q ? ", with the market's own move taken out" : ""}.`;
 }
@@ -358,6 +407,8 @@ export function curveNow(v, every = "day") {
   if (v.by === "rows") return every === "month" ? "Give a row for each day, and the prices of its market for each day too." : "Give prices for each day.";
   if (v.by === "another") return "Give the prices of the market it traded. If it held several, make one column of what holding all of them would have returned. If it trades within the day, give the list of trades: it says more.";
   if (v.by === "adds") return "Run it again with a steady size. If it only works when it adds to a loss, the size made this result and not the rule. Options that it sold do the same.";
+  if (v.by === "clean") return "So few are rare. First look for a script that looks ahead, or for fills it couldn't have got. If neither is there, give a longer history.";
+  if (v.by === "split") return "Give prices that are adjusted for splits. If the market really moved like that, the sheet can't tell it from a split and stays careful.";
   if (v.by === "still") return `Another market that it held, interest, dividends or insurance that it sold can do that. Give one column of what holding all of its markets would have returned, with dividends and interest in it.${every === "day" ? "" : ` It may also have got in and out inside the ${every}: give a row for each day.`} If it picks between markets, this file can't show whether that is skill.`;
   if (v.by === "few" || v.why === "untested") return "It needs a longer history. This file can't answer the question.";
   return nowWords(v);
@@ -371,22 +422,19 @@ export function curveMarket(s) {
 }
 /** What to expect after the search, or null when one version was tried or nothing is left. */
 export const curveExpect = (s, line = s.line) => (line && line.pace < 0.995 * line.was ? `Expect about ${paceWords(s, line.pace)} a month, not ${paceWords(s, line.was)}. Give or take ${paceWords(s, line.give)}.` : null);
-/** The kill line as a rule that can be followed by hand. */
-export const curveLimit = (s, line) => `a fall of ${fell(line.line)}, less ${paceWords(s, line.climb)} for each month it lasts`;
-export function curveSlow(s, line) {
-  const still = Math.ceil(line.raw.line / line.raw.climb), slow = line.raw.line - s.trades * line.raw.climb;
-  return still <= s.trades ? `${plural(still, "month")} that add nothing cross it too` : `a slow fall of ${fell(-Math.expm1(-slow))} over ${many(s)} crosses it too`;
-}
+/** The kill line as a rule that can be followed by hand, and what it means for a slow one. */
+export const curveRule = (s, line) => ruleWords(s, line, "month");
+export const curveSlow = (s, line) => slowWords(s, line, "month");
 export function curveLine(s, line = s.line) {
   if (!s.alive) return "No kill line: it made no profit, so there is nothing to keep running.";
   if (!line) return s.luck.p === null ? "No kill line: too few months, wins or losses to draw one." : "No kill line: after this many versions no edge is left to hold it to. Don't start it.";
-  return `Kill line: switch it off after ${curveLimit(s, line)}. So ${curveSlow(s, line)}. Look when a month has ended. It holds for the next ${many(s)}.`;
+  return `Kill line: ${curveRule(s, line)}. So ${curveSlow(s, line)}. Look when a month has ended. It holds for the next ${many(s)}.`;
 }
 const missed = (p) => (p < 0.005 ? "nearly every time" : p > 0.995 ? "hardly ever" : `the other ${100 - Math.round(100 * p)}`);
 /** What the line is worth on this file, and what to do when that is little. */
 export const curveCatch = (s, line) => `If the edge were gone today, this line would catch it ${inHundred(line.catches.gone)} within the next ${many(s)}, and miss it ${missed(line.catches.gone)}.${line.catches.gone < 0.2 ? ` Don't count on it here: the history is too thin for a sharp line. Compare the average live month with ${paceWords(s, line.pace)} too, and use a smaller size.` : ""}`;
 /** The same with what it does to a strategy that still works beside it (`stopped` in curves.json): what the page always shows. */
-export const curveRates = (s, line) => `In our tests it stopped 2 to 6 in 100 strategies that still worked, over as many months again. If the edge were gone today, over the next ${many(s)}, it would catch it ${inHundred(line.catches.gone)} and miss it ${missed(line.catches.gone)}.`;
+export const curveRates = (s, line) => `In our tests it stopped 2 to 5 in 100 strategies that still worked, over as many months again. If the edge were gone today, over the next ${many(s)}, it would catch it ${inHundred(line.catches.gone)} and miss it ${missed(line.catches.gone)}.`;
 /** The worst fall as the line sees it, and as the account felt it. */
 export const curveFall = (s) => `Its worst fall was ${fell(s.drawdown.backtest)} from month end to month end${s.every !== "month" && s.daily > s.drawdown.backtest + 0.0005 ? `, and ${fell(s.daily)} from ${s.every} to ${s.every}` : ""}.`;
 
@@ -399,14 +447,14 @@ export function curveKills(s) {
   return [
     !t ? ["?", curveWhy(s, { why: "untested", test: s.luck })] : [n1(t.ideas.dead), `unrelated ${t.ideas.dead === 1 ? "idea" : "ideas"}, or ${t.settings.dead > 10000 ? "over 10,000" : `about ${n1(t.settings.dead)}`} settings of one, and luck usually does as well.`],
     !own ? ["?", q ? "The market's own share of it. These prices don't explain its days." : "The market's own share of it. Add its prices and see."] : [q.same ? "100%" : q.share === null || q.share < 0.03 ? "0%" : q.share > 1 ? "100%+" : `${Math.round(100 * q.share)}%`, `of it is the market's own move${q.same ? "" : `: it moved like ${Math.abs(q.beta).toFixed(2)} of the market${q.beta < 0 ? ", turned around" : ""}`}.`],
-    s.line ? [fell(s.line.line), `fall, less ${paceWords(s, s.line.climb)} for each month it lasts, and switch it off.`] : ["No line", s.luck.p === null ? "Too few months, wins or losses to draw one." : "No edge is left to hold it to. Don't start it."],
+    s.line ? [fell(s.line.line), underWords(s, s.line, "month")] : ["No line", s.luck.p === null ? "Too few months, wins or losses to draw one." : "No edge is left to hold it to. Don't start it."],
   ];
 }
 /** What a curve can't say, and a list of trades can. */
 export const CURVELESS = "How much more a trade can cost, and what the best trades carried, isn't in this file. The list of trades has it.";
 
 /** The reason in a few words, where the sentence is too long. */
-const brief = (s, v) => ({ prices: "The market's prices weren't given", another: "The prices given are another market's", rows: "One row a month is too coarse to tell", adds: "It holds more after it lost", still: "Something else than this market paid it", few: `Only ${s.busy} months with a result` }[v.by] ?? null);
+const brief = (s, v) => ({ prices: "The market's prices weren't given", another: "The prices given are another market's", rows: "One row a month is too coarse to tell", adds: "It holds more after it lost", still: "It also made money while its market stood still", clean: `Without the market, too few ${s.prices?.short?.why} to test`, split: "The market's prices look like a split", few: `Only ${s.busy} months with a result` }[v.by] ?? null);
 /** What the picture says instead of the words for trades. */
 export function curveCard(s, { counted = true } = {}) {
   const { tries, ideas } = s.asked, { v, ask } = stampOf(s, { counted }), q = s.prices, big = (n) => (n > 10000 ? "10,000+" : n.toLocaleString("en-US")), chance = odds(v);
@@ -433,7 +481,7 @@ export function curveJson(s, { counted = true } = {}) {
     state: v.state, counted, why: curveWhy(s, v, { tries, ideas }), next: counted ? curveNow(v, s.every) : null, chance: odds(v), unit: "month", units: s.trades, withResult: s.busy, winners: s.wins, losers: s.losses,
     file: { holds: s.source, column: s.column, rows: s.rows, every: s.every, first: s.first, last: s.last }, result: s.net / 100, asked: { tries, ideas, count }, tries: s.tries,
     expect: l && { month: l.pace, backtest: l.was, giveOrTake: l.give, unit: "share of the account" }, worstFall: { monthEnds: s.drawdown.backtest, asRead: s.daily },
-    line: l && { line: l.line, watch: l.watch, climb: l.climb, usualFall: l.usual, passesTheBacktestsWorstFall: l.past, catches: l.catches, months: s.trades },
+    line: l && { rule: curveRule(s, l), line: l.line, watch: l.watch, climb: l.climb, usualFall: l.usual, passesTheBacktestsWorstFall: l.past, catches: l.catches, months: s.trades },
     luck: { ...s.luck, why: s.luck.why === "trades" ? "months" : s.luck.why }, market: q && { column: q.column, move: q.move, exposure: q.beta, share: q.share, whileItStoodStill: q.every === "month" ? null : q.still, afterALoss: q.every === "day" ? q.adds : null, leftAMonth: q.left, explainsDays: q.fit, p: s.strict.p }, quiet: { months: at, ...quiet }, need: s.need && { months: s.need }, warnings: s.warnings,
   };
 }
