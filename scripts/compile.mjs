@@ -1,6 +1,8 @@
 // Compile every indicator on TradingView's own Pine compiler (the public translate_light endpoint the Pine Editor
 // uses) and fail on any error or warning. Run by .github/workflows/compile.yml; locally: `node scripts/compile.mjs`.
 // Node 20+, no dependencies.
+// License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
+// SPDX-License-Identifier: MIT
 import { readdirSync, readFileSync, appendFileSync, existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";

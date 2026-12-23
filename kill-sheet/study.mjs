@@ -2,7 +2,7 @@
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 //
-//   node kill-sheet/study.mjs            prints the tables and writes study.json (about a minute on four cores)
+//   node kill-sheet/study.mjs            prints the tables and writes study.json (a few minutes on four cores; --check takes seconds)
 //   node kill-sheet/study.mjs --check    runs a tenth of it and fails when a rate has moved away from study.json
 //
 // Every strategy here is made up, so the truth is known: "no edge" pays exactly nothing on average, and "real edge" is

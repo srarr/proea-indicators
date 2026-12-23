@@ -1,0 +1,48 @@
+name: "Kill Sheet: I broke it"
+description: You found a way to make lists of trades with no edge that the Kill Sheet calls ALIVE too often, or real ones that it kills.
+title: "Broken: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public. Don't attach trades from a real account.**
+        One file proves nothing: about 1 list in 20 with no edge passes by design. We need the way you made it, so that we can make 1,000 of them and count. [What we know already](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/README.md#break-it).
+  - type: textarea
+    id: how
+    attributes:
+      label: How to make such a list
+      description: The rule, the prices or the random numbers, and how many trades. A short script in any language is best.
+      placeholder: |
+        Buy at random on 10 years of daily prices that rise 9% a year, hold 5 days, 200 trades. Every trade costs 0.03%.
+    validations:
+      required: true
+  - type: input
+    id: count
+    attributes:
+      label: How many versions you told the sheet
+      placeholder: "1"
+    validations:
+      required: true
+  - type: textarea
+    id: rate
+    attributes:
+      label: What the sheet said, and how often
+      description: The verdict on one list, or better the count of ALIVE, IN DOUBT and DEAD on as many as you made. Add the version from `CHANGELOG.md` or the date you used the page.
+      placeholder: ALIVE on 212 of 1,000 lists, version 2.5.0
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why you think it happens, and what it should do
+      description: Only if you know. A source helps.
+  - type: checkboxes
+    id: clean
+    attributes:
+      label: Before you send it
+      options:
+        - label: There is no name, no account number and no real trade in what I pasted.
+          required: true
+        - label: Name me in the changelog when it is fixed.
+          required: false

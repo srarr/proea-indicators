@@ -145,7 +145,7 @@ These are the script's defaults, written as ProEA's strategy JSON. The page and 
 - **In the browser:** the [bot stack test](https://proea.app/en/tools/bot-stack-test?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=bot_stack_test)
   takes your own price file (TradingView's **Export chart data**, an MT5 export, or an exchange download you make) and
   runs the full stack and each role removed. Nothing is uploaded.
-- **From your AI agent:** connect the free MCP server at `https://proea.app/api/mcp` (no key; 10 calls in 24 hours for
+- **From your AI agent:** connect the free MCP server at `https://proea.app/api/mcp` (no key; 5 calls in 24 hours for
   one network; [how to connect it](https://proea.app/en/mcp?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=bot_stack_mcp)), then call
   `backtest_strategy` with the JSON above, your bars, `out_of_sample_percent: 30` and `remove_each: true`.
   The [worked agent run](https://proea.app/en/agents/bot-stack-test?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=bot_stack_agent) shows the

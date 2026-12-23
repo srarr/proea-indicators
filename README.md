@@ -1,6 +1,8 @@
-# Drag your backtest until it dies. And 19 free TradingView indicators in Pine Script v6
+# Kill Sheet: was your backtest skill or luck?
 
-**This backtest made $41,804 on ten years of real prices.** It is the best of 100 settings of one rule. Count them, and luck does this well about 1 time in 5, and a trade is worth about $71, not $249. In the next five years it lost $16,418.
+English · [简体中文](docs/readme/README.zh-CN.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md) · [Español](docs/readme/README.es.md) · [Português](docs/readme/README.pt-BR.md) · [Русский](docs/readme/README.ru.md) · [ไทย](docs/readme/README.th.md)
+
+**Drag your backtest until it dies.** A backtest replays a trading rule on old prices and says what it would have made. Try 100 versions, keep the best, and luck alone can look like skill. Kill Sheet counts the versions and says what is left: how often luck does as well, what a trade is really worth, and when to switch it off.
 
 <p align="center">
   <picture>
@@ -9,30 +11,45 @@
   </picture>
 </p>
 
-**Now kill yours.** [Open it in your browser](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=hero_kill-sheet) and drop in your **List of trades** from TradingView (CSV or XLSX), a MetaTrader 5 report or a journal. No install, no account, and your trades stay on the page. Rather have it offline? Download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**): the same sheet in one file, with no code that sends anything. Or [ask your AI](#ask-your-ai).
+**This backtest made $41,804 on ten years of real prices.** It is the best of 100 settings of one rule. Count them, and luck does this well about 1 time in 5, and a trade is worth about $71, not $249. In the next five years it lost $16,418.
 
-Then press **Hide my last third**: it judges the rest, asks if you would trade it, and shows you what came next. (Fair only if those trades had no part in picking the strategy.)
+## Try it now
 
-No score. What it takes to kill it, and what is left. For the backtest above:
+No account, no API key, and your trades stay on your computer.
 
-| | | |
-|---|--:|---|
-| **Expect** | about $71 a trade | Not the $249 of the backtest. The rest is what picking the best of 100 adds |
-| **Versions** | 35 | That many unrelated ideas, or about 1,186 settings of one, and luck usually does as well |
-| **Cost** | $71 | That much more cost a trade, after 100 versions, and luck does as well. At $249 the profit is gone |
-| **Best trades** | 21 of 168 | Without those 21, it made nothing |
-| **Kill line** | $49,620 | Switch it off after a fall that deep, less $35.51 for each trade it lasts. That is more than the whole backtest made: 168 trades are too few for a sharp line, and the sheet says so. To lose about $10,000 at most, trade 18% of the size |
+- **In your browser:** [open the Kill Sheet](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=hero_kill-sheet). It starts on the backtest above, so you need no file: press **Kill it for me**. Then open your own list of trades.
+- **In a terminal:** `npx github:srarr/proea-indicators` plays the example. Add `trades.csv --tries 100` to judge yours. (Node 20 or newer, and git.)
+- **In your AI app:** `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`, then ask *"Judge trades.csv. I tried about 100 versions."* [Codex, Cursor, Gemini CLI and others](mcp/README.md). The app gets the numbers of the sheet. Trades that you paste into the chat go to it too, so give it the path of the file.
+- **Offline:** download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**). It is the whole page in one file, with no code that sends anything. It speaks English and Chinese (中文). A machine wrote the Chinese, and no native reader has checked it yet.
 
-What we measured, on strategies whose truth we knew and then on real prices:
+<p align="center"><a href="https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=film_kill-sheet"><img src="assets/kill-sheet-demo.gif" width="600" alt="Ten seconds of the Kill Sheet's page. The number of versions goes from 1 to 100 and the stamp turns from ALIVE to IN DOUBT. Then a button shows the next five years: −$16.4K."></a></p>
 
-- **Stopping at the backtest's worst fall switches off 64.2% of the strategies that passed the test and are fine.** The kill line stops 4.6%. It has a price: it misses 61% of the edges that go away.
-- **The best of 10 equal strategies showed 2.0 times the edge it had.** What the sheet said to expect was 0.93 of it.
-- **Shuffling the order of your trades, which some tools call Monte Carlo, can't tell luck from skill.** It found 5.8% of the real edges. This sheet found 70.2%, for one version. A plain t-test does that part as well. It doesn't count your search.
-- **On real dollar rates it was still too hopeful.** 115 best-of-many backtests showed 3.95% a year. The sheet expected 1.22%. The next five years gave 0.24%.
+<p align="center"><sub>Ten seconds of that page, filmed by <a href="scripts/film.mjs">a script</a>. It is one example, and we chose it because it fools people.</sub></p>
 
-[Every number, and where it stops](kill-sheet/README.md).
+It reads TradingView's **List of trades** in any language, MetaTrader reports, broker statements, exports from Python backtesters, or one number a line. [What it reads](kill-sheet/README.md). Strategies in a repository? [A GitHub Action](docs/action.md) writes the sheet on every change.
 
-If it kills one before your money is in it, a star on this repo helps the next trader find it.
+**Only daily returns or an equity curve?** Add the prices of the market it traded: `npx github:srarr/proea-indicators equity.csv --prices spy.csv --tries 100`, or open both files on the page. The sheet counts in months, because a day is not a trade, and takes the market's own move out. Without those prices, or with one row a month, it never says ALIVE.
+
+[What it says](#what-it-says) · [AI strategies](#did-an-ai-find-your-strategy-keep-the-count) · [Duplicate finder](#are-your-indicators-copies-of-each-other) · [19 indicators](#indicators) · [7 strategies](#strategies) · [Install](#install-in-60-seconds) · [Ask your AI](#ask-your-ai) · [Free or paid](#free-or-paid) · [FAQ](#faq)
+
+## What it says
+
+- **Was it luck?** ALIVE, IN DOUBT or DEAD, after your whole search. When the file has the prices, times, side and size of the trades, and each market was traded five times or more, a market that simply rose doesn't count as skill. Options are left out of this test. ALIVE isn't a promise. It means this file didn't kill it.
+- **What is a trade worth?** The backtest above showed $249. About $71 is left when the luck of picking the best of 100 comes off.
+- **What kills it?** How many more versions, how much more cost, or how many missed winners. Without its 21 best trades of 168, this one made nothing.
+- **When do I switch it off?** The sheet names a fall for your strategy, and it shrinks with each trade the fall lasts. When the size grows with the account, it is a mark that you raise after each trade. That line has a price: it misses 61% of the edges that go away.
+- **What do I do now?** One next step after each verdict: a test to run, a line to write down, or leave it.
+
+No score. If it kills one before your money is in it, a star on this repo helps the next trader find it.
+
+**We measured it, also where it fails.** [Every number, and where it stops](kill-sheet/README.md#does-it-work-we-measured-it).
+
+- **What came next.** On real dollar rates, 115 best-of-many backtests showed 3.95% a year. The sheet expected 1.22%. The next five years gave 0.24%: closer, and still too hopeful.
+- **What it condemns.** A real edge that took 100 unrelated tries to find still reads ALIVE 16.1% of the time, and DEAD 54.5%. Found on the first try: 70.2% and 1%. Searching is what costs you.
+- **A rising market.** When a coin says when to buy stocks that rise 9% a year, 4.4% of the backtests are called ALIVE when the file has prices, and 6% with only five trades in each stock, the fewest that the sheet compares. The trades alone would pass 36.9%, and until version 2.5.0 that was all we looked at. Still open: with each stock traded only once it is 36.8%, because one trade doesn't show how that stock moves. With call options instead of the stock it is 35%, because each strike has a price of its own. The sheet then says so.
+- **Real markets that rose.** On ten US industries since 1930, 45.4% of the best-of-many backtests that only buy passed on their trades alone. With the market's own rise taken out, 17.2% are ALIVE, most of them from before 1975. Since then it is 14 of 240, which luck gives too, and those did worse than the market's own move. [The plan was committed before the run](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/industries.md).
+- **Daily returns.** On made-up days, at most 4% of the strategies without an edge came out ALIVE, over 36 kinds. The price: many real edges end IN DOUBT. One that holds half of the time and has a Sharpe ratio of 0.8 from its edge alone was ALIVE 43.8% of the time after ten years. [Both tables](kill-sheet/README.md#daily-returns-and-equity-curves).
+- **When to stop.** Stopping at the backtest's worst fall switches off 64.2% of the strategies that passed the test and are fine. The kill line stops 4.6%.
 
 <p>
   <a href="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml"><img alt="Compiles on TradingView" src="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml/badge.svg"></a>
@@ -44,7 +61,17 @@ If it kills one before your money is in it, a star on this repo helps the next t
   <a href="https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/"><img alt="Published on TradingView" src="https://img.shields.io/badge/TradingView-published-2962ff"></a>
 </p>
 
-[Kill Sheet](kill-sheet/README.md) · [Duplicate finder](#are-your-indicators-copies-of-each-other) · [Indicators](#indicators) · [Strategies](#strategies) · [Free or paid](#free-or-paid) · [Install](#install-in-60-seconds) · [Ask your AI](#ask-your-ai) · [FAQ](#faq) · [Datasets](#datasets)
+## Did an AI find your strategy? Keep the count
+
+An agent that searches tests many versions and shows you one. The best of 100 worthless strategies looks good, so the ones it threw away matter. This writes each version down, and judges the winner by all of them:
+
+```bash
+npx github:srarr/proea-indicators tried "RSI 14 over 50, stop 2 ATR" --idea "rsi pullback"
+npx github:srarr/proea-indicators tried "grid: RSI 5 to 30" --idea "rsi pullback" --count 26
+npx github:srarr/proea-indicators trades.csv        # judged as the best of 27
+```
+
+The count is a small CSV in the folder you work in. In an AI app, the [local MCP server](mcp/README.md) gives the agent the same thing as a tool, `log_version`. It works beside any backtester: it needs the winner's trades, not your code.
 
 ## Are your indicators copies of each other?
 
@@ -59,7 +86,14 @@ Read these ten popular indicators as up or down (RSI above 50, MACD above 0) and
   </picture>
 </p>
 
-**Check it on your own chart.** Paste into TradingView's Pine Editor, then **Add to chart**. Expect `Bars checked N, disagreements 0`.
+**Which of yours are duplicates?** [Use the finder in your browser](https://proea.app/en/tools/duplicate-indicator-finder?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=overlap_top) · [paste it into TradingView](indicators/duplicate-indicator-finder/README.md) · `npx github:srarr/proea-indicators overlap rsi macd0 stoch` · [ask your AI](#ask-your-ai)
+
+RSI + MACD above 0 + Stochastic is three indicators and casts about 1.7 votes. That is overlap, not edge: a coin flip adds votes too. [How votes are counted, and eight stacks](overlap/README.md#the-score).
+
+<details>
+<summary><b>Check RSI 50 = EMA 27 on your own chart: 18 lines of Pine Script</b></summary>
+
+Paste into TradingView's Pine Editor, then **Add to chart**. Expect `Bars checked N, disagreements 0`.
 
 ```pine
 //@version=6
@@ -82,34 +116,10 @@ if barstate.islast
     table.cell(tbl, 0, 0, checked > 0 ? result : tooFew, text_color = chart.fg_color)
 ```
 
-**Which of yours are duplicates?** Find out, free: [paste the finder into TradingView](indicators/duplicate-indicator-finder/README.md) · [use it in your browser](https://proea.app/en/tools/duplicate-indicator-finder?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=overlap_top) · [ask your AI](#ask-your-ai)
-
 Our own code counted 0 disagreements in 333,653 bars of random walks and Federal Reserve rates. The script above and the finder compile on TradingView with 0 errors, but we haven't yet seen either on a live chart. If yours shows a disagreement, [tell us](https://github.com/srarr/proea-indicators/issues).
 
-## How many votes these stacks cast
-
-Each indicator says yes or no on every closed bar. A stack of copies casts 1 vote, a stack of unrelated ones one each. A mix lands between: copies outvote the rest, so one more copy can lower the score, as in row three. Other ways to count give the ten 1.4 to 4.5, so read 1.90 as "about 2". It counts overlap, not edge. [The formula and its limits](overlap/README.md#limits).
-
-| Stack | Signals | Votes | All agree |
-|---|--:|--:|--:|
-| The ten in the picture | 10 | 1.90 | 57% |
-| RSI + Stochastic + CCI + Bollinger %B | 4 | 1.32 | 83% |
-| RSI + Stochastic + CCI + Bollinger %B + EMA 20 | 5 | 1.31 | 83% |
-| RSI + MACD above 0 + Stochastic | 3 | 1.68 | 71% |
-| EMA 20 + EMA 50 + SMA 200 | 3 | 1.84 | 66% |
-| Supertrend + Kijun + Parabolic SAR | 3 | 1.97 | 62% |
-| RSI + MACD over signal + EMA 20 over 50 | 3 | 2.34 | 47% |
-| [Bot Stack, our own](strategies/bot-stack/README.md): McGinley + ADX 25 + Supertrend + RSI + Bollinger width | 5 | 2.98 | 21% |
-
-Measured on 320,000 bars of seeded random walks. On 13,653 weekly bars built from Federal Reserve H.10 rates every score is within 0.2 votes of these. The code, each rule and a map of 21 signals: [overlap/](overlap/README.md).
-
-Why RSI 50 is EMA 27: [the arithmetic takes four lines](overlap/README.md#why-rsi14-above-50-is-price-above-the-27-ema). It is about the 50 line: overbought and oversold triggers, like RSI above 70, overlap much less. Not our finding: Giorgos Siligardos, *Reverse Engineering RSI*, Stocks & Commodities V.21:6. A TradingView idea by Zeiierman (2 February 2023) tested it on charts: RSI crossing 50 matches price crossing an EMA of 2 × the RSI length − 1.
-
-## Overlap is not edge
-
-A coin flip adds votes and knows nothing: RSI plus a coin scores 2.0. More votes means less overlap, not a better stack. A low score does not show that an indicator is useless.
-
-Next, also free: [does your smaller stack still take the same trades?](https://proea.app/en/tools/bot-stack-test?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=overlap_stacks) Use your own price file.
+[The arithmetic takes four lines](overlap/README.md#why-rsi14-above-50-is-price-above-the-27-ema). It is about the 50 line: overbought and oversold triggers, like RSI above 70, overlap much less. Not our finding: Giorgos Siligardos, *Reverse Engineering RSI*, Stocks & Commodities V.21:6.
+</details>
 
 ## What the scripts draw
 
@@ -123,14 +133,6 @@ The top right one is a real chart, the others are drawings.
   <a href="indicators/gold-session-pools/README.md"><img src="assets/gold-session-pools.png" width="49%" alt="Gold Session Pools: raids of Asia's, London's and yesterday's highs and lows, marked SWEPT or HELD"></a>
   <a href="indicators/ifvg/README.md"><img src="assets/ifvg.png" width="49%" alt="IFVG: a fair value gap that a later candle closes through becomes an inverse FVG"></a>
 </p>
-<p align="center">
-  <a href="indicators/crt-candle-range-theory/README.md"><img src="assets/crt-candle-range-theory.png" width="49%" alt="CRT: Candle Range Theory. C2 sweeps one side of C1 and closes back inside, C3 reaches the other side"></a>
-  <a href="indicators/order-blocks-fvg/README.md"><img src="assets/order-blocks-fvg.png" width="49%" alt="Order Blocks and FVG, each zone with its displacement in ATR and its volume ratio"></a>
-</p>
-<p align="center">
-  <a href="indicators/prop-drawdown-lines/README.md"><img src="assets/prop-drawdown-lines.png" width="49%" alt="Prop Drawdown Lines: a prop firm's daily loss floor and drawdown floor as prices"></a>
-  <a href="indicators/expected-move-lines/README.md"><img src="assets/expected-move-lines.png" width="49%" alt="Expected Move Lines: one and two standard deviations around yesterday's close"></a>
-</p>
 
 ## Indicators
 
@@ -138,20 +140,20 @@ The top right one is a real chart, the others are drawings.
 
 | Indicator | What it does |
 |---|---|
-| **[Duplicate Indicator Finder](indicators/duplicate-indicator-finder/README.md)** | Tick the indicators you use, or add your own. It shows which two say the same thing, which to drop first, and how many separate votes the set casts. Overlap, not edge |
-| **[Fractal Model: CRT + CISD](indicators/fractal-model/README.md)** | The TTrades / ICT Fractal Model from C1 to C4, on closed candles: the one-sided sweep, the CISD, C2's close back inside C1, C3 and C4 as they open, and the last four higher-timeframe candles beside price. A table counts how often its setups reach the target, beside a coin flip. 10 alerts and a JSON alert. [简体中文](indicators/fractal-model/README.zh-CN.md) |
-| **[Gold Session Pools](indicators/gold-session-pools/README.md)** | XAUUSD liquidity sweeps: raids of yesterday's, Asia's and London's highs and lows on New York time, marked SWEPT or HELD. 2 alerts |
-| **[IFVG: Inverse FVG on a Close](indicators/ifvg/README.md)** | Fair value gaps that a later candle closes through. A wick through the edge is no flip. 2 alerts |
+| **[Duplicate Indicator Finder](indicators/duplicate-indicator-finder/README.md)** | Tick the indicators you use: which two say the same thing, and which to drop first. Overlap, not edge |
+| **[Fractal Model: CRT + CISD](indicators/fractal-model/README.md)** | The TTrades / ICT Fractal Model from C1 to C4 on closed candles, with its record beside a coin flip. 10 alerts and a JSON alert. [简体中文](indicators/fractal-model/README.zh-CN.md) |
+| **[Gold Session Pools](indicators/gold-session-pools/README.md)** | XAUUSD liquidity sweeps of yesterday's, Asia's and London's highs and lows, marked SWEPT or HELD. 2 alerts |
+| **[IFVG: Inverse FVG on a Close](indicators/ifvg/README.md)** | Fair value gaps that a later candle closes through. A wick is no flip. 2 alerts |
 | **[Expected Move Lines](indicators/expected-move-lines/README.md)** | One and two standard deviations around yesterday's close, from the VIX (rule of 16) or an IV you type |
-| **[Order Blocks & FVG](indicators/order-blocks-fvg/README.md)** | Smart money concepts (SMC) zones, each with its displacement in ATR and its volume ratio. 4 alerts |
-| **[CRT: Candle Range Theory](indicators/crt-candle-range-theory/README.md)** | C1's range, C2's sweep and close back inside, and whether C3 reached the other side, with a count of both. 3 alerts |
-| **[ICT Killzones & PDH/PDL Sweeps, NDOG/NWOG, FPFVG](indicators/ict-killzones-levels/README.md)** | Session boxes, NDOG and NWOG, the midnight, 08:30 and 09:30 opens, PDH/PDL, PWH/PWL, the first-presented FVG and macro windows. 15 alerts and a JSON alert. [Also on TradingView](https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/) |
-| **[Prop Drawdown Lines](indicators/prop-drawdown-lines/README.md)** | Your prop firm's daily loss and drawdown floors, in dollars and as prices for the position you hold. 2 alerts |
+| **[Order Blocks & FVG](indicators/order-blocks-fvg/README.md)** | Smart money concepts (SMC) zones, with displacement in ATR and a volume ratio. 4 alerts |
+| **[CRT: Candle Range Theory](indicators/crt-candle-range-theory/README.md)** | C1's range, C2's sweep and close back inside, and whether C3 got there. 3 alerts |
+| **[ICT Killzones & PDH/PDL Sweeps, NDOG/NWOG, FPFVG](indicators/ict-killzones-levels/README.md)** | Sessions, opening gaps, daily and weekly levels, the first FVG, macro windows. 15 alerts and a JSON alert. [Also on TradingView](https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/) |
+| **[Prop Drawdown Lines](indicators/prop-drawdown-lines/README.md)** | Your prop firm's daily loss and drawdown floors, in dollars and as prices. 2 alerts |
 | **[ETF Levels on Futures](indicators/etf-levels/README.md)** | SPY, QQQ, SPX or NDX levels on the ES or NQ chart, at the live ratio or basis |
-| **[Opening Range 5/15/30](indicators/opening-range-5-15-30/README.md)** | Three opening ranges of a session, their height, and the first close above and below each. 6 alerts |
-| **[ATR Trailing Stop](indicators/atr-trailing-stop/README.md)** | SuperTrend, Chandelier Exit or close-based, with a mark on each flip and the distance in ATR. 2 alerts |
+| **[Opening Range 5/15/30](indicators/opening-range-5-15-30/README.md)** | Three opening ranges of a session and the first close beyond each. 6 alerts |
+| **[ATR Trailing Stop](indicators/atr-trailing-stop/README.md)** | SuperTrend, Chandelier Exit or close-based, with a mark on each flip. 2 alerts |
 | **[Donchian Breakout 20/10 in R](indicators/donchian-breakout-r/README.md)** | Each trade a 20-bar breakout would have taken on your chart, in R, before fees |
-| **[Previous Hour High & Low](indicators/previous-hour-high-low/README.md)** | The last full UTC hour on 15-minute candles: two closes beyond a line, or a wick out and a close back |
+| **[Previous Hour High & Low](indicators/previous-hour-high-low/README.md)** | The last full UTC hour on 15-minute candles: closes beyond it, or a wick and a close back |
 | **[Risk Ticket](indicators/risk-ticket/README.md)** | The size of one trade from the money you risk, your entry and your stop, and a daily loss lock line |
 | **[Trade Log in R](indicators/trade-log-r/README.md)** | Trades you type, drawn on the chart and totalled in R |
 | **[RSI 50 is EMA 27](indicators/rsi-50-is-ema-27/README.md)** | The 18 lines near the top of this page |
@@ -176,45 +178,6 @@ Seven strategies you can backtest, all under MIT. Long side shown; the last five
 
 For MetaTrader 5: [`SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) (MIT), a pre-trade check for spread, lots and margin.
 
-## Free or paid
-
-The free scripts are complete for what they do. Most are the rule a paid desk is built on. [See each free file beside its paid one](https://proea.app/en/from-github?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=front_compare).
-
-| | Free, in this repository | Pine Pro Library | Complete Suite |
-|---|---|---|---|
-| Price | $0 (MPL-2.0 and MIT) | **$49 once** | **$149 once** |
-| What you get | 19 indicators and 7 strategies with their Pine v6 source | 19 desks with their full Pine v6 source: 33 files, 11 of them backtestable strategy twins; updates included | Pine Pro Library, plus 12 tools with their source and all 8 PDF guides: 6 Premium desks, Pine Complete Bundle, Pine Evolution Lab, MTR FullSystemEA (MT5), TradeLens, The Watch and the AI Starter Packs |
-| Strategies | The strategy, its code and the veto count | | Tools that try to break it: Pine Evolution Lab and Pine Quant Studio |
-| Full desks of the scripts here | | Fractal Model Desk (Fractal Model, CRT), IFVG Desk, Gold Sweep Desk, ICT Levels Desk, Opening Range Desk, Drift Desk (ATR Trailing Stop), Range Verdict Desk (Previous Hour High & Low), Breakaway Desk (Donchian), Signal Desk (Risk Ticket), Supply & Demand Desk (Order Blocks & FVG) | All of the list below |
-| | [Indicators](#indicators) | [See Pine Pro Library](https://proea.app/en/pine-library?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ladder_library) | [See the Complete Suite](https://proea.app/en/pricing?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ladder_suite#suite) |
-
-Paid columns: 7-day refund before you view, copy or download the full code; a broken or incomplete file is replaced or refunded at any time. SHA-256 checksums: [proea.app/en/verify](https://proea.app/en/verify?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=ladder_verify). MTR FullSystemEA, the MT5 EA in the Complete Suite: Risk: High. Modelled max drawdown 73%, not live results.
-
-Two of the 19 desks are complete here under MIT: [ICT Levels Desk](indicators/ict-levels-desk-mit.pine) and [Value Envelope](indicators/value-envelope-mit.pine). An earlier release of Drift Desk, 1.3.0, is in [proea-free-pine](https://github.com/srarr/proea-free-pine), also MIT. If one is all you need, take it free.
-
-<details>
-<summary><b>Which full desk goes with which free script</b></summary>
-
-Everything in this table is in the [Complete Suite, $149 once][suite-full].
-
-| Free script (lines) | In Pine Pro Library, $49 once | Sold on its own | What the paid file adds |
-|---|---|---|---|
-| Fractal Model (359) | [Fractal Model Desk][fm-desk], 1,220 lines + strategy twin | | The delivery review (V reversal, displacement, decisive close), projections, 24 setups kept, the latest five listed with the reason each one passed or ended, a strategy version, and a lab with the 108 settings we tested. None of the 108 held up |
-| CRT (97) | The same Fractal Model Desk | | The same. The CISD, C3 and C4 are free in Fractal Model |
-| Gold Session Pools (166) | [Gold Sweep Desk][gold-desk], 1,054 lines + strategy twin | [Gold Sweep Desk Pro][gold-pro], $49 | The flip through the opposite gap, the plan and its record; Pro: SMT with silver, an 8-market Radar |
-| IFVG (66) | [IFVG Desk][ifvg-desk], 1,258 lines + strategy twin | | Entry model, New York window, checks, stop, target, size and history |
-| Opening Range 5/15/30 (227) | [Opening Range Desk][orb-desk], 951 lines + strategy twin | [Opening Range Desk Pro][orb-pro], $49 | Targets before the breakout, a plan, filters and a volume check; Pro: a grade for each setup, an 8-market Radar |
-| ATR Trailing Stop (122) | [Drift Desk][drift-desk], 1,200 lines + strategy twin | [Drift Desk Premium][drift-pro], $49 | A trail that leans with candle pressure, entry checks and a plan at each flip. An earlier release, 1.3.0, is [free under MIT](https://github.com/srarr/proea-free-pine); the library's 1.5.0 adds a long-only switch, markets without volume and the strategy file. Premium: the bigger trend, fees in R, a 20-symbol scan |
-| Previous Hour High & Low (100) | [Range Verdict Desk][rv-desk], 442 lines | [Range Verdict Pro][rv-pro], $49 | One frozen plan an hour in a New York window; Pro: sizing, eight markets and a strategy |
-| Donchian Breakout 20/10 in R (158) | [Breakaway Desk][breakaway-desk], 1,211 lines + strategy twin | [Breakaway Desk Premium][breakaway-pro], $49 | A different breakout: a close through the last swing, then a limit order in the gap it left; Premium: the same rule as this script across six crypto perpetuals, a strategy twin and a Research Lab with costs |
-| Risk Ticket (145) | [Signal Desk][signal-desk], 866 lines + strategy twin | [Signal Desk Premium][signal-pro], $49 | It finds and grades the trade, and doesn't size it; Premium: sizing for shares, contracts, lots or coins, an entry checklist, day locks, a 20-market Radar |
-| Order Blocks & FVG (115) | [Supply & Demand Desk][supply-demand], 615 lines + strategy twin | [SMC AI-Scored Toolkit][smc], $39 | Its own supply and demand zones, followed to a plan, with no score; Toolkit: a 0–100 score, resolution tracking and a trade-plan ticket |
-| Prop Drawdown Lines (86) | | [Prop Firm Challenge Toolkit][prop], $29 | Firm presets, a verdict and health score, several positions |
-| Trade Log in R (262) | | [TradeLens][tradelens], a journal (price on its page) | Reads MT4, MT5 and broker CSV files instead of typed trades |
-| ICT Killzones (1,203) | ICT Levels Desk, free here under MIT | | Nothing: the same rules |
-
-</details>
-
 ## Install in 60 seconds
 
 1. Open the script's folder and copy the `.pine` file. On GitHub: **Copy raw file**.
@@ -225,43 +188,33 @@ No ProEA account. Screenshots and paste errors: [how to add a Pine Script to Tra
 
 ## Ask your AI
 
-**Kill a backtest.** Your AI asks how many versions were tried, or counts its own when it ran the search, and then gives you what kills it and a page to drag. In Claude Code, one line at a time:
+**Claude Code:** four skills and the Kill Sheet's local server, one line at a time:
 
 ```text
 /plugin marketplace add srarr/proea-indicators
 /plugin install proea-indicators@proea-indicators
 /proea-indicators:kill-sheet trades.csv, 100 settings of one idea
-```
-
-In Codex and other agents that take skills:
-
-```bash
-npx skills add srarr/proea-indicators --skill kill-sheet
-```
-
-It counts on your computer with Node 20 or newer, and your AI app sees the result: [the skill](https://github.com/srarr/proea-indicators/blob/main/skills/kill-sheet/SKILL.md).
-
-**Find the duplicates in your script or your list.** Your AI says which conditions repeat, which to drop first, and which it could not measure. With the plugin above:
-
-```text
 /proea-indicators:duplicate-indicator-finder RSI, MACD, Stochastic, EMA 20
 ```
 
-In Codex and other agents that take skills:
+**Codex and other agents that take skills:** `npx skills add srarr/proea-indicators --skill kill-sheet`, or `--skill duplicate-indicator-finder`.
 
-```bash
-npx skills add srarr/proea-indicators --skill duplicate-indicator-finder
-```
+**Any app that takes a local MCP server:** [one line for each app](mcp/README.md).
 
-The [finder skill](https://github.com/srarr/proea-indicators/blob/main/skills/duplicate-indicator-finder/SKILL.md) counts on your computer with Node 20 or newer: no account, and nothing you type is sent to ProEA. It still goes to your AI app. The `npx` line installs that skill alone and connects to nothing of ours. The Claude Code plugin also connects to ProEA's server, `proea.app/api/mcp`, each time Claude Code starts, for its two Pine skills, [pine-script-repaint-check](https://github.com/srarr/proea-indicators/blob/main/skills/pine-script-repaint-check/SKILL.md) and [pine-script-error-fix](https://github.com/srarr/proea-indicators/blob/main/skills/pine-script-error-fix/SKILL.md). The server is read-only: 10 tool calls in 24 hours without an account.
+The [Kill Sheet](https://github.com/srarr/proea-indicators/blob/main/skills/kill-sheet/SKILL.md) and the [finder](https://github.com/srarr/proea-indicators/blob/main/skills/duplicate-indicator-finder/SKILL.md) count on your computer with Node 20 or newer. Your AI app sees the result, and nothing goes to ProEA. The plugin's two Pine skills, [pine-script-repaint-check](https://github.com/srarr/proea-indicators/blob/main/skills/pine-script-repaint-check/SKILL.md) and [pine-script-error-fix](https://github.com/srarr/proea-indicators/blob/main/skills/pine-script-error-fix/SKILL.md), use ProEA's server instead, so the plugin connects to `proea.app/api/mcp` each time Claude Code starts. That server is read-only: 5 tool calls in 24 hours without an account.
 
 **Build a strategy from your own rules.** Open this repo in Codex, Cursor, Claude Code or Gemini CLI. They read [`AGENTS.md`](https://github.com/srarr/proea-indicators/blob/main/AGENTS.md). Paste:
 
 ```text
 Read AGENTS.md first. I want a TradingView strategy that trades my rules: start from the closest strategy in
 strategies/ (Bot Stack or one of the five classics), test each filter on my price file before I keep it, and keep
-every house rule in AGENTS.md. Compile it with node scripts/compile.mjs and show me what changed and why.
+every house rule in AGENTS.md. Write down every version you try, and put the winner through the Kill Sheet.
+Compile it with node scripts/compile.mjs and show me what changed and why.
 ```
+
+## Free or paid
+
+The free scripts are complete for what they do. ProEA also sells full desks built on the same rules, once and with their Pine source: 19 desks for $49, or those plus 12 tools and 8 guides for $149. [See each free file beside its paid one](https://proea.app/en/from-github?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=front_compare), or read [what you get, line by line](docs/free-or-paid.md), refund terms included.
 
 ## FAQ
 
@@ -332,7 +285,7 @@ No, they are Pine Script v6 for TradingView. For MetaTrader 5 there is the free 
 
 Yes. The indicators in their own folders are under the [Mozilla Public License 2.0](LICENSE): use, change and ship them, publicly or privately. If you distribute a changed version of those files, keep the license notice and make those files' source available. Your own files can stay under any license.
 
-These are MIT, where you keep only the copyright and license notice: the seven strategies, [ICT Levels Desk](indicators/ict-levels-desk-mit.pine), [Value Envelope](indicators/value-envelope-mit.pine), [`SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh), and the code in `overlap/`, `kill-sheet/`, `research/` and `skills/`.
+These are MIT, where you keep only the copyright and license notice: the seven strategies, [ICT Levels Desk](indicators/ict-levels-desk-mit.pine), [Value Envelope](indicators/value-envelope-mit.pine), [`SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh), and all code outside `indicators/<name>/`.
 </details>
 
 <details>
@@ -347,15 +300,14 @@ The indicators aren't: they mark levels by a stated rule, size a trade you pick,
 Two of them are here, under MIT. An earlier release of a third, Drift Desk 1.3.0, is free under MIT in [proea-free-pine](https://github.com/srarr/proea-free-pine); the library has 1.5.0 and its strategy file. The others are sold at proea.app, where each desk's page shows its manual before you buy. A copy from anywhere else gets no updates and no refund, and nobody can tell you what was changed in it.
 </details>
 
-## Research
+## Research and data
 
-- [CISD on random prices](research/cisd-on-random-prices/README.md): setups with a CISD reached the target 50% of the time, those without one 34%. Both made nothing. This does not show the CISD is useless on a real market. It shows a higher hit rate alone proves nothing. More in [research/](research/README.md).
+- **Run every Kill Sheet number again**, with Node and nothing to install: `node kill-sheet/study.mjs` (made-up strategies whose truth is known), `settings.mjs` (coin-flipped prices), `markets.mjs` (rising markets), `curves.mjs` (daily returns), `real-prices.mjs` (dollar rates from the Federal Reserve) and `industries.mjs` (US industries that rose). With `--check` GitHub runs all but the second and the fifth on every change.
+- [CISD on random prices](research/cisd-on-random-prices/README.md): setups with a CISD reached the target 50% of the time, those without one 34%. Both made nothing. A higher hit rate alone proves nothing. More in [research/](research/README.md).
 - [Fractal Model backtest][fm-study]: 108 versions on seven markets, 2018–2026. Nothing passed.
 - [Do order blocks work?][smc-study] 1,729 gold-futures zones: our zone score failed a shuffle test.
 - [Gold liquidity sweep backtest][gold-study]: two pre-registered studies, with every candidate.
 - Other authors' scripts, read line by line: [Fractal Model][fm-roundup], [IFVG][ifvg-roundup], [SMC][smc-roundup], [liquidity sweep][sweep-roundup], [gold][gold-roundup], [prop firm][prop-roundup].
-
-## Datasets
 
 <details>
 <summary><b>Six CSV files behind our studies</b></summary>
@@ -371,9 +323,11 @@ Two of them are here, under MIT. An earlier release of a third, Drift Desk 1.3.0
 
 </details>
 
-## Contributing
+## Help us kill more backtests
 
-A useful bug report has the symbol, timeframe and date. Before a rule change: [CONTRIBUTING.md](https://github.com/srarr/proea-indicators/blob/main/.github/CONTRIBUTING.md). Missing a script? [Request it](https://github.com/srarr/proea-indicators/issues/new?template=script_request.yml). Webhook problem? [This form](https://github.com/srarr/proea-indicators/issues/new?template=strategy_webhook.yml).
+The best first job: [teach the Kill Sheet your broker's file](https://github.com/srarr/proea-indicators/blob/main/.github/CONTRIBUTING.md). [ROADMAP.md](ROADMAP.md) lists what is open, with the files to touch and the command that proves it done. A file it can't read, a script that is wrong or one you miss: [open an issue](https://github.com/srarr/proea-indicators/issues/new/choose).
+
+**Can you break it?** Make trades with no edge that it calls ALIVE more often than 1 time in 20. [The ways we know, and which are still open](kill-sheet/README.md#break-it), and a form for yours. We measure it and publish the count, also when we can't repair it.
 
 ## More from ProEA
 
@@ -383,30 +337,11 @@ A useful bug report has the symbol, timeframe and date. Before a rule change: [C
 
 ## License and disclaimer
 
-© ProEA (FLAWLESS FRANCIUM CO., LTD.). `indicators/<name>/` is under [MPL-2.0](LICENSE). The two `-mit` desks, `strategies/`, `mql5/`, `overlap/`, `kill-sheet/`, `research/` and `skills/` are MIT. Trading involves substantial risk of loss. These are engineering tools, not financial advice.
+© ProEA (FLAWLESS FRANCIUM CO., LTD.). `indicators/<name>/` is under [MPL-2.0](LICENSE). Everything else with code is under [MIT](LICENSE-MIT): `kill-sheet/`, `cli/`, `mcp/`, `overlap/`, `skills/`, `strategies/`, `mql5/`, `research/`, `scripts/` and the two `-mit` desks. Trading involves substantial risk of loss. These are engineering tools, not financial advice.
 
 [how-to-add]: https://proea.app/en/blog/how-to-add-pine-script-to-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=how-to-add
 [opener]: https://proea.app/en/blog/open-pine-file?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=opener
 [repaint]: https://proea.app/en/blog/how-to-tell-if-an-indicator-repaints?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=repaint
-[fm-desk]: https://proea.app/en/pine-library/fractal-model-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_fractal-model
-[ifvg-desk]: https://proea.app/en/pine-library/ifvg-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_ifvg
-[gold-desk]: https://proea.app/en/pine-library/gold-sweep-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_gold
-[gold-pro]: https://proea.app/en/premium-vault/gold-sweep-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_gold-pro
-[smc]: https://proea.app/en/indicators/smc?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_smc
-[prop]: https://proea.app/en/indicators/prop?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_prop
-[suite-full]: https://proea.app/en/pricing?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_suite#suite
-[orb-desk]: https://proea.app/en/pine-library/opening-range-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_opening-range
-[orb-pro]: https://proea.app/en/premium-vault/opening-range-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_opening-range-pro
-[rv-desk]: https://proea.app/en/pine-library/range-verdict?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_range-verdict
-[rv-pro]: https://proea.app/en/premium-vault/range-verdict?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_range-verdict-pro
-[tradelens]: https://proea.app/en/tradelens?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_tradelens
-[breakaway-desk]: https://proea.app/en/pine-library/breakaway-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_breakaway-desk
-[signal-desk]: https://proea.app/en/pine-library/signal-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_signal-desk
-[supply-demand]: https://proea.app/en/pine-library/supply-demand-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_supply-demand
-[drift-desk]: https://proea.app/en/pine-library/drift-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_drift
-[drift-pro]: https://proea.app/en/premium-vault/drift-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_drift-premium
-[breakaway-pro]: https://proea.app/en/premium-vault/breakaway-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_breakaway-premium
-[signal-pro]: https://proea.app/en/premium-vault/signal-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=full_signal-premium
 [fm-study]: https://proea.app/en/blog/fractal-model-what-we-measured?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=fm-study
 [smc-study]: https://proea.app/en/blog/smc-zone-score-study?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=smc-study
 [gold-study]: https://proea.app/en/blog/gold-sweep-desk-what-we-measured?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=gold-study

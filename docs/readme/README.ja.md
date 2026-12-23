@@ -1,0 +1,53 @@
+# Kill Sheet：そのバックテストは実力？それとも運？
+
+[English](../../README.md) · [简体中文](README.zh-CN.md) · 日本語 · [한국어](README.ko.md) · [Español](README.es.md) · [Português](README.pt-BR.md) · [Русский](README.ru.md) · [ไทย](README.th.md)
+
+**バックテストが「死ぬ」までドラッグしてください。** バックテストは、売買ルールを過去の価格で再生し、いくら儲かったはずかを示すものです。100通り試して一番良いものだけを残すと、運だけでも実力に見えます。Kill Sheet は試した数を計算に入れ、何が残るかを示します。運でも同じ成績になる確率、1トレードの本当の価値、そしていつ止めるべきかです。
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../../assets/kill-sheet-dark.svg">
+    <img src="../../assets/kill-sheet-light.svg" width="100%" alt="A backtest of 168 trades on real prices that made $41,804. As the number of versions tried goes from 1 to 100, the usual best of that many strategies with no edge climbs toward it, the stamp turns from ALIVE to IN DOUBT, luck does this well 1 time in 5, and what to expect falls from $249 to $71 a trade. Then the next five years, never seen before: −$16,418.">
+  </picture>
+</p>
+
+**このバックテストは、10年分の実際の価格で $41,804 の利益を出しました。** 1つのルールの設定100通りのうち、一番良かったものです。100通りを計算に入れると、運だけでもおよそ5回に1回はこの成績になり、1トレードの価値は $249 ではなく約 $71 です。続く5年間では $16,418 の損失でした。
+
+## 今すぐ試す
+
+登録もAPIキーも不要で、取引データはあなたのパソコンから出ません。画面は英語ですが、TradingView の取引一覧はどの言語で書き出したものでも読めます。
+
+- **ブラウザ**：[Kill Sheet を開く](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=readme_ja)。上のバックテストが最初から入っているので、ファイルは要りません。**Kill it for me** を押し、そのあと自分の取引一覧を開いてください。
+- **ターミナル**：`npx github:srarr/proea-indicators` で例を再生します。`trades.csv --tries 100` を付けると自分の結果を判定します。（Node 20 以降と git が必要です。）
+- **AIアプリ**：`claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp` を実行し、*「trades.csv を判定して。およそ100通り試しました」* と頼みます。[Codex、Cursor、Gemini CLI など](../../mcp/README.md)。アプリには判定結果の数字が渡ります。チャットに貼り付けた取引もアプリに送られるので、ファイルの場所（パス）を伝えてください。
+- **オフライン**：[`kill-sheet.html`](../../kill-sheet/kill-sheet.html) をダウンロードします（**Download raw file**）。ページ全体が1つのファイルで、何かを送信するコードは入っていません。
+
+**日次リターンや資産曲線しかない場合は**、取引した市場の価格も一緒に渡します：`npx github:srarr/proea-indicators equity.csv --prices spy.csv --tries 100`。ページで2つのファイルを開いてもかまいません。1日は1回の取引ではないので月単位で数え、市場そのものの値動きを差し引きます。価格がないとき、または1か月に1行しかないときは、ALIVE とは決して言いません。
+
+## わかること
+
+- **運だったのか？** 試した数をすべて数えたうえで、ALIVE（生存）、IN DOUBT（疑わしい）、DEAD（死亡）のどれかを示します。ファイルに取引の価格、時刻、売買方向、数量があり、どの市場でも5回以上取引していれば、相場が上がっただけの利益は実力に数えません。オプション取引はこの検査の対象外です。ALIVE は保証ではなく、このファイルでは殺せなかったという意味です。
+- **1トレードの価値は？** 上のバックテストでは $249 でした。100通りから一番を選んだ分の運を引くと、残るのは約 $71 です。
+- **何で死ぬのか？** あと何通り試したら、1トレードのコストがあといくら増えたら、勝ちトレードをいくつ逃したら、を示します。168トレードのうち最良の21を除くと、利益はゼロでした。
+- **いつ止めるのか？** あなたの戦略に合わせた下落幅を示します。下落が長引くほど、その幅は小さくなります。口座の増減に合わせて数量を変える場合は、トレードのたびに引き上げていく目印になります。この線には代償もあり、優位性が消えた戦略の61%を見逃します。
+
+**実際に測り、うまくいかない所も書いています。** 実際のドル相場で、多数から選んだ115のバックテストは年3.95%を示し、Kill Sheet の予想は1.22%、続く5年間の実際は0.24%でした。近づきはしましたが、まだ楽観的です。[すべての数字と限界（英語）](../../kill-sheet/README.md#does-it-work-we-measured-it)。
+
+## AIが見つけた戦略？試した数を残す
+
+自分で探索するAIは多くのバージョンを試し、1つだけを見せます。だから捨てたものも数える必要があります。次のコマンドは各バージョンを記録し、最後に残ったものを全体の数で判定します。
+
+```bash
+npx github:srarr/proea-indicators tried "RSI 14 over 50, stop 2 ATR" --idea "rsi pullback"
+npx github:srarr/proea-indicators tried "grid: RSI 5 to 30" --idea "rsi pullback" --count 26
+npx github:srarr/proea-indicators trades.csv        # 27通りの中の最良として判定
+```
+
+## このリポジトリのほかの内容
+
+- [重複インジケーターの検出](../../overlap/README.md)：RSI(14) が50より上であることと、価格が27 EMA より上であることは同じシグナルです。手持ちのどれが同じことを言っているかを調べます。
+- [無料の TradingView インジケーター19本](../../README.md#indicators)と[ストラテジー7本](../../README.md#strategies)。すべて Pine Script v6 のオープンソースです。
+
+---
+
+これは[英語のトップページ](../../README.md)の短縮版です。違いがあれば英語版が正しい内容です。機械による翻訳で、母語話者の確認はまだ受けていません。訳の誤りは[issue で教えてください](https://github.com/srarr/proea-indicators/issues/new/choose)。取引には大きな損失のリスクがあります。これらは技術的な道具であり、投資助言ではありません。

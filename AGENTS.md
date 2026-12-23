@@ -14,22 +14,26 @@ code, and four agent skills.
 | Path | What it holds | License |
 |---|---|---|
 | `indicators/<name>/<name>.pine` and its `README.md` | One indicator per folder; the README states the rule in the order the code applies it | MPL-2.0 |
-| `indicators/*-mit.pine` | Two complete desks (Value Envelope, ICT Levels Desk) | MIT |
-| `strategies/closed-bar-webhook-strategy-mit.pine` | A closed-bar `strategy()` template with webhook `alert_message` builders | MIT |
+| `indicators/*-mit.pine` and the `.md` beside each | Two complete desks (Value Envelope, ICT Levels Desk). The `.md` states the rule, as a folder's README does | MIT |
+| `strategies/closed-bar-webhook-strategy-mit.pine` and its `.md` | A closed-bar `strategy()` template with webhook `alert_message` builders | MIT |
 | `strategies/bot-stack/bot-stack.pine` and its `README.md` | Bot Stack: roles with one switch each, a unique-veto table, ATR stop, risk sizing, webhook alerts | MIT |
 | `strategies/<id>/<id>.pine` and its `README.md` for `donchian-breakout`, `rsi2-pullback`, `bollinger-reversion`, `ema-trend`, `supertrend-strategy` | Five classic strategies built like Bot Stack (2 × ATR(14) stop, 1% risk, a switch per role, the veto table, webhook alerts): textbook baselines to beat | MIT |
 | `strategies/README.md` | The index of the seven strategies and their webhook alert message | |
-| `kill-sheet/` | The Kill Sheet: the reader (`reader.mjs`), the engine (`kill-sheet.mjs`), the command line (`cli.mjs`), the page (`kill-sheet.html`, packed by `build.mjs`), the pictures it draws into `assets/`, three studies and their numbers | MIT |
+| `kill-sheet/` | The Kill Sheet: the reader (`reader.mjs`), the engine (`kill-sheet.mjs`), the command line (`cli.mjs`), the page (`kill-sheet.html`, packed by `build.mjs`), the pictures it draws into `assets/`, six studies and their numbers | MIT |
 | `overlap/` | The overlap engine: 21 yes/no signals (`signals.mjs`), the score and the command line (`overlap.mjs`), the numbers (`matrix.json`) and the pictures it draws into `assets/`. Its README documents the JSON | MIT |
 | `research/<study>/` | Small studies with their code and one command that makes the results again | MIT |
 | `skills/<name>/SKILL.md` | Four agent skills: `kill-sheet` and `duplicate-indicator-finder` (each with its own copy of the engine), `pine-script-repaint-check`, `pine-script-error-fix` | MIT |
 | `.claude-plugin/` | The Claude Code plugin and its marketplace, both named `proea-indicators` | |
-| `mql5/SafePreTradeCheck.mqh` | An MQL5 new-bar guard, spread gate, lot normalization and margin check | MIT |
+| `cli/`, `package.json` | The one command: `npx github:srarr/proea-indicators`. It plays the example, or hands over to the Kill Sheet, the overlap engine or the server below | MIT |
+| `mcp/` | The Kill Sheet and the overlap engine as a local MCP server over stdio, with a tool that counts the versions an agent tried | MIT |
+| `action.yml`, `scripts/action.mjs` | The GitHub Action: a Kill Sheet in the job summary for each list of trades. Its page is `docs/action.md`, and `.github/workflows/action.yml` runs it | MIT |
+| `mql5/SafePreTradeCheck.mqh` and `mql5/README.md` | An MQL5 new-bar guard, spread gate, lot normalization and margin check. No build here compiles it | MIT |
 | `datasets/*.csv` | Research data behind ProEA's published studies | see the README |
 | `scripts/compile.mjs` | Sends every script to TradingView's compiler; used by `.github/workflows/compile.yml` | |
 | `scripts/skills.test.mjs`, `scripts/readme.test.mjs` | Checks for the skills and the plugin, and for the links, counts and numbers in the READMEs | |
-| `assets/` | Screenshots and diagrams for the READMEs | |
-| `.github/` | `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, the issue forms and the workflow | |
+| `assets/` | Screenshots and diagrams for the READMEs. `kill-sheet-demo.gif` comes from `scripts/film.mjs` and `social-preview.png` from `scripts/social.mjs`; both need Playwright with Chromium, and the film needs ffmpeg | |
+| `.github/` | `CONTRIBUTING.md` (three recipes, each with its proof), `SECURITY.md` (what each part reads, writes and sends), `CODE_OF_CONDUCT.md`, the issue forms and the three workflows | |
+| `ROADMAP.md` | What is open, by who can do it. Take a job out in the change that does it | |
 
 ## House rules for any script change
 
@@ -59,35 +63,53 @@ Keep every one of these, in new scripts and in edits:
 
 ## Checks to run
 
-The workflow runs the compile check only. Run the others yourself after a change, and all of them before a release. Node
-20+, nothing to install, no network.
+`npm test` runs every one of them, and so does the workflow `test.yml` on each pull request (Linux, Windows and macOS). Node
+20+, nothing to install, no network. The compile check needs the network and has its own workflow, `compile.yml`.
 
 | After a change to | Run |
 |---|---|
-| A README, a script count, an issue form, a file's place, or the 18 lines on the front page | `node --test scripts/readme.test.mjs` |
-| `kill-sheet/`, or a Kill Sheet number in the root README | `node kill-sheet/test.mjs` |
+| Any `.md` file, a script count, an issue form, a file's place, a job in `ROADMAP.md`, the 18 lines on the front page, or a name in `kill-sheet/reader.mjs` that recipe 1 sends people to (`PNL`, `RANK`, `OUT`, `IN`, `at`) | `node --test scripts/readme.test.mjs` |
+| `kill-sheet/`, or a Kill Sheet number in the root README | `node --test kill-sheet/test.mjs kill-sheet/lists.test.mjs kill-sheet/markets.test.mjs kill-sheet/industries.test.mjs kill-sheet/curves.test.mjs` |
+| `README.md` or `docs/readme/` | `node --test scripts/translations.test.mjs` |
+| A sentence in `kill-sheet/`, or its Chinese in `zh.mjs` | `node --test kill-sheet/zh.test.mjs` |
+| `kill-sheet/returns.mjs`, `returns-page.mjs` or `curves.mjs` (daily returns and equity curves) | `node --test kill-sheet/curves.test.mjs` |
 | `overlap/`, or an overlap number in the root README or the finder's README | `node overlap/test.mjs` |
 | `duplicate-indicator-finder.pine`, `rsi-50-is-ema-27.pine` or `overlap/` | `node overlap/test-finder.mjs` |
 | `skills/`, `.claude-plugin/`, `overlap/`, `kill-sheet/` or the newest version in `CHANGELOG.md` | `node --test scripts/skills.test.mjs` |
+| `mcp/`, or an option of `kill-sheet/cli.mjs` or `overlap/overlap.mjs` | `node --test mcp/test.mjs` |
+| `package.json`, `cli/`, or a file that the command needs | `node --test scripts/package.test.mjs` |
+| `action.yml`, `docs/action.md`, or the words and the `--json` of `kill-sheet/` | `node --test scripts/action.test.mjs` |
 | `fractal-model.pine` or `research/` | `node research/cisd-on-random-prices/test.mjs` |
 
 - One signal has one rule: the words in `overlap/signals.mjs`, in the finder's tooltip and in its README stay the same.
 - `skills/duplicate-indicator-finder/scripts/` holds byte-for-byte copies of `overlap.mjs`, `signals.mjs` and
   `matrix.json`. Copy them again after a change in `overlap/`.
 - After a change in `kill-sheet/`: `node kill-sheet/build.mjs`, `node kill-sheet/hero.mjs`, then copy `app.mjs`,
-  `build.mjs`, `card.mjs`, `cli.mjs`, `kill-sheet.mjs`, `reader.mjs` and `words.mjs` to `skills/kill-sheet/scripts/`. A change to a
-  test or a line in the engine also needs `study.mjs`, `settings.mjs` and `real-prices.mjs` run again.
+  `build.mjs`, `card.mjs`, `cli.mjs`, `kill-sheet.mjs`, `reader.mjs`, `returns.mjs`, `returns-page.mjs`, `tries.mjs`, `words.mjs` and
+  `zh.mjs` to `skills/kill-sheet/scripts/`. A change to a test or a line in the engine also needs `study.mjs`,
+  `settings.mjs`, `real-prices.mjs`, `markets.mjs` and `curves.mjs` run again, and
+  `industries.mjs`, which downloads its prices. Its design stands in `industries.md`: never change it to get another answer.
+  `skills/kill-sheet/example/` holds copies of the two example files.
+- The page speaks Chinese too. The code writes English only, and `kill-sheet/zh.mjs` holds the Chinese for each sentence, with holes for
+  the numbers. After a change to a sentence that the page, the picture or a warning says, change its row there:
+  `node --test kill-sheet/zh.test.mjs` names each sentence without one, and each row that nothing says any more.
+  A machine's Chinese will do, because the page says that it is one.
+- proea.app shows its own copy of the Kill Sheet, and the front page links to it. After a change in `kill-sheet/` that copy
+  is old until the site gets the new files. `node scripts/hosted.mjs` asks both the same questions (Playwright, network).
+- A file of daily returns or equity is counted in months, never in trades (`returns.mjs`), and without its market's prices, or with
+  one row a month, it is never ALIVE. No kind without an edge in `curves.json` may pass more than 8 times in 100.
 - The Kill Sheet never scores and never promises: ALIVE means that this file didn't kill it. Where its kill line is named,
   its price is named too: how many of the edges that go away it misses.
 - The 18 lines on the front page are lines of `rsi-50-is-ema-27.pine`. Change the file first, then the page.
-- The plugin's version is the newest version in `CHANGELOG.md`, or installed copies never update.
+- The plugin's version and the one in `package.json` are the newest version in `CHANGELOG.md`, or installed copies never update.
+- `package.json` has no dependency and no install script, and stays that way: people run it with `npx` on a computer that holds their trades.
 - The word "votes" stands near "overlap, not edge" or "a coin flip adds votes too". The score says what repeats, not
   what works.
 
 ## Build a TradingView bot from your rules
 
 A recipe for an agent with the free ProEA MCP server connected. Its address is `https://proea.app/api/mcp`; it needs
-no key and answers 10 tool calls in 24 hours for one network without an account. Use the tool names exactly as the
+no key and answers 5 tool calls in 24 hours for one network without an account. Use the tool names exactly as the
 server lists them.
 
 1. **`technical_indicators`**: read the market on the user's own price file (CSV: TradingView's Export chart data, an
@@ -103,8 +125,9 @@ server lists them.
    To see which filters repeat each other before you run anything: `node overlap/overlap.mjs rsi macd0 adx25` (`--list`
    prints the names). It counts overlap, not edge.
    Change rules only where the user asked, and keep the house rules above.
-   Count every version you run, the ones you drop too. Before you show the winner, put its trades through
-   `node kill-sheet/cli.mjs trades.csv --tries <that count> --ideas <how many different ideas>` and show what it says.
+   Write every version down as you run it, the ones you drop too:
+   `node kill-sheet/cli.mjs tried "<what it was>" --idea "<its idea>"`. Before you show the winner, put its trades through
+   `node kill-sheet/cli.mjs trades.csv`, which uses that count, and show what it says.
 4. **`pine_script_check`** on the result, then `node scripts/compile.mjs` locally.
 5. **`tradingview_webhook_check`** on the alert message for the user's receiver (TradersPost, PickMyTrade,
    PineConnector or their own server). The alert's Message box holds only `strategy.order.alert_message` inside
