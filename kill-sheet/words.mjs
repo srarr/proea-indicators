@@ -1,7 +1,7 @@
 // The sheet's words: money, odds and dates, and the lines people paste. Shared by the page, the card and the command line.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
-import { LIMITS, symbolWords, vitals } from "./kill-sheet.mjs";
+import { LIMITS, decimals, symbolWords, vitals } from "./kill-sheet.mjs";
 
 const SIGN = { USD: "$", EUR: "€", GBP: "£", JPY: "¥", INR: "₹", USDT: "$", USDC: "$" };
 export const whole = (v) => Math.round(v).toLocaleString("en-US");
@@ -24,16 +24,26 @@ export function chanceWords(p) {
 }
 
 const n0 = (n) => (n > 10000 ? "more than 10,000" : n.toLocaleString("en-US"));
+/** A share of the account as a percent, with at least so many decimals: 42.0%, 0.49%. The kill line is drawn on what this prints. */
+export const shareWords = (v, least = 1) => `${(100 * v).toFixed(decimals(v, least))}%`;
 /** A fall, or a distance behind the pace: money, or a share of the account. */
-export const fallWords = (s, v) => (s.drawdown.share ? `${(100 * v).toFixed(1)}%` : moneyWords(v, s.currency));
+export const fallWords = (s, v) => (s.drawdown.share ? shareWords(v) : moneyWords(v, s.currency));
 /** What a trade is worth: money, or a share of the account when the size follows it. */
-export const paceWords = (s, v) => (s.compounding ? `${v < 0 ? "−" : ""}${Math.abs(100 * v).toFixed(Math.abs(v) < 0.001 ? 3 : 2)}% of the account` : moneyWords(v, s.currency));
-/** The kill line as a rule that can be followed by hand: "a fall of $5,500, less $60 for each trade it lasts". */
+export const paceWords = (s, v) => (s.compounding ? `${v < 0 ? "−" : ""}${shareWords(Math.abs(v), 2)} of the account` : moneyWords(v, s.currency));
+/** The kill line of a strategy that is judged in money: "a fall of $5,500, less $60 for each trade it lasts". */
 export const limitWords = (s, line) => `a fall of ${fallWords(s, line.line)}, less ${paceWords(s, line.climb)} for each trade it lasts`;
+/**
+ * The kill line as a rule that can be followed by hand, one trade or one month at a time. Money adds up, so a fall and what comes off it say it
+ * all. An account that compounds doesn't: percent taken off a percent gives another line, which stops more than twice as many healthy
+ * strategies (test.mjs counts both). What the line follows there is a mark that climbs, and the account's distance under it.
+ */
+export const ruleWords = (s, line, each = "trade") => (s.compounding ? `write down the account as a mark. After each ${each} raise the mark by ${shareWords(line.climb, 2)}, or to the account when that is higher. Then, if the account is more than ${shareWords(line.line)} under the mark, switch the strategy off` : `switch it off after ${limitWords(s, line)}`);
+/** The same rule under its number, where that stands large. */
+export const underWords = (s, line, each = "trade") => (s.compounding ? `under its mark, and switch it off. The mark starts at the account. After each ${each} it rises by ${shareWords(line.climb, 2)}, or to the account when that is higher.` : `fall, less ${paceWords(s, line.climb)} for each ${each} it lasts, and switch it off.`);
 /** What that rule means for a slow one: "92 trades that add nothing cross it too". The line is tested over as many trades as the backtest had. */
-export function slowWords(s, line) {
+export function slowWords(s, line, each = "trade") {
   const still = Math.ceil(line.raw.line / line.raw.climb), slow = line.raw.line - s.trades * line.raw.climb;
-  return still <= s.trades ? `${plural(still, "trade")} that add nothing cross it too` : `a slow fall of ${fallWords(s, s.compounding ? -Math.expm1(-slow) : slow)} over ${plural(s.trades, "trade")} crosses it too`;
+  return still <= s.trades ? `${plural(still, each)} that add nothing cross it too` : `a slow fall of ${s.compounding ? shareWords(Math.ceil(-1000 * Math.expm1(-slow)) / 1000) : fallWords(s, slow)} over ${plural(s.trades, each)} crosses it too`; // rounded up: a hair less would not
 }
 /** "2 times in 100": how often the line would catch this strategy with its edge gone, as whole times in a hundred. */
 export const inHundred = (p) => { const n = Math.round(100 * p); return n < 1 ? "less than 1 time in 100" : `${n} ${n === 1 ? "time" : "times"} in 100`; };
@@ -106,7 +116,7 @@ export function killLines(s) {
 export function lineWords(s, line = s.line) {
   if (!s.alive) return "No kill line: it made no profit, so there is nothing to keep running.";
   if (!line) return s.luck.p === null ? "No kill line: too few trades, wins or losses to draw one." : "No kill line: after this many versions no edge is left to hold it to. Don't start it.";
-  return `Kill line: switch it off after ${limitWords(s, line)}. So ${slowWords(s, line)}. It holds for the next ${plural(s.trades, "trade")}.`;
+  return `Kill line: ${ruleWords(s, line)}. So ${slowWords(s, line)}. It holds for the next ${plural(s.trades, "trade")}.`;
 }
 
 /**

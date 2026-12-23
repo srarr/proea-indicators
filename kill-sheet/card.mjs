@@ -2,7 +2,7 @@
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 import { luckyMean, noEdge } from "./kill-sheet.mjs";
-import { chanceWords, clip, costPoint, expectWords, moneyWords, plural, rareWords, stampOf, stampWords, usedUp, versionsWords, whyWords } from "./words.mjs";
+import { chanceWords, clip, costPoint, expectWords, moneyWords, plural, rareWords, shareWords, stampOf, stampWords, usedUp, versionsWords, whyWords } from "./words.mjs";
 
 const FONT = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif";
 const LOOK = {
@@ -70,6 +70,6 @@ export function cardSvg(s, { name = "", home = "", dark = true, cost = 0, best =
     text(48, 458, 24, c.dead, dies, ' font-weight="700"');
     kills.forEach(([n, words], i) => { const x = 48 + i * 372; text(x, 524, 58, c.ink, n, bold, 340); text(x, 558, 23, c.soft, words, "", 345); });
   }
-  text(48, 606, 21, c.soft, home); text(W - 48, 606, 21, c.soft, cost > 0 || best > 0 || market ? `Shown as tested${market ? ", with the market's own move in it" : ""}.` : s.line ? `Kill line: a fall of ${s.drawdown.share ? `${(100 * s.line.line).toFixed(1)}%` : cash(s.line.line)}` : "No score. Just what kills it.", end);
+  text(48, 606, 21, c.soft, home); text(W - 48, 606, 21, c.soft, cost > 0 || best > 0 || market ? `Shown as tested${market ? ", with the market's own move in it" : ""}.` : s.line ? `Kill line: a fall of ${s.drawdown.share ? shareWords(s.line.line) : cash(s.line.line)}` : "No score. Just what kills it.", end);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img"${lang === "en" ? "" : ` lang="${lang}"`} font-family="${lang === "en" ? FONT : FONT.replace("Arial", "'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', Arial")}"><title>${esc(say(`Kill Sheet: ${name}`))}</title><rect width="${W}" height="${H}" fill="${c.bg}"/>${out.join("")}</svg>`;
 }

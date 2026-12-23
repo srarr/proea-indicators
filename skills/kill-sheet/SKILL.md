@@ -72,7 +72,8 @@ It needs Node 20 or newer. No Node? Say so, and point to `kill-sheet.html` in th
 1. The state and its line, as the script prints them, for example "IN DOUBT: with 100 versions, luck does this well 1 time in 5".
 2. What to expect from a trade now, with its "give or take", next to what the backtest said.
 3. What kills it: versions, cost, best trades. Is one of them close to their real life, such as their own cost per trade? Say that first.
-4. The kill line, and how often it would catch a dead edge in this file. When the script says not to count on it, say that. If the limit is
+4. The kill line, and how often it would catch a dead edge in this file. When the size grows with the account, the rule is a mark that rises: give that
+   sentence whole. "A fall of so many percent, less some for each trade" is another line, and it switches off more strategies that still work. When the script says not to count on it, say that. If the limit is
    more than they can lose, the size is too big: ask what the most is, and `--max-loss` turns it into a size. That size is about right, not a guarantee: a loss larger than any in the file costs more.
 5. With live trades: when the script asks for the size, the account or the market, ask the human and run it again. Don't fill in a guess, and give no verdict before that.
    When it says what the files read as, show the human that number and ask if it is what they trade. Use `--live-size read` only after a yes.

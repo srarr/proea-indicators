@@ -42,6 +42,14 @@ const zip = (files) => {
 /** One call, as { bad, words }. */
 const ask = async (name, args) => { const { result } = await answer({ jsonrpc: "2.0", ...use(1, name, args) }); return { bad: result.isError, words: result.content[0].text }; };
 
+/** A made-up list as TradingView writes it, whose size follows the account: 10,000 at the start, and each trade makes 1.8% or loses 2.4% of it. */
+const grown = () => { let sum = 0; return ["Trade #,Type,Date and time,Signal,Price USD,Position size (qty),Net P&L USD,Net P&L %,Cumulative P&L USD,Cumulative P&L %", ...Array.from({ length: 160 }, (_, i) => { const m = i % 3 ? 0.018 : -0.024, qty = (1e4 + sum) / 100, p = 100 * qty * m, day = new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10); sum += p; return `${i + 1},Exit long,${day} 15:00,X,${100 * (1 + m)},${qty},${p.toFixed(4)},${(100 * m).toFixed(2)},${sum.toFixed(4)},${(sum / 100).toFixed(2)}\n${i + 1},Entry long,${day} 10:00,L,100,${qty},,,,`; })].join("\n"); };
+
+test("an account that compounds gets the rule of a mark, in words and in the numbers", async () => {
+  const { words } = await ask("kill_sheet", { trades: grown(), tries: 1 }), [, up, under] = /^Kill line: write down the account as a mark\. After each trade raise the mark by ([\d.]+)%, or to the account when that is higher\. Then, if the account is more than ([\d.]+)% under the mark, switch the strategy off\. /m.exec(words), { line } = JSON.parse((await ask("kill_sheet", { trades: grown(), tries: 1, json: true })).words); assert.doesNotMatch(words, /less [\d.]+%/);
+  assert.equal(line.rule, `write down the account as a mark. After each trade raise the mark by ${up}%, or to the account when that is higher. Then, if the account is more than ${under}% under the mark, switch the strategy off`);
+});
+
 test("a client of the four older revisions shakes hands and gets the tools", async (t) => {
   for (const protocolVersion of LEGACY) {
     const r = await answer({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion, capabilities: {}, clientInfo: { name: "t", version: "1" } } });

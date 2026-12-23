@@ -30,7 +30,7 @@ import { killSheet, liveOf, sizeFor, vitals } from "./kill-sheet.mjs";
 import { KillSheetError, only, readBytes, sample, still } from "./reader.mjs";
 import { asCurve, asPrices, curveCard, curveCatch, curveExpect, curveFall, curveHead, curveJson, curveLine, curveMarket, curveNow, curveSheet, curveVersions, curveWhy } from "./returns.mjs";
 import { HEAD, TRIES_FILE, countTries, tryRow, typedNumber } from "./tries.mjs";
-import { catchWords, expectWords, fallWords, killLines, lineWords, liveWords, moneyWords, nowWords, paceWords, plural, rareWords, versionsWords, whyWords } from "./words.mjs";
+import { catchWords, expectWords, fallWords, killLines, lineWords, liveWords, moneyWords, nowWords, paceWords, plural, rareWords, ruleWords, versionsWords, whyWords } from "./words.mjs";
 
 /** A command as it can be typed again: "node kill-sheet/cli.mjs", or the path of the copy that a skill installed. */
 const typedAs = (file, folder = process.cwd()) => { const short = /^[\\/]/.test(file.slice(folder.length)) && file.startsWith(folder) ? file.slice(folder.length + 1) : file; return `node ${/[^\w@%+=:,.~\\/-]/.test(short) ? `"${short}"` : short}`; };
@@ -159,7 +159,7 @@ if (ideas > tries) fail("--ideas can't be more than --tries.");
 const most = opts["max-loss"] === undefined ? null : typedNumber(opts["max-loss"].replace(/%$/, "")), ofAccount = most !== null && /%$/.test(opts["max-loss"]);
 if (most !== null && !(most > 0 && !(ofAccount && most >= 100))) fail("--max-loss needs an amount above 0, such as 5000, or a share of the account below 100%, such as 20%.");
 
-const open = async (f, other) => { const bytes = bytesOf(f); try { return await readBytes(bytes, other); } catch (e) { if (e.columns) stop(AGENT ? `The file holds ${e.columns.length} strategies. Give a file with a date and one of them.` : `${e.message} Here: --column ${quoted(e.columns[0], "and its name")}`); if (e instanceof KillSheetError) stop(own(e.message, bytes)); throw e; } };
+const open = async (f, other) => { const bytes = bytesOf(f); try { return await readBytes(bytes, other); } catch (e) { if (e.columns) stop(AGENT ? `The file holds ${e.columns.length} strategies. Give a file with a date and one of them.` : `${e.message} Here: --column ${quoted(e.columns[0], "and its name")}`); if (e instanceof KillSheetError) stop(`${own(e.message, bytes)}${e.needs === "capital" && other !== asPrices ? ` Or give it ${AGENT ? "as capital." : "here: --capital 10000"}` : ""}`); throw e; } };
 const counted = opts.tries !== undefined || !!opts.unseen;
 let set = await open(files[0], (q) => asCurve(q, { column: opts.column ?? null, capital }));
 if (set.curve) await months(set);
@@ -186,7 +186,7 @@ if (opts.html) save(opts.html, html({ example: { name, set, after, most: most !=
 if (opts.card) save(opts.card, cardSvg(sheet, { name, home: "github.com/srarr/proea-indicators", counted, live }));
 if (opts.json) {
   const { x, base, best, market, luck, line, quiet, ...rest } = sheet;
-  console.log(JSON.stringify({ ...(example ? { example: true } : {}), state: v.state, counted, countedIn: from, why: whyWords(sheet, v, { tries, ideas }), next: counted ? nowWords(v) : null, chance: v.chance, expect: line && { trade: line.pace, backtest: line.was, unit: sheet.compounding ? "share of the account" : "money" }, ...rest, line: line && { line: line.line, watch: line.watch, climb: line.climb, usualFall: line.usual, passesTheBacktestsWorstFall: line.past, catches: line.catches }, ...(fit ? { maxLoss: fit } : {}), luck, quiet, best: best && { count: best.count, share: best.share }, market: market && { gift: market.gift, rest: market.rest, move: market.move, held: market.held, trades: market.seen, p: market.test.p }, live: live && { ...live, floor: undefined, x: undefined } }, null, 2));
+  console.log(JSON.stringify({ ...(example ? { example: true } : {}), state: v.state, counted, countedIn: from, why: whyWords(sheet, v, { tries, ideas }), next: counted ? nowWords(v) : null, chance: v.chance, expect: line && { trade: line.pace, backtest: line.was, unit: sheet.compounding ? "share of the account" : "money" }, ...rest, line: line && { rule: ruleWords(sheet, line), line: line.line, watch: line.watch, climb: line.climb, usualFall: line.usual, passesTheBacktestsWorstFall: line.past, catches: line.catches }, ...(fit ? { maxLoss: fit } : {}), luck, quiet, best: best && { count: best.count, share: best.share }, market: market && { gift: market.gift, rest: market.rest, move: market.move, held: market.held, trades: market.seen, p: market.test.p }, live: live && { ...live, floor: undefined, x: undefined } }, null, 2));
 } else {
   const colour = process.stdout.isTTY && !process.env.NO_COLOR, paint = (code, words) => (colour ? `\x1b[${code}m${words}\x1b[0m` : words);
   const cash = (q, plus) => moneyWords(q, sheet.currency, plus);

@@ -6,13 +6,13 @@
 // was opened holds a curve. Nothing here is shown, and no box for prices, as long as the file is a list of trades.
 import { luckyMean, noEdge, sizeFor, vitals } from "./kill-sheet.mjs";
 import { readBytes } from "./reader.mjs";
-import { CURVELESS, asPrices, curveCard, curveExpect, curveFall, curveJudged, curveKills, curveLimit, curveLine, curveMarket, curveNet, curveNow, curveRates, curveShare, curveSheet, curveSlow, curveVersions, curveWhy } from "./returns.mjs";
-import { chanceWords, day, moneyWords, paceWords, plural, stampOf, versionsWords, whole } from "./words.mjs";
+import { CURVELESS, asPrices, curveCard, curveExpect, curveFall, curveJudged, curveKills, curveLine, curveMarket, curveNet, curveNow, curveRates, curveRule, curveShare, curveSheet, curveSlow, curveVersions, curveWhy } from "./returns.mjs";
+import { chanceWords, day, moneyWords, paceWords, plural, shareWords, stampOf, versionsWords, whole } from "./words.mjs";
 
 /** `kit` is what app.mjs lends: its element makers, its share row, the headline it writes and the line a screen reader hears. */
-export function curvePage({ el, svg, path, picker, button, share, head, say, home, privacy, root, onEvent }) {
+export function curvePage({ el, svg, path, picker, button, share, head, say, clear, home, privacy, root, onEvent }) {
   let curve = null, prices = null, base = null, name = "", asked = { tries: 1, ideas: 1 }, counted = false, most = null, line = null, later = 0, reads = 0, lucky = [], heard = "";
-  const word = el("b"), why = el("span"), state = el("div", { class: "ks-state" }, word, why), chart = svg("svg", { role: "img" }), key = el("div", { class: "ks-key" }), stage = el("div", { class: "ks-stage" }, state, chart, key);
+  const word = el("b"), why = el("span"), state = el("div", { class: "ks-state" }, word, why), chart = svg("svg", { role: "img" }), key = el("div", { class: "ks-key ks-grows" }), stage = el("div", { class: "ks-stage" }, state, chart, key);
   const panel = el("div", { class: "ks-knobs" }), kills = el("div", { class: "ks-kills", style: "grid-template-columns:repeat(auto-fit,minmax(150px,1fr))" }), todo = el("p", { class: "ks-todo" }), panels = el("div", { class: "ks-panels" }), more = el("div");
   const input = picker("The prices of the market it traded", (f) => read(f)), left = el("div", { class: "ks-left" }, stage);
   const box = el("div", { hidden: true }, el("div", { class: "ks-grid" }, left, panel), kills, todo, panels, more, input);
@@ -24,8 +24,9 @@ export function curvePage({ el, svg, path, picker, button, share, head, say, hom
     const first = ++reads, out = panel.querySelector("[data-prices]"); out.querySelector(".ks-err")?.remove();
     try {
       const q = await readBytes(new Uint8Array(await f.arrayBuffer()), asPrices); if (first !== reads || !curve) return;
-      const was = prices; prices = { ...q, file: f.name };
+      const was = prices, here = panel.contains(document.activeElement); prices = { ...q, file: f.name };
       try { build(); } catch (e) { prices = was; throw e; }
+      clear(); if (here) panel.querySelector("[data-prices] button").focus({ preventScroll: true }); // the button that was pressed is drawn anew
       say(heard); onEvent("prices", { state: vitals(base, asked).state });
     } catch (e) { if (first === reads) out.append(el("p", { class: "ks-err", role: "alert" }, e.message)); onEvent("error", {}); }
   }
@@ -51,13 +52,13 @@ export function curvePage({ el, svg, path, picker, button, share, head, say, hom
   function knobs() {
     const s = base, q = s.prices, TOP = 1000, of = (n) => 250 * Math.log10(Math.max(1, n));
     const file = el("div", { class: "ks-knob", "data-prices": true }, el("p", { style: "font-weight:650;font-size:15px;color:var(--ink)" }, "The market it traded"),
-      el("p", { style: "margin:6px 0 10px" }, q ? `${prices ? prices.file ?? "The price file" : "In the same file"}, column ${q.column}. The market ${q.move > 0 ? "rose" : "fell"} ${whole(Math.abs(100 * q.move))}% in that time.` : "A strategy that holds a rising market looks good without any skill. With the market's prices, a date and a close in each row, the sheet takes that out. Without them it can't say ALIVE."),
+      el("p", { style: "margin:6px 0 10px" }, q ? `${prices ? prices.file ?? "The price file" : "In the same file"}, column ${q.column}. The market ${q.move > 0 ? "rose" : "fell"} ${whole(Math.abs(100 * q.move))}% in that time${q.splits ? ", with what looks like a split taken out" : ""}.` : "A strategy that holds a rising market looks good without any skill. With the market's prices, a date and a close in each row, the sheet takes that out. Without them it can't say ALIVE."),
       button(q ? "Change the prices" : "Add its prices", q ? "" : "ks-main", () => input.click()));
     if (!s.alive) return panel.replaceChildren(file);
     if (!s.tries) return panel.replaceChildren(file);
-    const field = el("input", { type: "number", class: "ks-num", id: "ks-months-tries", min: 1, step: 1, inputmode: "numeric", value: asked.tries, "aria-label": "Versions tried" }), ideas = el("input", { type: "number", class: "ks-num", id: "ks-months-ideas", min: 1, step: 1, inputmode: "numeric", value: asked.ideas, "aria-label": "Different ideas among them" }), range = el("input", { type: "range", id: "ks-months-range", min: 0, max: TOP, step: 1, value: of(asked.tries), "aria-label": "Versions tried" });
+    const field = el("input", { type: "number", class: "ks-num", id: "ks-months-tries", min: 1, step: 1, inputmode: "numeric", value: asked.tries, "aria-label": "Versions tried" }), ideas = el("input", { type: "number", class: "ks-num", id: "ks-months-ideas", min: 1, step: 1, inputmode: "numeric", value: asked.ideas, "aria-label": "Different ideas among them" }), range = el("input", { type: "range", id: "ks-months-range", min: 0, max: TOP, step: 1, value: of(asked.tries), "aria-label": "Versions tried", "aria-valuetext": asked.tries.toLocaleString("en-US") });
     const only = counted ? null : button("It was my only version", "", () => { counted = true; only.remove(); draw(); settle(true); field.focus(); }); if (only) only.style.marginBottom = "10px";
-    const set = (to, from) => { asked = { ...asked, ...to }; counted = true; only?.remove(); if (from !== field) field.value = asked.tries; if (from !== range) range.value = of(asked.tries); draw(); settle(true); };
+    const set = (to, from) => { asked = { ...asked, ...to }; counted = true; only?.remove(); if (from !== field) field.value = asked.tries; if (from !== range) range.value = of(asked.tries); range.setAttribute("aria-valuetext", asked.tries.toLocaleString("en-US")); draw(); settle(true); };
     const typed = (i, id) => { i.addEventListener("input", () => { const v = Math.round(Number(i.value)); if (v >= 1 && v <= 1e6) set({ [id]: v }, i); }); i.addEventListener("blur", () => { i.value = asked[id]; }); };
     typed(field, "tries"); typed(ideas, "ideas");
     range.addEventListener("input", () => set({ tries: Math.round(10 ** (Number(range.value) / 250)) }, range)); range.addEventListener("change", () => onEvent("drag", { knob: "tries" }));
@@ -96,7 +97,7 @@ export function curvePage({ el, svg, path, picker, button, share, head, say, hom
     chart.replaceChildren(svg("line", { x1: L, x2: W - R, y1: Y(0), y2: Y(0), stroke: "var(--line)", "stroke-width": 1 }), ...(held ? [stroke(held, "var(--ghost)", 1.5)] : []), ...(luck ? [stroke(luck, "var(--luck)", 2)] : []), stroke(mine, "var(--you)", 2.5),
       text(L, H - 6, day(s.first)), text(W - R, H - 6, day(s.last), "var(--soft)", { "text-anchor": "end" }), ...ends.map((e) => text(W - R + 6, e.y, e.words, e.fill, { "font-weight": e.weight })));
     const mark = (colour, words) => el("span", {}, el("i", { style: `background:${colour}` }), words);
-    key.replaceChildren(mark("var(--you)", "This backtest, at each month's end"), held ? mark("var(--ghost)", "Its market") : "", luck ? mark("var(--luck)", asked.tries === 1 ? "One strategy with no edge" : `The usual best of ${versionsWords(asked.tries, asked.ideas)} with no edge`) : "");
+    key.replaceChildren(mark("var(--you)", "This backtest, at each month's end"), held ? mark("var(--ghost)", "Its market") : "", luck ? mark("var(--luck)", asked.tries === 1 ? "One strategy with no edge" : small ? `The best of ${asked.tries.toLocaleString("en-US")} with no edge` : `The usual best of ${versionsWords(asked.tries, asked.ideas)} with no edge`) : "");
   }
 
   /** What takes a moment follows when the dragging pauses: the kill line, the numbers and the spoken state. */
@@ -105,14 +106,14 @@ export function curvePage({ el, svg, path, picker, button, share, head, say, hom
     const s = sheetNow(line), v = vitals(s, asked), typing = document.activeElement?.id === "ks-months-most", folds = () => [...box.querySelectorAll("details")].reverse(), opened = folds().map((d) => d.open); // counted from the end: a sheet without a kill line has one less
     kills.replaceChildren(...(s.alive ? curveKills(s) : []).map(([n, words]) => el("div", { class: "ks-kill" }, el("b", {}, n), el("span", {}, words))));
     todo.replaceChildren(el("b", {}, "What now? "), !counted && v.state === "alive" ? "First count your versions: every setting you looked at, also the ones you threw away. Without that number there is no verdict." : curveNow(v, s.every));
-    const list = [], q = s.prices, own = q && !q.same && ["market", "still"].includes(s.strict.by), apart = own && q.taken > 0.03 * Math.abs(s.net / 100 / s.trades);
+    const list = [], q = s.prices, own = q && !q.same && ["market", "still", "split", "clean"].includes(s.strict.by), apart = own && q.taken > 0.03 * Math.abs(s.net / 100 / s.trades);
     if (line) {
       const rows = [["The backtest's worst fall, between month ends", s.drawdown.backtest, "var(--you)"], [`Usual worst fall of the next ${plural(s.trades, "month")}, while it still works`, line.usual, "var(--ghost)"], ["The kill line", line.line, "var(--dead)"]], max = Math.max(...rows.map((r) => r[1]));
-      list.push(el("div", { class: "ks-panel" }, el("h2", {}, `When to switch it off: after a fall of ${(100 * line.line).toFixed(1)}%`), el("p", {}, el("b", { style: "color:var(--ink)" }, curveRates(s, line))),
-        ...rows.map(([words, w, c]) => el("div", { class: "ks-bar" }, words, el("div", {}, el("i", { style: `background:${c};width:${((w / max) * 72).toFixed(1)}%` }), `${(100 * w).toFixed(1)}%`))), sizer(s),
-        el("details", {}, el("summary", {}, "More about this line"), el("p", {}, `The rule: ${curveLimit(s, line)}. So ${curveSlow(s, line)}.`), el("p", {}, `Look when a month has ended, because it was drawn on month ends. ${curveFall(s)}`))));
+      list.push(el("div", { class: "ks-panel" }, el("h2", {}, `When to switch it off: after a fall of ${shareWords(line.line)}`), el("p", {}, el("b", { style: "color:var(--ink)" }, curveRates(s, line))),
+        ...rows.map(([words, w, c]) => el("div", { class: "ks-bar" }, words, el("div", {}, el("i", { style: `background:${c};width:${((w / max) * 72).toFixed(1)}%` }), shareWords(w)))), sizer(s),
+        el("details", {}, el("summary", {}, "More about this line"), el("p", {}, `The rule: ${curveRule(s, line)}. So ${curveSlow(s, line)}.`), el("p", {}, `Look when a month has ended, because it was drawn on month ends. ${curveFall(s)}`))));
     } else if (s.alive) list.push(el("div", { class: "ks-panel" }, el("h2", {}, "When to switch it off"), el("p", {}, curveLine(s, null))));
-    if (q && s.alive) list.push(el("div", { class: "ks-panel" }, el("h2", {}, "What the market did, and what is left"), ...[curveMarket(s) && `${curveMarket(s)}.`, apart ? `Another ${paceWords(s, q.taken)} a month came in ${q.every}s in which the market stood still. A strategy that only gets in and out of this market makes nothing then, so that comes off too.` : null, own ? `Without ${apart ? "both" : "it"}, ${paceWords(s, q.left)} is left in an average month. As the only version, luck leaves that much ${chanceWords(q.p)}. It has to pass by months and by ${q.every}s, and this is the harder one.` : null, `How much of the market it held is measured on this same file, in stretches of 20 ${q.every}s. The prices explain ${whole(100 * q.fit)}% of what it did.`].filter(Boolean).map((w) => el("p", { style: "margin-top:8px" }, minus(w)))));
+    if (q && s.alive) list.push(el("div", { class: "ks-panel" }, el("h2", {}, "What the market did, and what is left"), ...[curveMarket(s) && `${curveMarket(s)}.`, apart ? `Another ${paceWords(s, q.taken)} a month came in ${q.every}s in which the market stood still. A strategy that ${q.every === "day" ? "only gets in and out of this market" : `holds or sells this market for a whole ${q.every}`} makes nothing then, so that comes off too.` : null, own ? `Without ${apart ? "both" : "it"}, ${paceWords(s, q.left)} is left in an average month. ${q.short ? "That can't be tested." : `As the only version, luck leaves that much ${chanceWords(q.p)}. It has to pass by months and by ${q.every}s, and this is the harder one.`}` : null, `How much of the market it held is measured on this same file, in stretches of 20 ${q.every}s. The prices explain ${whole(100 * q.fit)}% of what it did.`].filter(Boolean).map((w) => el("p", { style: "margin-top:8px" }, minus(w)))));
     panels.replaceChildren(...list); if (typing) panels.querySelector("#ks-months-most")?.focus();
     const t = s.tries, p = (x) => (x === null ? "not tested" : `p = ${x < 0.0001 ? x.toExponential(1) : x.toFixed(4)}`);
     const rows = [["Net result", curveNet(s)], ["Months, up, down", `${s.trades}, ${s.wins}, ${s.losses}`], s.busy < s.trades ? ["Months with a result", `${s.busy}`] : null, ["Rows in the file", `${s.rows.toLocaleString("en-US")}, one a ${s.every}`], ["Luck does this well, one version", p(s.luck.p)], own ? [`Luck, with the market's move${q.taken ? " and what came in without it" : ""} taken out`, p(q.p)] : null, q ? ["Moves like this much of the market", q.beta.toFixed(2)] : null, q && q.every !== "month" && q.still > 0 ? ["Made while the market stood still, a month", paceWords(s, q.still)] : null, q && q.every === "day" ? ["Holds after a loss, against after a gain", `${q.adds.toFixed(2)} times`] : null, q ? ["Share of its moves that the prices explain", `${whole(100 * q.fit)}%`] : null, t ? ["Until luck usually does as well", curveVersions(t).replace(/, and luck.*/, "")] : null,
@@ -131,7 +132,7 @@ export function curvePage({ el, svg, path, picker, button, share, head, say, hom
   }
 
   return {
-    box, open, close, redraw: () => { if (base) { draw(); settle(); } }, is: () => !!curve, focus: () => panel.querySelector("button")?.focus({ preventScroll: true }),
+    box, open, close, redraw: () => { if (base) { draw(); settle(); } }, is: () => !!curve,
     set: (id, v) => { asked = { ...asked, [id]: v }; counted = true; knobs(); draw(); settle(); }, get: () => ({ ...asked, state: vitals(base, asked).state, months: base.trades }),
     /** The sheet and the words for the picture and the copied text, for app.mjs's own buttons. */
     result: () => { const s = curveSheet(curve, { ...(prices ? { prices } : {}), ...asked }); return [s, { name, home, counted, curve: curveCard(s, { counted }), post: curveShare(s, { name, home, counted }) }]; },

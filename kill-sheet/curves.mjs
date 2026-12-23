@@ -61,15 +61,20 @@ export const CASES = {
   near: { label: "Holds five days in six, with prices 70% like it", ...INDEX, hold: 17, gap: 3, other: 0.7 },
   close: { label: "Buys once and holds, with prices 80% like it", ...INDEX, always: true, other: 0.8 },
   ...Object.fromEntries(Object.entries(EDGES).flatMap(([k, [label, how]]) => [0.5, 0.8, 1.2].map((edge) => [`${k}${10 * edge}`, { label, ...like(0.09, 0.18), years: 10, ...how, edge, real: true }]))),
+  // these came later and stand last, because the place in this list is a part of the seed
+  weekday: { label: "Out on one weekday, which swings twice as much", ...INDEX, skips: 5 },
+  news: { label: "Out on the days of news, one in eight, which swing twice as much", ...INDEX, skips: 8 },
+  split: { label: "Buys at random in a stock that rises 25% a year, two splits left in its prices", ...like(0.25, 0.35), years: 12, splits: 2 },
 };
 const STEPS = ["raw", "slope", "byMonth", "byDay", "both"];
 
 /** One made-up history, day by day: the market's returns, what was held, and the strategy's own returns. */
-export function days({ mu, sd, years = 10, hold = 10, gap = 10, both = false, sized = false, always = false, size = 1, edge = 0, wild = false, spells = 0, tilt = 0, late = 0, smooth = 0, booked = false, part = false, clock = 0, calm = false, trend = 0, dips = false, doubles = false, puts = false, paid = 0, cash = 0, second = 0, other = null }, R, { from = 0 } = {}) {
+export function days({ mu, sd, years = 10, hold = 10, gap = 10, both = false, sized = false, always = false, size = 1, edge = 0, wild = false, spells = 0, tilt = 0, late = 0, smooth = 0, booked = false, part = false, clock = 0, calm = false, trend = 0, dips = false, doubles = false, puts = false, paid = 0, cash = 0, second = 0, other = null, skips = 0, splits = 0 }, R, { from = 0 } = {}) {
   const N = () => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R()), n = Math.round(252 * years), held = new Float64Array(n);
   // now and then a day is much larger than the rest, and a wild day makes the next one wilder
   const fat = () => { let c = 0; for (let i = 0; i < 5; i++) c += N() ** 2; return N() / Math.sqrt(c / 3); };
-  if (always) held.fill(size); else for (let i = sized ? 0 : Math.floor(R() * gap * 2); i < n;) {
+  const loud = (i) => skips > 0 && i % skips === skips - 1; // a day that is known to be wild, long before it comes
+  if (skips) held.fill(size).forEach((_, i) => { if (loud(i)) held[i] = 0; }); else if (always) held.fill(size); else for (let i = sized ? 0 : Math.floor(R() * gap * 2); i < n;) {
     const out = Math.min(n, i + 1 + Math.floor(R() * hold * 2)), q = sized ? 2 * R() : both && R() < 0.5 ? -size : size;
     held.fill(q, i, out); i = sized ? out : out + 1 + Math.floor(R() * gap * 2);
   }
@@ -84,7 +89,7 @@ export function days({ mu, sd, years = 10, hold = 10, gap = 10, both = false, si
     if (trend) { held[i] = i >= trend && run > 0 ? 1 : 0; }
     if (dips) { const fell = high - run; held[i] = fell < 0.02 ? 0.5 : fell < 0.05 ? 1 : fell < 0.1 ? 2 : 3; }
     if (doubles) { if (open >= 0.004) { open = 0; lot = 0.25; } else if (open < -0.04 * lot) lot = Math.min(8, 2 * lot); held[i] = lot; }
-    m[i] = Math.exp(mu + (spells ? (spell * tilt) / 252 : 0) - (sd * sd) / 2 + (i < from ? 0 : pays) * sd * held[i] + sd * Math.sqrt(swing) * was) - 1; r[i] = held[i] * m[i];
+    m[i] = Math.exp(mu + (spells ? (spell * tilt) / 252 : 0) - (sd * sd) / 2 + (i < from ? 0 : pays) * sd * held[i] + sd * Math.sqrt(swing) * (loud(i) ? 2 : 1) * was) - 1; r[i] = held[i] * m[i];
     run += Math.log1p(m[i]) - (trend && i >= trend ? Math.log1p(m[i - trend]) : 0); high = Math.max(high, run); open += r[i];
   }
   let own = r;
@@ -99,6 +104,7 @@ export function days({ mu, sd, years = 10, hold = 10, gap = 10, both = false, si
   if (late) own = r.map((_, i) => r[i - late] ?? 0);
   // the prices that are given: the market's own, or those of one that shares only a part of its swings
   if (clock) { const first = m.map((v) => (1 - clock) * v + Math.sqrt(clock * (1 - clock)) * sd * N()); return { own, given: m.map((v, i) => first[i] + (i ? m[i - 1] - first[i - 1] : 0)) }; }
+  if (splits) return { own, given: m.map((v, i) => (i && i % Math.floor(n / (splits + 1)) === 0 ? (1 + v) / 4 - 1 : v)) }; // four shares for one
   const given = other === null ? m : m.map((v) => other * v + Math.sqrt(1 - other * other) * sd * N() + (1 - other) * mu);
   return { own, given };
 }
