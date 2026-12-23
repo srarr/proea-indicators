@@ -47,12 +47,13 @@ function rowsOf(text) {
 /**
  * How many versions of how many ideas a file holds: { tries, ideas, names, again, counted }. In our own file the same
  * words under the same idea are one version, however often it ran (`again` counts the repeats). In another table every
- * row below the header is a version, and one idea unless a column is named idea, strategy or family.
+ * row below the header is a version, and one idea unless a column is named idea, strategy or family: its "count" can be
+ * the number of trades, and its "version" the same on every row.
  */
 export function countTries(text) {
   const rows = rowsOf(text);
   if (rows.length < 2) return { tries: 0, ideas: 0, names: [], again: 0, counted: "rows" };
-  const head = rows[0].map((x) => x.toLowerCase()), at = (...names) => head.findIndex((h) => names.includes(h)), idea = at("idea", "strategy", "family"), version = at("version"), count = at("count");
+  const head = rows[0].map((x) => x.toLowerCase()), at = (...names) => head.findIndex((h) => names.includes(h)), ours = HEAD.split(",").every((n) => head.includes(n)), idea = at("idea", "strategy", "family"), version = ours ? at("version") : -1, count = ours ? at("count") : -1;
   const body = rows.slice(1).filter((r) => r.join("\n") !== rows[0].join("\n")), seen = new Map(), ideas = new Map();
   let again = 0;
   body.forEach((r, i) => {

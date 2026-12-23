@@ -209,7 +209,7 @@ test("only tables are opened, and an error repeats nothing of a file that is not
     assert.doesNotMatch(r.words, /hunter2|swordfish|bash|\n\s+at /, `${tool} ${name}`);
     assert.ok(r.words.length > 20, name);
   }
-  const count = put("count.csv", `idea,count\nx,${secret}\n`);
+  const count = put("count.csv", `time,idea,version,count\n,x,1,${secret}\n`);
   for (const r of [await ask("kill_sheet", { file: BACKTEST, tries_from: count }), await ask("count_versions", { count_file: count })]) { assert.ok(r.bad); assert.match(r.words, /Row 2 has no whole number in the column count\./); assert.doesNotMatch(r.words, /hunter2/); }
   assert.ok(!readdirSync(cwd).includes("p.html"));
 });
