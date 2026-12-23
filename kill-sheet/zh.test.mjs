@@ -26,7 +26,7 @@ const SHOWN = ["reader.mjs", "kill-sheet.mjs", "words.mjs", "card.mjs", "app.mjs
 /* ---------- what counts as Chinese ---------- */
 
 /** Names that stay as they are, and may stand beside another English word: ours, those of other programs, and a few from the files below. */
-const NAMES = /Kill Sheet|KILL SHEET|IN DOUBT|Net P&L|Net profit|TradingView|TradeStation|MetaTrader|CSV|XLSX|Adj Close|[A-Z]{3}_close|momentum|[a-z]+\.csv/g;
+const NAMES = /Kill Sheet|KILL SHEET|IN DOUBT|Net P&L|Net profit|TradingView|TradeStation|MetaTrader|CSV|XLSX|Adj Close|(?:Monthly|Cumulative) Return|[A-Z]{3}_close|momentum|[a-z]+\.csv/g;
 const english = (words) => /[A-Za-z’']{2,}[\s,.;:]+[A-Za-z’']{2,}/.exec(words.replace(NAMES, "|"))?.[0] ?? null;
 const numbers = (words) => (words.replaceAll("\u2060", "").match(/\d[\d,]*(?:\.\d+)?(?:e[+-]?\d+)?[KM%]?/g) ?? []).map((q) => q.replace(/,$/, "")).sort().join(" ");
 const HOME = "home.example", same = (en, cn, where) => { if (en === HOME) return assert.equal(cn, en); assert.equal(english(cn), null, `${where}: English in the Chinese text\n  ${en}\n  ${cn}`); assert.equal(numbers(cn), numbers(en), `${where}: other numbers\n  ${en}\n  ${cn}`); assert.doesNotMatch(cn, /undefined|null|NaN|\{\w+\}/, where); };

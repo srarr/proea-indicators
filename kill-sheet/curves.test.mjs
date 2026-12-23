@@ -326,11 +326,11 @@ test("a running return that never came back to 0 is no account, and what was rea
   for (const name of ["Strategy", "cum_strategy_returns", "Cumulative Return"]) for (const size of [0.03, 0.04, 0.05]) for (let k = 1; k <= 8; k++) { const R = random(k), E = grow(T.slice(0, 1000).map((_, i) => (i ? 0.002 + 2 * size * (R() + R() + R() - 1.5) : 0))), c = await read(`date,${name}\n${E.map((v, i) => `${iso(T[i])},${v.toFixed(6)}`).join("\n")}`); assert.ok(Math.abs(made(c) / E.at(-1) - 1) < 1e-3, `${name} ${size} ${k}: ${made(c)} and not ${E.at(-1)}`); }
   // a file that begins in the middle of a run has such a first row too, so away from 1 and from whole numbers the sheet asks, and for the market it says how it was read
   const mid = (start, name) => { const R = random(7); return grow(T.map((_, i) => (i ? 0.0002 + 0.006 * (R() + R() + R() - 1.5) : 0))).map((v) => (100 * ((1 + start / 100) * v - 1)).toFixed(4)); };
-  await says(read(table("date,Cumulative Return", (d, i) => `${d},${mid(6.52)[i]}`)), /^The column Cumulative Return begins at 6\.52\. That can be an account, or a running return of 6\.52%\./);
-  { const m = mid(5.48), u = grow(X); await says(read(table("Date,Equity,Benchmark Cumulative Return", (d, i) => `${d},${1e4 * u[i]},${m[i]}`)), /begins at 5\.48\. That can be an account, or a running return of 5\.48%\./); }
+  await says(read(table("date,Cumulative Return", (d, i) => `${d},${mid(6.52)[i]}`)), /^The column Cumulative Return begins at 6\.52\. That can be an account or a running return\. If it is an account, call it Equity\. If it is a return of 6\.52%, write % in its name\. If it is a fraction, write it in percent\.$/);
+  { const m = mid(5.48), u = grow(X); await says(read(table("Date,Equity,Benchmark Cumulative Return", (d, i) => `${d},${1e4 * u[i]},${m[i]}`)), /begins at 5\.48\. That can be an account or a running return\./); }
   { const R = random(3), u = grow(X), m = grow(T.map((_, i) => (i ? 0.001 + 0.06 * (R() + R() + R() - 1.5) : 0))), c = await read(table("Date,Equity,Benchmark Cumulative Return", (d, i) => `${d},${1e4 * u[i]},${m[i].toFixed(6)}`)); assert.ok(Math.abs(Math.exp(c.bench.g.at(-1)) / m.at(-1) - 1) < 1e-3); }
   // and months of 20% leave both open
-  const S = random(23), months = grow(Array.from({ length: 60 }, (_, i) => (i ? 0.02 + 0.4 * (S() + S() + S() - 1.5) : 0.01))); await says(read(`date,Strategy\n${months.map((v, i) => `${iso(T[0] + 30 * i)},${v}`).join("\n")}`), /^The column Strategy begins at 1\.01\. That can be an account, or a running return of 1\.01%\. Write % in its name for the return, or call it Equity\.$/);
+  const S = random(23), months = grow(Array.from({ length: 60 }, (_, i) => (i ? 0.02 + 0.4 * (S() + S() + S() - 1.5) : 0.01))); await says(read(`date,Strategy\n${months.map((v, i) => `${iso(T[0] + 30 * i)},${v}`).join("\n")}`), /^The column Strategy begins at 1\.01\. That can be an account or a running return\. /);
 });
 
 test("a % in the name counts: an account that was calm at first, a calm fund, and a name and a size that say two things", async () => {
@@ -339,13 +339,13 @@ test("a % in the name counts: an account that was calm at first, a calm fund, an
   assert.ok(asked.length <= 6, `${asked}`); // of 72: moves that grew tenfold look like fractions now and then, and then it asks
   const calm = (by, name) => read(table(`date,${name}`, (d, i) => `${d},${by * (i % 2 ? 1.2 : -0.8)}`)), end = (by) => 2000 * Math.log1p(by * 0.01 * 0.2);
   for (const name of ["Return (%)", "Rendite in %", "收益率(%)", "Daily percent return"]) { const c = await calm(0.08, name); assert.ok(Math.abs(c.g.at(-1) - end(0.08)) < 0.01, `${name}: ${c.g.at(-1)}`); assert.match(c.warnings.join(" "), /^Returns like -?0\.0\d+ were read as -?0\.0\d+%\. If that is wrong, write them with a % sign\./); }
-  for (const by of [0.02, 0.03, 0.04, 0.05]) await says(calm(by, "Return (%)"), /By its name that is .*%, by its size .*%\. Write a % sign behind each number/); // 4% a day of a coin, or a calm fund
+  for (const by of [0.02, 0.03, 0.04, 0.05]) await says(calm(by, "Return (%)"), /By its name that is .*%, by its size .*%\. If the name is right, write a % sign behind each number\./); // 4% a day of a coin, or a calm fund
   // by the month 0.3 is a bond fund's, because nothing moves by 30% in every one, and 0.15 can be a coin's
   const monthly = (by) => read(`Month,Return (%)\n${Array.from({ length: 60 }, (_, i) => `${iso(T[0] + 30.4 * i).slice(0, 7)},${(by * (i % 2 ? 1.4 : -0.6)).toFixed(4)}`).join("\n")}`); assert.ok((await monthly(0.3)).g.at(-1) < 0.1); await says(monthly(0.15), /By its name that is .*%, by its size .*%\./);
   // below that the size wins over the name, and the sheet doesn't sound sure
   assert.match((await calm(0.01, "Return (%)")).warnings.join(" "), /^Returns like -0\.008 were read as -0\.8%\. If that is wrong, write them with a % sign\./);
   // fractions of a running return under a name that says percent: a sum of 1.5 is 1.5% or 150%, so the sheet asks, and a % sign settles it
-  const run = grow(T.map((_, i) => 0.0005 + 0.008 * Math.sin(i * 1.7))), under = (by, sign) => read(table("date,Cumulative Return (%)", (d, i) => `${d},${(by * (run[i] - 1)).toFixed(6)}${sign}`)); await says(under(1, ""), /^The column Cumulative Return \(%\) ends at 1\.\d+\. By its name that is 1\.\d+%, by its moves 1\d\d(?:\.\d)?%\. Write a % sign behind each number, or take the % out of the name\.$/);
+  const run = grow(T.map((_, i) => 0.0005 + 0.008 * Math.sin(i * 1.7))), under = (by, sign) => read(table("date,Cumulative Return (%)", (d, i) => `${d},${(by * (run[i] - 1)).toFixed(6)}${sign}`)); await says(under(1, ""), /^The column Cumulative Return \(%\) ends at 1\.\d+\. By its name that is 1\.\d+%, by its moves 1\d\d(?:\.\d)?%\. If the name is right, write a % sign behind each number\. If not, take the % out of the name\.$/);
   for (const sign of ["", "%"]) assert.ok(Math.abs(made(await under(100, sign)) * run[0] / run.at(-1) - 1) < 2e-3);
   // also at 1% and 2% a day: the name alone doesn't make 1.5 out of 150%. Under pct the clear ones are fractions, as pandas writes them, and the others are asked about
   for (const size of [0.01, 0.02]) for (const name of ["Cumulative Return (%)", "Total Return %", "cum_return_pct"]) for (let k = 1; k <= 6; k++) { const Q = random(k), E = grow(T.map(() => 0.0004 + 2 * size * (Q() + Q() + Q() - 1.5))), file = (by) => read(table(`date,${name}`, (d, i) => `${d},${(by * (E[i] - 1)).toFixed(6)}`)); assert.ok(Math.abs(made(await file(100)) * E[0] / E.at(-1) - 1) < 2e-3, `${name} ${size} ${k}`); const c = await file(1).catch((e) => e.message); if (typeof c === "string") assert.match(c, /By its name that is .*%, by its moves .*%\./); else { assert.equal(name, "cum_return_pct"); assert.ok(Math.abs(made(c) * E[0] / E.at(-1) - 1) < 2e-3, `${name} ${size} ${k}: ${made(c)}`); } }
@@ -369,6 +369,30 @@ test("money in other languages, and by the sign of its currency, is no percent",
   assert.match(asCurve(later("Portfolio Value ($)"), { capital: 1e4 }).warnings.join(" "), /The account of 10,000 that you gave isn't used, because Portfolio Value \(\$\) is no profit in money\./);
   // also when it never fell back to 0, so that it looks like an account
   const G = grow(T.map((_, i) => 0.0004 + 0.0001 * Math.sin(i))); assert.ok(Math.abs(Math.exp(asCurve(table("date,Cumulative PnL", (d, i) => `${d},${(1e4 * (G[i] - 1)).toFixed(2)}`), { capital: 1e4 }).g.at(-1)) - G.at(-1) / G[0]) < 1e-3);
+});
+
+test("a file that begins in the middle of a run is asked about, and a % behind the numbers or a name for each month settles it", async () => {
+  // the account begins with the file. The run stood at `start` percent then
+  const E = (() => { const R = random(11); return grow(T.map((_, i) => (i ? 0.0004 + 0.006 * (R() + R() + R() - 1.5) : 0))); })(), made = (c) => Math.exp(c.g.at(-1)), right = (c, what) => assert.ok(Math.abs(made(c) * E[0] / E.at(-1) - 1) < 2e-3, `${what}: ${made(c)} and not ${E.at(-1) / E[0]}`);
+  const run = (name, start, { by = 100, sign = "" } = {}) => read(table(`date,${name}`, (d, i) => `${d},${(by * ((1 + start / 100) * E[i] - 1)).toFixed(6)}${sign}`)), money = (name) => table(`date,${name}`, (d, i) => `${d},${(1e4 * (1.5 * E[i] - 1)).toFixed(2)}`);
+  for (const name of ["Cumulative Return", "累计收益率", "Kumulierte Rendite", "Cumulative"]) for (const start of [26.09, 55.09, 155.3]) { await says(run(name, start), /That can be an account or a running return\./); right(await run(name, start, { sign: "%" }), `${name} ${start}%`); right(await run(`${name} (%)`, start), `${name} (%) ${start}`); }
+  for (const start of [55.09, 155.3]) await says(run("Cumulative Return", start, { by: 1 }), /If it is a fraction, write it in percent\.$/);
+  // an index from 100, a whole number, money, and an index by its name are the account itself
+  for (const [name, by] of [["Total Return", 100.4], ["Cumulative Return", 50], ["Cumulative Return", 10123.45], ["Total Return Index", 156.3], ["Cumulative Value", 156.3], ["Total Return (%)", 100]]) right(await read(table(`date,${name}`, (d, i) => `${d},${(by * E[i]).toFixed(4)}`)), `${name} from ${by}`);
+  // twelve sideways months of an account from 1 jump like returns, and 1 is still where an account begins
+  for (const name of ["Total Return", "Cumulative Return", "Rendite"]) { const c = await read(`date,${name}\n${[1, 0.981, 1.001, 1.015, 0.992, 0.987, 1.004, 0.996, 1.012, 0.99, 1.003, 0.985].map((v, i) => `${iso(Date.UTC(2014, i + 1, 0) / 864e5)},${v.toFixed(4)}`).join("\n")}`); assert.ok(Math.abs(made(c) - 0.985) < 1e-6, `${name}: ${made(c)}`); }
+  // what adds up money stays a profit in the middle too, and an account that isn't used is always said
+  for (const name of ["Kumuliertes Ergebnis (€)", "Resultado acumulado (€)", "累计盈利(元)", "累計収支(円)", "Cumulative ($)"]) { await assert.rejects(read(money(name)), (e) => e.needs === "capital", name); const c = asCurve(money(name), { capital: 1e4 }); right(c, name); assert.ok(!c.warnings.join(" ").includes("isn't used")); }
+  assert.match(asCurve(table("date,Cumulative Net", (d, i) => `${d},${(1000 * (E[i] - 1) - 0.5).toFixed(2)}`), { capital: 1000 }).warnings.join(" "), /The account of 1,000 that you gave isn't used, because Cumulative Net is no profit in money\./);
+  right(await run("累计损益率", 0), "累计损益率");
+  // a fund that never loses and follows a rate: a name for each month settles it, and one that says neither is asked about
+  const R = random(4), months = Array.from({ length: 60 }, ((x) => () => Number((x = Math.max(0.3, x + 0.04 * (R() + R() + R() - 1.5))).toFixed(2)))(0.55)), truth = months.reduce((a, x) => a * (1 + x / 100), 1), fund = (name, sign) => read(`Month,${name}\n${months.map((x, i) => `${iso(Date.UTC(2014, i + 1, 0) / 864e5)},${x.toFixed(2)}${sign}`).join("\n")}`);
+  for (const [name, sign] of [["Monthly Return", ""], ["Monthly Return", "%"], ["Monthly Return (%)", ""], ["月收益率", "%"]]) assert.ok(Math.abs(made(await fund(name, sign)) / truth - 1) < 1e-3, `${name}${sign}`);
+  for (const [name, sign] of [["Return (%)", ""], ["Return", "%"], ["收益率(%)", "%"]]) await says(fund(name, sign), /holds small numbers that hardly move, like 0\.\d+\. If each is the return of its own row, call it Monthly Return \(%\)\. If they run on from row to row, call it Cumulative Return \(%\)\.$/);
+  // a benchmark that begins with one move is a running return, a price of 12 is a price, and the sheet says which
+  const u = grow(X), beside = async (f) => { const c = await read(table("Date,Equity,Benchmark", (d, i) => `${d},${(1e4 * u[i]).toFixed(2)},${f(i).toFixed(4)}`)); return [Math.exp(c.bench.g.at(-1)), c.warnings.join(" ")]; };
+  const F = (() => { for (let k = 1; ; k++) { const Q = random(k), a = grow(T.map(() => 0.0005 + 0.016 * (Q() + Q() + Q() - 1.5))); if (a.every((v) => v > 1.001) && a.at(-1) > 1.5) return a; } })(), [ran, said] = await beside((i) => 100 * (F[i] - 1)), [price, called] = await beside((i) => 12.34 * F[i] / F[0]);
+  assert.ok(Math.abs(ran * F[0] / F.at(-1) - 1) < 1e-3, `${ran}`); assert.match(said, /Benchmark was read as a running return:/); assert.ok(Math.abs(price * F[0] / F.at(-1) - 1) < 1e-3, `${price}`); assert.match(called, /Benchmark was read as an account: 12\.34 at the start/);
 });
 
 test("a fund's table by month is read, however it writes the month", async () => {
