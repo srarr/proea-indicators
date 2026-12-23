@@ -27,7 +27,7 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 - One very long number in a file could freeze the page.
 - Daily returns, an equity curve and a profit for each working day were read as one trade a day, or refused with a sentence about profit columns. A file with only a date and a profit for every working day is now turned away: the sheet asks for the trades or the equity. If the strategy did make one trade every day, add a column with its side.
 - A log of entries and exits keeps its break-even trades, and each exit finds its own entry, also when a position was closed in parts. Exchange fills with the fee booked in the P&L are read this way too.
-- Kill Sheet page: hiding the last third of a file whose first part lost money left no way to show it again.
+- Kill Sheet page: hiding the last third of a file whose first part made nothing left no way to show it again. The page now says that the hidden trades made all of the profit, and the way back stays.
 - Live or hidden trades were called "at or above" the pace to expect when they made less than it. Now the sheet says so only when it is true, on the page and in the command.
 - The server at proea.app answers 5 tool calls in 24 hours for one network without an account. The pages and skills here still said 10.
 - In the command, `tried "a grid" --tries 100` wrote down one version instead of 100. An option that a command doesn't use is now an error, also `--live-size` without `--live`.

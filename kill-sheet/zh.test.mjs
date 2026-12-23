@@ -293,6 +293,7 @@ async function tour(p, look) {
   await p.open(EX, "own.csv"); press(/only version/); await live(NEXT); await see("past the watch line"); await words("past the watch line"); await narrow("past the watch line");
   await p.open(good, "mine.csv"); await live(table(200, 60, { m, q: () => 2, at: 30 })); await see("two sizes at once");
   await p.open(table(0, 300, { m }), "faded.csv"); press(/^Hide my last third/); press(/^Show the last/); await see("crossed in the hidden part"); await words("crossed in the hidden part");
+  await p.open(table(0, 120, { m: (i) => (i < 80 ? (i % 2 ? 0.3 : -0.5) : 0.9) }), "faded.csv"); press(/^Hide my last third/); await see("hidden, nothing left"); await words("hidden, nothing left"); press(/^Back to/); await see("back to all");
   await p.open(rows(120, (i) => (i % 3 ? 50 : -60)), "undated.csv"); press(/^Hide my last third/); await see("hidden, without dates"); type("#ks-tries-n", 9000); press(/^Show the last/); await see("shown, dead"); await words("shown, dead");
   // eight markets, a comma that could be either, lists whose costs or columns are a guess, and a size that varies by design
   await p.open(table(0, 160, { m, sym: (i) => ["ES", "NQ", "YM", "CL", "GC", "SI", "ZB", "ZN"][i % 8] }), "eight.csv"); await see("eight markets");

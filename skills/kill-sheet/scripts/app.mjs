@@ -245,6 +245,8 @@ export function mount(root, options = {}) {
   function writeNext() {
     next.hidden = !sheet.alive && !file.ask; tell = () => {}; if (file.ask) next.dataset.ask = ""; else delete next.dataset.ask;
     if (next.hidden) return;
+    // what is left made nothing, so "would you trade it?" is no question: the hidden trades are shown at once, with the way back
+    if (!sheet.alive && whole1 && file.ask) { shown = true; return void next.replaceChildren(el("p", {}, `Without the ${plural(after.trades.length, "trade")} we hid, this file made no profit. They made all of it.`), button("Back to all the trades", "ks-main", back)); }
     const add = (words) => button(words, "", () => inputLive.click());
     if (!after) {
       const apart = set.unseen >= 5 && set.trades.length - set.unseen >= LIMITS.minTrades;

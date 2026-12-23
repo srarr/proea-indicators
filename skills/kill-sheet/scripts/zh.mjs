@@ -222,6 +222,8 @@ export const SAYS = [
   ["Judge the rest as if today were the day before them.", "把今天当成它们发生的前一天，来判断剩下的部分。"],
   ["We hid the {n} trade(s).", "我们隐藏了这 {n} 笔交易。"],
   ["We hid your last {n} trade(s).", "我们隐藏了你最后的 {n} 笔交易。"],
+  ["Without the {n} trade(s) we hid, this file made no profit.", "去掉我们隐藏的 {n} 笔交易，这个文件没有赚钱。"],
+  ["They made all of it.", "利润全部来自它们。"],
   ["Would you trade what is left?", "只看剩下的部分，你会用它交易吗？"],
   ["Decide before you look: a second look is a second try.", "先决定，再看：看第二次，就等于又试了一次。"],
   ["It is a fair test only if those trades had no part in choosing the strategy.", "只有当初选策略时没用到这些交易，这个检验才公平。"],
