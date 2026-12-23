@@ -97,7 +97,7 @@ function expect(s, line, asked, counted) {
 }
 /** What each verdict gets wrong, as kill-sheet/README.md measured it. */
 const WRONG = {
-  alive: "ALIVE means that this file didn't kill it, and nothing more. In our tests strategies with no edge at all still read ALIVE about 5 times in 100, up to 11 in 100 as the best of 100 settings, and up to 26 in 100 when they win often and lose big.",
+  alive: "ALIVE means that this file didn't kill it, and nothing more. In our tests strategies with no edge at all still read ALIVE about 5 times in 100, up to 11 in 100 as the best of 100 settings, and up to 26 in 100 when they win often and lose big. When a file has no prices, holds options or has each stock only once, luck that only bought in a rising market read ALIVE about 36 times in 100.",
   "not-counted": "Without the count this is no verdict. The more versions you tried, the more of this result is luck.",
   doubt: "IN DOUBT means that this file can't tell. Real edges end here, and lucky ones too.",
   dead: "DEAD means not proven. It doesn't mean worthless: in our tests a real edge, kept as the best of 100 unrelated versions, read DEAD more than half of the time.",

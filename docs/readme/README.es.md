@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · Español · [Português](README.pt-BR.md) · [Русский](README.ru.md) · [ไทย](README.th.md)
 
-**Arrastra tu backtest hasta que muera.** Un backtest repite una regla de trading sobre precios pasados y dice cuánto habría ganado. Si pruebas 100 versiones y te quedas con la mejor, la suerte sola puede parecer habilidad. Kill Sheet cuenta las versiones y dice qué queda: cada cuánto la suerte lo hace igual de bien, cuánto vale de verdad una operación y cuándo apagarla.
+**Arrastra tu backtest hasta que muera.** Un backtest repite una regla de trading sobre precios pasados y dice cuánto habría ganado. Si pruebas 100 versiones y te quedas con la mejor, la suerte sola puede parecer habilidad. Kill Sheet cuenta las versiones y dice qué queda: cada cuánto la suerte lo hace igual de bien, cuánto vale de verdad una operación y cuándo apagar la estrategia.
 
 <p align="center">
   <picture>
@@ -26,10 +26,10 @@ Sin cuenta, sin clave de API, y tus operaciones no salen de tu ordenador. La her
 
 ## Qué te dice
 
-- **¿Fue suerte?** ALIVE (vivo), IN DOUBT (en duda) o DEAD (muerto), después de contar toda tu búsqueda. Si el archivo trae precios y cada mercado se operó cinco veces o más, que el mercado subiera no cuenta como habilidad. Las opciones quedan fuera de esta prueba. ALIVE no es una promesa: significa que este archivo no lo mató.
+- **¿Fue suerte?** ALIVE (vivo), IN DOUBT (en duda) o DEAD (muerto), después de contar toda tu búsqueda. Si el archivo trae los precios, las horas, el lado y el tamaño de las operaciones, y cada mercado se operó cinco veces o más, que el mercado subiera no cuenta como habilidad. Las opciones quedan fuera de esta prueba. ALIVE no es una promesa: significa que este archivo no lo mató.
 - **¿Cuánto vale una operación?** El backtest de arriba mostraba $249. Quedan unos $71 al quitar la suerte de elegir el mejor de 100.
-- **¿Qué lo mata?** Cuántas versiones más, cuánto más coste o cuántas ganadoras perdidas. Sin 21 de sus 168 operaciones, este no ganó nada.
-- **¿Cuándo lo apago?** Te da una caída para tu estrategia, que se reduce con cada operación que dura la caída. Esa línea tiene un precio: se le escapan el 61% de las ventajas que desaparecen.
+- **¿Qué lo mata?** Cuántas versiones más, cuánto más coste o cuántas ganadoras perdidas. Sin sus 21 mejores operaciones de 168, este no ganó nada.
+- **¿Cuándo lo apago?** Te da una caída para tu estrategia, que se reduce con cada operación que dura la caída. Si el tamaño crece con la cuenta, es una marca que subes después de cada operación. Esa línea tiene un precio: se le escapan el 61% de las ventajas que desaparecen.
 
 **Lo medimos, también donde falla.** Con tipos de cambio reales del dólar, 115 backtests elegidos entre muchos mostraban un 3.95% al año. Kill Sheet esperaba un 1.22%. Los cinco años siguientes dieron un 0.24%: más cerca, y aún demasiado optimista. [Todos los números y sus límites (en inglés)](../../kill-sheet/README.md#does-it-work-we-measured-it).
 
@@ -50,4 +50,4 @@ npx github:srarr/proea-indicators trades.csv        # juzgada como la mejor de 2
 
 ---
 
-Esta es la versión corta de la [página en inglés](../../README.md), que es la de referencia. ¿Un error de traducción? [Abre un issue](https://github.com/srarr/proea-indicators/issues/new/choose). Operar conlleva un riesgo considerable de pérdida. Son herramientas técnicas, no asesoramiento financiero.
+Esta es la versión corta de la [página en inglés](../../README.md), que es la de referencia. La tradujo una máquina, y ningún hablante nativo la ha revisado todavía. ¿Un error de traducción? [Abre un issue](https://github.com/srarr/proea-indicators/issues/new/choose). Operar conlleva un riesgo considerable de pérdida. Son herramientas técnicas, no asesoramiento financiero.

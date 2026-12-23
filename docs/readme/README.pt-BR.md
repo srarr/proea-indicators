@@ -2,7 +2,7 @@
 
 [English](../../README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · Português · [Русский](README.ru.md) · [ไทย](README.th.md)
 
-**Arraste seu backtest até ele morrer.** Um backtest repete uma regra de trading em preços antigos e diz quanto ela teria ganhado. Teste 100 versões, fique com a melhor, e só a sorte já pode parecer habilidade. O Kill Sheet conta as versões e diz o que sobra: com que frequência a sorte vai tão bem quanto, quanto vale de verdade uma operação e quando desligar.
+**Arraste seu backtest até ele morrer.** Um backtest repete uma regra de trading em preços antigos e diz quanto ela teria ganhado. Teste 100 versões, fique com a melhor, e só a sorte já pode parecer habilidade. O Kill Sheet conta as versões e diz o que sobra: com que frequência a sorte consegue o mesmo, quanto vale de verdade uma operação e quando desligar a estratégia.
 
 <p align="center">
   <picture>
@@ -11,7 +11,7 @@
   </picture>
 </p>
 
-**Este backtest ganhou $41,804 em dez anos de preços reais.** É o melhor de 100 ajustes de uma mesma regra. Contando todos, a sorte vai tão bem quanto em cerca de 1 a cada 5 vezes, e uma operação vale cerca de $71, não $249. Nos cinco anos seguintes, ele perdeu $16,418.
+**Este backtest ganhou $41,804 em dez anos de preços reais.** É o melhor de 100 ajustes de uma mesma regra. Contando todos, a sorte consegue o mesmo em cerca de 1 a cada 5 vezes, e uma operação vale cerca de $71, não $249. Nos cinco anos seguintes, ele perdeu $16,418.
 
 ## Teste agora
 
@@ -26,10 +26,10 @@ Sem conta, sem chave de API, e suas operações não saem do seu computador. A f
 
 ## O que ele diz
 
-- **Foi sorte?** ALIVE (vivo), IN DOUBT (em dúvida) ou DEAD (morto), depois de contar toda a sua busca. Se o arquivo tiver preços e cada mercado tiver sido operado cinco vezes ou mais, o mercado ter subido não conta como habilidade. Opções ficam fora deste teste. ALIVE não é promessa: significa que este arquivo não o matou.
+- **Foi sorte?** ALIVE (vivo), IN DOUBT (em dúvida) ou DEAD (morto), depois de contar toda a sua busca. Se o arquivo tiver os preços, os horários, o lado e o tamanho das operações, e cada mercado tiver sido operado cinco vezes ou mais, o mercado ter subido não conta como habilidade. Opções ficam fora deste teste. ALIVE não é promessa: significa que este arquivo não o matou.
 - **Quanto vale uma operação?** O backtest acima mostrava $249. Sobram cerca de $71 quando sai a sorte de escolher o melhor de 100.
-- **O que o mata?** Quantas versões a mais, quanto custo a mais ou quantas vencedoras perdidas. Sem 21 das suas 168 operações, este não ganhou nada.
-- **Quando desligo?** Ele dá uma queda para a sua estratégia, que diminui a cada operação que a queda dura. Essa linha tem um preço: deixa passar 61% das vantagens que desaparecem.
+- **O que o mata?** Quantas versões a mais, quanto custo a mais ou quantas vencedoras perdidas. Sem as suas 21 melhores operações de 168, este não ganhou nada.
+- **Quando desligo?** Ele dá uma queda para a sua estratégia, que diminui a cada operação que a queda dura. Se o tamanho cresce com a conta, é uma marca que você sobe depois de cada operação. Essa linha tem um preço: deixa passar 61% das vantagens que desaparecem.
 
 **Nós medimos, inclusive onde falha.** Em cotações reais do dólar, 115 backtests escolhidos entre muitos mostravam 3.95% ao ano. O Kill Sheet esperava 1.22%. Os cinco anos seguintes deram 0.24%: mais perto, e ainda otimista demais. [Todos os números e os limites (em inglês)](../../kill-sheet/README.md#does-it-work-we-measured-it).
 
@@ -50,4 +50,4 @@ npx github:srarr/proea-indicators trades.csv        # julgada como a melhor de 2
 
 ---
 
-Esta é a versão curta da [página em inglês](../../README.md), que é a referência. Achou um erro de tradução? [Abra uma issue](https://github.com/srarr/proea-indicators/issues/new/choose). Operar envolve risco considerável de perda. São ferramentas técnicas, não aconselhamento financeiro.
+Esta é a versão curta da [página em inglês](../../README.md), que é a referência. Uma máquina a traduziu, e nenhum falante nativo a revisou ainda. Achou um erro de tradução? [Abra uma issue](https://github.com/srarr/proea-indicators/issues/new/choose). Operar envolve risco considerável de perda. São ferramentas técnicas, não aconselhamento financeiro.
