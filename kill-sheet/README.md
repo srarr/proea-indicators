@@ -236,10 +236,14 @@ buy, on prices we made up:
 | Ten stocks at once, going nowhere | 11.4% | 0.2% |
 | Ten stocks at once, rising 9% a year | 33.9% | 0.1% |
 | Rises 9% a year, each stock traded once | 37.1% | 36.8% |
+| Rises 9% a year, each stock traded five times | 36.5% | 6% |
+| Rises 9% a year, bought with call options | 35% | 35% |
 
-**The last row is open.** It is the second row's coin again, with each trade in another stock. One trade doesn't show how
-its stock moves the rest of the time, so nothing is taken out for a market that was traded fewer than five times, in a
-file of several. The sheet says how many trades that is, and that the rise can be all there is.
+**Two rows are open: each stock traded once, and options.** Both are the second row's coin again. One trade doesn't show
+how its stock moves the rest of the time, so nothing is taken out for a market that was traded fewer than five times, in a
+file of several. From five trades on it is, and luck then passes a little more often than in one market. The calls run for
+60 days and are bought at a fair price, so nobody pays for the rise. Each strike has a price of its own, so options are
+left as they are. In both cases the sheet says so, and that the rise can be all there is.
 
 The second pass has a price. A strategy that only buys leaves little to compare with when it is hardly ever out of the
 market, so more real edges end IN DOUBT. All of these have one, of a size that the first test finds about 80% of the time:
@@ -423,6 +427,11 @@ Every number is seeded: the same file gives the same sheet.
   skill. The sheet warns you, and [the table above](#a-market-that-rose) shows how often luck passes then. The same goes for
   options, and for markets that were traded fewer than five times.
 - **Profits in several currencies** can't be added up without the rates of each day. It reads those in the currency with the most trades, and names the others.
+  A dollar and the coins that stand for one (USDT, USDC, FDUSD, BUSD, DAI) are added up. ¥ can be yen or yuan, so the sheet leaves it as it is.
+- **The same trades twice in one file.** When two lists stand one under the other, it leaves out what both hold only if those rows follow each other in both and
+  are too rare to be chance. So an overlap of a few rows stays in, and the sheet says how many rows look alike when they are more than 1 in 20.
+- **A list of fills that starts in the middle of a position.** The file doesn't say what was held. A close that is larger than what the file shows has no known
+  entry then, but until the position is closed for the first time, an entry price can be wrong. Export from a day on which nothing was open.
 - **A big loss that hasn't happened yet.** Systems that win often and lose big look fine until it comes. With one that wins 9 times in 10 and has no edge, the sheet said ALIVE up to 25.7% of the
   time. The kill line stopped 2 to 9 in 100 healthy ones that win often, and it stops 43% of the healthy ones when a loss as large as 100 wins is still to come. No test can see a loss that isn't in the file. For such a file the sheet names the one loss that would take the whole profit, beside the biggest it has seen.
 - **Doubling up after a loss** breaks both halves. It calls luck an edge up to 12.2% of the time, and its kill line stops 39.8% of the healthy
@@ -443,8 +452,9 @@ Each of these is a way to make it wrong more often. We found them ourselves, and
 
 | The way | ALIVE without an edge | Now |
 |---|--:|---|
-| Buy at random on prices that rise 9% a year | 36.9% | 4.4% since version 2.5.0, when the file has prices and each market was traded five times or more |
+| Buy at random on prices that rise 9% a year | 36.9% | 4.4% since version 2.5.0, when the file has prices. With only five trades in each stock, the fewest that are compared, 6% |
 | The same, with each stock traded once | 36.8% | **Open.** One trade doesn't show how its stock moves. The sheet warns you |
+| The same, with call options instead of the stock | 35% | **Open.** Each strike has a price of its own. The sheet warns you |
 | Buy ten stocks at once, each time | 11.4% | 0.2% since version 2.5.0, when the file has the times |
 | Any of these, in a file of results alone | as before | **Open.** It can't be seen from there. The sheet warns you |
 | Win often and lose big, before the big loss came | up to 25.7% | **Open.** The sheet names that loss |

@@ -26,7 +26,7 @@ Sin cuenta, sin clave de API, y tus operaciones no salen de tu ordenador. La her
 
 ## Qué te dice
 
-- **¿Fue suerte?** ALIVE (vivo), IN DOUBT (en duda) o DEAD (muerto), después de contar toda tu búsqueda. Si el archivo trae precios y cada mercado se operó cinco veces o más, que el mercado subiera no cuenta como habilidad. ALIVE no es una promesa: significa que este archivo no lo mató.
+- **¿Fue suerte?** ALIVE (vivo), IN DOUBT (en duda) o DEAD (muerto), después de contar toda tu búsqueda. Si el archivo trae precios y cada mercado se operó cinco veces o más, que el mercado subiera no cuenta como habilidad. Las opciones quedan fuera de esta prueba. ALIVE no es una promesa: significa que este archivo no lo mató.
 - **¿Cuánto vale una operación?** El backtest de arriba mostraba $249. Quedan unos $71 al quitar la suerte de elegir el mejor de 100.
 - **¿Qué lo mata?** Cuántas versiones más, cuánto más coste o cuántas ganadoras perdidas. Sin 21 de sus 168 operaciones, este no ganó nada.
 - **¿Cuándo lo apago?** Te da una caída para tu estrategia, que se reduce con cada operación que dura la caída. Esa línea tiene un precio: se le escapan el 61% de las ventajas que desaparecen.

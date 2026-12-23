@@ -34,7 +34,7 @@ It reads TradingView's **List of trades** in any language, MetaTrader reports, b
 
 ## What it says
 
-- **Was it luck?** ALIVE, IN DOUBT or DEAD, after your whole search. When the file has prices, and each market was traded five times or more, a market that simply rose doesn't count as skill. ALIVE isn't a promise. It means this file didn't kill it.
+- **Was it luck?** ALIVE, IN DOUBT or DEAD, after your whole search. When the file has prices, and each market was traded five times or more, a market that simply rose doesn't count as skill. Options are left out of this test. ALIVE isn't a promise. It means this file didn't kill it.
 - **What is a trade worth?** The backtest above showed $249. About $71 is left when the luck of picking the best of 100 comes off.
 - **What kills it?** How many more versions, how much more cost, or how many missed winners. Without 21 of its 168 trades, this one made nothing.
 - **When do I switch it off?** The sheet names a fall for your strategy, and it shrinks with each trade the fall lasts. That line has a price: it misses 61% of the edges that go away.
@@ -46,7 +46,7 @@ No score. If it kills one before your money is in it, a star on this repo helps 
 
 - **What came next.** On real dollar rates, 115 best-of-many backtests showed 3.95% a year. The sheet expected 1.22%. The next five years gave 0.24%: closer, and still too hopeful.
 - **What it condemns.** A real edge that took 100 unrelated tries to find still reads ALIVE 16.1% of the time, and DEAD 54.5%. Found on the first try: 70.2% and 1%. Searching is what costs you.
-- **A rising market.** When a coin says when to buy stocks that rise 9% a year, 4.4% of the backtests are called ALIVE when the file has prices and each market was traded five times or more. The trades alone would pass 36.9%, and until version 2.5.0 that was all we looked at. Still open: with each stock traded only once it is 36.8%, because one trade doesn't show how that stock moves. The sheet then says so.
+- **A rising market.** When a coin says when to buy stocks that rise 9% a year, 4.4% of the backtests are called ALIVE when the file has prices, and 6% with only five trades in each stock, the fewest that the sheet compares. The trades alone would pass 36.9%, and until version 2.5.0 that was all we looked at. Still open: with each stock traded only once it is 36.8%, because one trade doesn't show how that stock moves. With call options instead of the stock it is 35%, because each strike has a price of its own. The sheet then says so.
 - **Real markets that rose.** On ten US industries since 1930, 45.4% of the best-of-many backtests that only buy passed on their trades alone. With the market's own rise taken out, 17.2% are ALIVE, most of them from before 1975. Since then it is 14 of 240, which luck gives too, and those did worse than the market's own move. [The plan was committed before the run](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/industries.md).
 - **Daily returns.** On made-up days, at most 4% of the strategies without an edge came out ALIVE, over 33 kinds. The price: many real edges end IN DOUBT. One that holds half of the time and has a Sharpe ratio of 0.8 from its edge alone was ALIVE 43.8% of the time after ten years. [Both tables](kill-sheet/README.md#daily-returns-and-equity-curves).
 - **When to stop.** Stopping at the backtest's worst fall switches off 64.2% of the strategies that passed the test and are fine. The kill line stops 4.6%.

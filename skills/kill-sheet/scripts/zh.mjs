@@ -566,6 +566,7 @@ export const SAYS = [
   ["The file holds several lists with different columns.", "文件里有好几份清单，列各不相同。"],
   ["Only the first was read, and {n} row(s) of the others left out.", "只读取了第一份，去掉了其他清单里的 {n} 行。"],
   ["{n} row(s) left out, because (it stands|they stand) in the file twice.", "去掉了 {n} 行，因为文件里出现了两次。"],
+  ["{n} row(s) (is|are) the same as (a row|rows) under an earlier header, and stayed in, because two trades can look alike. If the file holds one list twice, take one of them out.", "有 {n} 行和前面一个表头下的行完全一样，但还是留下了，因为两笔交易可能长得一样。如果文件里同一份清单放了两遍，请删掉其中一份。"],
   ["The file holds profits in {l}.", "文件里的盈亏有这几种货币：{l}。"],
   ["They can't be added up, so only the {w} trades were read.", "它们不能相加，所以只读取了 {w} 的交易。"],
   ["The amounts have no minus sign, so {n} row(s) that the column {w} calls a loss got one.", "金额都没有负号，所以“{w}”这一列标为亏损的 {n} 行加上了负号。"],
