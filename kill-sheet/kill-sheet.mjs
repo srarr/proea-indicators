@@ -564,6 +564,10 @@ export function judged(sheet, { tries = 1, ideas = 1, paths, seed, line = lineOf
   };
 }
 
+/** The decimals of a percent as people read it, for a share `v` of the account: `least` of them, and more where a small one would lose its second figure. */
+export const decimals = (v, least) => Math.max(least, v ? -1 - Math.floor(Math.log10(Math.abs(v)) + 1e-9) : 0);
+const asRead = (v, least) => Number((100 * v).toFixed(decimals(v, least))) / 100;
+
 /** The kill line as people read it: money, or a share of the account when the strategy sizes from it. */
 export const lineOf = (sheet, how) => finish(lining(sheet, how));
 /** The same as a job in steps, one redraw each. */
@@ -572,6 +576,9 @@ export function* lining(sheet, { tries = 1, ideas = 1, cost = 0, market: out = f
   const k = yield* drawing(x, test, { count: separate(tries, ideas), paths, seed });
   if (!k) return null;
   const show = (v) => (sheet.compounding ? -Math.expm1(-v) : v);
+  // Shares of the account add up as logs, and nobody does that by hand. So the two numbers of the line are rounded first, and the line is
+  // drawn on what is printed: the rule that a person writes down (ruleWords) is then the one that judges the live trades, to the last digit.
+  if (sheet.compounding) { k.line = -Math.log1p(-Math.min(0.999, asRead(show(k.line), 1))); k.climb = Math.log1p(asRead(Math.expm1(k.climb), 2)); }
   const give = k.spread / Math.sqrt(x.length);
   return { pace: sheet.compounding ? Math.expm1(k.pace) : k.pace, give: sheet.compounding ? Math.expm1(give) : give, climb: sheet.compounding ? Math.expm1(k.climb) : k.climb, was: sheet.compounding ? Math.expm1(test.mean) : test.mean, line: show(k.line), watch: show(k.watch), usual: show(k.usual), past: k.past, loses: k.loses, still: k.still, catches: k.catches, share: sheet.compounding, raw: { pace: k.pace, climb: k.climb, line: k.line, watch: k.watch, spread: k.spread, lucky: k.lucky } };
 }

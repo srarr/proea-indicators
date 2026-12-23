@@ -16,6 +16,8 @@ const EXAMPLE = join(ROOT, "kill-sheet/example/aud-usd-best-of-100.csv"), AFTER 
 const YAML = read("action.yml"), RUN = YAML.split("      run: |\n")[1].replace(/^ {8}/gm, "");
 const profits = (n, of, head = "Profit") => `${head}\n${Array.from({ length: n }, (_, i) => of(i)).join("\n")}\n`;
 const plain = (md) => md.replaceAll("<wbr>", "").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)); // as a reader sees it
+/** A made-up list as TradingView writes it, whose size follows the account: 10,000 at the start, and each trade makes 1.8% or loses 2.4% of it. */
+const grown = () => { let sum = 0; return ["Trade #,Type,Date and time,Signal,Price USD,Position size (qty),Net P&L USD,Net P&L %,Cumulative P&L USD,Cumulative P&L %", ...Array.from({ length: 160 }, (_, i) => { const m = i % 3 ? 0.018 : -0.024, qty = (1e4 + sum) / 100, p = 100 * qty * m, day = new Date(Date.UTC(2024, 0, 1 + i)).toISOString().slice(0, 10); sum += p; return `${i + 1},Exit long,${day} 15:00,X,${100 * (1 + m)},${qty},${p.toFixed(4)},${(100 * m).toFixed(2)},${sum.toFixed(4)},${(sum / 100).toFixed(2)}\n${i + 1},Entry long,${day} 10:00,L,100,${qty},,,,`; })].join("\n"); };
 const box = mkdtempSync(join(tmpdir(), "kill sheet action "));
 test.after(() => rmSync(box, { recursive: true, force: true }));
 let runs = 0;
@@ -43,6 +45,11 @@ test("one file: the sheet says what the command line says, in the order of its q
   assert.deepEqual(ours, said); // every number is the command line's. `alive` there means a profit, so it has no place beside a state
   assert.deepEqual(readdirSync(r.out.folder).sort(), ["1-a-list.html", "1-a-list.svg", "kill-sheet.json"]);
   assert.ok(Buffer.byteLength(r.md) < 3000); // docs/action.md: less than 3 KB
+});
+
+test("a list whose size grows with the account gets the rule of a mark, and not a percent taken off a percent", () => {
+  const r = act({ "grown.csv": grown() }, { FILE: "grown.csv", TRIES: 1 }), [, up, under] = /\*\*Kill line\.\*\* Write down the account as a mark\. After each trade raise the mark by ([\d.]+)%, or to the account when that is higher\. Then, if the account is more than ([\d.]+)% under the mark, switch the strategy off\. /.exec(r.summary); assert.doesNotMatch(r.summary, /less [\d.]+%/);
+  const { rule, line, climb } = r.json.files[0].line; assert.ok(rule.startsWith("write down the account as a mark. ")); assert.deepEqual([Number(up), Number(under)], [climb, line].map((v) => Number((100 * v).toFixed(6)))); // what is printed is the line, to its last digit
 });
 
 test("without a count it never says ALIVE, it asks, and fail-on: doubt stops it", () => {
