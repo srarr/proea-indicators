@@ -107,6 +107,16 @@ test("a log says \"Open position\" for the row that opens a trade", () => {
   }
 });
 
+test("the words \"Open position\" in a comment, a tag or the name of an entry leave no trade out", () => {
+  for (const word of ["Open position", "Open trade", "Pending", "Pending order", "Working order", "Open Long"]) {
+    for (const [head, row] of [["Position,Symbol,Type,Volume,Open Time,Close Time,Open Price,Close Price,Commission,Swap,Profit,Comment", (i) => `${i},ABC,buy,1,${at(48 * i)},${at(48 * i + 5)},100,101,0,0,${made(i)},${word}`], ["Instrument,Market pos.,Qty,Entry price,Exit price,Entry time,Exit time,Entry name,Exit name,Profit", (i) => `ABC,Long,1,100,101,${at(48 * i)},${at(48 * i + 5)},${i % 3 ? "Buy" : word},Sell,${made(i)}`], ["Open Datetime,Close Datetime,Symbol,Side,Volume,Entry Price,Exit Price,Gross P&L,Tags", (i) => `${at(48 * i)},${at(48 * i + 5)},ABC,L,100,10,10.2,${made(i)},${word}`]]) {
+      const s = read(list(head, 40, row)); assert.deepEqual([s.n, s.net], [40, all(40)], `${word}: ${head}`); assert.doesNotMatch(s.said, /left out/);
+    }
+  }
+  // the column that says what the row is still counts, and so does the state of a trade
+  for (const [head, row, word] of [["Close Time,Symbol,Side,Profit", (i) => `${at(24 * i)},ABC,Sell,${made(i)}`, "Open Long"], ["Close Time,Symbol,Order type,Profit", (i) => `${at(24 * i)},ABC,Market,${made(i)}`, "Open position"], ["Close Time,Symbol,Status,Profit", (i) => `${at(24 * i)},ABC,Closed,${made(i)}`, "Pending"]]) { const s = read(`${list(head, 40, row)}\n${at(3000)},ABC,${word},10000`); assert.deepEqual([s.n, s.net], [40, all(40)], word); assert.match(s.said, /1 open trade left out\./); }
+});
+
 test("a fill that opens with its own fee as the result is no losing trade", () => {
   const head = "Account,Date/Time,Symbol,Side,Quantity,Price,Gross P/L,Fee,Net P/L", pair = (i) => `Sim,${at(48 * i)},MES,Buy,3,5000,0,1.50,-1.50\nSim,${at(48 * i + 5)},MES,Sell,3,${5000 + made(i) / 15},${made(i)},1.50,${made(i) - 1.5}`;
   const s = read(list(head, 40, pair));
@@ -132,7 +142,7 @@ test("a list of fills that starts in the middle turns no position that its profi
   const f = (h, side, price, qty, pnl) => `${at(h)},X,${side},${price},${qty},${pnl}`, head = "Date(UTC),Symbol,Side,Price,Quantity,Realized Profit", got = (rows) => read([head, ...rows].join("\n"));
   // five of the six were bought at 111 before the file starts: the sale closes them all, and no short of five is left
   const s = got([f(0, "BUY", 100, 1, 0), f(1, "SELL", 110, 6, 55), f(2, "SELL", 130, 3, 0), f(3, "BUY", 120, 3, 30), f(4, "SELL", 140, 3, 0), f(5, "BUY", 130, 3, 30)]);
-  assert.deepEqual(s.trades.map((t) => [t.pnl, t.dir, t.qty, t.in, t.entry]), [[55, 1, 6, null, null], [30, -1, 3, 130, T0 + 2 * HOUR], [30, -1, 3, 140, T0 + 4 * HOUR]]); assert.match(s.said, /1 trade opened before the file starts/);
+  assert.deepEqual(s.trades.map((t) => [t.pnl, t.dir, t.qty, t.in, t.entry]), [[55, 1, 6, null, null], [30, -1, 3, 130, T0 + 2 * HOUR], [30, -1, 3, 140, T0 + 4 * HOUR]]); assert.match(s.said, /1 close is larger than the position that the file had opened by then/);
   // closes that agree on no value of a point say nothing about the one that is too large
   const odd = got([...[20, 30, 50, 80, 130, 210, 340, 550, 890].flatMap((won, i) => [f(2 * i, "BUY", 100, 1, 0), f(2 * i + 1, "SELL", 110, 1, won)]), f(18, "BUY", 100, 1, 0), f(19, "SELL", 110, 3, 20)]).trades.at(-1); assert.deepEqual([odd.pnl, odd.in, odd.qty], [20, null, 3]);
   // a profit that is rounded to the cent, or half a percent off, still tells
@@ -140,6 +150,16 @@ test("a list of fills that starts in the middle turns no position that its profi
   // a contract worth 50 a point, with the fee in the profit: the other closes tell what a point is, and the turn is one
   const pay = (h, side, price, qty, gross) => `${at(h)},ES,${side},${price},${qty},${qty},${gross - qty}`, fees = read(["Date(UTC),Symbol,Side,Price,Quantity,Fee,Net P/L", pay(0, "BUY", 100, 1, 0), pay(1, "SELL", 102, 3, 100), pay(2, "BUY", 101, 2, 100), pay(3, "BUY", 100, 2, 0), pay(4, "SELL", 103, 2, 300)].join("\n"));
   assert.deepEqual(fees.trades.map((t) => [t.dir, t.qty, t.in]), [[1, 1, 100], [-1, 2, 102], [1, 2, 100]]);
+});
+
+test("Interactive Brokers: C;O turns a position, whatever its fee did to the profit, and a minus before the size is a sale", () => {
+  // each fill turns the position of the one before: 100 bought, 200 sold, 200 bought and so on, with a fee as large as a small profit
+  const price = (i) => 100 + [0, 1, -1, 2, -2][i % 5] / 4, flex = (row) => list("DateTime,Symbol,Buy/Sell,Quantity,TradePrice,FifoPnlRealized,IBCommission,Open/CloseIndicator", 40, row);
+  const pnl = (i) => (i ? (price(i) - price(i - 1)) * (i % 2 ? 1 : -1) * 100 - 20 : 0), text = flex((i) => `${at(24 * i)},ABC,${i % 2 ? "SELL" : "BUY"},${i % 2 ? -200 : i ? 200 : 100},${price(i)},${pnl(i)},-10,${i ? "C;O" : "O"}`), s = read(text);
+  assert.doesNotMatch(s.said, /isn't known/); assert.equal(s.n, 39); s.trades.forEach((t, k) => assert.deepEqual([t.in, t.dir, t.qty, t.entry], [price(k), k % 2 ? -1 : 1, 100, T0 + 24 * k * HOUR], String(k)));
+  // the statement has no column for the side
+  const st = read(list("Trades,Header,DataDiscriminator,Asset Category,Currency,Symbol,Date/Time,Quantity,T. Price,C. Price,Proceeds,Comm/Fee,Basis,Realized P/L,MTM P/L,Code", 40, (i) => { const buy = i % 3 !== 0, n = buy ? 10 : -10, f = (h, q, p, won, c) => `Trades,Data,Order,Stocks,USD,ABC,"${at(h).replace(" ", ", ")}",${q},${p},0,0,-1,0,${won},0,${c}`; return `${f(48 * i, n, 100, 0, "O")}\n${f(48 * i + 24, -n, 101, buy ? 8 : -12, "C;P")}`; }));
+  assert.deepEqual([st.n, ...new Set(st.trades.map((t) => t.in))], [40, 100]); st.trades.forEach((t, i) => assert.deepEqual([t.dir, t.qty, t.entry], [i % 3 ? 1 : -1, 10, T0 + 48 * i * HOUR]));
 });
 
 test("a contract that is paid in its coin has the average of 1 over the price", () => {
@@ -169,6 +189,13 @@ test("a pair under Currency is the market, and a P&L in the account's money is i
   for (const name of ["P&L (base currency)", "P&L (account currency)", "Realized P&L in Base"]) { const s = read(list(`Date,Symbol,Currency,${name}`, 60, (i) => `${at(24 * i)},ABC,${i % 3 ? "EUR" : "USD"},${made(i)}`)); assert.deepEqual([s.n, s.net], [60, all(60)], name); }
 });
 
+test("Currency beside Account Currency is what the market is quoted in, and the way out is named when the file doesn't say", () => {
+  const rows = (more, name = "P&L") => read(list(`Date,Symbol,Currency${more ? `,${more}` : ""},${name}`, 60, (i) => `${at(24 * i)},${i % 3 ? "GBPJPY,JPY" : "EURUSD,USD"}${more ? ",USD" : ""},${made(i)}`));
+  for (const name of ["Account Currency", "P&L Currency", "Profit Currency"]) { const s = rows(name); assert.deepEqual([s.n, s.net, s.currency], [60, all(60), "USD"], name); assert.doesNotMatch(s.said, /added up/); }
+  const s = rows(""); assert.equal(s.n, 40); assert.match(s.said, /so only the JPY trades were read\. If the whole column P&L is in one currency, write it behind the column's name, like P&L \(USD\)\./);
+  const done = rows("", "P&L (USD)"); assert.deepEqual([done.n, done.net, done.currency], [60, all(60), "USD"]); // and what the sentence says to do works
+});
+
 test("yen beside dollars are another money, also as a sign", () => {
   const two = (a, b, n = 45) => read(list("Date,Symbol,P&L", 80, (i) => (i < n ? `${at(24 * i)},ABC,${-made(i) < 0 ? "-" : ""}${a}${Math.abs(made(i))}` : `${at(24 * i)},7203,${b}${100 * Math.abs(made(i))}`)));
   for (const [a, b, says] of [["$", "¥", /USD \(45\), ¥ \(35\)/], ["$", "￥", /USD \(45\), ¥ \(35\)/], ["€", "¥", /EUR \(45\), ¥ \(35\)/], ["$", "MX$", /USD \(45\), MXN \(35\)/], ["$", "kr ", /USD \(45\), kr \(35\)/], ["$", "zł ", /USD \(45\), PLN \(35\)/], ["$", "QQ$", /USD \(45\), QQ\$ \(35\)/]]) { const s = two(a, b); assert.deepEqual([s.n, s.net], [45, -all(45)], b); assert.match(s.said, says); }
@@ -195,6 +222,15 @@ test("the same export twice in one file is read once, and two equal rows of one 
   assert.deepEqual([s.n, s.net], [40, all(40)]); assert.match(s.said, /40 rows left out, because they stand in the file twice\./);
   const more = read(`${one}\n${list(head, 40, (i) => `${at(24 * (i + 30))},ABC,${made(i + 30)}`)}`); assert.deepEqual([more.n, more.net], [70, all(70)]); assert.match(more.said, /10 rows left out/); // dates that overlap
   assert.equal(read(`${one}\n${at(24 * 39)},ABC,${made(39)}`).n, 41); // no second header: two orders can be alike
+});
+
+test("two exports of NinjaTrader that overlap: each counts from 1, and starts its running profit at 0", () => {
+  const head = "Trade number,Instrument,Market pos.,Qty,Entry price,Exit price,Entry time,Exit time,Profit,Cum. net profit", part = (from, to) => list(head, to - from, (i) => `${i + 1},ABC,Long,1,100,${100 + made(from + i)},${at(48 * (from + i))},${at(48 * (from + i) + 5)},${made(from + i)},${Array.from({ length: i + 1 }, (_, k) => made(from + k)).reduce((a, b) => a + b, 0)}`);
+  for (const [a, b] of [[30, 20], [40, 34]]) { const s = read(`${part(0, a)}\n${part(b, 60)}`); assert.deepEqual([s.n, s.net], [60, all(60)]); assert.match(s.said, new RegExp(`${a - b} rows left out, because they stand in the file twice`)); }
+  // two rows are too few to be sure of: they stay in, and the sheet says so, because their times agree to the second
+  const few = read(`${part(0, 32)}\n${part(30, 60)}`); assert.equal(few.n, 62); assert.match(few.said, /2 rows are the same as rows under an earlier header, and stayed in/);
+  // a number that goes on from file to file is a ticket: the same trade has it twice, and another trade never
+  const tickets = (from, to) => list("Ticket #,Symbol,Profit".replace("Ticket #", "Trade #"), to - from, (i) => `${900 + from + i},ABC,${i % 2 ? 100 : -50}`); assert.equal(read(`${tickets(0, 40)}\n${tickets(40, 80)}`).n, 80); assert.equal(read(`${tickets(0, 40)}\n${tickets(10, 80)}`).n, 80);
 });
 
 test("two journals with the same stop and only the day keep each their trades", () => {
@@ -263,10 +299,28 @@ test("a workbook that counts its days from 1904 has the dates of the others", as
   for (const old of [false, true]) { const s = await readBytes(book(old)); assert.deepEqual([iso(s.trades[0].exit).slice(0, 10), s.trades[0].qty, s.trades.length], ["2023-01-02", 20000, 9]); }
 });
 test("and also when the headers are Entry and Exit, because the style of a cell says that it is a day", async () => {
-  const day = 45000, styles = '<styleSheet><numFmts count="2"><numFmt numFmtId="164" formatCode="dd/mm/yyyy\\ hh:mm"/><numFmt numFmtId="165" formatCode="&quot;day &quot;0.00"/></numFmts><cellStyleXfs><xf numFmtId="14"/></cellStyleXfs><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="14"/></cellXfs></styleSheet>';
+  const day = 45000, styles = '<styleSheet><numFmts count="3"><numFmt numFmtId="164" formatCode="dd/mm/yyyy\\ hh:mm"/><numFmt numFmtId="165" formatCode="&quot;day &quot;0.00"/><numFmt numFmtId="166" formatCode="#,##0.00\\ _D_M"/></numFmts><cellStyleXfs><xf numFmtId="14"/></cellStyleXfs><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="14"/><xf numFmtId="166"/></cellXfs></styleSheet>';
   const book = (heads, old, k) => zip({ "xl/workbook.xml": `<workbook><workbookPr${old ? ' date1904="1"' : ""}/><sheets><sheet name="Trades" sheetId="1" r:id="r1"/></sheets></workbook>`, "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/></Relationships>', "xl/styles.xml": styles,
-    "xl/worksheets/sheet1.xml": `<worksheet><sheetData><row r="1">${heads.map((w, i) => `<c r="${"ABCDE"[i]}1" t="inlineStr"><is><t>${w}</t></is></c>`).join("")}</row>${Array.from({ length: 9 }, (_, i) => `<row r="${i + 2}">${[[day + 2 * i - (old ? 1462 : 0), k], [day + 2 * i + 1 - (old ? 1462 : 0), k], [20000, 0], [21000 + i, 2], [made(i), 0]].map(([v, st], c) => `<c r="${"ABCDE"[c]}${i + 2}" s="${st}"><v>${v}</v></c>`).join("")}</row>`).join("")}</sheetData></worksheet>` });
+    "xl/worksheets/sheet1.xml": `<worksheet><sheetData><row r="1">${heads.map((w, i) => `<c r="${"ABCDE"[i]}1" t="inlineStr"><is><t>${w}</t></is></c>`).join("")}</row>${Array.from({ length: 9 }, (_, i) => `<row r="${i + 2}">${[[day + 2 * i - (old ? 1462 : 0), k], [day + 2 * i + 1 - (old ? 1462 : 0), k], [20000, 4], [21000 + i, 2], [made(i), 0]].map(([v, st], c) => `<c r="${"ABCDE"[c]}${i + 2}" s="${st}"><v>${v}</v></c>`).join("")}</row>`).join("")}</sheetData></worksheet>` });
   for (const heads of [["Entry", "Exit"], ["Open", "Close"], ["Entry at", "Exit at"], ["Opened", "Closed"]]) for (const old of [false, true]) for (const k of [1, 3]) { const s = await readBytes(book([...heads, "Entry price", "Exit price", "Profit"], old, k)), t = s.trades[0]; assert.deepEqual([iso(t.exit).slice(0, 10), t.in, t.out], ["2023-03-16", 20000, 21000], `${heads} ${old} ${k}`); }
+});
+
+test("prices of 20,000 and more under Entry and Exit are no days, and days there stay days", () => {
+  const days = (i) => at(24 * i).slice(0, 10), price = (i) => 21000 + ((i * 37) % 90) * 10 + 0.25, journal = (head, row) => read(list(head, 60, row)).trades;
+  for (const [head, t] of [["Date,Symbol,Side,Qty,Entry,Exit,P&L", journal("Date,Symbol,Side,Qty,Entry,Exit,P&L", (i) => `${days(i)},NQ,Buy,1,${price(i)},${price(i) + made(i)},${made(i)}`)], ["Date,Open,Close,P&L", journal("Date,Open,Close,P&L", (i) => `${days(i)},${price(i)},${price(i) + made(i)},${made(i)}`)]]) assert.deepEqual(t.map((q) => [iso(q.exit).slice(0, 10), q.pnl, q.entry]), Array.from({ length: 60 }, (_, i) => [days(i), made(i), null]), head);
+  assert.ok(journal("Symbol,Entry,Exit,P&L", (i) => `NQ,${price(i)},${price(i) + made(i)},${made(i)}`).every((t) => t.exit === null)); // no date at all
+  // Excel's own days, as numbers: beside the same date in words, or by themselves in the order of the trades
+  const serial = (i) => 45293 + i; for (const [head, row] of [["Date,Entry,Exit,P&L", (i) => `${days(i)},${serial(i) - 1}.5,${serial(i)}.25,${made(i)}`], ["Symbol,Entry,Exit,P&L", (i) => `ABC,${serial(i) - 1}.5,${serial(i)}.25,${made(i)}`]]) assert.deepEqual(journal(head, row).map((t) => iso(t.exit).slice(0, 10)), Array.from({ length: 60 }, (_, i) => days(i)), head);
+});
+
+test("IG writes the close twice, once without its time: the one with the time counts", () => {
+  const s = read(list("TextDate,Summary,MarketName,ProfitAndLoss,Transaction type,Open level,Close level,Size,DateUtc,OpenDateUtc", 40, (i) => `02/${String(1 + (i % 12)).padStart(2, "0")}/24,Closed position,Spot Gold,${made(i)},ORDER,2000,2001,+1,${at(48 * i + 5).replace(" ", "T")},${at(48 * i).replace(" ", "T")}`));
+  assert.deepEqual(s.trades.map((t) => [t.entry, t.exit]), Array.from({ length: 40 }, (_, i) => [T0 + 48 * i * HOUR, T0 + (48 * i + 5) * HOUR]));
+});
+
+test("Tradovate: the price of the pair comes before the average of the position", () => {
+  const s = read("Position ID,Timestamp,Contract,Avg. Buy,Avg. Sell,Paired Qty,Buy Price,Sell Price,P/L,Bought Timestamp,Sold Timestamp\n1,01/02/2024 10:00:00,ESH4,5005,5012.5,1,5000,5010,500,01/02/2024 10:00:00,01/02/2024 11:00:00\n1,01/02/2024 10:00:00,ESH4,5005,5012.5,2,5010,5015,500,01/02/2024 10:30:00,01/02/2024 12:00:00");
+  assert.deepEqual(s.trades.map((t) => [t.in, t.out, t.qty]), [[5000, 5010, 1], [5010, 5015, 2]]);
 });
 
 /** Files in a zip that isn't packed, which is enough for a workbook. */
@@ -350,6 +404,9 @@ test("each row of somebody else's table is one version, also with a column named
   const grid = (head, row) => countTries(list(head, 25, row));
   assert.deepEqual([grid("fast,slow,mean,std,count", (i) => `${i},50,1.2,0.4,92`).tries, grid("version,fast,slow,sharpe", (i) => `v2,${i},50,1.1`).tries], [25, 25]);
   const own = countTries("time,idea,version,count\n,a,one,3\n,a,one,3\n,b,two,\n"); assert.deepEqual([own.tries, own.ideas, own.again], [4, 2, 1]);
+  // a count kept by hand has no time, or a day. A table with results beside a count is no such file
+  for (const [head, row] of [["idea,version,count", ""], ["date,idea,version,count,note", "2026-01-02,"]]) assert.equal(countTries(`${head}\n${row}rsi,grid 5 to 30,26\n${row}rsi,stop,1\n${row}ema,cross,191\n`).tries, 218, head);
+  assert.equal(countTries("idea,version,count,sharpe\nrsi,a,92,1.1\nrsi,b,85,0.7\n").tries, 2);
 });
 
 test("amounts that no account has can't be tested, and never say NaN", () => {
