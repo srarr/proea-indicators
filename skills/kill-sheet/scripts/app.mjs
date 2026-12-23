@@ -9,7 +9,7 @@ import { cardSvg } from "./card.mjs";
 import { only, parseTrades, readBytes, sample } from "./reader.mjs";
 import { asCurve } from "./returns.mjs";
 import { curvePage } from "./returns-page.mjs";
-import { adviceWords, askWords, chanceWords, costPoint, day, expectWords, fallWords, inHundred, lineWords, liveWords, moneyWords, nowWords, paceWords, plural, rareWords, ratesWords, readWords, revealWords, shareText, slowWords, stampWords, turnedWords, usedUp, versionsWords, whole, whyWords } from "./words.mjs";
+import { adviceWords, askWords, chanceWords, costPoint, day, expectWords, fallWords, inHundred, lineWords, liveWords, moneyWords, nowWords, paceWords, plural, rareWords, ratesWords, readWords, revealWords, shareText, shareWords, slowWords, stampWords, turnedWords, underWords, usedUp, versionsWords, whole, whyWords } from "./words.mjs";
 
 export const CSS = `
 .ks{--bg:#fff;--panel:#f6f8fa;--line:#d8dee4;--ink:#191919;--soft:#57606a;--you:#257de0;--next:#bf3989;--luck:#e8590c;--ghost:#818b98;--dead:#cf222e;--doubt:#9a6700;--alive:#1a7f37;--deadbg:#ffebe9;--doubtbg:#fff8c5;--alivebg:#dafbe1;
@@ -72,7 +72,7 @@ color:var(--ink);background:var(--bg);font:16px/1.5 system-ui,-apple-system,"Seg
 .ks[lang^=zh]{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC","Source Han Sans SC",Arial,sans-serif}.ks[lang^=zh] :is(.ks-big,.ks-kill b,.ks-state b){letter-spacing:0}.ks[lang^=zh] :is(.ks-big,.ks-what,.ks-state span,.ks-panel h2){text-wrap:wrap}
 .ks-tongue{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;justify-content:flex-end;margin:-8px 0 10px;font-size:13px;color:var(--soft)}.ks-tongue div{display:flex}.ks-tongue button{font:inherit;font-size:13px;font-weight:600;line-height:1;color:var(--soft);background:none;border:1px solid var(--line);padding:8px 12px;min-height:32px;cursor:pointer}.ks-tongue button:first-child{border-radius:8px 0 0 8px}.ks-tongue button:last-child{border-radius:0 8px 8px 0;border-left:0}.ks-tongue button[aria-pressed=true]{color:var(--ink);background:var(--panel)}
 .ks-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-@media (max-width:900px){.ks-knobs input,.ks-after button{scroll-margin-top:calc(var(--pin,360px) + 12px)}.ks-grid{grid-template-columns:minmax(0,1fr);gap:12px}.ks-left{display:contents}.ks-after{order:3;margin:0}.ks-knobs{order:2}.ks-share{margin:0}.ks-left>.ks-share,.ks-after[data-ask]{order:1}.ks-stage .ks-share{margin-top:8px;gap:6px}.ks-stage .ks-share .ks-btn{flex:1 1 auto;padding:12px 6px}.ks-stage{position:sticky;top:0;z-index:2;padding:8px;border-radius:0 0 12px 12px}.ks-state{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:104px;padding:6px 12px;margin-bottom:6px}.ks-state b{font-size:17px}.ks-state span{font-size:14px;line-height:1.3}.ks-key{height:40px;overflow:hidden}.ks-stage[data-after] .ks-key{height:21px}.ks-kills{grid-template-columns:repeat(2,minmax(0,1fr))}.ks-panels{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:900px){.ks-knobs input,.ks-after button{scroll-margin-top:calc(var(--pin,360px) + 12px)}.ks-grid{grid-template-columns:minmax(0,1fr);gap:12px}.ks-left{display:contents}.ks-after{order:3;margin:0}.ks-knobs{order:2}.ks-share{margin:0}.ks-left>.ks-share,.ks-after[data-ask]{order:1}.ks-stage .ks-share{margin-top:8px;gap:6px}.ks-stage .ks-share .ks-btn{flex:1 1 auto;padding:12px 6px}.ks-stage{position:sticky;top:0;z-index:2;padding:8px;border-radius:0 0 12px 12px}.ks-state{flex-direction:column;align-items:flex-start;justify-content:center;gap:0;min-height:104px;padding:6px 12px;margin-bottom:6px}.ks-state b{font-size:17px}.ks-state span{font-size:14px;line-height:1.3}.ks-key{height:40px;overflow:hidden}.ks-key.ks-grows{height:auto;min-height:40px}.ks-stage[data-after] .ks-key{height:21px}.ks-kills{grid-template-columns:repeat(2,minmax(0,1fr))}.ks-panels{grid-template-columns:minmax(0,1fr)}}
 @media (max-width:900px) and (max-height:640px){.ks-stage{position:relative}}
 @media (max-width:350px){.ks-stage[data-after] .ks-key{height:40px}.ks-stage .ks-share{gap:4px}.ks-stage .ks-share .ks-btn{padding:12px 2px}}
 @media (prefers-reduced-motion:reduce){.ks *{transition:none!important}}
@@ -105,13 +105,13 @@ const TOP = 10000, triesAt = (v) => Math.round(10 ** (v / 250)), placeOf = (n) =
 const FILES = ".csv,.txt,.tsv,.xlsx,.htm,.html,text/csv,text/plain,text/html,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
 /** The line above the example, for somebody who has never seen the page. It goes when a file of their own is open. */
-const WHAT = ["Is your backtest skill or luck?", " A backtest is a trading rule tried on past prices. This one is an example. Open your own list of trades, or press Kill it for me."];
+const WHAT = ["Is your backtest skill or luck?", " A backtest is a trading rule tried on past prices. This one is an example. Open your own list of trades, or press Kill it for me."], BARE = [WHAT[0], " A backtest is a trading rule tried on past prices. Open your own list of trades."];
 const pause = () => new Promise((then) => setTimeout(then));
 /** Whether this browser can hand a picture to other apps, as a phone does. */
 const sends = () => { try { return navigator.canShare({ files: [new File([""], "kill-sheet.png", { type: "image/png" })] }); } catch { return false; } };
 
 export function mount(root, options = {}) {
-  const { what = WHAT, example = null, home = "github.com/srarr/proea-indicators", offer = null, onEvent = () => {}, theme = null, heading = "h1", language = "en", chinese = null, privacy = "Your trades stay on this page: it has no code that sends anything." } = options;
+  const { example = null, what = example ? WHAT : BARE, home = "github.com/srarr/proea-indicators", offer = null, onEvent = () => {}, theme = null, heading = "h1", language = "en", chinese = null, privacy = "Your trades stay on this page: it has no code that sends anything." } = options;
   // `knobs` is what the person set. `view` stands in for it while something moves by itself, and is thrown away after.
   // `counted` is false until somebody says how many versions there were: a file alone can't earn a green stamp.
   let set, sheet, knobs, counted = true, most = null, view = null, file, after = null, shown = false, lucky = [], line = null, heldTo = null, lines = new Map(), turn = 0, whole1 = null, liveSize = null, liveAccount = null, liveSymbol = null, stop = () => {}, later = 0;
@@ -121,7 +121,7 @@ export function mount(root, options = {}) {
   // the page writes English. chinese() from zh.mjs, when it is given, puts a switch at the top and turns what is written here
   if (language !== "en" && !chinese) throw new Error("Another language than English needs chinese, from zh.mjs.");
   const tongue = chinese?.(root, { language, changed: (to) => { if (months.is()) months.redraw(); else if (sheet) { draw(); settle(); } onEvent("language", { language: to }); } }) ?? null;
-  if (theme) root.dataset.theme = theme;
+  const themed = root.dataset.theme, off = new AbortController(), { signal } = off; if (theme) root.dataset.theme = theme;
 
   const picker = (label, then) => { const i = el("input", { type: "file", accept: FILES, class: "ks-sr", tabindex: -1, "aria-label": label }); i.addEventListener("change", () => { then(i.files?.[0]); i.value = ""; }); return i; };
   /** Whether the sheet still shows the page's own example: only that one comes with a question of its own. */
@@ -135,16 +135,23 @@ export function mount(root, options = {}) {
   const open = button("Open your trades", "ks-main", () => input.click()), kill = button("▶ Kill it for me", "", () => play());
   // under the chart, and inside its box once something was revealed: there it stays in sight on a phone
   const share = el("div", { class: "ks-row ks-share" }, sends() ? button("Share", "ks-main", sharePicture) : null, button("Save the picture", "", savePicture), button("Copy the result", "", copyResult));
-  const grid = el("div", { class: "ks-grid" }, el("div", { class: "ks-left" }, stage, share, next), panel), months = curvePage({ el, svg, path, picker, button, share, say: (words) => say(words), home, privacy, root, onEvent, head: (about, title, under) => { name.replaceChildren(el("b", {}, "Kill Sheet"), about); big.textContent = title; lede.textContent = under; } });
+  const grid = el("div", { class: "ks-grid" }, el("div", { class: "ks-left" }, stage, share, next), panel), months = curvePage({ el, svg, path, picker, button, share, clear: () => { err.hidden = true; }, say: (words) => say(words), home, privacy, root, onEvent, head: (about, title, under) => { name.replaceChildren(el("b", {}, "Kill Sheet"), about); big.textContent = title; lede.textContent = under; } });
   root.replaceChildren(el("div", { class: "ks-in" }, tongue?.bar, intro0, el("div", { class: "ks-top" }, name, el("div", { class: "ks-row" }, open, input, inputLive, kill)), busy, err, big, lede, grid, kills, todo, panels, more, months.box, live));
+  if (!example) for (const n of [grid, kills, panels, more, inputLive, kill]) n.hidden = true; // nothing to kill, to copy or to hold live trades to before a file is open
 
-  root.addEventListener("dragover", (e) => { e.preventDefault(); root.classList.add("ks-drop"); });
-  root.addEventListener("dragleave", (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove("ks-drop"); });
-  root.addEventListener("drop", (e) => { e.preventDefault(); root.classList.remove("ks-drop"); read(e.dataTransfer?.files?.[0]); });
+  root.addEventListener("dragover", (e) => { e.preventDefault(); root.classList.add("ks-drop"); }, { signal });
+  root.addEventListener("dragleave", (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove("ks-drop"); }, { signal });
+  root.addEventListener("drop", (e) => { e.preventDefault(); root.classList.remove("ks-drop"); read(e.dataTransfer?.files?.[0]); }, { signal });
   // a curve has a chart of its own, and this one is hidden then
   const resize = new ResizeObserver(() => { if (!sheet || months.is()) return; root.style.setProperty("--pin", `${stage.offsetHeight}px`); draw(); });
   resize.observe(stage);
 
+  /** The strategies of a file that holds several: a button for each, or a list when they are too many for that. */
+  function columns(names, then) {
+    if (names.length <= 12) return el("span", { class: "ks-row", translate: "no", style: "margin-top:8px" }, ...names.map((c) => button(c, "", () => then(c))));
+    const list = el("select", { class: "ks-num", style: "width:auto;max-width:100%;text-align:left", "aria-label": "The strategies in this file" }, ...names.map((c) => el("option", { value: c, translate: "no" }, c)));
+    return el("span", { class: "ks-row", style: "margin-top:8px" }, list, button("Open this one", "", () => then(list.value)));
+  }
   async function read(f, isLive = false, column = null) {
     if (!f || (isLive && months.is())) return;
     const first = ++reads, late = () => first !== reads; // the last file opened is the one that counts
@@ -155,13 +162,13 @@ export function mount(root, options = {}) {
       if (f.size > 1e5) await working("Reading your trades...");
       const trades = await readBytes(new Uint8Array(await f.arrayBuffer()), isLive ? null : (q) => asCurve(q, { column }));
       if (late()) return;
-      if (trades.curve) { load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx|html?)$/i, "") }); whole1 = null; onEvent("file", { months: months.get().months, state: months.get().state }); return; }
+      if (trades.curve) { load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx|html?)$/i, "") }); whole1 = null; if (column) open.focus({ preventScroll: true }); onEvent("file", { months: months.get().months, state: months.get().state }); return; }
       if (trades.trades.length > 1000) await working(`Reading ${plural(trades.trades.length, "trade")}...`);
       if (late()) return;
       if (isLive) { after = trades; shown = true; liveSize = liveAccount = liveSymbol = null; if (whole1) file = { ...file, ask: null }; fit(); writeNext(); draw(); if (sheet.alive) say(liveWords(sheet, held(), heldTo)); next.querySelector("button")?.focus({ preventScroll: true }); onEvent("live", { trades: trades.trades.length }); return; }
       whole1 = null; load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx|html?)$/i, "") });
       onEvent("file", { trades: sheet.trades, state: vitals(sheet).state });
-    } catch (e) { if (late()) return; if (isLive) { next.querySelector(".ks-err")?.remove(); next.append(el("p", { class: "ks-err", role: "alert" }, e.message)); } else { err.textContent = `${e.message}${!file ? "" : ours() ? " The sheet below is still our example." : ` The sheet below is still ${file.name || "the file before"}.`}`; err.hidden = false; if (e.columns) err.append(el("span", { class: "ks-row", translate: "no", style: "margin-top:8px" }, ...e.columns.slice(0, 12).map((c) => button(c, "", () => read(f, false, c))))); err.scrollIntoView?.({ block: "nearest" }); } onEvent("error", {}); } finally { if (!late()) busy.hidden = true; }
+    } catch (e) { if (late()) return; if (isLive) { next.querySelector(".ks-err")?.remove(); next.append(el("p", { class: "ks-err", role: "alert" }, e.message)); } else { err.textContent = `${e.message}${!file ? "" : ours() ? " The sheet below is still our example." : ` The sheet below is still ${file.name || "the file before"}.`}`; err.hidden = false; if (e.columns) err.append(columns(e.columns, (c) => read(f, false, c))); err.scrollIntoView?.({ block: "nearest" }); } onEvent("error", {}); } finally { if (!late()) busy.hidden = true; }
   }
   let reads = 0;
   /** Says what is going on, and waits until it is on the screen: the work after it leaves no room to draw. */
@@ -316,7 +323,7 @@ export function mount(root, options = {}) {
       !s.tries ? ["?", whyWords(s, { why: "untested", test: s.luck })] : t.ideas.dead === null ? ["0", "Nothing is left to test."] : [n0(t.ideas.dead), `unrelated ${t.ideas.dead === 1 ? "idea" : "ideas"}, or about ${n0(t.settings.dead)} settings of one, and luck usually does as well. In doubt from ${n0(t.ideas.doubt ?? 1)}${t.ideas.doubt === t.settings.doubt ? "" : `, or ${n0(t.settings.doubt ?? 1)}`}.`],
       more.luck ? [cash(more.at), `more cost a trade, and luck does as well. At ${cash(gone)} the profit is gone.`] : [cash(more.at), `more cost a trade${s.cost.percent && !k.market ? ` (${(100 * s.cost.percent).toFixed(s.cost.percent < 0.001 ? 3 : 2)}% of its size)` : ""}, and the profit is gone.`],
       [`${best}`, best ? `best ${best === 1 ? "trade" : "trades"} of ${s.trades.toLocaleString("en-US")} ${best === 1 ? "carries" : "carry"} the whole profit.` : "Nothing is left to carry."],
-      line === undefined ? ["...", "The kill line is being drawn."] : line && pace(vitals(s, { ...k, best: 0 })) ? [fall(line.line), `fall, less ${paceWords(s, line.climb)} for each trade it lasts, and switch it off.`] : ["No line", s.luck.p === null ? "Too few trades, wins or losses to draw one." : "No edge is left to hold it to. Don't start it."],
+      line === undefined ? ["...", "The kill line is being drawn."] : line && pace(vitals(s, { ...k, best: 0 })) ? [fall(line.line), underWords(s, line)] : ["No line", s.luck.p === null ? "Too few trades, wins or losses to draw one." : "No edge is left to hold it to. Don't start it."],
     ].map(([n, words]) => el("div", { class: "ks-kill" }, el("b", {}, n), el("span", {}, words))));
   }
 
@@ -511,7 +518,7 @@ export function mount(root, options = {}) {
         ...rows.map(([words, v, c]) => el("div", { class: "ks-bar" }, words, el("div", {}, el("i", { style: `background:${c};width:${((v / max) * 72).toFixed(1)}%` }), fall(v)))),
         sizer(), el("details", { open }, el("summary", {}, "More about this line"), ...[
           `${!s.compounding && line.line > s.net ? "The limit is more than the whole backtest made. " : ""}${adviceWords(s, line).trim()}`.trim(),
-          `Too slow counts too. The limit shrinks by ${paceWords(s, line.climb)} a trade, half of what a trade should make, so ${slowWords(s, line)}.`,
+          `Too slow counts too. ${s.compounding ? `The mark rises by ${shareWords(line.climb, 2)} with each trade` : `The limit shrinks by ${paceWords(s, line.climb)} a trade`}, half of what a trade should make, so ${slowWords(s, line)}.`,
           `${turnedWords(line)} It stops more healthy ones when their edge is weak, and far more when they double up after a loss or run in long spells.`,
           `Many people stop at the backtest's worst fall. A strategy that still makes ${paceWords(s, line.pace)} a trade falls past it at least ${whole(100 * line.past)} times in 100 over as many trades again.`,
         ].filter(Boolean).map((w) => el("p", {}, w))), offer?.line ? offer.line(el) : null));
@@ -556,7 +563,7 @@ export function mount(root, options = {}) {
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
   /** Drags each slider to its death, lets go, and puts everything back the way it was. */
   function play() {
-    if (months.is()) return;
+    if (!sheet || months.is()) return;
     stop();
     const s = sheet, k = { ...knobs, cost: 0, best: 0, market: false }, one = { ...k, tries: 1 }, dead = s.tries?.settings.dead ? Math.ceil(versionsFor(s.tries.ideas.dead, Math.min(k.ideas, s.tries.ideas.dead))) : null;
     const steps = [dead && dead <= TOP ? (f) => ({ ...one, tries: triesAt(Math.ceil((placeOf(dead) + 1) * f)) }) : null, (f) => ({ ...one, cost: s.cost.profit * 1.004 * f }), (f) => ({ ...one, best: Math.ceil(s.best.count * f) })].filter(Boolean);
@@ -635,5 +642,5 @@ export function mount(root, options = {}) {
 
   const setOf = (q) => (typeof q === "string" ? asCurve(q) ?? parseTrades(q) : q);
   if (example) { load(setOf(example.set ?? example.csv), { ...example, after: example.after ? setOf(example.after) : null }); if (knobs) intro(knobs.tries); }
-  return { load: (text, about = {}) => load(setOf(text), { name: "", ...about }), play, set: (id, v) => { if (months.is()) return months.set(id, v); stop(); knobs[id] = v; if (id === "tries" || id === "ideas") counted = true; draw(); settle(); }, get: () => (months.is() ? months.get() : { ...knobs, state: vitals(sheet, knobs).state }), destroy: () => { stop(); clearTimeout(later); clearTimeout(ahead); turn++; reads++; months.destroy(); resize.disconnect(); tongue?.off(); root.replaceChildren(); } };
+  return { load: (text, about = {}) => load(setOf(text), { name: "", ...about }), play, set: (id, v) => { if (months.is()) return months.set(id, v); if (!sheet) return; stop(); knobs[id] = v; if (id === "tries" || id === "ideas") counted = true; draw(); settle(); }, get: () => (months.is() ? months.get() : sheet ? { ...knobs, state: vitals(sheet, knobs).state } : { state: null }), destroy: () => { stop(); clearTimeout(later); clearTimeout(ahead); turn++; reads++; months.destroy(); resize.disconnect(); tongue?.off(); off.abort(); root.replaceChildren(); root.classList.remove("ks", "ks-drop"); root.style.removeProperty("--pin"); if (theme) { if (themed === undefined) delete root.dataset.theme; else root.dataset.theme = themed; } } };
 }

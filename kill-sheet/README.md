@@ -278,14 +278,14 @@ A coin says when to hold here too, on made-up days, 1,000 histories of each kind
 | The coin knows nothing | A plain test on its days passes | ALIVE, with the prices |
 |---|--:|--:|
 | A market that goes nowhere | 5.6% | 1% |
-| Rises 9% a year, like a stock index | 36.4% | 4.1% |
-| The same, holding five days in six | 52.8% | 2.8% |
-| Rises 50% a year, like bitcoin | 33.6% | 2% |
+| Rises 9% a year, like a stock index | 36.4% | 4% |
+| The same, holding five days in six | 52.8% | 2.6% |
+| Rises 50% a year, like bitcoin | 33.6% | 1.8% |
 | Rises 9% a year, long and short | 4.9% | 2.4% |
-| Rises 9% a year, always in, with a random size | 49.9% | 3.2% |
-| Rises 9% a year, with wild and calm spells | 38.3% | 2.6% |
-| Rises 50% a year, with wild and calm spells | 29% | 2.3% |
-| Good and bad years, holding for months | 41.4% | 2.9% |
+| Rises 9% a year, always in, with a random size | 49.9% | 3.1% |
+| Rises 9% a year, with wild and calm spells | 38.3% | 2.4% |
+| Rises 50% a year, with wild and calm spells | 29% | 2.2% |
+| Good and bad years, holding for months | 41.4% | 2.8% |
 | Gets in and out in the middle of a day | 30.2% | 1% |
 | The file has one row a week | 37.5% | 0.1% |
 | Buys once and holds | 60.6% | 0% |
@@ -297,57 +297,69 @@ Other strategies follow a rule and still know nothing about tomorrow. Most of th
 | The rule knows nothing | A plain test on its days passes | ALIVE, with the prices |
 |---|--:|--:|
 | Holds more while the market is calm | 73.8% | 0.9% |
-| Holds while the last 200 days rose | 46.3% | 2.5% |
+| Holds while the last 200 days rose | 46.3% | 2.1% |
 | Holds more the deeper the market fell | 57.7% | 0.5% |
 | Doubles up after a loss | 30.2% | 0% |
 | Sells puts at a fair price, and the crash is not in the file | 71.5% | 0% |
-| Its dividends are missing in the prices | 70.6% | 3.7% |
-| Its idle money earns 3% a year | 55.1% | 3.4% |
+| Its dividends are missing in the prices | 70.6% | 3.6% |
+| Its idle money earns 3% a year | 55.1% | 3% |
 | Holds 60% of this market and 40% of another | 77.2% | 0% |
+| Out on one weekday, which swings twice as much | 49.6% | 1.5% |
+| Out on the days of news, one in eight, which swing twice as much | 56.2% | 1.3% |
+| Buys at random in a stock that rises 25% a year, with two splits left in its prices | 45.3% | 2.2% |
 
-[`curves.json`](curves.json) has 30 such kinds. The highest of them was 4.1%. The rule was set on other random numbers than these.
+[`curves.json`](curves.json) has 33 such kinds. The highest of them was 4%. The rule was set on other random numbers than these.
 
 **What it costs: many real edges end IN DOUBT.** These have one, over ten years in a market that rises 9% a year. The strength is what the edge
 alone makes in a year, over its swings (a Sharpe ratio):
 
 | ALIVE, with the prices | 0.5 | 0.8 | 1.2 |
 |---|--:|--:|--:|
-| Long and short | 39.8% | 68.4% | 96.8% |
-| Holds one day in five | 29.8% | 63.2% | 94.2% |
-| Holds half of the time | 20.5% | 44.2% | 78.5% |
-| Always in, the size changes | 15.6% | 28.6% | 51.6% |
-| Gets in and out in the middle of a day, holding a week | 6.8% | 21.7% | 45.6% |
-| Holds half of the time, and the file has one row a week | 2.9% | 6.6% | 17.6% |
+| Long and short | 39.7% | 68.4% | 96.8% |
+| Holds one day in five | 29% | 62.5% | 93.8% |
+| Holds half of the time | 18.8% | 43.8% | 77.3% |
+| Always in, the size changes | 15.3% | 27.7% | 49.8% |
+| Gets in and out in the middle of a day, holding a week | 6.7% | 20.6% | 44.1% |
+| Holds half of the time, and the file has one row a week | 2.6% | 5.8% | 15.1% |
 
 A strategy that is always in the market leaves little to compare with, so even a strong edge often doesn't show. One row a week hides most of them, and
 with one row a month the sheet never says ALIVE: there, good timing looks the same as interest or a second market. So give a row for each day. If you have
 the list of trades, give that: it says more.
 
 **How the market is taken out.** In each stretch of 20 rows the sheet measures how much the strategy moved with its market. The average of those stretches
-is its exposure, and that much of the market's move comes off each month. Then it looks at the rows in which the market stood still. A strategy that
-only gets in and out of this market makes nothing in them. What yours made there comes off too, because interest, dividends, a second market or
-insurance that it sold can have paid it. What is left has to pass the luck test by months and by the file's own rows. And it is never ALIVE when the prices
-explain less than 40% of its days, or when it holds more than 1.5 times as much after 20 days that lost as after 20 that gained.
+is its exposure, and that much of the market's move comes off each month. Wild days weigh most in such a stretch, so a strategy that stays out on days that are
+known to be wild would look as if it held little. The sheet also measures it row by row, each row alike, and takes the larger of the two. Then it looks at the rows
+in which the market stood still. With a row for each day, a strategy that only gets in and out of this market makes nothing in them. What yours made there comes off
+too, because interest, dividends, a second market or insurance that it sold can have paid it. In a file with one row a week it can also have got in and out within
+the week, and the sheet says that. What is left has to pass the luck test by months and by the file's own rows. And it is never ALIVE when the prices
+explain less than 40% of its days, or when it holds more than 1.5 times as much after 20 days that lost as after 20 that gained. When the rest without the market hardly ever loses, there are too few
+losses to test it, and it stays IN DOUBT.
+
+**A split that was left in the prices** hides what the market made. A day whose move has the size of a split and stands far out from the days around it is taken for one. A real crash can look
+the same, so the market comes off both ways, with that day and without it, and the harder one counts. Give adjusted prices and the question is gone.
 
 **Why so many steps.** Each one stops something that the one before lets through, and the second one lets late prices in until the last one stops them. This is how often a strategy that knows nothing passes:
 
 | | One slope through all months | Stretch by stretch | And by days too | ALIVE |
 |---|--:|--:|--:|--:|
-| Buys at random | 5.6% | 4.8% | 4.7% | 4.1% |
+| Buys at random | 5.6% | 4.7% | 4.7% | 4% |
 | Holds more while the market is calm | 24.5% | 1.5% | 1% | 0.9% |
-| Each day is spread over five | 11.5% | 44.2% | 26.5% | 0% |
+| Each day is spread over five | 11.5% | 44.1% | 27.8% | 0% |
 | Doubles up after a loss | 17.9% | 12.8% | 8% | 0% |
-| Its idle money earns 3% a year | 13.8% | 13.8% | 13% | 3.4% |
-| Sells puts, and the crash is not in the file | 42.1% | 39% | 38.3% | 0% |
+| Its idle money earns 3% a year | 13.8% | 13.3% | 12.5% | 3% |
+| Sells puts, and the crash is not in the file | 42.1% | 38.9% | 38.1% | 0% |
 | The account moves only when a trade closes | 29.9% | 36.5% | 36.5% | 0% |
+| Two splits are left in the prices | 26.9% | 15.5% | 14.7% | 2.2% |
 
-**The kill line** is a fall in percent, counted at month ends, over as many months again. In these tests it stopped 2 to 6 in 100 strategies that still worked.
+**The kill line** is followed at month ends. Write down the account as a mark. After each month raise the mark by the small percent that the sheet names, or to the account when that is
+higher. When the account is further under the mark than the large percent, switch the strategy off. In these tests, over as many months again, it stopped 2 to 5 in 100 strategies that still worked.
 It counts the kinds that were ALIVE 100 times or more.
-When the edge was gone and the market stood still, it caught 30 to 95 in 100. When the market rose on, that hid some of it: 27 to 76 in 100.
+When the edge was gone and the market stood still, it caught 30 to 95 in 100. When the market rose on, that hid some of it: 26 to 76 in 100.
 
 **Where it stops.** It can't tell skill in picking between markets from a second market that rose, so such a strategy mostly stays IN DOUBT. One that gets in
 and out within the day hardly moves with closing prices, so it mostly stays there too. So does an account that is written down only when a trade closes, and
-one whose day ends hours before or after the day of the prices. Money put into the account looks like a gain. The sheet warns when the account jumps, and small sums slip through.
+one whose day ends hours before or after the day of the prices. A split is only seen when its size is a usual one, from 3 for 2 up, when the day's own move beside it was less than 5%, and when the
+days around it were calm enough for it to stand out. Money put into the account looks like a gain. The sheet warns when the account jumps, and small sums slip through.
 A cost for each trade and the best trades aren't in such a file, so the sheet doesn't speak of them. Fewer than 30 months can't be ALIVE. And [the traps
 below](#where-it-stops) hold here too: a script that looks ahead passes, and a big loss that hasn't happened yet can still hide. The checks above stop the ways
 to hide one that we made up, and there are others.
@@ -375,7 +387,9 @@ exchanges and brokers use, on made-up prices too, and on no stranger's file yet.
   in pieces, or a position sold in parts. TradingView's list keeps those parts as two trades. When the live file has whole positions, the backtest is read that way too.
 - **The kill line.** The backtest is redrawn 2,000 times in short blocks, so streaks survive, with the average trade
   that the sheet expects. The limit on a fall gets smaller by half of that average with every trade the fall lasts (Page's
-  CUSUM, with the textbook half), so an account that only stands still crosses it too, later. For one version it sits where 99% of the redraws stay above it, and from three tries on
+  CUSUM, with the textbook half), so an account that only stands still crosses it too, later. When the size grows with the account, percent don't add up like money.
+  So there the rule is a mark that starts at the account and rises by that half with each trade, or to the account when that is higher, and the line is a distance under the mark. The sheet rounds
+  both numbers first and draws the line on what it prints, so the rule that you write down is the one that was tested. For one version it sits where 99% of the redraws stay above it, and from three tries on
   where 97% do: after a search the sheet has already taken the luck of the pick off the average. Both let about 1 healthy strategy in 20 cross. If the limit is more than you can lose, trade smaller.
 - **Which trades are live.** A trade is the backtest's own when it closed at the same time with the same result. Every other one counts as live, also inside the
   backtest's dates. The sheet says how many of those there are, because a backtest that has already seen those days draws a softer line. A live
