@@ -483,7 +483,7 @@ test("a strategy that sizes from its account is judged by its share of the accou
   assert.equal(grown.compounding, true); assert.equal(steady.compounding, false);
   near(Math.log(grown.luck.p) / Math.log(steady.luck.p), 1, 0.15);
   assert.ok(grown.drawdown.share && grown.line.line < 1); assert.equal(steady.drawdown.share, false);
-  assert.match(lineWords(grown), /after a fall of [\d.]+%, less [\d.]+% of the account for each trade it lasts\. So [\d.]+ trades that add nothing cross it too/); assert.equal(killSheet(parseTrades(rows.join("\n")), { size: "money" }).compounding, false);
+  assert.match(lineWords(grown), /^Kill line: write down the account as a mark\. After each trade raise the mark by [\d.]+%, or to the account when that is higher\. Then, if the account is more than [\d.]+% under the mark, switch the strategy off\. So [\d.]+ trades that add nothing cross it too/); assert.equal(killSheet(parseTrades(rows.join("\n")), { size: "money" }).compounding, false);
 });
 
 test("entries that closed together are one trade, and a size that chases its losses is named", () => {
@@ -730,12 +730,48 @@ test("one next step after each verdict: it never says to trade, and never to try
   await p.open(list(20, (i) => (i % 3 ? 50 : -60)), "few.csv"); await p.settled(); assert.equal(p.words(".ks-todo"), `What now? ${few}`);
 });
 
+test("the kill line of an account that compounds, followed trade by trade from the sentence, crosses at the trade at which the sheet's own line does", () => {
+  const seen = { crossed: 0, kept: 0, stopped: 0, percents: 0, lines: 0 };
+  // trades that make 0.4% to 3% each and swing five times as much, and one that moves so little that a percent needs a third decimal
+  for (const [n, mean, sd] of [[150, 0.004, 0.02], [200, 0.007, 0.04], [100, 0.015, 0.06], [80, 0.03, 0.13], [300, 0.0004, 0.002]]) for (let k = 1; k <= 24; k++) {
+    const R = random(k * 7919 + n), N = () => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R()), list = (from, lost) => { let e = from; return Array.from({ length: n }, () => { const r = Math.max(-0.9, mean - lost + sd * N()), pnl = e * r, qty = e / 100; e += pnl; return { pnl, qty, in: 100, out: 100 * (1 + r), dir: 1, entry: null, exit: null }; }); };
+    const s = killSheet({ source: "x", currency: "USD", warnings: [], capital: 10000, start: 10000, trades: list(10000, 0) }, { size: "account", paths: 300 }); if (!s.compounding || !s.line) continue; seen.lines++;
+    const said = lineWords(s), [, up, under] = /raise the mark by ([\d.]+)%, .* more than ([\d.]+)% under the mark/.exec(said).map(Number);
+    for (const lost of [0, 1.5 * mean]) { // the edge it was tested with, and one that is gone and worse
+      const later = list(5000, lost); let mark = 5000, account = 5000, hand = null;
+      later.forEach((t, i) => { account += t.pnl; mark = Math.max(mark * (1 + up / 100), account); if (hand === null && account < mark * (1 - under / 100)) hand = i + 1; });
+      assert.equal(hand, liveOf(s, { trades: later }, s.line, { size: 1, account: 5000 }).crossed, `${n} ${k}: ${said}`); if (hand === null) seen.kept++; else { seen.crossed++; if (!lost) seen.stopped++; }
+      // the same numbers as a fall from the last high, "less 1% for each trade it lasts": another line, and it stops more of the healthy ones
+      let high = 5000, lasts = 0, now = 5000; if (!lost && later.some((t) => { now += t.pnl; lasts++; if (now >= high) { high = now; lasts = 0; } return 1 - now / high > (under - lasts * up) / 100; })) seen.percents++;
+    }
+    // what it says about trades that add nothing holds as well
+    const [, still] = /So (\d+) trades that add nothing/.exec(said) ?? []; if (still) { let mark = 1000, at = 0; while (1000 >= mark * (1 - under / 100)) { mark *= 1 + up / 100; at++; } assert.equal(at, Number(still), said); }
+  }
+  assert.ok(seen.lines > 60 && seen.crossed > 30 && seen.kept > 60 && seen.stopped < 0.15 * seen.lines && seen.percents > 2 * seen.stopped, JSON.stringify(seen));
+  // a list in money keeps its sentence: a fall, and what comes off it for each trade
+  assert.match(lineWords(EXAMPLE_SHEET), /^Kill line: switch it off after a fall of \$49,620, less \$35\.51 for each trade it lasts\. /);
+});
+
+test("the page leaves a host page as it found it", async (t) => {
+  const p = browser(t, { theme: "dark" }), listens = () => ["dragover", "dragleave", "drop"].map((k) => p.root.on[k]?.length ?? 0); await p.settled(); assert.deepEqual(listens(), [1, 1, 1]); assert.equal(p.root.dataset.theme, "dark");
+  p.root.fire("dragover"); assert.ok(p.root.className.split(" ").includes("ks-drop")); p.app.destroy(); assert.deepEqual(listens(), [0, 0, 0], "a page that is gone reads no file"); assert.equal(p.root.className.trim(), ""); assert.equal(p.root.dataset.theme, undefined); assert.equal(p.root.childNodes.length, 0); assert.equal(p.root.style["--pin"], undefined);
+});
+
+test("a page without an example starts with nothing to press but Open", async (t) => {
+  const bare = browser(t, { example: null }), shown = () => bare.root.querySelectorAll("button").filter((b) => { let n = b; while (n && !n.hidden) n = n.parentNode; return !n; }).map((b) => b.textContent), what = bare.words(".ks-what");
+  assert.deepEqual(shown(), ["Open your trades"]); assert.match(what, /^Is your backtest skill or luck\? A backtest is a trading rule tried on past prices\. Open your own list of trades\.$/); assert.deepEqual(bare.app.get(), { state: null }); bare.app.set("tries", 5); bare.app.play();
+  // a file that can't be read leaves it so, and one that can shows the whole sheet
+  await bare.open("a,b\n1,2\n", "bad.csv"); assert.deepEqual(shown(), ["Open your trades"]); await bare.open(EX, "own.csv"); await bare.settled(); assert.ok(shown().length > 4); assert.ok(!bare.root.querySelector(".ks-grid").hidden); assert.equal(typeof bare.app.get().state, "string");
+});
+
 test("the page is what the sources give, holds the example, and can't reach the network", () => {
   const page = read("kill-sheet.html");
   assert.equal(page, html({ example: { ...EXAMPLE, csv: EX, after: NEXT } }), "run node kill-sheet/build.mjs");
   assert.match(page, /default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'/);
   assert.doesNotMatch(page, /\bfetch\(|XMLHttpRequest|WebSocket|sendBeacon|<script src|<link|import\(/);
   assert.equal(page.match(/<\/script>/g).length, 1);
+  // build.mjs takes one name from each `export const`, so a second one on the same line would be missing in the page and nowhere else
+  const has = new Set(); for (const [, takes, gives] of page.matchAll(/^const \{([^}]+)\}=M;$|^Object\.assign\(M,\{(.*)\}\);\}$/gm)) { for (const name of takes?.split(",") ?? []) assert.ok(has.has(name.trim()), `the page has no ${name.trim()}`); for (const name of gives?.split(",") ?? []) has.add(name.trim()); }
 });
 
 /* ---------- the page at work, in a stand-in for a browser ---------- */
@@ -886,7 +922,7 @@ test("the command line: the sheet, a report, a card, JSON, and clear errors", (t
   const two = ["Symbol,Close time,PnL", ...Array.from({ length: 80 }, (_, i) => `${i % 2 ? "ES" : "YM"},${stamp(i)},${i % 5 ? 30 : -60}`)].join("\n"); writeFileSync(join(dir, "two.csv"), two);
   assert.match(cli("two.csv", "--tries", "1").stdout, /holds 40 YM and 40 ES trades.*--symbol YM/); assert.match(cli("two.csv", "--tries", "1", "--symbol", "es").stdout, /^40 trades/m); assert.match(cli(ex, "--live", "two.csv").stdout, /Say which market.*Here: --live-symbol/); assert.match(cli(ex, "--live", "two.csv", "--live-symbol", "NQ").stderr, /the file holds ES, YM|the file holds YM, ES/);
   const grown = (n, from) => { let e = from; return Array.from({ length: n }, (_, i) => { const size = e / 1e4, p = size * (i % 3 ? 90 : -120), row = `"${i + 1}";"EURUSD";"Buy";"${stamp(i, 10)}";"1.1";"${size.toFixed(4)}";"${stamp(i)}";"1.2";"${p.toFixed(4)}";"${i < 100 ? "InSample" : "OutOfSample"}"`; e += p; return row; }); };
-  writeFileSync(join(dir, "sqx.csv"), ['"Ticket";"Symbol";"Type";"Open time";"Open price";"Size";"Close time";"Close price";"Profit/Loss";"Sample type"', ...grown(160, 10000)].join("\n")); assert.match(cli("sqx.csv", "--unseen", "--capital", "10000").stdout, /switch it off after a fall of \d+\.\d%/, "the account had grown before the first unseen trade");
+  writeFileSync(join(dir, "sqx.csv"), ['"Ticket";"Symbol";"Type";"Open time";"Open price";"Size";"Close time";"Close price";"Profit/Loss";"Sample type"', ...grown(160, 10000)].join("\n")); assert.match(cli("sqx.csv", "--unseen", "--capital", "10000").stdout, /the account is more than \d+\.\d% under the mark, switch the strategy off/, "the account had grown before the first unseen trade");
   writeFileSync(join(dir, "bad.csv"), "a,b\n1,2\n");
   for (const [args, code, words] of [[["bad.csv"], 1, /No profit and loss column/], [["none.csv"], 1, /There is no file/], [[], 2, /Give one file/], [["bad.csv", "--tries", "0"], 2, /whole number/], [["bad.csv", "--nope"], 2, /Unknown option/], [["bad.csv", "--live-size", "0"], 2, /percentage above 0/], [["bad.csv", "--live-size", "0.1"], 2, /Did you mean 10%\? .*--live-size 10%/], [["bad.csv", "--live-size", "5000%"], 2, /more than ten times/], [["bad.csv", "--live-capital", "x"], 2, /amount above 0/], [["bad.csv", "--tries", "2", "--ideas", "3"], 2, /can't be more/]]) { const r = cli(...args); assert.equal(r.status, code, args.join(" ")); assert.match(r.stderr, words); assert.doesNotMatch(r.stderr, /\n\s+at /); }
 });

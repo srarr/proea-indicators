@@ -17,7 +17,7 @@ export function browser(t, options = {}, languages = ["en-US"]) {
   class Text { nodeType = 3; constructor(words) { this.words = String(words); } get textContent() { return this.words; } set textContent(v) { this.words = String(v); told(this, { type: "characterData" }); } remove() { this.parentNode?.drop(this); } }
   class El {
     nodeType = 1; childNodes = []; attrs = new Map(); on = {}; parentNode = null; clientWidth = 600; offsetWidth = 120; offsetHeight = 300;
-    style = { setProperty() {} }; classList = { add: (c) => this.setAttribute("class", `${this.className} ${c}`), remove: (c) => this.setAttribute("class", this.className.split(" ").filter((q) => q !== c).join(" ")) };
+    style = { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } }; classList = { add: (c) => this.setAttribute("class", `${this.className} ${c}`), remove: (...list) => this.setAttribute("class", this.className.split(" ").filter((q) => !list.includes(q)).join(" ")) };
     dataset = new Proxy({}, { get: (_, k) => this.attrs.get(camel(k)), set: (_, k, v) => (this.attrs.set(camel(k), String(v)), true), deleteProperty: (_, k) => (this.attrs.delete(camel(k)), true) });
     constructor(tag) { this.tag = tag; }
     get className() { return this.attrs.get("class") ?? ""; } get id() { return this.attrs.get("id") ?? ""; } get children() { return this.childNodes.filter((n) => n instanceof El); } get isConnected() { return this === body || !!this.parentNode?.isConnected; }
@@ -32,7 +32,7 @@ export function browser(t, options = {}, languages = ["en-US"]) {
     fits(one) { const [, tag, rest] = one.match(/^(\w*)(.*)$/s); return (!tag || this.tag === tag) && [...rest.matchAll(/([.#])([\w-]+)|\[([\w-]+)(?:=([^\]]+))?\]/g)].every(([, kind, name, key, v]) => (kind === "." ? this.className.split(" ").includes(name) : kind === "#" ? this.id === name : v === undefined ? this.attrs.has(key) : this.attrs.get(key) === v)); }
     querySelectorAll(sel) { const path = sel.split(" "); return this.all().filter((n) => { if (!n.fits(path.at(-1))) return false; let up = n.parentNode; for (const one of path.slice(0, -1).reverse()) { while (up && !up.fits(one)) up = up.parentNode; if (!up) return false; up = up.parentNode; } return true; }); }
     querySelector(sel) { return this.querySelectorAll(sel)[0] ?? null; }
-    addEventListener(k, f) { (this.on[k] ??= []).push(f); } fire(k, e = {}) { for (const f of this.on[k] ?? []) f({ preventDefault() {}, ...e }); } click() { if (this.tag === "a") seen.downloads++; this.fire("click"); } focus() { document.activeElement = this; } select() {} setCustomValidity(words) { this.wrong = words; } reportValidity() {}
+    addEventListener(k, f, { signal } = {}) { (this.on[k] ??= []).push(f); signal?.addEventListener("abort", () => { this.on[k] = this.on[k].filter((q) => q !== f); }); } fire(k, e = {}) { for (const f of this.on[k] ?? []) f({ preventDefault() {}, ...e }); } click() { if (this.tag === "a") seen.downloads++; this.fire("click"); } focus() { document.activeElement = this; } select() {} setCustomValidity(words) { this.wrong = words; } reportValidity() {}
     getBoundingClientRect() { return { top: 0, bottom: 0, left: 0, right: 0, height: 0 }; }
     getContext() { return { drawImage() {} }; } toBlob(then) { then(new Blob(["png"], { type: "image/png" })); }
   }
