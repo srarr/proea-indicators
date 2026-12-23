@@ -648,6 +648,8 @@ function since(sheet, set) {
   return { trades: same ? set.trades.slice(own.length) : set.trades, left: same ? own.length : 0, over: 0, undated: !same && set.trades.length > own.length };
 }
 
+/** A dollar and the coins that stand for one are one money: a backtest in USDT and a live account in USD can be compared. */
+const oneMoney = (c) => (/^(?:USDT|USDC|FDUSD|BUSD|DAI)$/.test(c) ? "USD" : c);
 /**
  * The trades since it went live, held to the sheet's kill line. A list that also holds the backtest's own trades, as
  * TradingView exports it, is cut where those end: `left` says how many went. `now` is how much of the line is used up,
@@ -676,7 +678,7 @@ export function liveOf(sheet, list, line = sheet.line, { size = null, account = 
   const theirs = new Set((sheet.symbols ?? []).map(([name]) => name));
   if (list.symbols?.length > 1 && !symbol && !(theirs.size > 1 && list.symbols.every(([name]) => theirs.has(name)))) return { ...none, ask: "symbol" };
   if (!pnl.length) return none;
-  if (sheet.currency && list.currency && sheet.currency !== list.currency) return { ...none, ask: "currency", currency: list.currency };
+  if (sheet.currency && list.currency && oneMoney(sheet.currency) !== oneMoney(list.currency)) return { ...none, ask: "currency", currency: list.currency };
   const goes = left > 0 && !over;
   if (!goes && !set.follows && inParts(sheet.base.list) && !inParts(only.trades)) return { ...none, ask: "whole" };
   const start = account > 0 ? account : set.start > 0 && !left ? set.start : goes || set.follows ? (sheet.start ?? 0) + sheet.net : null;
