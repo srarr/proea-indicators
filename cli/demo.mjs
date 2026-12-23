@@ -1,4 +1,4 @@
-// The example of the front page, played in a terminal. Every number comes from the engine as it runs.
+// The Kill Sheet's example on the front page, played in a terminal. Every number comes from the engine as it runs.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 import { readFileSync } from "node:fs";

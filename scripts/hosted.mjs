@@ -1,4 +1,4 @@
-// Asks the page that the front page sends people to, and the file in this repository, the same three questions.
+// Asks the Kill Sheet's page on proea.app, which the front page links to, and the file in this repository, the same three questions.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 //

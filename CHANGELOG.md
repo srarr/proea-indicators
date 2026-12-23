@@ -11,7 +11,7 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 - **A fifth agent skill**, `ghost-days`: the odds of a stop and a target from a price file, counted on your computer.
 
 ### Changed
-- README: Ghost Days has its own part on the front page, with the page in motion, the same trade at three hours, and the exam.
+- README: it opens with Ghost Days, with the page in motion, the same trade at three hours, and the exam. The Kill Sheet comes second, with everything it had. The seven other languages follow the same order. A machine wrote their new part too, and no native reader has checked it yet.
 
 ## [2.5.0] - 2026-12-22
 

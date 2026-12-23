@@ -281,7 +281,19 @@ test("the front page's code is the proof script, line for line", () => {
   const block = /```pine\n([\s\S]*?)\n```/.exec(README)[1].split("\n");
   const file = read("indicators/rsi-50-is-ema-27/rsi-50-is-ema-27.pine").trimEnd().split("\n");
   assert.deepEqual(block, [file[0], ...file.slice(file.findIndex((l) => l.startsWith("indicator(")))]);
-  assert.ok(README.includes(`The ${block.length} lines near the top of this page`));
+  assert.ok(README.includes(`The ${block.length} lines further up this page`));
+});
+
+test("the front page opens with Ghost Days, the Kill Sheet comes second, and every language keeps that order", () => {
+  const parts = (md) => [...prose(md).matchAll(/^##? +(.+)$/gm)].map((m) => m[1]);
+  assert.match(README, /^# Ghost Days: /);
+  for (const f of ["README.md", ...PAGES.filter((p) => p.startsWith("docs/readme/"))]) {
+    const all = parts(read(f)), kill = all.findIndex((h) => h.startsWith("Kill Sheet"));
+    assert.ok(all[0].startsWith("Ghost Days"), f); assert.ok(kill > 0, f);
+    assert.equal(all.slice(1, kill).filter((h) => /AI|TradingView|repo/i.test(h)).length, 0, `${f}: something stands between the two`);
+    // who came for the other tool finds it from the first screen
+    const first = read(f).split(/^## /m)[0]; assert.match(first, /\[Kill Sheet\]\(#kill-sheet[^)]+\)/, f);
+  }
 });
 
 test("no price of ours stands above the pictures, and one line asks for a star", () => {
