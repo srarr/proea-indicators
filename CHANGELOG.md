@@ -5,8 +5,23 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 ## [2.5.0] - 2026-12-22
 
 ### Fixed
-- **ALIVE no longer rewards a market that only rose.** Until now, a coin that says when to buy could pass on a rising market: on made-up prices that rise 9% a year, 36.9% of such backtests were called ALIVE. Now it is 4.4%. When the file has prices, ALIVE needs the luck test twice: on the trades as they stand, and with the market's own move taken out. Trades that ran at the same time count as one stretch, so ten stocks bought on one good day are not ten tests. The price: more real edges that only buy end IN DOUBT. This change alone can turn ALIVE into IN DOUBT, never into DEAD. Fees that now come off (below) can. Both tables: `kill-sheet/README.md`, "A market that rose".
+- **ALIVE no longer rewards a market that only rose.** Until now, a coin that says when to buy could pass on a rising market: on made-up prices that rise 9% a year, 36.9% of such backtests were called ALIVE. Now it is 4.4%, when the file has prices and each market was traded five times or more. ALIVE then needs the luck test twice: on the trades as they stand, and with the market's own move taken out. Trades that ran at the same time count as one stretch, so ten stocks bought on one good day are not ten tests. The price: more real edges that only buy end IN DOUBT. This change alone can turn ALIVE into IN DOUBT, never into DEAD. Fees that now come off (below) can. Both tables: `kill-sheet/README.md`, "A market that rose".
 - **A List of trades in another language is read right.** A Chinese TradingView file gave the running total as the profit, and counted each trade twice. Now the reader finds the columns by what is in them, in any language, and says which one it took as the profit. A list that is short, filtered, has a total under it or lost some columns is read right or turned away with one sentence.
+- **When the market's own move can't be taken out, the sheet names the true reason:** no side or no size in the file, prices or times missing, options, or fewer than five trades in a market. It said that prices and times were missing, also when they were there. It now warns when this holds for more than a tenth of the trades. With each stock traded once, a coin that only buys on rising prices is still called ALIVE 36.8% of the time: that one is open.
+- **Lists that were read wrong, without a word:**
+  - Myfxbook: the profit came from the column ProfitMissed.
+  - Profits in dollars and in yen were added as one number. The sheet now reads those in the currency with the most trades and names the others.
+  - FX Blue: open positions and pending orders counted as closed trades. IG: cash booked as DEPO or WITH did too.
+  - Quantower, and other fills whose P&L is after the fee: each fill that opens a trade counted as a losing trade of its own.
+  - "Net Realized P&L" beside "Realized P&L": the one before costs was read. AmiBroker: the entry date stood for the exit.
+  - A year in two digits was always in this century: 86 is 1986 now. A workbook that counts its days from 1904 was four years early.
+  - Two lists with different columns in one file: the second was left out in silence. The same export twice was added up twice.
+  - A journal without minus signs, and a column that says Loss: the losses were read as gains.
+- cTrader statements with a margin level were turned away as a list of percents. Their closing price and size are read now, as are IG's levels, a side in one letter or in Spanish, dollars such as A$12, and 1.2e-05.
+- "US 500" and "US 30", or "Spot Gold" and "Spot Silver", were taken for one market, and so were all of eToro's. Option contracts with different strikes made one price line, and the sheet said that the market rose. A trade of the type Credit Spread was left out as a deposit.
+- One fill that closes a position and opens the other way is read as both.
+- `--tries-from` multiplied by a column named count, and took all rows with the same version for one. Each row of a table is one version now, unless it is the sheet's own list.
+- The cost as a percent of a trade's size was too high when some markets had few trades. A buyer could read that a falling market had helped. "Too few winning trades" gave the number from before the cost. A file of thousands of small tables took many seconds. Numbers that no account has gave "NaN" and ALIVE.
 - Prices and sizes with three decimals in every row, such as 151.204, were read as thousands. The rest of the file now settles it.
 - One very long number in a file could freeze the page.
 - Daily returns, an equity curve and a profit for each working day were read as one trade a day, or refused with a sentence about profit columns. A file with only a date and a profit for every working day is now turned away: the sheet asks for the trades or the equity. If the strategy did make one trade every day, add a column with its side.

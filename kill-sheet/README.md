@@ -235,6 +235,11 @@ buy, on prices we made up:
 | Rises 9% a year, long and short | 4.9% | 4.5% |
 | Ten stocks at once, going nowhere | 11.4% | 0.2% |
 | Ten stocks at once, rising 9% a year | 33.9% | 0.1% |
+| Rises 9% a year, each stock traded once | 37.1% | 36.8% |
+
+**The last row is open.** It is the second row's coin again, with each trade in another stock. One trade doesn't show how
+its stock moves the rest of the time, so nothing is taken out for a market that was traded fewer than five times, in a
+file of several. The sheet says how many trades that is, and that the rise can be all there is.
 
 The second pass has a price. A strategy that only buys leaves little to compare with when it is hardly ever out of the
 market, so more real edges end IN DOUBT. All of these have one, of a size that the first test finds about 80% of the time:
@@ -387,7 +392,9 @@ exchanges and brokers use, on made-up prices too, and on no stranger's file yet.
 - **How often the line catches.** The same redraws with the edge taken out, or turned around.
 - **The market's own move.** Each trade is compared with holding the same position for the same time at its market's
   average pace, and ALIVE has to stand without it. What the market cost you is not given back. It takes ALIVE away and
-  never says DEAD: money that came from the market is still money.
+  never says DEAD: money that came from the market is still money. It takes both prices, both times, the side and the
+  size of a trade, and in a file of several markets five trades in that one. Options are left as they are, because each
+  strike has a price of its own. When more than a tenth of the trades stay out of it, and they mostly go one way, the sheet names what was missing.
 - **Trades at the same time.** When trades overlap, or the file holds several markets, those that closed in the same
   stretch of time (as long as the average trade, a day at least for several markets) are added up and counted as one.
 
@@ -399,7 +406,9 @@ Every number is seeded: the same file gives the same sheet.
 - It doesn't know how many versions you tried. If you type 1, it believes you.
 - It judges the past on the trades in the file. A market that changes is not in it.
 - **Without prices it can't see a rising market.** From a list of results alone, "I bought and it went up" looks like
-  skill. The sheet warns you, and [the table above](#a-market-that-rose) shows how often luck passes then.
+  skill. The sheet warns you, and [the table above](#a-market-that-rose) shows how often luck passes then. The same goes for
+  options, and for markets that were traded fewer than five times.
+- **Profits in several currencies** can't be added up without the rates of each day. It reads those in the currency with the most trades, and names the others.
 - **A big loss that hasn't happened yet.** Systems that win often and lose big look fine until it comes. With one that wins 9 times in 10 and has no edge, the sheet said ALIVE up to 25.7% of the
   time. The kill line stopped 2 to 9 in 100 healthy ones that win often, and it stops 43% of the healthy ones when a loss as large as 100 wins is still to come. No test can see a loss that isn't in the file. For such a file the sheet names the one loss that would take the whole profit, beside the biggest it has seen.
 - **Doubling up after a loss** breaks both halves. It calls luck an edge up to 12.2% of the time, and its kill line stops 39.8% of the healthy
@@ -409,8 +418,8 @@ Every number is seeded: the same file gives the same sheet.
 - The reader was checked on real files that other people published: 11 lists from TradingView (Chinese, Japanese, French and English), 13 statements and 8 tester
   reports from MetaTrader 4, 5 reports from MetaTrader 5 and 3 lists of fills from Hyperliquid. In each of these MetaTrader files the trades add up to the total the report states, to
   within 0.15 of rounding. In one more, with rows cut out of it, they don't, and the reader says so. For backtesting.py, vectorbt and backtrader it read files that their own code wrote.
-  For NinjaTrader, TopstepX, Tradovate, Sierra Chart, QuantConnect, Binance, Bybit, Freqtrade, Interactive Brokers and StrategyQuant it was tested on files we made in their
-  layouts. None of that is your export.
+  For NinjaTrader, TopstepX, Tradovate, Sierra Chart, QuantConnect, Binance, Bybit, Freqtrade, Interactive Brokers, StrategyQuant,
+  cTrader, IG, eToro, Myfxbook, FX Blue, Tradervue, AmiBroker and Quantower it was tested on files we made in their layouts. None of that is your export.
   If yours doesn't open or the total is wrong, open an issue and take the names and account numbers out of it first.
 
 ## Break it
@@ -420,9 +429,10 @@ Each of these is a way to make it wrong more often. We found them ourselves, and
 
 | The way | ALIVE without an edge | Now |
 |---|--:|---|
-| Buy at random on prices that rise 9% a year | 36.9% | 4.4% since version 2.5.0, when the file has prices |
+| Buy at random on prices that rise 9% a year | 36.9% | 4.4% since version 2.5.0, when the file has prices and each market was traded five times or more |
+| The same, with each stock traded once | 36.8% | **Open.** One trade doesn't show how its stock moves. The sheet warns you |
 | Buy ten stocks at once, each time | 11.4% | 0.2% since version 2.5.0, when the file has the times |
-| The same two, in a file of results alone | as before | **Open.** It can't be seen from there. The sheet warns you |
+| Any of these, in a file of results alone | as before | **Open.** It can't be seen from there. The sheet warns you |
 | Win often and lose big, before the big loss came | up to 25.7% | **Open.** The sheet names that loss |
 | Double up after a loss | up to 12.2% | **Open.** The sheet warns you |
 | Long good and bad spells | up to 15.3% | **Open** |
@@ -453,6 +463,6 @@ and has a Pine block. Use pypbo when you kept the results of every version: it c
 | `study.mjs`, `settings.mjs`, `real-prices.mjs`, `markets.mjs`, `curves.mjs`, `industries.mjs` | The six studies, and their numbers in `.json`. The last one downloads its prices, and `industries.md` has its design |
 | `returns.mjs`, `returns-page.mjs` | The same for daily returns and equity curves: the reader, the months, the market taken out, and their part of the page |
 | `example/` | The picture's trades, and the five years after. `node kill-sheet/demo.mjs` writes them |
-| `test.mjs`, `zh.test.mjs` | `node kill-sheet/test.mjs` checks all of it, this page's numbers too. `node kill-sheet/zh.test.mjs` checks that no sentence is left in English and that both languages show the same numbers |
+| `test.mjs`, `lists.test.mjs`, `zh.test.mjs` | `node kill-sheet/test.mjs` checks all of it, this page's numbers too. `node kill-sheet/lists.test.mjs` reads made-up lists in the layouts of other platforms. `node kill-sheet/zh.test.mjs` checks that no sentence is left in English and that both languages show the same numbers |
 
 MIT, © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.). Trading involves substantial risk of loss. This is a test of a file, not financial advice.

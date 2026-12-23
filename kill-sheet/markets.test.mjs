@@ -53,7 +53,10 @@ test("trades from too few stretches of time can't be tested, and one trade in a 
   const s = sheet({ source: "other", currency: "USD", warnings: [], capital: null, trades: few }), v = vitals(s);
   assert.ok(s.luck.p > 0 && s.luck.p < 0.05); assert.deepEqual([v.state, v.by, v.chance], ["doubt", "together", null]); assert.match(whyWords(s, v), /come from only 12 separate stretches of 20 days\. The test needs 30\.$/);
   const once = Array.from({ length: 60 }, (_, k) => { const p = 1 + 8 * (R() - 0.4); return { entry: k * 10 * DAY, exit: (k * 10 + 5) * DAY, in: 50, out: 50 + p, dir: 1, qty: 1, pnl: p, sym: `T${k}` }; });
-  assert.equal(sheet({ source: "other", currency: "USD", warnings: [], capital: null, trades: once }).market, null);
+  const alone = sheet({ source: "other", currency: "USD", warnings: [], capital: null, trades: once }); assert.equal(alone.market, null);
+  assert.match(alone.warnings.join(" "), /60 trades are in markets with fewer than five trades, so the market's own move can't be seen there\. If you only bought and the market rose, the rise can be all there is\./);
+  // the study's case is the second one with other names: the same luck, and nothing to take out
+  const { s: open } = lucky("once"); assert.deepEqual([open.market, vitals(open).state], [null, "alive"]); assert.match(open.warnings.join(" "), /in markets with fewer than five trades/);
 });
 
 test("each market has its own pace and its own point value", () => {
@@ -65,7 +68,10 @@ test("each market has its own pace and its own point value", () => {
 test("README.md prints this study's own table, and ALIVE stays near 1 in 20", () => {
   const pct = (v) => `${Number((100 * v).toFixed(1))}%`;
   for (const r of Object.values(RATES)) assert.ok(README.includes(`| ${r.label} | ${pct(r.alone)} | ${pct(r.stamp)} |`), `row: | ${r.label} | ${pct(r.alone)} | ${pct(r.stamp)} |`);
-  for (const r of Object.values(RATES).filter((q) => !q.real)) assert.ok(r.stamp < 0.07, r.label);
+  for (const [k, r] of Object.entries(RATES)) if (!r.real && !CASES[k].open) assert.ok(r.stamp < 0.07, r.label);
+  // the open one stands among the ways to break it, here and on the front page, with this number
+  const front = readFileSync(new URL("../README.md", import.meta.url), "utf8"), open = pct(RATES.once.stamp); assert.ok(CASES.once.open && RATES.once.stamp > 0.2);
+  assert.ok(README.includes(`| The same, with each stock traded once | ${open} | **Open.**`)); assert.ok(front.includes(`with each stock traded only once it is ${open}`)); assert.ok(flat.includes(`| ${pct(RATES.stocks.alone)} | ${pct(RATES.stocks.stamp)} since version 2.5.0, when the file has prices and each market was traded five times or more |`));
   assert.deepEqual(Object.keys(RATES), Object.keys(CASES)); assert.ok(flat.includes("node kill-sheet/markets.mjs"));
   assert.ok(luck(Float64Array.from({ length: 40 }, (_, i) => (i % 2 ? 1 : -1))).p > 0.4);
 });

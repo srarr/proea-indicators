@@ -17,7 +17,7 @@ import { LIMITS, killSheet, random, vitals } from "./kill-sheet.mjs";
 const OUT = new URL("./markets.json", import.meta.url), DAY = 864e5, RUNS = 1200;
 const like = (year, swing) => ({ mu: Math.log1p(year) / 252, sd: swing / Math.sqrt(252) });
 const STOCKS = like(0.09, 0.18), GOLD = like(0.09, 0.16), COIN = like(0.5, 0.65), FLAT = { mu: 0, sd: 0.012 };
-/** `hold` and `gap` are the average days in and out of the market, `edge` what a day in the market pays, in its own swings. */
+/** `hold` and `gap` are the average days in and out of the market, `edge` what a day in the market pays, in its own swings. `once`: each trade is in another stock. */
 export const CASES = {
   flat: { label: "A market that goes nowhere", ...FLAT },
   stocks: { label: "Rises 9% a year, like a stock index", ...STOCKS, years: 15 },
@@ -32,10 +32,11 @@ export const CASES = {
   edgeHalf: { label: "Holds half of the time", ...FLAT, edge: 0.072, real: true },
   edgeOften: { label: "Holds five days in six", ...FLAT, hold: 17, gap: 3, edge: 0.056, real: true },
   edgeBasket: { label: "Ten stocks at once", ...FLAT, sd: 0.016, years: 4, hold: 5, gap: 5, many: 10, edge: 0.055, real: true },
+  once: { label: "Rises 9% a year, each stock traded once", ...STOCKS, years: 15, once: true, open: true }, // the second case with other names, and nothing shows one stock's pace: an open way through
 };
 
 /** One made-up history: prices of `many` markets that share half of their swings, and the coin's trades on them. */
-export function trades({ mu, sd, years = 10, hold = 10, gap = 10, both = false, many = 1, edge = 0 }, R) {
+export function trades({ mu, sd, years = 10, hold = 10, gap = 10, both = false, many = 1, once = false, edge = 0 }, R) {
   const N = () => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R()), days = 252 * years, plans = [], side = Array.from({ length: many }, () => new Int8Array(days + 1));
   for (let m = 0; m < many; m++) for (let i = 1 + Math.floor(R() * gap * 2); i < days;) {
     const out = Math.min(days, i + 1 + Math.floor(R() * hold * 2)), dir = both && R() < 0.5 ? -1 : 1;
@@ -43,7 +44,7 @@ export function trades({ mu, sd, years = 10, hold = 10, gap = 10, both = false, 
   }
   const price = Array.from({ length: many }, () => [100]);
   for (let d = 1; d <= days; d++) { const all = N(); for (let m = 0; m < many; m++) price[m].push(price[m][d - 1] * Math.exp(mu - sd * sd / 2 + edge * sd * side[m][d] + sd * (many > 1 ? Math.SQRT1_2 * (all + N()) : all))); }
-  const list = plans.map(({ m, i, out, dir }) => { const a = price[m][i], b = price[m][out], qty = 10000 / a; return { entry: i * DAY * 1.4, exit: out * DAY * 1.4, in: a, out: b, dir, qty, pnl: dir * qty * (b - a), sym: many > 1 ? `S${m}` : null }; });
+  const list = plans.map(({ m, i, out, dir }, k) => { const a = price[m][i], b = price[m][out], qty = 10000 / a; return { entry: i * DAY * 1.4, exit: out * DAY * 1.4, in: a, out: b, dir, qty, pnl: dir * qty * (b - a), sym: once ? `S${k}` : many > 1 ? `S${m}` : null }; });
   return { source: "other", currency: "USD", warnings: [], capital: null, trades: list.sort((p, q) => p.exit - q.exit) };
 }
 

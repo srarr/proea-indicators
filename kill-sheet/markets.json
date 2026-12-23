@@ -14,6 +14,7 @@
   "edgeSeldom": { "label": "Holds one day in five", "real": true, "trades": 97, "alone": 0.82, "stamp": 0.717 },
   "edgeHalf": { "label": "Holds half of the time", "real": true, "trades": 120, "alone": 0.806, "stamp": 0.518 },
   "edgeOften": { "label": "Holds five days in six", "real": true, "trades": 121, "alone": 0.814, "stamp": 0.261 },
-  "edgeBasket": { "label": "Ten stocks at once", "real": true, "trades": 916, "alone": 0.84, "stamp": 0.338 }
+  "edgeBasket": { "label": "Ten stocks at once", "real": true, "trades": 916, "alone": 0.84, "stamp": 0.338 },
+  "once": { "label": "Rises 9% a year, each stock traded once", "real": false, "trades": 180, "alone": 0.371, "stamp": 0.368 }
  }
 }

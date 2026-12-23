@@ -26,7 +26,7 @@ Sem conta, sem chave de API, e suas operações não saem do seu computador. A f
 
 ## O que ele diz
 
-- **Foi sorte?** ALIVE (vivo), IN DOUBT (em dúvida) ou DEAD (morto), depois de contar toda a sua busca. Se o arquivo tiver preços, o mercado ter subido não conta como habilidade. ALIVE não é promessa: significa que este arquivo não o matou.
+- **Foi sorte?** ALIVE (vivo), IN DOUBT (em dúvida) ou DEAD (morto), depois de contar toda a sua busca. Se o arquivo tiver preços e cada mercado tiver sido operado cinco vezes ou mais, o mercado ter subido não conta como habilidade. ALIVE não é promessa: significa que este arquivo não o matou.
 - **Quanto vale uma operação?** O backtest acima mostrava $249. Sobram cerca de $71 quando sai a sorte de escolher o melhor de 100.
 - **O que o mata?** Quantas versões a mais, quanto custo a mais ou quantas vencedoras perdidas. Sem 21 das suas 168 operações, este não ganhou nada.
 - **Quando desligo?** Ele dá uma queda para a sua estratégia, que diminui a cada operação que a queda dura. Essa linha tem um preço: deixa passar 61% das vantagens que desaparecem.
