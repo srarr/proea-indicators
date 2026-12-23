@@ -115,6 +115,9 @@ test("the words \"Open position\" in a comment, a tag or the name of an entry le
   }
   // the column that says what the row is still counts, and so does the state of a trade
   for (const [head, row, word] of [["Close Time,Symbol,Side,Profit", (i) => `${at(24 * i)},ABC,Sell,${made(i)}`, "Open Long"], ["Close Time,Symbol,Order type,Profit", (i) => `${at(24 * i)},ABC,Market,${made(i)}`, "Open position"], ["Close Time,Symbol,Status,Profit", (i) => `${at(24 * i)},ABC,Closed,${made(i)}`, "Pending"]]) { const s = read(`${list(head, 40, row)}\n${at(3000)},ABC,${word},10000`); assert.deepEqual([s.n, s.net], [40, all(40)], word); assert.match(s.said, /1 open trade left out\./); }
+  // under any other name the column tells by its other words, and a close without a profit is no trade from before the file
+  const legs = read(list("Time,Order mode,Symbol,Qty,Price,Profit", 30, (i) => `${at(24 * i)},Open Long,BTC,1,100,0\n${at(24 * i + 5)},Close Long,BTC,1,101,${made(i)}`)); assert.deepEqual([legs.n, legs.net], [30, all(30)]); assert.match(legs.said, /30 open trades left out\./);
+  const none = read(list("Time,Type,Symbol,Qty,Price,Profit", 30, (i) => `${at(24 * i)},Entry Long,BTC,1,100,\n${at(24 * i + 5)},Exit Long,BTC,1,101,${made(i)}\n${at(24 * i + 6)},Exit Long,BTC,,,`)); assert.equal(none.n, 30); assert.doesNotMatch(none.said, /opened before the file starts/);
 });
 
 test("a fill that opens with its own fee as the result is no losing trade", () => {
@@ -300,9 +303,11 @@ test("a workbook that counts its days from 1904 has the dates of the others", as
 });
 test("and also when the headers are Entry and Exit, because the style of a cell says that it is a day", async () => {
   const day = 45000, styles = '<styleSheet><numFmts count="3"><numFmt numFmtId="164" formatCode="dd/mm/yyyy\\ hh:mm"/><numFmt numFmtId="165" formatCode="&quot;day &quot;0.00"/><numFmt numFmtId="166" formatCode="#,##0.00\\ _D_M"/></numFmts><cellStyleXfs><xf numFmtId="14"/></cellStyleXfs><cellXfs><xf numFmtId="0"/><xf numFmtId="164"/><xf numFmtId="165"/><xf numFmtId="14"/><xf numFmtId="166"/></cellXfs></styleSheet>';
-  const book = (heads, old, k) => zip({ "xl/workbook.xml": `<workbook><workbookPr${old ? ' date1904="1"' : ""}/><sheets><sheet name="Trades" sheetId="1" r:id="r1"/></sheets></workbook>`, "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/></Relationships>', "xl/styles.xml": styles,
-    "xl/worksheets/sheet1.xml": `<worksheet><sheetData><row r="1">${heads.map((w, i) => `<c r="${"ABCDE"[i]}1" t="inlineStr"><is><t>${w}</t></is></c>`).join("")}</row>${Array.from({ length: 9 }, (_, i) => `<row r="${i + 2}">${[[day + 2 * i - (old ? 1462 : 0), k], [day + 2 * i + 1 - (old ? 1462 : 0), k], [20000, 4], [21000 + i, 2], [made(i), 0]].map(([v, st], c) => `<c r="${"ABCDE"[c]}${i + 2}" s="${st}"><v>${v}</v></c>`).join("")}</row>`).join("")}</sheetData></worksheet>` });
+  const book = (heads, old, k, turn = (i) => i) => zip({ "xl/workbook.xml": `<workbook><workbookPr${old ? ' date1904="1"' : ""}/><sheets><sheet name="Trades" sheetId="1" r:id="r1"/></sheets></workbook>`, "xl/_rels/workbook.xml.rels": '<Relationships><Relationship Id="r1" Target="worksheets/sheet1.xml"/></Relationships>', "xl/styles.xml": styles,
+    "xl/worksheets/sheet1.xml": `<worksheet><sheetData><row r="1">${heads.map((w, i) => `<c r="${"ABCDE"[i]}1" t="inlineStr"><is><t>${w}</t></is></c>`).join("")}</row>${Array.from({ length: 9 }, (_, i) => `<row r="${i + 2}">${[[day + 2 * turn(i) - (old ? 1462 : 0), k], [day + 2 * turn(i) + 1 - (old ? 1462 : 0), k], [20000, 4], [21000 + i, 2], [made(i), 0]].map(([v, st], c) => `<c r="${"ABCDE"[c]}${i + 2}" s="${st}"><v>${v}</v></c>`).join("")}</row>`).join("")}</sheetData></worksheet>` });
   for (const heads of [["Entry", "Exit"], ["Open", "Close"], ["Entry at", "Exit at"], ["Opened", "Closed"]]) for (const old of [false, true]) for (const k of [1, 3]) { const s = await readBytes(book([...heads, "Entry price", "Exit price", "Profit"], old, k)), t = s.trades[0]; assert.deepEqual([iso(t.exit).slice(0, 10), t.in, t.out], ["2023-03-16", 20000, 21000], `${heads} ${old} ${k}`); }
+  // rows in no order of time: then only the style says that these are days
+  for (const old of [false, true]) assert.deepEqual((await readBytes(book(["Entry", "Exit", "Entry price", "Exit price", "Profit"], old, 1, (i) => (i * 4) % 9))).trades.map((t) => iso(t.exit).slice(0, 10)).sort(), Array.from({ length: 9 }, (_, i) => iso((day + 2 * i + 1 - 25569) * 24 * HOUR).slice(0, 10)));
 });
 
 test("prices of 20,000 and more under Entry and Exit are no days, and days there stay days", () => {
@@ -311,6 +316,8 @@ test("prices of 20,000 and more under Entry and Exit are no days, and days there
   assert.ok(journal("Symbol,Entry,Exit,P&L", (i) => `NQ,${price(i)},${price(i) + made(i)},${made(i)}`).every((t) => t.exit === null)); // no date at all
   // Excel's own days, as numbers: beside the same date in words, or by themselves in the order of the trades
   const serial = (i) => 45293 + i; for (const [head, row] of [["Date,Entry,Exit,P&L", (i) => `${days(i)},${serial(i) - 1}.5,${serial(i)}.25,${made(i)}`], ["Symbol,Entry,Exit,P&L", (i) => `ABC,${serial(i) - 1}.5,${serial(i)}.25,${made(i)}`]]) assert.deepEqual(journal(head, row).map((t) => iso(t.exit).slice(0, 10)), Array.from({ length: 60 }, (_, i) => days(i)), head);
+  // a day in words that is one off still says so, though the rows don't run one way
+  const mixed = (i) => (i * 37) % 60; assert.deepEqual(journal("Date,Entry,Exit,P&L", (i) => `${days(mixed(i) + 1)},${serial(mixed(i)) - 1}.5,${serial(mixed(i))}.25,${made(i)}`).map((t) => iso(t.exit).slice(0, 10)).sort(), Array.from({ length: 60 }, (_, i) => days(i)).sort());
 });
 
 test("IG writes the close twice, once without its time: the one with the time counts", () => {

@@ -812,8 +812,8 @@ export function parseTrades(input) {
   const drop = (test, say) => { const n = body.length; body = body.filter((r) => !test(r)); if (body.length < n) warnings.push(say(n - body.length)); };
   drop((r) => words.some((i) => cash.test(String(r[i] ?? "").trim())), (n) => `${count(n, "row")} left out: deposits, withdrawals and other bookings.`);
   // or the file says so in another way, or the exit has no date where every other trade has one
-  const live = find(/^is open$/);
-  running += body.length; body = body.filter((r) => !((at.status >= 0 && /^(?:open|running|active|pending)$/i.test(String(r[at.status] ?? "").trim())) || (live >= 0 && /^(?:true|1)$/i.test(String(r[live] ?? "").trim())) || (log < 0 && says(/^open (?:long|short)$/i)(r)) || (named && mostly && !hasDay(r) && into >= 0 && !empty(r[into])))); running -= body.length;
+  const live = find(/^is open$/), legs = head.map((_, i) => i).filter((i) => kindAt.includes(i) || body.some((r) => /^close (?:long|short)$/i.test(String(r[i] ?? "").trim())));
+  running += body.length; body = body.filter((r) => !((at.status >= 0 && /^(?:open|running|active|pending)$/i.test(String(r[at.status] ?? "").trim())) || (live >= 0 && /^(?:true|1)$/i.test(String(r[live] ?? "").trim())) || (log < 0 && legs.some((i) => /^open (?:long|short)$/i.test(String(r[i] ?? "").trim()))) || (named && mostly && !hasDay(r) && into >= 0 && !empty(r[into])))); running -= body.length;
   if (running) warnings.push(`${count(running, "open trade")} left out.`);
   const COST = /^(?:(?:entry|exit|open(?:ing)?|clos(?:e|ing)|total|clearing|exchange|ip|nfa|broker|trading|transaction) )?(?:commissions?|fees?|comm\.?)(?: |$)|^(?:swap|taxes)(?: |$)/, fee1 = head.map((x, i) => (COST.test(x) && !/%|\b(?:open|close|coin|currency|asset|rate|type|pct|percent)$/.test(x) ? i : -1)).filter((i) => i >= 0 && i !== P && col(i).some((v) => amount(v, false)));
   const wholeFee = fee1.filter((i) => /^total /.test(head[i])), costs = wholeFee.length ? wholeFee : fee1, net = /\bnet\b|after|comm$/.test(head[P]);

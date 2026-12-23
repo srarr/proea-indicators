@@ -381,12 +381,14 @@ to hide one that we made up, and there are others.
 or when there is one row a week or a month, such a file can be a list of trades too. Then it is read as trades, and the sheet warns that its test is worth nothing if they aren't. A
 list of small numbers without dates gets the same warning.
 
-Returns are percent or fractions by their size, and the sheet says each time how it read them. A % in the name of the column counts too: 0.04 is 0.04% under `Return (%)`, and 4% under a name
-without it. When the name says one thing and the size another, the sheet asks. In a workbook, and under `pct`, only the size counts, because there a fraction can stand under such a name.
+Returns are percent or fractions by their size, and the sheet says each time how it read them. A % in the name of the column counts too: 0.08 is 0.08% under `Return (%)`, and 8% under a name
+without it. When days move by about 0.015 to 0.06 under such a name, it can be a calm fund or a wild coin, and the sheet asks. Below that it goes by the size, and says so. In a workbook, and under `pct`, only the size
+counts, because there a fraction can stand under such a name.
 A % sign behind each number settles it everywhere.
 
-A running return begins near 0, and an account at 1, at 100 or at its money, so the first row mostly tells them apart. Between 0.5 and 20 it can be both. There the moves tell, or the sheet asks. A running return is percent or
-fractions, whichever makes its moves steadier and more usual. Without a % in its name that can go wrong when it ran at a very small size for its first years. And a running profit in money under a name
+A running return begins near 0, and an account at 1, at 100 or at its money, so the first row mostly tells them apart. Between 0.5 and 20 it can be both. There the moves tell, then the size of the first row beside one
+move, or the sheet asks. A running return is percent or fractions, whichever makes its moves steadier and more usual. When its name has a % and its moves say fractions, the sheet asks. Without a % in its name that
+can go wrong when it ran at a very small size for its first years. And a running profit in money under a name
 that doesn't say so, such as `Total` or `Cumulative Net`, is read as percent when the account is small. The sheet says how it read each of these too. Log returns in a column that doesn't say `log` are read as
 plain returns, and the total comes out too low. A strategy that is called like a side column, such as `Low Vol` or `Cash and Carry`, isn't offered when others stand beside it: pick it with `--column`, or give
 it another name.
