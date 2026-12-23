@@ -41,6 +41,7 @@ body:
         - "Supertrend Strategy (strategy)"
         - "SafePreTradeCheck.mqh (mql5/)"
         - "Kill Sheet, the page or the command (kill-sheet/)"
+        - "Ghost Days, the page or the command (ghost-days/)"
         - "The one command, npx (cli/)"
         - "MCP server (mcp/)"
         - "Overlap engine (overlap/)"

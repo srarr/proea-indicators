@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One command for everything here that runs on your computer.
+// One command for the Kill Sheet and the overlap engine. Ghost Days has its own: node ghost-days/cli.mjs
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 //

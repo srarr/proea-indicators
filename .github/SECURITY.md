@@ -20,6 +20,8 @@ Fixes go into the `main` branch. Check against its newest commit first.
 | `SafePreTradeCheck.mqh` (`mql5/`) | Prices, symbol data and free margin, inside MetaTrader | Nothing | Nothing, and no orders |
 | The page from disk (`kill-sheet/kill-sheet.html`) | The files you drop on it | The picture you save and the text you copy | Nothing. Its own policy blocks background requests, and it stores nothing in the browser |
 | The Kill Sheet command (`kill-sheet/cli.mjs`, and its copy in `skills/`) | The files you name, and `kill-sheet-tries.csv` in the folder you work in when you don't say `--tries` | The report and the picture you ask for (`--html`, `--card`), over a file of the same name. One row in `kill-sheet-tries.csv` when you write a version down | Nothing |
+| Ghost Days' page from disk (`ghost-days/ghost-days.html`) | The price file you drop on it | The picture you save. In this browser: your ticket for each market name, and the price file only when you press **Keep this file in this browser**, until you press **Remove it** | Nothing. Its own policy blocks background requests |
+| The Ghost Days command (`ghost-days/cli.mjs`, and its copy in `skills/`) | The price file you name | The page and the picture you ask for (`--html`, `--card`), over a file of the same name | Nothing |
 | The overlap command (`overlap/overlap.mjs`, and its copy in `skills/`) | The price file you name | Nothing | Nothing |
 | The MCP server (`mcp/server.mjs`) | The tables your agent names, and the count file | A report or a picture, never over a file that exists. Rows in the count file, `kill-sheet-tries.csv`: in the folder the app starts it in, in your home folder when that one can't be written, or where your agent says. A copy of trades given as text, in the system's temporary folder, deleted after the answer | Its answers, to the app that started it |
 | `kill-sheet/industries.mjs`, a study | The price file you name, or the one it downloads from Kenneth French's data library | `kill-sheet/industries.json` | Only the request for that file |
@@ -33,7 +35,7 @@ is a page of a website: the site counts that it was used, and sends nothing from
 
 ## What to know before you run it
 
-- **A report holds your trades.** The page that `--html` writes has the whole list in it, and the picture shows the name
+- **A report holds your trades.** The page that `--html` writes has the whole list in it, or for Ghost Days your prices, and the picture shows the name
   of your file. Look before you share one.
 - **The MCP server has the rights of the app that starts it.** It is no sandbox. It opens tables only (.csv, .tsv,
   .txt, .htm, .html and .xlsx), any of them that your account on the computer may read, and an error never repeats a line of
@@ -49,8 +51,8 @@ is a page of a website: the site counts that it was used, and sends nothing from
   In an MCP setting the same text stands in `args`: `"github:srarr/proea-indicators#<full commit id>"`. Or clone the
   repository, check that commit out and start `node mcp/server.mjs`. A tag can be moved, a commit id can't.
 - **The Claude Code plugin has two servers.** It starts the local one above, and connects to ProEA's own at
-  `proea.app/api/mcp` for its two Pine skills. What those two skills send there leaves your computer. The Kill Sheet and
-  the duplicate finder never use it.
+  `proea.app/api/mcp` for its two Pine skills. What those two skills send there leaves your computer. The Kill Sheet,
+  Ghost Days and the duplicate finder never use it.
 - **A webhook alert can move real money.** Anybody who has your receiver's address and token can send it an order. Keep
   both out of screenshots, issues and published scripts.
 - **The GitHub Action shows its result to everybody who can see the repository.** `action.yml` starts `scripts/action.mjs`

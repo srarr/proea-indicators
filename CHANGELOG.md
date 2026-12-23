@@ -2,6 +2,17 @@
 
 All notable changes to these indicators. Dates are UTC. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/): a change to a rule is a minor version, a change that alters past marks is a major one.
 
+## [2.6.0] - 2026-12-23
+
+### Added
+- **Ghost Days** (`ghost-days/`), MIT: put a stop and a target on your chart, and every past day in your price file runs from your entry, from the same clock time, as it was and upside down. It counts how many reach the target first, the stop first, or neither by the close, how long that takes, how far it goes against you before, how many points better than luck an entry must do after costs, and how likely each level is to be touched today. It checks its own odds on your file. Under the chart it draws the same trade at every hour of your day, with how far 1 in 3 got. **Today, by hand:** type the price, today's high and low, and a file from last week still answers for now. The page keeps a file in your browser only when you ask. **Beat the ghosts** deals ten days with the date hidden. One page that opens from disk (`ghost-days.html`), a command line, and a picture to share. It reads files from TradingView, MetaTrader 4 and 5, NinjaTrader and Sierra Chart.
+- **The exam behind it, with its plan, code and prices.** 359,640 forecasts on days no setting had seen, on ETH, BTC and ARB. The largest miss was 2.9 points, against 15.2 for shuffled candles. ETH's quiet days came closest to failing. A harder exam came after it (`rivals.mjs`): a formula and shuffled candles that are told how lively today is. The ghosts came closer in all three markets. The prices are read from the public chain.
+- **What the clock and the day do to a target** (`ghost-days/by-hour.mjs`): the same 2R trade, entered blind 39,960 times. With 22 hours of the day left the target came first 31 times in 100, with 3 hours left 7. How far 1 in 3 gets before its stop falls from 1.8R to 0.7R. At 14:00 it is 16 on quiet days and 29 on busy ones. Before costs the average trade came to about the same at every hour, and most of its small plus is how a stop is booked. And how often noise alone reaches a tight and a wide stop first.
+- **A fifth agent skill**, `ghost-days`: the odds of a stop and a target from a price file, counted on your computer.
+
+### Changed
+- README: Ghost Days has its own part on the front page, with the page in motion, the same trade at three hours, and the exam.
+
 ## [2.5.0] - 2026-12-22
 
 ### Fixed
