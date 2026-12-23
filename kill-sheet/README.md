@@ -386,9 +386,9 @@ without it. When days move by about 0.015 to 0.06 under such a name (months by 0
 counts, because there a fraction can stand under such a name.
 A % sign behind each number settles it everywhere.
 
-A running return begins near 0, and an account at 1, at 100 or at its money, so the first row mostly tells them apart. Between 0.5 and 20 it can be both. There the moves tell, then the size of the first row beside one
-move, or the sheet asks. A running return is percent or fractions, whichever makes its moves steadier and more usual. When its name has a % and its moves say fractions, the sheet asks. Without a % in its name that
-can go wrong when it ran at a very small size for its first years. And a running profit in money under a name
+A running return begins near 0, and an account at 1, at 100 or at its money, so the first row mostly tells them apart. Between 0.5 and 20 it can be both. There the moves tell. When they don't, a first row near 1, or a whole number, is an account when it is large beside one
+move, and otherwise the sheet asks. A running return is percent or fractions, whichever makes its moves steadier and more usual. When its name has a % and its moves say fractions, the sheet asks. It also asks about a few accounts that
+began at a small size, and above 3% a day the name can win. Without a % in its name that can go wrong when it ran at a very small size for its first years. And a running profit in money under a name
 that doesn't say so, such as `Total` or `Cumulative Net`, is read as percent when the account is small. The sheet says how it read each of these too. Log returns in a column that doesn't say `log` are read as
 plain returns, and the total comes out too low. A strategy that is called like a side column, such as `Low Vol` or `Cash and Carry`, isn't offered when others stand beside it: pick it with `--column`, or give
 it another name.

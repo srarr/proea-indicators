@@ -17,10 +17,10 @@
 
 不用注册，不用 API key，交易记录不会离开你的电脑。它能读任何语言导出的 TradingView 交易清单。下载到本地的页面有中文界面；在线页面和终端还是英文的。
 
-- **浏览器：**[打开 Kill Sheet](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=readme_zh-cn)。打开就是上面这个回测，不需要准备文件：按 **Kill it for me**，然后再打开你自己的交易清单。
-- **终端：**`npx github:srarr/proea-indicators` 播放示例。后面加上 `trades.csv --tries 100` 就能检验你自己的。（需要 Node 20 或更新版本，以及 git。）
-- **AI 应用：**运行 `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`，然后问它：*“检验 trades.csv，我大约试了 100 个版本。”* [Codex、Cursor、Gemini CLI 等](../../mcp/README.md)。应用会拿到检验结果里的数字；你贴进对话框的交易也会发给它，所以请给它文件路径。
-- **离线：**下载 [`kill-sheet.html`](../../kill-sheet/kill-sheet.html)（点 **Download raw file**）。整个页面就是这一个文件，里面没有任何往外发送数据的代码。浏览器是简体中文的，它就显示中文，右上角可以切换。这些中文由机器翻译，还没有母语者检查过。
+- **浏览器**：[打开 Kill Sheet](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=readme_zh-cn)。打开就是上面这个回测，不需要准备文件：按 **Kill it for me**，然后再打开你自己的交易清单。
+- **终端**：`npx github:srarr/proea-indicators` 播放示例。后面加上 `trades.csv --tries 100` 就能检验你自己的。（需要 Node 20 或更新版本，以及 git。）
+- **AI 应用**：运行 `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`，然后问它：*“检验 trades.csv，我大约试了 100 个版本。”* [Codex、Cursor、Gemini CLI 等](../../mcp/README.md)。应用会拿到检验结果里的数字；你贴进对话框的交易也会发给它，所以请给它文件路径。
+- **离线**：下载 [`kill-sheet.html`](../../kill-sheet/kill-sheet.html)（点 **Download raw file**）。整个页面就是这一个文件，里面没有任何往外发送数据的代码。浏览器是简体中文的，它就显示中文，右上角可以切换。这些中文由机器翻译，还没有母语者检查过。
 
 **手里只有每日收益或净值曲线？** 把它交易的那个市场的价格一起给它：`npx github:srarr/proea-indicators equity.csv --prices spy.csv --tries 100`，或者在页面上把两个文件都打开。这时它按月来数，因为一天不等于一笔交易，并且会扣掉市场本身的涨跌。没有价格，或者每月只有一行，它绝不会说 ALIVE。
 

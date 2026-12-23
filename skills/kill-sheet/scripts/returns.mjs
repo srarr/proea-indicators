@@ -37,7 +37,7 @@ const HIGH = alone(/最高(?:价格?|價格?)?|高値|고가|(?:tages)?hoch(?:ku
 /** Columns that stand beside a result and are none, and columns that only a list of trades has. */
 const ASIDE = alone(/(?:开盘|開盤|最高|最低|[前昨]收[盘盤]?)(?:价格?|價格?|净值|淨值|权益|指数|指數)?|涨跌[幅额]?|漲跌[幅額]?|振幅|[换換]手率?|成交(?:量|额|額|金额|金額|笔数)?|始値|高値|安値|出来高|売買(?:高|代金)|시가(?:총액)?|고가|저가|거래(?:량|대금)|(?:最大|当前|当日|日|总|平均|目标|策略|组合)*(?:回撤|仓位|倉位|持仓)(?:率|幅度|比例|市值|数量|金额|成本)?|er[oö]ffnung(?:skurs)?|(?:tages)?(?:hoch|tief)(?:st)?(?:kurs)?|h[oö]chst(?:kurs)?|apertura|abertura|ouverture|открытие|m[aá]xim[oa]|m[ií]nim[oa]|massimo|plus (?:haut|bas)|максимум|минимум|volum[ei]n?|объ[её]м/, /draw ?down|under ?water|duration|\bdd\b|exposure|leverage|position|signal|turn ?over|sharpe|sortino|rolling|volatil|\bvol(?:ume)?\b|\bcash\b|holding|\bcount\b|\btrades?\b|\bfees?\b|commission|\bweight(?!ed)|\bload\b|high ?water|\bpeak\b|risk ?free|\brf\b|^(?:open|high|low|pre(?:v(?:ious)?)? ?close)\b/);
 /** A profit in money, by its name or by the sign of a currency behind it, unless the name says percent anywhere. 0.1% is a cost and no unit. And the names that an account has. */
-const MONEY = /\b(?:p ?& ?l|p\/l|pnl|profits?|gains?|loss|gewinn|verlust|g ?& ?v|ganancias?|beneficios?|lucro|résultat|прибыль)\b|盈亏|盈虧|損益|利润|利潤|利益|손익/, CASH = /(?:^|[ (（])(?:[$€£¥₩]|[万萬]?[元円圓]|원)[)）]?$/, PERCENT = /(?:^|[^\d ]) ?%|\b(?:pct|perc|per cent)/, ACCOUNT = /\b(?:equity|nav|net asset value|net liquidation|net worth|balance|capital|wealth)\b/;
+const MONEY = /\b(?:p ?& ?l|p\/l|pnl|profits?|gains?|loss|gewinn|verlust|g ?& ?v|ganancias?|beneficios?|lucro|résultat|прибыль)\b|盈亏|盈虧|[损損]益|利润|利潤|利益|손익/, CASH = /(?:^|[ (（])(?:[$€£¥₩]|[万萬]?[元円圓]|원)[)）]?$/, MADE = /\b(?:returns?|rets?|net|result)\b|收益|収益|[损損]益|수익/, PERCENT = /(?:^|[^\d ]) ?%|\b(?:pct|perc|per cent)/, ACCOUNT = /\b(?:equity|nav|net asset value|net liquidation|net worth|balance|capital|wealth)\b/;
 /** Names of a running return, and of a return, that say so in any language. `df.pct_change()` holds fractions, whatever its name says. */
 const RUNS = /\b[ck]um|累(?:计|計|积|積)(?!净值|淨值)|누적|\bacumulad/, RATE = /收益率|报酬率|報酬率|リターン|수익률|\brendite|\brendimiento|\brentabilidad|\bgrowth\b(?! of\b)|доходност/, unitOf = (name) => PERCENT.test(name) && !/\bpct change\b/.test(name);
 /** The names that a column of dates has. */
@@ -116,7 +116,7 @@ function spacing(days) {
   return { gap, every, even, full: gap <= 1.5 ? own.length / (1 + (5 / 7) * span) : (own.length * gap) / Math.max(1, span) };
 }
 /** Whether the numbers are a level that moves a little from row to row, and not returns around zero. A price can be 0.00002; a column called returns can't be that small and a level. */
-const level = (v, name = "") => { const q = v.filter((x) => x !== null), least = RETURN.test(name) ? 0.05 : 0; return q.every((x) => x > least) && middle(q.slice(1).map((x, i) => Math.abs(x / q[i] - 1))) < (least || q.every((x) => x > 0.05) ? 0.2 : 0.05); };
+const level = (v, name = "") => { const q = v.filter((x) => x !== null), least = RETURN.test(name) ? 0.05 : 0; return q.every((x) => x > least) && !((least || RATE.test(name)) && jumpy(q)) && middle(q.slice(1).map((x, i) => Math.abs(x / q[i] - 1))) < (least || q.every((x) => x > 0.05) ? 0.2 : 0.05); };
 
 /** Whether the numbers jump about their middle, as returns do, and don't walk away from where they were, as an account does. A name can't tell: `equity.pct_change()` is still called equity. */
 const walks = (v) => { const q = v.filter((x) => x !== null), m = sum(q) / q.length; return sum(q.slice(1).map((x, i) => (x - q[i]) ** 2)) / sum(q.map((x) => (x - m) ** 2)); }, jumpy = (v) => walks(v) > 1;
@@ -150,7 +150,8 @@ function mended(prices) {
  * Whether a running return is in percent and not in fractions. How large its moves are doesn't tell: they grow with the account. So it is read both ways, and
  * each reading says how much the account moved a day, in stretches of 20 moves without the largest one. The right reading has moves that stay alike, and near what
  * accounts do. 10% a day for a whole stretch is no fraction, also when it ran at a small size until then. The three numbers were set on made-up accounts.
- * `unit`: the name says percent. That counts for much, and not for everything, because some files write 0.05 under "Return %": then growth() asks.
+ * `unit`: the name says percent. That counts for much, and not for everything, because some files write 0.05 under "Return %". `parts`: the moves alone say fractions, by a margin
+ * that every made-up file of fractions passed, up to 3% a day, and few of an account whose size grew tenfold. When the name says percent, growth() asks then.
  * `above`: how much worse the numbers do as the account itself, or -Infinity when they can't be one. No first row is +50% or more, so then they are no fractions.
  */
 function readings(seen, gap, unit) {
@@ -161,18 +162,18 @@ function readings(seen, gap, unit) {
   };
   const off = (all) => { const q = all.map((v) => Math.log(v / 0.005)), m = sum(q) / q.length; return sum(q.map((v) => (v - m) ** 2)) / q.length + 0.07 * m * m; }, one = sizes(1);
   const [percent, parts] = [off(sizes(100)), one.some((v) => v > 0.1) ? Infinity : off(one)];
-  return { percent: percent < parts + (unit ? 1 : 0), above: seen.every((x) => x > 0) ? off(sizes(0)) - (seen[0] < 0.5 ? Math.min(percent, parts) : percent) : -Infinity };
+  return { percent: percent < parts + (unit ? 1 : 0), parts: parts <= percent - 0.2, above: seen.every((x) => x > 0) ? off(sizes(0)) - (seen[0] < 0.5 ? Math.min(percent, parts) : percent) : -Infinity };
 }
 /** The usual size of the first moves: later ones are as large as the account grew. */
 const early = (seen) => seen.slice(1).map((x, i) => x - seen[i]).filter((x) => x).slice(0, 60), step = (seen) => Math.sqrt(sum(early(seen).map((x) => x * x)) / Math.max(1, early(seen).length));
 /**
  * Whether numbers that move a little from row to row are a running return that never came back to 0, and not the account. No account begins below half a unit, and none at 20% or
- * more is the first row of a return. Between them it can be both, an index from 10 or a first month of 10%: then the moves tell. When they don't, a first row of eight usual
- * moves or more is an account (0), because a running return begins with one move, and below that nothing tells (null). Near 1 that holds under every name. Elsewhere a name that says nothing is only a running return when the account would have grown to five times its first row, and moves less steadily.
+ * more is the first row of a return. Between them it can be both, an index from 10 or a first month of 10%: then the moves tell. When they don't, a first row near 1
+ * or a whole number, of eight usual moves or more, is an account (0), because a running return begins with one move. A file can also begin in the middle of a run, so everywhere else nothing tells (null). Near 1 that holds under every name. Elsewhere a name that says nothing is only a running return when the account would have grown to five times its first row, and moves less steadily.
  */
 function climbs(seen, gap, unit, named) {
   const a = seen[0]; if (unit) return a < 50; if (a >= 20) return false; if (named && a < 0.5) return true;
-  const { above } = readings(seen, gap); if (named || (a > 0.8 && a < 1.25)) return Math.abs(above) >= 0.3 ? above > 0 : a === 1 || a > 8 * step(seen) ? 0 : null;
+  const { above } = readings(seen, gap), near = a > 0.8 && a < 1.25; if (named || near) return Math.abs(above) >= 0.3 ? above > 0 : a === 1 || ((near || Number.isInteger(a)) && a > 8 * step(seen)) ? 0 : null;
   return a < 0.2 * Math.max(...seen) && above > 0.1;
 }
 
@@ -183,24 +184,26 @@ function growth(table, col, { notes = [], capital = null, market = false } = {})
   if (seen.length < 5) fail(`The column ${col.shown} has too few numbers.`);
   let g;
   // returns of 0.08 a day under "Return (%)" are a calm fund's, and at 0.04 the name and the size say two things, so the person has to. A workbook can show 0.04 as 4%
-  // there, and pandas keeps fractions under "pct": those go by their size. A month of 0.3 is a bond fund's, because no strategy moves by 30% every month
-  const low = !col.signed && !col.raw && unit && /%|percent|prozent/.test(col.name), percent = (list) => { const moves = list.filter((x) => x !== 0), usual = Math.sqrt(sum(moves.map((x) => x * x)) / Math.max(1, moves.length)), bar = 0.12 * Math.sqrt(Math.max(1, gap)), from = low ? Math.min(0.5 * bar, 0.2) : bar; return { money: usual / 100 > bar && !col.signed, is: col.signed || usual > from || list.some((x) => x <= -1), sure: col.signed || usual > 2.5 * bar || (!low && usual < 0.4 * bar), torn: low && usual > 0.125 * bar && usual <= from, like: moves.find((x) => Math.abs(x) >= 0.5 * usual) ?? 0 }; };
-  // The first moves tell money from the rest. A profit begins with one of them, and what begins at 20 of them under a name that only ends in $ is the account
-  const first = cum || flat ? percent(early(seen)) : null, cash = CASH.test(col.name) && !ACCOUNT.test(col.name), profit = !market && first?.is && !unit && ((MONEY.test(col.name) && !RETURN.test(col.name)) || (cash && Math.abs(seen[0]) < 20 * step(seen))) && !ACCOUNT.test(col.name) && (cum || Math.abs(seen[0]) < 0.2 * Math.max(...seen.map(Math.abs)));
+  // there, and pandas keeps fractions under "pct": those go by their size. A month of 0.3 is a bond fund's, because no strategy moves by 30% every month,
+  // and months that would make 8,000 times the money are percent under every name
+  const low = !col.signed && !col.raw && unit && /%|percent|prozent/.test(col.name), percent = (list) => { const moves = list.filter((x) => x !== 0), usual = Math.sqrt(sum(moves.map((x) => x * x)) / Math.max(1, moves.length)), bar = 0.12 * Math.sqrt(Math.max(1, gap)), from = low ? Math.min(0.5 * bar, 0.2) : bar; return { money: usual / 100 > bar && !col.signed, is: col.signed || usual > from || list.some((x) => x <= -1) || (usual > 0.4 * bar && sum(list.map((x) => Math.log1p(x))) > 9), sure: col.signed || usual > 2.5 * bar || (!low && usual < 0.4 * bar), torn: low && usual > 0.125 * bar && usual <= from, like: moves.find((x) => Math.abs(x) >= 0.5 * usual) ?? 0 }; };
+  // The first moves tell money from the rest. A profit begins with one of them, and what begins at 20 of them (4 when the rows are months) under a name that only ends in $
+  // is the account. A name that adds up a result in money, such as 累计收益(元), stays a profit: the file can begin years after the account
+  const first = cum || flat ? percent(early(seen)) : null, cash = CASH.test(col.name) && !ACCOUNT.test(col.name), profit = !market && first?.is && !unit && ((MONEY.test(col.name) && !RETURN.test(col.name)) || (cash && ((RUNS.test(col.name) && MADE.test(col.name)) || Math.abs(seen[0]) < Math.max(4, 20 / Math.sqrt(Math.max(1, gap))) * step(seen)))) && !ACCOUNT.test(col.name) && (cum || Math.abs(seen[0]) < 0.2 * Math.max(...seen.map(Math.abs)));
   if (up === null && !profit) fail(`The column ${col.shown} begins at ${seen[0]}. That can be an account, or a running return of ${seen[0]}%. Write % in its name for the return, or call it Equity.`);
   if (flat || profit || (called && !cum)) {
     let from = 0;
     if (profit || seen.some((x) => x <= 0)) {
       if (!profit && (Math.abs(seen[0]) > 0.02 * Math.max(...seen.map(Math.abs)) || (seen[0] > 0 && seen.every((x) => x >= 0)))) fail(`The column ${col.shown} falls to 0 or below, so the growth can't be read from it.`);
-      if (!(capital > 0)) fail(profit ? `The column ${col.shown} looks like a running profit in money, and not like an account. If it is in percent, write % in its name. If not, add the account it started with to every row.` : `The column ${col.shown} starts at 0, so it is a running profit and not an account. Add the account it started with to every row.`, { needs: "capital" });
+      if (!(capital > 0)) fail(profit ? `The column ${col.shown} looks like a running profit in money, and not like an account. If it is in percent, write % in its name. If it is the account itself, call it Equity. If not, add the account it started with to every row.` : `The column ${col.shown} starts at 0, so it is a running profit and not an account. Add the account it started with to every row.`, { needs: "capital" });
       from = capital;
     }
     if (seen.some((x) => x + from <= 0)) fail("The losses are larger than the account given.");
     g = v.map((x) => (x === null ? null : Math.log(x + from)));
-    if (!from && !market && !log && (said || cash || up === 0 || (!EQUITY.test(col.name) && seen[0] < 20 && seen[0] !== 1))) notes.push(`${col.shown} was read as an account: ${seen[0]} at the start and ${seen.at(-1)} at the end.`);
+    if (!from && !log && (up === 0 || (!market && (said || cash || (!EQUITY.test(col.name) && seen[0] < 20 && seen[0] !== 1))))) notes.push(`${col.shown} was read as an account: ${seen[0]} at the start and ${seen.at(-1)} at the end.`);
   } else if (cum) {
-    const by = col.signed || (log ? percent(seen.slice(1).map((x, i) => x - seen[i])).is : readings(seen, gap, unit).percent) ? 100 : 1;
-    if (by === 1 && low && !log) { const x = Number(seen.at(-1).toPrecision(4)); fail(`The column ${col.shown} ends at ${x}. By its name that is ${x}%, by its moves ${Number((100 * x).toPrecision(4))}%. Write a % sign behind each number, or take the % out of the name.`); }
+    const two = log ? null : readings(seen, gap, unit), by = col.signed || (two ? two.percent : percent(seen.slice(1).map((x, i) => x - seen[i])).is) ? 100 : 1;
+    if (two?.parts && unit && !col.signed && (low || by === 100)) { const x = Number(seen.at(-1).toPrecision(4)); fail(`The column ${col.shown} ends at ${x}. By its name that is ${x}%, by its moves ${Number((100 * x).toPrecision(4))}%. Write a % sign behind each number, or take the % out of the name.`); }
     if (!log && seen.some((x) => x / by <= -1)) fail(`The column ${col.shown} falls below -100%.`);
     g = v.map((x) => (x === null ? null : log ? x / by : Math.log1p(x / by)));
     notes.push(`${col.shown} was read as a running ${log ? "log " : ""}return: ${seen.at(-1)} at the end is ${Number((100 * (log ? Math.expm1(seen.at(-1) / by) : seen.at(-1) / by)).toPrecision(4))}%.`);
@@ -216,6 +219,7 @@ function growth(table, col, { notes = [], capital = null, market = false } = {})
     if (empty) notes.push(`${plural(empty, "row has", "rows have")} no number, and count${empty === 1 ? "s" : ""} as 0.`);
     let run = 0; g = v.map((x) => (run += x === null ? 0 : log ? x / by : Math.log1p(x / by)));
   }
+  if (capital > 0 && !market && !(profit || ((flat || called) && seen.some((x) => x <= 0)))) notes.push(`The account of ${whole(capital)} that you gave isn't used, because ${col.shown} is no profit in money.`);
   // one number a day: the last one. Hours tell nothing that months need
   const t = [], out = [];
   days.forEach((d, i) => { if (g[i] === null || !keep[i]) return; if (t.at(-1) === d) out[out.length - 1] = g[i]; else { t.push(d); out.push(g[i]); } });
