@@ -308,7 +308,8 @@ const alike = (y, x, b) => { const rest = y.map((v, i) => v - b * x[i]), [mr, my
  * `held`: its average exposure, the mean of those stretches. Not one slope through everything: wild months weigh most in that, so
  * one that holds more while the market is calm would look as if it held little, and the market's rise would pass for skill. Inside
  * a stretch the wild days weigh most in the same way, so one that steps aside on days that are known to be wild, a weekday or the
- * days of news, is measured a second way: its return over the market's, day by day, each day alike. The larger of the two counts.
+ * days of news, is measured a second way: its return over the market's, day by day, each day alike. The larger of the two counts. One that
+ * goes short on those days can look short in the first way and long in the second: then the one that the market paid counts.
  * `still`: what it made in a row in which the market didn't move. One that only gets in and out of this market makes nothing then,
  * when a row is a day: within a week it can get in and out and be paid for that. So this is another market, interest, dividends or insurance that it sold. The quiet rows say it best: each one is weighed by how
  * much the market's own move blurs it.
@@ -328,7 +329,7 @@ export function holding(r, m) {
   for (let i = 0; i < n; i++) if (Math.abs(at[i]) > usual) { each += Math.max(-5, Math.min(5, r[i] / at[i])); seen++; }
   const part = looked ? slopes / looked : 0, row = seen ? each / seen : 0;
   for (let i = 0; i < n; i++) { if (i >= W && Math.abs(at[i]) > usual && Math.abs(r[i]) > 0.05 * Math.abs(at[i])) { const j = run < 0 ? 0 : 2; after[j] += Math.abs(r[i]); after[j + 1] += Math.abs(at[i]); } run += r[i] - (r[i - W] ?? 0); }
-  return { at, fit: Math.max(0, local, sizes[0].share), held: row * part > 0 && Math.abs(row) > Math.abs(part) ? row : part, still: sum(weigh.map((v, i) => v * rest[i])) / sum(weigh), adds: after.every((v) => v > 0) ? after[0] / after[1] / (after[2] / after[3]) : 1 };
+  return { at, fit: Math.max(0, local, sizes[0].share), held: (row * part > 0 ? Math.abs(row) > Math.abs(part) : (row - part) * sum(at) > 0) ? row : part, still: sum(weigh.map((v, i) => v * rest[i])) / sum(weigh), adds: after.every((v) => v > 0) ? after[0] / after[1] / (after[2] / after[3]) : 1 };
 }
 
 /**

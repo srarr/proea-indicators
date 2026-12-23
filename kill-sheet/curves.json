@@ -56,6 +56,7 @@
   "weeks12": { "label": "Holds half of the time, and the file has one row a week", "real": true, "sharpe": 1.2, "months": 116, "days": 0.997, "raw": 0.996, "slope": 0.8, "byMonth": 0.809, "byDay": 0.826, "both": 0.804, "stamp": 0.151, "stopped": 0.033, "caught": 0.947, "whileItRises": 0.762 },
   "weekday": { "label": "Out on one weekday, which swings twice as much", "real": false, "months": 174, "days": 0.496, "raw": 0.37, "slope": 0.15, "byMonth": 0.022, "byDay": 0.025, "both": 0.021, "stamp": 0.015 },
   "news": { "label": "Out on the days of news, one in eight, which swing twice as much", "real": false, "months": 174, "days": 0.562, "raw": 0.422, "slope": 0.111, "byMonth": 0.015, "byDay": 0.018, "both": 0.013, "stamp": 0.013 },
-  "split": { "label": "Buys at random in a stock that rises 25% a year, two splits left in its prices", "real": false, "months": 139, "days": 0.453, "raw": 0.289, "slope": 0.269, "byMonth": 0.155, "byDay": 0.154, "both": 0.147, "stamp": 0.022 }
+  "split": { "label": "Buys at random in a stock that rises 25% a year, two splits left in its prices", "real": false, "months": 139, "days": 0.453, "raw": 0.289, "slope": 0.269, "byMonth": 0.155, "byDay": 0.154, "both": 0.147, "stamp": 0.022 },
+  "against": { "label": "Long, but short on one weekday, which swings three times as much, rising 14% a year", "real": false, "months": 174, "days": 0.181, "raw": 0.074, "slope": 0.074, "byMonth": 0.02, "byDay": 0.022, "both": 0.019, "stamp": 0.013 }
  }
 }

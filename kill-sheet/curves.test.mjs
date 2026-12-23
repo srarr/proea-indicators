@@ -240,7 +240,15 @@ test("the kill line that a person follows month by month from the sentence cross
 test("days that are known to be wild and were sat out don't hide how much of the market it held", () => {
   // it holds the market on four days of five, or on seven of eight, and the wild days are the ones it is out
   for (const [name, true_] of [["weekday", 0.8], ["news", 7 / 8]]) { let held = 0, green = 0; for (let k = 1; k <= 20; k++) { const [c, prices] = files(days(CASES[name], random(k))), s = curveSheet(c, { prices, line: null }); held += s.prices.beta / 20; green += vitals(s).state === "alive"; } assert.ok(Math.abs(held - true_) < 0.1, `${name}: ${held}`); assert.ok(green <= 2, `${name}: ${green}`); }
-  for (const k of ["weekday", "news", "split"]) assert.ok(rates[k].stamp < 0.05, `${k}: ${rates[k].stamp}`);
+  for (const k of ["weekday", "news", "split", "against"]) assert.ok(rates[k].stamp < 0.05, `${k}: ${rates[k].stamp}`);
+});
+
+test("a rule that goes short on days that are known to be wild doesn't get the market's rise for skill", () => {
+  // long on four days of five and short on the fifth: 0.6 of the market on average. By the wild days alone it looks short, and with days five times as wild more short than it is long
+  for (const more of [{}, { swings: 5, mu: Math.log1p(0.3) / 252 }]) {
+    let held = 0, green = 0, passed = 0; for (let k = 1; k <= 60; k++) { const [c, prices] = files(days({ ...CASES.against, ...more }, random(k))), s = curveSheet(c, { prices, line: null }); held += s.prices.beta / 60; passed += s.luck.p < 0.05; green += vitals(s).state === "alive"; }
+    assert.ok(held > 0.35 && held < 0.7, `${held}`); assert.ok(passed >= 4 && green <= 3, `${passed} passed as they stand, ${green} are ALIVE`);
+  }
 });
 
 test("a split that was left in the prices is said, and it never makes a market that rose look flat", () => {
@@ -391,7 +399,7 @@ test("no kind without an edge is called ALIVE more than 8 times in 100, and READ
   for (const [k, q] of Object.entries(rates)) { if (!q.real) assert.ok(q.stamp <= 0.08, `${k}: ${q.stamp}`); }
   // every kind without an edge that the page names, and the ones that only the table of steps has
   const steps = ["index", "calm", "smooth", "doubles", "cash", "puts", "booked", "split"];
-  for (const k of ["flat", "index", "often", "coin", "sides", "sized", "wild", "wildCoin", "spells", "part", "weeks", "holds", "other", "near", "calm", "trend", "dips", "doubles", "puts", "pays", "cash", "bonds", "weekday", "news", "split"]) assert.ok(README.includes(`| ${pct(rates[k].days)} | ${pct(rates[k].stamp)} |`), `${k}: | ${pct(rates[k].days)} | ${pct(rates[k].stamp)} |`);
+  for (const k of ["flat", "index", "often", "coin", "sides", "sized", "wild", "wildCoin", "spells", "part", "weeks", "holds", "other", "near", "calm", "trend", "dips", "doubles", "puts", "pays", "cash", "bonds", "weekday", "news", "split", "against"]) assert.ok(README.includes(`| ${pct(rates[k].days)} | ${pct(rates[k].stamp)} |`), `${k}: | ${pct(rates[k].days)} | ${pct(rates[k].stamp)} |`);
   for (const k of steps) assert.ok(README.includes(`| ${["slope", "byMonth", "both", "stamp"].map((u) => pct(rates[k][u])).join(" | ")} |`), k);
   for (const k of ["half", "seldom", "sides", "sized", "part", "weeks"]) assert.ok(README.includes(`| ${[5, 8, 12].map((e) => pct(rates[`${k}${e}`].stamp)).join(" | ")} |`), `${k}: ${[5, 8, 12].map((e) => pct(rates[`${k}${e}`].stamp)).join(" | ")}`);
   // the kill line, on the kinds that were ALIVE a hundred times or more. The page and the command say the first of these too

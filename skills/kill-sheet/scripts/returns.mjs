@@ -28,13 +28,16 @@ const fail = (words, more = {}) => { throw Object.assign(new KillSheetError(word
 /* ---------- reading ---------- */
 
 const EQUITY = /\b(?:equity|nav|net asset value|net liquidation|net worth|portfolio|account|balance|capital|wealth|growth|value|cum\w*)\b/, RETURN = /\b(?:returns?|rets?|pct change|perf(?:ormance)?)\b/, OWN = /\b(?:strateg(?:y|ies)|portfolio|system|algo\w*|bot|model)\b/;
-const MARKET = /基准|基準|大盘|大盤|买入(?:并|後|后)?持有|ベンチマーク|벤치마크|бенчмарк|^(?:沪深 ?300|上证(?:综指|指数)?|中证 ?\d+|恒生指数|日経(?:平均|225)?|코스피)|bench|\bmarket\b(?! value)|\basset\b(?! value)|buy ?(?:and|&|n)? ?(?:and )?hold|\bb ?& ?h\b|\bhodl\b|^(?:spy|spx|qqq|gspc|\^gspc|sp ?500|s&p ?500|btc|btcusdt?|btc-usd)(?: (?:returns?|rets?|close|price|index))?$/, LOG = /\blog(?!in)|\bln\b/, PRICE = [/\badj\w* close\b|(?:复权|復權|调整|調整)[后後]?(?:收盘|收盤|收市|終値)/, /\bclos(?:e|ing)\b(?! (?:time|date|at)\b)|^(?:收盘|收盤|收市)(?!时间|時間|日)|^終値|^종가|^(?:schluss(?:kurs)?|cierre|fechamento|chiusura|cl[oô]ture)(?: |$)|^закрытие/, /^(?:price|last|settle\w*|rate)\b/];
+/** In another language a name counts whole, with its unit at most: a strategy can be called Hochfrequenz, 沪深300增强 or 종가 베팅. `other` is what counts anywhere. */
+const alone = (words, other) => new RegExp(`${other.source}|^(?:${words.source})(?=$|（| (?:in )?(?:.|[万亿萬億千百][元股手]|[前后後不]复权|eur|usd|chf|gbp)$)`);
+const MARKET = alone(/(?:沪深 ?300|上证(?:综指|指数)?|中证 ?\d+|恒生指数|大盘|大盤|日経(?:平均|225)?(?:株価)?|코스피(?: ?200)?)(?:指数|收益率?|净值|涨跌幅|收盘价?)*/, /基准|基準|买入(?:并|後|后)?持有|ベンチマーク|벤치마크|бенчмарк|bench|\bmarket\b(?! value)|\basset\b(?! value)|buy ?(?:and|&|n)? ?(?:and )?hold|\bb ?& ?h\b|\bhodl\b|^(?:spy|spx|qqq|gspc|\^gspc|sp ?500|s&p ?500|btc|btcusdt?|btc-usd)(?: (?:returns?|rets?|close|price|index))?$/), LOG = /\blog(?!in)|\bln\b/;
+const PRICE = [/\badj\w* close\b|(?:复权|復權|调整|調整)[后後]?(?:收盘|收盤|收市|終値)/, alone(/(?:收盘|收盤|收市)(?:价格?|價格?|指数|指數)?|終値|종가|(?:schluss(?:kurs)?|cierre|fechamento|chiusura|cl[oô]ture|закрытие)(?: (?:adj|aju|agg|rett|ber|скор)[^ ]*)?/, /\bclos(?:e|ing)\b(?! (?:time|date|at)\b)/), /^(?:price|last|settle\w*|rate)\b/];
 /** The word for the day's high says that a table holds prices. */
-const HIGH = /\bhigh\b(?! ?water)|^(?:最高|高値|고가|hoch|m[aá]ximo|m[aá]xima|massimo|plus haut|максимум)/;
+const HIGH = alone(/最高(?:价格?|價格?)?|高値|고가|(?:tages)?hoch(?:kurs)?|h[oö]chst(?:kurs)?|m[aá]xim[oa]|massimo|plus haut|максимум/, /\bhigh\b(?! ?water)/);
 /** Columns that stand beside a result and are none, and columns that only a list of trades has. */
-const ASIDE = /^(?:开盘|開盤|始値|시가|er[oö]ffnung|apertura|abertura|ouverture|открытие|最高|高値|고가|hoch|m[aá]xim[oa]|massimo|plus haut|максимум|最低|安値|저가|tief|m[ií]nim[oa]|minimo|plus bas|минимум|前收|昨收|涨跌|漲跌|振幅|换手|成交|出来高|거래량|volum[ei]n?|объ[её]м)|回撤|仓位|倉位|持仓|draw ?down|under ?water|duration|\bdd\b|exposure|leverage|position|signal|turn ?over|sharpe|sortino|rolling|volatil|\bvol(?:ume)?\b|\bcash\b|holding|\bcount\b|\btrades?\b|\bfees?\b|commission|\bweight|\bload\b|high ?water|\bpeak\b|risk ?free|\brf\b|^(?:open|high|low)\b/;
-/** A profit in money, by its name: not one in percent. And the names that an account has. */
-const MONEY = /\b(?:p ?& ?l|p\/l|pnl|profits?|gains?|loss)\b(?! ?(?:%|pct|percent))/, ACCOUNT = /\b(?:equity|nav|net asset value|net liquidation|net worth|balance|capital|wealth)\b/;
+const ASIDE = alone(/(?:开盘|開盤|最高|最低|[前昨]收[盘盤]?)(?:价格?|價格?|净值|淨值|权益|指数|指數)?|涨跌[幅额]?|漲跌[幅額]?|振幅|[换換]手率?|成交(?:量|额|額|金额|金額|笔数)?|始値|高値|安値|出来高|売買(?:高|代金)|시가(?:총액)?|고가|저가|거래(?:량|대금)|.*(?:回撤|仓位|倉位|持仓)(?:率|幅度|比例|市值|数量|金额|成本)?|er[oö]ffnung(?:skurs)?|(?:tages)?(?:hoch|tief)(?:st)?(?:kurs)?|h[oö]chst(?:kurs)?|apertura|abertura|ouverture|открытие|m[aá]xim[oa]|m[ií]nim[oa]|massimo|plus (?:haut|bas)|максимум|минимум|volum[ei]n?|объ[её]м/, /draw ?down|under ?water|duration|\bdd\b|exposure|leverage|position|signal|turn ?over|sharpe|sortino|rolling|volatil|\bvol(?:ume)?\b|\bcash\b|holding|\bcount\b|\btrades?\b|\bfees?\b|commission|\bweight(?!ed)|\bload\b|high ?water|\bpeak\b|risk ?free|\brf\b|^(?:open|high|low)\b/);
+/** A profit in money, by its name, unless the name says percent anywhere. 0.1% is a cost and no unit. And the names that an account has. */
+const MONEY = /\b(?:p ?& ?l|p\/l|pnl|profits?|gains?|loss)\b/, PERCENT = /(?:^|[^\d ]) ?%|\b(?:pct|perc|per cent)/, ACCOUNT = /\b(?:equity|nav|net asset value|net liquidation|net worth|balance|capital|wealth)\b/;
 /** The names that a column of dates has. */
 const WHEN = /\b(?:date|time|datetime|timestamp|day|week|month|period|fecha|data|datum)\b|日期|时间|時間|日付|날짜|дата/i;
 const TRADES = /\b(?:side|type|direction|action|qty|quantity|contracts?|shares|lots?|entry|exit|open(?:ed)? (?:time|date|at)|clos(?:ed?|ing) (?:time|date|at)|symbol|ticket|order|trade (?:#|id|no|number))\b/;
@@ -65,9 +68,9 @@ function dated(input) {
   // A workbook's dates are plain numbers, and so is an account of $50,000: one of them is the date and the others are numbers
   const from = rows.slice(0, 12).findIndex((r) => { const k = r.findIndex(isDay); return k >= 0 && r.some((x, i) => i !== k && (typeof x === "number" || !isDay(x)) && (number(x, false) ?? number(x, true)) !== null); });
   if (from < 0) return null;
-  // which one: written as a date, or called one, or the one that goes up from row to row
-  const like = rows[from].flatMap((x, i) => (isDay(x) ? [i] : [])), climbs = (i) => { let up = 0, down = 0; for (let k = from + 1; k < rows.length; k++) if (rows[k][i] > rows[k - 1][i]) up++; else if (rows[k][i] < rows[k - 1][i]) down++; return Math.max(up, down); };
-  const at = like.length < 2 || typeof rows[from][like[0]] !== "number" ? like[0] : like.find((i) => typeof rows[from][i] !== "number") ?? like.find((i) => rows.slice(0, from).some((r) => WHEN.test(tidy(r[i])))) ?? [...like].sort((a, b) => climbs(b) - climbs(a))[0];
+  // which one: written as a date, or called one and nothing else, or the one that goes one way from row to row, as an account doesn't. "Equity end of day" has a day in its name too, so that settles only a tie
+  const like = rows[from].flatMap((x, i) => (isDay(x) ? [i] : [])), odd = (i) => { const name = rows.slice(0, from).map((r) => tidy(r[i])).find((x) => WHEN.test(x)); let up = 0, down = 0; for (let k = from + 1; k < rows.length; k++) if (rows[k][i] > rows[k - 1][i]) up++; else if (rows[k][i] < rows[k - 1][i]) down++; return (name && !name.replace(WHEN, "") ? 0 : 1e9) + 2 * (up || down ? Math.min(up, down) : 1e8) + (name ? 0 : 1); };
+  const at = like.length < 2 || typeof rows[from][like[0]] !== "number" ? like[0] : like.find((i) => typeof rows[from][i] !== "number") ?? like.map((i) => [odd(i), i]).sort((a, b) => a[0] - b[0])[0][1];
   const width = rows[from].length, head = rows.slice(0, from).filter((r) => !isDay(r[at])), body = rows.slice(from).filter((r) => isDay(r[at]));
   if (body.length < 5 || body.length < 0.95 * (rows.length - from) - 2) return null;
   // the order of day and month that reads every date, and keeps them in order
@@ -128,25 +131,40 @@ function mended(prices) {
   return { ...prices, g: prices.g.map((x, i) => x - (run += off.get(i) ?? 0)), splits: { count: found.length, day: prices.t[found[0][1]] * DAY, move: found[0][0], every: spacing(prices.t).gap <= 1.5 ? "day" : "row" } };
 }
 
+/**
+ * Whether a running return is in percent and not in fractions. How large its moves are doesn't tell: they grow with the account. So it is read both ways, and
+ * each reading says how much the account moved a day, in stretches of 20 moves without the largest one. The right reading has moves that stay alike, and near what
+ * accounts do. 10% a day for a whole stretch is no fraction, also when it ran at a small size until then. The three numbers were set on made-up accounts.
+ */
+function inPercent(seen, gap) {
+  const day = Math.sqrt(Math.max(1, gap)), sizes = (one) => {
+    const y = seen.slice(1).flatMap((x, i) => (x === seen[i] ? [] : [((x - seen[i]) / Math.max(one / 100, one + seen[i])) ** 2])), out = [];
+    for (let i = 0; i < y.length && (!i || i + 10 <= y.length); i += 20) { const w = y.slice(i, i + 20), top = w.length > 2 ? Math.max(...w) : 0; out.push(Math.max(1e-9, Math.sqrt((sum(w) - top) / (w.length - (top ? 1 : 0))) / day)); }
+    return out;
+  };
+  const off = (all) => { const q = all.map((v) => Math.log(v / 0.005)), m = sum(q) / q.length; return sum(q.map((v) => (v - m) ** 2)) / q.length + 0.07 * m * m; }, one = sizes(1);
+  return one.some((v) => v > 0.1) || off(sizes(100)) < off(one);
+}
+
 /** The running growth (as a log) that a column holds, one number a day: { t, g }. Says in `notes` how it was read. */
 function growth(table, col, { notes = [], capital = null, market = false } = {}) {
   const { days } = table, { gap } = spacing(days), v = [...col.v], keep = v.map((x) => x !== null), seen = v.filter((x) => x !== null), log = LOG.test(col.name), flat = level(seen, col.name), running = !flat && seen.length >= 60 && !EQUITY.test(col.name) && walks(seen) < 0.1 && Math.abs(seen[0]) < 0.2 * Math.max(...seen.map(Math.abs)), cum = running || /\bcum/.test(col.name), called = !market && EQUITY.test(col.name) && !(RETURN.test(col.name) && !cum) && !(seen.some((x) => x < 0) && jumpy(seen));
   if (seen.length < 5) fail(`The column ${col.shown} has too few numbers.`);
   let g;
   const percent = (list) => { const moves = list.filter((x) => x !== 0), usual = Math.sqrt(sum(moves.map((x) => x * x)) / Math.max(1, moves.length)), bar = 0.12 * Math.sqrt(Math.max(1, gap)); return { money: usual / 100 > bar && !col.signed, is: col.signed || usual > bar || list.some((x) => x <= -1), sure: col.signed || usual > 2.5 * bar || usual < 0.4 * bar, like: moves.find((x) => Math.abs(x) >= 0.5 * usual) ?? 0 }; };
-  // The first moves tell percent from fractions, and money from both: later ones are as large as the account grew
-  const first = cum || flat ? percent(seen.slice(1).map((x, i) => x - seen[i]).filter((x) => x).slice(0, 60)) : null, profit = !market && first?.is && !col.signed && MONEY.test(col.name) && !RETURN.test(col.name) && !ACCOUNT.test(col.name) && (cum || Math.abs(seen[0]) < 0.2 * Math.max(...seen.map(Math.abs)));
+  // The first moves tell money from the rest: later ones are as large as the account grew
+  const first = cum || flat ? percent(seen.slice(1).map((x, i) => x - seen[i]).filter((x) => x).slice(0, 60)) : null, profit = !market && first?.is && !col.signed && MONEY.test(col.name) && !PERCENT.test(col.name) && !RETURN.test(col.name) && !ACCOUNT.test(col.name) && (cum || Math.abs(seen[0]) < 0.2 * Math.max(...seen.map(Math.abs)));
   if (flat || profit || (called && !cum)) {
     let from = 0;
     if (profit || seen.some((x) => x <= 0)) {
       if (!profit && (Math.abs(seen[0]) > 0.02 * Math.max(...seen.map(Math.abs)) || (seen[0] > 0 && seen.every((x) => x >= 0)))) fail(`The column ${col.shown} falls to 0 or below, so the growth can't be read from it.`);
-      if (!(capital > 0)) fail(`The column ${col.shown} ${profit ? "is a running profit in money," : "starts at 0, so it is a running profit"} and not an account. Add the account it started with to every row.`, { needs: "capital" });
+      if (!(capital > 0)) fail(profit ? `The column ${col.shown} looks like a running profit in money, and not like an account. If it is in percent, write % in its name. If not, add the account it started with to every row.` : `The column ${col.shown} starts at 0, so it is a running profit and not an account. Add the account it started with to every row.`, { needs: "capital" });
       from = capital;
     }
     if (seen.some((x) => x + from <= 0)) fail("The losses are larger than the account given.");
     g = v.map((x) => (x === null ? null : Math.log(x + from)));
   } else if (cum) {
-    const by = first.is ? 100 : 1;
+    const by = col.signed || (log ? percent(seen.slice(1).map((x, i) => x - seen[i])).is : inPercent(seen, gap)) ? 100 : 1;
     if (!log && seen.some((x) => x / by <= -1)) fail(`The column ${col.shown} falls below -100%.`);
     g = v.map((x) => (x === null ? null : log ? x / by : Math.log1p(x / by)));
     notes.push(`${col.shown} was read as a running ${log ? "log " : ""}return: ${seen.at(-1)} at the end is ${Number((100 * (log ? Math.expm1(seen.at(-1) / by) : seen.at(-1) / by)).toPrecision(4))}%.`);
@@ -290,7 +308,8 @@ const alike = (y, x, b) => { const rest = y.map((v, i) => v - b * x[i]), [mr, my
  * `held`: its average exposure, the mean of those stretches. Not one slope through everything: wild months weigh most in that, so
  * one that holds more while the market is calm would look as if it held little, and the market's rise would pass for skill. Inside
  * a stretch the wild days weigh most in the same way, so one that steps aside on days that are known to be wild, a weekday or the
- * days of news, is measured a second way: its return over the market's, day by day, each day alike. The larger of the two counts.
+ * days of news, is measured a second way: its return over the market's, day by day, each day alike. The larger of the two counts. One that
+ * goes short on those days can look short in the first way and long in the second: then the one that the market paid counts.
  * `still`: what it made in a row in which the market didn't move. One that only gets in and out of this market makes nothing then,
  * when a row is a day: within a week it can get in and out and be paid for that. So this is another market, interest, dividends or insurance that it sold. The quiet rows say it best: each one is weighed by how
  * much the market's own move blurs it.
@@ -310,7 +329,7 @@ export function holding(r, m) {
   for (let i = 0; i < n; i++) if (Math.abs(at[i]) > usual) { each += Math.max(-5, Math.min(5, r[i] / at[i])); seen++; }
   const part = looked ? slopes / looked : 0, row = seen ? each / seen : 0;
   for (let i = 0; i < n; i++) { if (i >= W && Math.abs(at[i]) > usual && Math.abs(r[i]) > 0.05 * Math.abs(at[i])) { const j = run < 0 ? 0 : 2; after[j] += Math.abs(r[i]); after[j + 1] += Math.abs(at[i]); } run += r[i] - (r[i - W] ?? 0); }
-  return { at, fit: Math.max(0, local, sizes[0].share), held: row * part > 0 && Math.abs(row) > Math.abs(part) ? row : part, still: sum(weigh.map((v, i) => v * rest[i])) / sum(weigh), adds: after.every((v) => v > 0) ? after[0] / after[1] / (after[2] / after[3]) : 1 };
+  return { at, fit: Math.max(0, local, sizes[0].share), held: (row * part > 0 ? Math.abs(row) > Math.abs(part) : (row - part) * sum(at) > 0) ? row : part, still: sum(weigh.map((v, i) => v * rest[i])) / sum(weigh), adds: after.every((v) => v > 0) ? after[0] / after[1] / (after[2] / after[3]) : 1 };
 }
 
 /**

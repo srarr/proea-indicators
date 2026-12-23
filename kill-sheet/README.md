@@ -307,8 +307,9 @@ Other strategies follow a rule and still know nothing about tomorrow. Most of th
 | Out on one weekday, which swings twice as much | 49.6% | 1.5% |
 | Out on the days of news, one in eight, which swing twice as much | 56.2% | 1.3% |
 | Buys at random in a stock that rises 25% a year, with two splits left in its prices | 45.3% | 2.2% |
+| Long, but short on one weekday, which swings three times as much, rising 14% a year | 18.1% | 1.3% |
 
-[`curves.json`](curves.json) has 33 such kinds. The highest of them was 4%. The rule was set on other random numbers than these.
+[`curves.json`](curves.json) has 34 such kinds. The highest of them was 4%. The rule was set on other random numbers than these.
 
 **What it costs: many real edges end IN DOUBT.** These have one, over ten years in a market that rises 9% a year. The strength is what the edge
 alone makes in a year, over its swings (a Sharpe ratio):
@@ -328,7 +329,8 @@ the list of trades, give that: it says more.
 
 **How the market is taken out.** In each stretch of 20 rows the sheet measures how much the strategy moved with its market. The average of those stretches
 is its exposure, and that much of the market's move comes off each month. Wild days weigh most in such a stretch, so a strategy that stays out on days that are
-known to be wild would look as if it held little. The sheet also measures it row by row, each row alike, and takes the larger of the two. Then it looks at the rows
+known to be wild would look as if it held little. The sheet also measures it row by row, each row alike, and takes the larger of the two.
+A strategy that goes short on such days can look short in the first way and long in the second. Then the one that the market paid counts. Then the sheet looks at the rows
 in which the market stood still. With a row for each day, a strategy that only gets in and out of this market makes nothing in them. What yours made there comes off
 too, because interest, dividends, a second market or insurance that it sold can have paid it. In a file with one row a week it can also have got in and out within
 the week, and the sheet says that. What is left has to pass the luck test by months and by the file's own rows. And it is never ALIVE when the prices
