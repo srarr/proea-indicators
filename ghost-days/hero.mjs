@@ -1,4 +1,4 @@
-// Draws the moving picture on the front page: assets/ghost-days-{light,dark}.svg. The same trade at three hours, 100 of the
+// Draws the front page's picture of the same trade at three hours: assets/ghost-days-{light,dark}.svg. 100 of the
 // study's blind entries, a long and a short every day at each, over the day that is left.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT

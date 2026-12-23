@@ -1,85 +1,12 @@
-# Kill Sheet: was your backtest skill or luck?
+# Ghost Days: will it hit your target or your stop first?
 
 English · [简体中文](docs/readme/README.zh-CN.md) · [日本語](docs/readme/README.ja.md) · [한국어](docs/readme/README.ko.md) · [Español](docs/readme/README.es.md) · [Português](docs/readme/README.pt-BR.md) · [Русский](docs/readme/README.ru.md) · [ไทย](docs/readme/README.th.md)
-
-**Drag your backtest until it dies.** A backtest replays a trading rule on old prices and says what it would have made. Try 100 versions, keep the best, and luck alone can look like skill. Kill Sheet counts the versions and says what is left: how often luck does as well, what a trade is really worth, and when to switch it off.
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/kill-sheet-dark.svg">
-    <img src="assets/kill-sheet-light.svg" width="100%" alt="A backtest of 168 trades on real prices that made $41,804. As the number of versions tried goes from 1 to 100, the usual best of that many strategies with no edge climbs toward it, the stamp turns from ALIVE to IN DOUBT, luck does this well 1 time in 5, and what to expect falls from $249 to $71 a trade. Then the next five years, never seen before: −$16,418.">
-  </picture>
-</p>
-
-**This backtest made $41,804 on ten years of real prices.** It is the best of 100 settings of one rule. Count them, and luck does this well about 1 time in 5, and a trade is worth about $71, not $249. In the next five years it lost $16,418.
-
-**New: [Ghost Days](#ghost-days-will-it-hit-your-target-or-your-stop-first).** Set your entry, stop and target, and see which one luck reaches first, counted on real past days from this hour to the close.
-
-## Try it now
-
-No account, no API key, and your trades stay on your computer.
-
-- **In your browser:** [open the Kill Sheet](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=hero_kill-sheet). It starts on the backtest above, so you need no file: press **Kill it for me**. Then open your own list of trades.
-- **In a terminal:** `npx github:srarr/proea-indicators` plays the example. Add `trades.csv --tries 100` to judge yours. (Node 20 or newer, and git.)
-- **In your AI app:** `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`, then ask *"Judge trades.csv. I tried about 100 versions."* [Codex, Cursor, Gemini CLI and others](mcp/README.md). The app gets the numbers of the sheet. Trades that you paste into the chat go to it too, so give it the path of the file.
-- **Offline:** download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**). It is the whole page in one file, with no code that sends anything. It speaks English and Chinese (中文). A machine wrote the Chinese, and no native reader has checked it yet.
-
-<p align="center"><a href="https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=film_kill-sheet"><img src="assets/kill-sheet-demo.gif" width="600" alt="Ten seconds of the Kill Sheet's page. The number of versions goes from 1 to 100 and the stamp turns from ALIVE to IN DOUBT. Then a button shows the next five years: −$16.4K."></a></p>
-
-<p align="center"><sub>Ten seconds of that page, filmed by <a href="scripts/film.mjs">a script</a>. It is one example, and we chose it because it fools people.</sub></p>
-
-It reads TradingView's **List of trades** in any language, MetaTrader reports, broker statements, exports from Python backtesters, or one number a line. [What it reads](kill-sheet/README.md). Strategies in a repository? [A GitHub Action](docs/action.md) writes the sheet on every change.
-
-**Only daily returns or an equity curve?** Add the prices of the market it traded: `npx github:srarr/proea-indicators equity.csv --prices spy.csv --tries 100`, or open both files on the page. The sheet counts in months, because a day is not a trade, and takes the market's own move out. Without those prices, or with one row a month, it never says ALIVE.
-
-[What it says](#what-it-says) · [Ghost Days](#ghost-days-will-it-hit-your-target-or-your-stop-first) · [AI strategies](#did-an-ai-find-your-strategy-keep-the-count) · [Duplicate finder](#are-your-indicators-copies-of-each-other) · [19 indicators](#indicators) · [7 strategies](#strategies) · [Install](#install-in-60-seconds) · [Ask your AI](#ask-your-ai) · [Free or paid](#free-or-paid) · [FAQ](#faq)
-
-## What it says
-
-- **Was it luck?** ALIVE, IN DOUBT or DEAD, after your whole search. When the file has the prices, times, side and size of the trades, and each market was traded five times or more, a market that simply rose doesn't count as skill. Options are left out of this test. ALIVE isn't a promise. It means this file didn't kill it.
-- **What is a trade worth?** The backtest above showed $249. About $71 is left when the luck of picking the best of 100 comes off.
-- **What kills it?** How many more versions, how much more cost, or how many missed winners. Without its 21 best trades of 168, this one made nothing.
-- **When do I switch it off?** The sheet names a fall for your strategy, and it shrinks with each trade the fall lasts. When the size grows with the account, it is a mark that you raise after each trade. That line has a price: it misses 61% of the edges that go away.
-- **What do I do now?** One next step after each verdict: a test to run, a line to write down, or leave it.
-
-No score. If it kills one before your money is in it, a star on this repo helps the next trader find it.
-
-**We measured it, also where it fails.** [Every number, and where it stops](kill-sheet/README.md#does-it-work-we-measured-it).
-
-- **What came next.** On real dollar rates, 115 best-of-many backtests showed 3.95% a year. The sheet expected 1.22%. The next five years gave 0.24%: closer, and still too hopeful.
-- **What it condemns.** A real edge that took 100 unrelated tries to find still reads ALIVE 16.1% of the time, and DEAD 54.5%. Found on the first try: 70.2% and 1%. Searching is what costs you.
-- **A rising market.** When a coin says when to buy stocks that rise 9% a year, 4.4% of the backtests are called ALIVE when the file has prices, and 6% with only five trades in each stock, the fewest that the sheet compares. The trades alone would pass 36.9%, and until version 2.5.0 that was all we looked at. Still open: with each stock traded only once it is 36.8%, because one trade doesn't show how that stock moves. With call options instead of the stock it is 35%, because each strike has a price of its own. The sheet then says so.
-- **Real markets that rose.** On ten US industries since 1930, 45.4% of the best-of-many backtests that only buy passed on their trades alone. With the market's own rise taken out, 17.2% are ALIVE, most of them from before 1975. Since then it is 14 of 240, which luck gives too, and those did worse than the market's own move. [The plan was committed before the run](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/industries.md).
-- **Daily returns.** On made-up days, at most 4% of the strategies without an edge came out ALIVE, over 36 kinds. The price: many real edges end IN DOUBT. One that holds half of the time and has a Sharpe ratio of 0.8 from its edge alone was ALIVE 43.8% of the time after ten years. [Both tables](kill-sheet/README.md#daily-returns-and-equity-curves).
-- **When to stop.** Stopping at the backtest's worst fall switches off 64.2% of the strategies that passed the test and are fine. The kill line stops 4.6%.
-
-<p>
-  <a href="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml"><img alt="Compiles on TradingView" src="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml/badge.svg"></a>
-  <a href="#license-and-disclaimer"><img alt="License: MPL-2.0 / MIT" src="https://img.shields.io/badge/license-MPL--2.0%20%2F%20MIT-2f81f7"></a>
-  <img alt="Pine Script v6" src="https://img.shields.io/badge/Pine%20Script-v6-089981">
-  <a href="#indicators"><img alt="19 indicators" src="https://img.shields.io/badge/indicators-19-e3b341"></a>
-  <a href="#strategies"><img alt="7 strategies" src="https://img.shields.io/badge/strategies-7-e3b341"></a>
-  <a href="https://github.com/srarr/proea-indicators/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/srarr/proea-indicators?label=release&color=8b949e"></a>
-  <a href="https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/"><img alt="Published on TradingView" src="https://img.shields.io/badge/TradingView-published-2962ff"></a>
-</p>
-
-## Did an AI find your strategy? Keep the count
-
-An agent that searches tests many versions and shows you one. The best of 100 worthless strategies looks good, so the ones it threw away matter. This writes each version down, and judges the winner by all of them:
-
-```bash
-npx github:srarr/proea-indicators tried "RSI 14 over 50, stop 2 ATR" --idea "rsi pullback"
-npx github:srarr/proea-indicators tried "grid: RSI 5 to 30" --idea "rsi pullback" --count 26
-npx github:srarr/proea-indicators trades.csv        # judged as the best of 27
-```
-
-The count is a small CSV in the folder you work in. In an AI app, the [local MCP server](mcp/README.md) gives the agent the same thing as a tool, `log_version`. It works beside any backtester: it needs the winner's trades, not your code.
-
-## Ghost Days: will it hit your target or your stop first?
 
 **The textbook says a 2R target comes first 33 times in 100. After a quiet morning, with 10 hours left, it was 18.** The textbook forgets that the day ends. Set your entry, stop and target, and see your own odds. Each past day in your data is a ghost: it starts at your price, at this hour, and you see which line it hits first. Those are the odds with no edge. Your setup has to beat them.
 
 **[Put your own trade on it →](https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=hero_ghost-days)** Free, MIT, no account, no install. It opens with ETH and BTC, so you can drag at once. For NQ, gold or a share, drop in your chart's export, 62 days or more. Your prices stay on the page.
+
+**Have a backtest, not a trade?** [Kill Sheet](#kill-sheet-was-your-backtest-skill-or-luck): was it skill or luck, once you count every version you tried?
 
 <p align="center">
   <a href="https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=shot_ghost-days">
@@ -94,7 +21,9 @@ The count is a small CSV in the folder you work in. In an AI app, the [local MCP
 
 This is ETH on 18 December at 14:00, after a quiet morning. Pull the target in from 2R to 1R, and it comes first 38 times in 100 instead of 18. The stop comes first about as often as before. It reads the exports of TradingView, MetaTrader, NinjaTrader and Sierra Chart. After that you type one line each morning: the price, today's high and low.
 
-### The same trade, hour by hour
+[The same trade by the hour](#the-same-trade-hour-by-hour) · [Were the odds right?](#were-the-odds-right) · [Kill Sheet](#kill-sheet-was-your-backtest-skill-or-luck) · [Ghost Desk (paid)](#did-the-trades-you-already-made-beat-luck) · [AI strategies](#did-an-ai-find-your-strategy-keep-the-count) · [Duplicate finder](#are-your-indicators-copies-of-each-other) · [19 indicators](#indicators) · [7 strategies](#strategies) · [Install](#install-in-60-seconds) · [Ask your AI](#ask-your-ai) · [Free or paid](#free-or-paid) · [FAQ](#faq)
+
+## The same trade, hour by hour
 
 The stop is a fifth of a usual day's range, the target 2R, and every trade is closed when the day ends. Only the hour of entry changes. These are all days, the lively ones too, so 10 hours left says 24 here and 18 above.
 
@@ -120,10 +49,9 @@ The stop is a fifth of a usual day's range, the target 2R, and every trade is cl
 
 Also: a time to be flat by, ten hidden days to play against the ghosts, and a picture of your own trade to post. Rather have it offline? Download [`ghost-days.html`](ghost-days/ghost-days.html) (GitHub: **Download raw file**) and open it with the network off.
 
-<details>
-<summary><b>Were the odds right? One exam, with the pass mark written down first</b></summary>
+## Were the odds right?
 
-A common way to get such odds is to shuffle single past candles. We [wrote down first](ghost-days/PREREG.md) what would be a fail: a miss of 3 points on quiet, middle or busy days. Then we ran the ghosts and the shuffled candles, once. The formula came later, as a harder rival.
+One exam, with the pass mark written down first. A common way to get such odds is to shuffle single past candles. We [wrote down first](ghost-days/PREREG.md) what would be a fail: a miss of more than 3 points on quiet, middle or busy days. Then we ran the ghosts and the shuffled candles, once. The formula came later, as a harder rival.
 
 <p align="center">
   <picture>
@@ -132,15 +60,15 @@ A common way to get such odds is to shuffle single past candles. We [wrote down 
   </picture>
 </p>
 
-A miss is how far off the odds were. At 14:00 on quiet days the ghosts said 17 in 100 and 16 came: a miss of 1. On busy days they said 31, and 29 came. ETH passed only just. The page in the film above says 2 for ETH, because it checks itself on its last 250 days. These are 1,086. The three coins often move together and share their dates, so they are not three separate proofs.
+A miss is how far off the odds were. At 14:00 on quiet days the ghosts said 17 in 100 and 16 came: a miss of 1. On busy days they said 31, and 29 came. ETH passed only just. The picture at the top says 2 for ETH, because the tool checks itself on its last 250 days. These are 1,086. The three coins often move together and share their dates, so they are not three separate proofs.
 
 **The formula is the fair rival.** Shuffled candles know nothing about today. So we took the textbook's random walk, gave it a closing time, and told it how lively today is. The ghosts still came closer in all three markets, by more than luck allows, but by little. Knowing how lively today is does most of the work. With ghosts you choose no volatility and no model, and you can look at every day behind the number.
 
 The page does the same exam on your file, and says so when it does badly. Here, [anyone can count again](ghost-days/README.md#does-it-work-one-exam-taken-once).
 
-</details>
+[How a ghost is made, every number, and where it stops](ghost-days/README.md). If Ghost Days keeps you out of one bad trade, a star on this repo helps the next trader find it.
 
-### Did the trades you already made beat luck?
+## Did the trades you already made beat luck?
 
 <p align="center">
   <a href="https://proea.app/en/ghost-desk?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=shot_ghost-desk">
@@ -155,7 +83,69 @@ That is the next question, and a paid one. [Ghost Desk](https://proea.app/en/gho
 
 It also runs the trades you hold right now on the same past days, all at once, and counts how often they touch your daily limit.
 
-[How a ghost is made, every number, and where it stops](ghost-days/README.md).
+## Kill Sheet: was your backtest skill or luck?
+
+**Drag your backtest until it dies.** A backtest replays a trading rule on old prices and says what it would have made. Try 100 versions, keep the best, and luck alone can look like skill. Kill Sheet counts the versions and says what is left: how often luck does as well, what a trade is really worth, and when to switch it off.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/kill-sheet-dark.svg">
+    <img src="assets/kill-sheet-light.svg" width="100%" alt="A backtest of 168 trades on real prices that made $41,804. As the number of versions tried goes from 1 to 100, the usual best of that many strategies with no edge climbs toward it, the stamp turns from ALIVE to IN DOUBT, luck does this well 1 time in 5, and what to expect falls from $249 to $71 a trade. Then the next five years, never seen before: −$16,418.">
+  </picture>
+</p>
+
+**This backtest made $41,804 on ten years of real prices.** It is the best of 100 settings of one rule. Count them, and luck does this well about 1 time in 5, and a trade is worth about $71, not $249. In the next five years it lost $16,418.
+
+### Try it now
+
+No account, no API key, and your trades stay on your computer.
+
+- **In your browser:** [open the Kill Sheet](https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=hero_kill-sheet). It starts on the backtest above, so you need no file: press **Kill it for me**. Then open your own list of trades.
+- **In a terminal:** `npx github:srarr/proea-indicators` plays the example. Add `trades.csv --tries 100` to judge yours. (Node 20 or newer, and git.)
+- **In your AI app:** `claude mcp add kill-sheet -- npx -y github:srarr/proea-indicators mcp`, then ask *"Judge trades.csv. I tried about 100 versions."* [Codex, Cursor, Gemini CLI and others](mcp/README.md). The app gets the numbers of the sheet. Trades that you paste into the chat go to it too, so give it the path of the file.
+- **Offline:** download [`kill-sheet.html`](kill-sheet/kill-sheet.html) (**Download raw file**). It is the whole page in one file, with no code that sends anything. It speaks English and Chinese (中文). A machine wrote the Chinese, and no native reader has checked it yet.
+
+<p align="center"><a href="https://proea.app/en/tools/kill-sheet?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=film_kill-sheet"><img src="assets/kill-sheet-demo.gif" width="600" alt="Ten seconds of the Kill Sheet's page. The number of versions goes from 1 to 100 and the stamp turns from ALIVE to IN DOUBT. Then a button shows the next five years: −$16.4K."></a></p>
+
+<p align="center"><sub>Ten seconds of that page, filmed by <a href="scripts/film.mjs">a script</a>. It is one example, and we chose it because it fools people.</sub></p>
+
+It reads TradingView's **List of trades** in any language, MetaTrader reports, broker statements, exports from Python backtesters, or one number a line. [What it reads](kill-sheet/README.md). Strategies in a repository? [A GitHub Action](docs/action.md) writes the sheet on every change.
+
+**Only daily returns or an equity curve?** Add the prices of the market it traded: `npx github:srarr/proea-indicators equity.csv --prices spy.csv --tries 100`, or open both files on the page. The sheet counts in months, because a day is not a trade, and takes the market's own move out. Without those prices, or with one row a month, it never says ALIVE.
+
+### What it says
+
+- **Was it luck?** ALIVE, IN DOUBT or DEAD, after your whole search. When the file has the prices, times, side and size of the trades, and each market was traded five times or more, a market that simply rose doesn't count as skill. Options are left out of this test. ALIVE isn't a promise. It means this file didn't kill it.
+- **What is a trade worth?** The backtest above showed $249. About $71 is left when the luck of picking the best of 100 comes off.
+- **What kills it?** How many more versions, how much more cost, or how many missed winners. Without its 21 best trades of 168, this one made nothing.
+- **When do I switch it off?** The sheet names a fall for your strategy, and it shrinks with each trade the fall lasts. When the size grows with the account, it is a mark that you raise after each trade. That line has a price: it misses 61% of the edges that go away.
+- **What do I do now?** One next step after each verdict: a test to run, a line to write down, or leave it.
+
+**It gives no score, and it is often wrong.** A real edge that took 100 unrelated tries to find reads DEAD 54.5% of the time. What it expects is still too hopeful: on real dollar rates it said 1.22% a year, and 0.24% came. [Every number, and where it stops](kill-sheet/README.md#does-it-work-we-measured-it).
+
+<details>
+<summary><b>All that we measured, also where it fails</b></summary>
+
+- **What came next.** On real dollar rates, 115 best-of-many backtests showed 3.95% a year. The sheet expected 1.22%. The next five years gave 0.24%: closer, and still too hopeful.
+- **What it condemns.** A real edge that took 100 unrelated tries to find still reads ALIVE 16.1% of the time, and DEAD 54.5%. Found on the first try: 70.2% and 1%. Searching is what costs you.
+- **A rising market.** When a coin says when to buy stocks that rise 9% a year, 4.4% of the backtests are called ALIVE when the file has prices, and 6% with only five trades in each stock, the fewest that the sheet compares. The trades alone would pass 36.9%, and until version 2.5.0 that was all we looked at. Still open: with each stock traded only once it is 36.8%, because one trade doesn't show how that stock moves. With call options instead of the stock it is 35%, because each strike has a price of its own. The sheet then says so.
+- **Real markets that rose.** On ten US industries since 1930, 45.4% of the best-of-many backtests that only buy passed on their trades alone. With the market's own rise taken out, 17.2% are ALIVE, most of them from before 1975. Since then it is 14 of 240, which luck gives too, and those did worse than the market's own move. [The plan was committed before the run](https://github.com/srarr/proea-indicators/blob/main/kill-sheet/industries.md).
+- **Daily returns.** On made-up days, at most 4% of the strategies without an edge came out ALIVE, over 36 kinds. The price: many real edges end IN DOUBT. One that holds half of the time and has a Sharpe ratio of 0.8 from its edge alone was ALIVE 43.8% of the time after ten years. [Both tables](kill-sheet/README.md#daily-returns-and-equity-curves).
+- **When to stop.** Stopping at the backtest's worst fall switches off 64.2% of the strategies that passed the test and are fine. The kill line stops 4.6%.
+
+</details>
+
+## Did an AI find your strategy? Keep the count
+
+An agent that searches tests many versions and shows you one. The best of 100 worthless strategies looks good, so the ones it threw away matter. The Kill Sheet's command writes each version down, and judges the winner by all of them:
+
+```bash
+npx github:srarr/proea-indicators tried "RSI 14 over 50, stop 2 ATR" --idea "rsi pullback"
+npx github:srarr/proea-indicators tried "grid: RSI 5 to 30" --idea "rsi pullback" --count 26
+npx github:srarr/proea-indicators trades.csv        # judged as the best of 27
+```
+
+The count is a small CSV in the folder you work in. In an AI app, the [local MCP server](mcp/README.md) gives the agent the same thing as a tool, `log_version`. It works beside any backtester: it needs the winner's trades, not your code.
 
 ## Are your indicators copies of each other?
 
@@ -207,6 +197,16 @@ Our own code counted 0 disagreements in 333,653 bars of random walks and Federal
 
 ## What the scripts draw
 
+<p>
+  <a href="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml"><img alt="Compiles on TradingView" src="https://github.com/srarr/proea-indicators/actions/workflows/compile.yml/badge.svg"></a>
+  <a href="#license-and-disclaimer"><img alt="License: MPL-2.0 / MIT" src="https://img.shields.io/badge/license-MPL--2.0%20%2F%20MIT-2f81f7"></a>
+  <img alt="Pine Script v6" src="https://img.shields.io/badge/Pine%20Script-v6-089981">
+  <a href="#indicators"><img alt="19 indicators" src="https://img.shields.io/badge/indicators-19-e3b341"></a>
+  <a href="#strategies"><img alt="7 strategies" src="https://img.shields.io/badge/strategies-7-e3b341"></a>
+  <a href="https://github.com/srarr/proea-indicators/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/srarr/proea-indicators?label=release&color=8b949e"></a>
+  <a href="https://www.tradingview.com/script/f3iUZNp8-ICT-Killzones-PDH-PDL-Sweeps-NDOG-NWOG-FPFVG-ProEA/"><img alt="Published on TradingView" src="https://img.shields.io/badge/TradingView-published-2962ff"></a>
+</p>
+
 The top right one is a real chart, the others are drawings.
 
 <p align="center">
@@ -240,7 +240,7 @@ The top right one is a real chart, the others are drawings.
 | **[Previous Hour High & Low](indicators/previous-hour-high-low/README.md)** | The last full UTC hour on 15-minute candles: closes beyond it, or a wick and a close back |
 | **[Risk Ticket](indicators/risk-ticket/README.md)** | The size of one trade from the money you risk, your entry and your stop, and a daily loss lock line |
 | **[Trade Log in R](indicators/trade-log-r/README.md)** | Trades you type, drawn on the chart and totalled in R |
-| **[RSI 50 is EMA 27](indicators/rsi-50-is-ema-27/README.md)** | The 18 lines near the top of this page |
+| **[RSI 50 is EMA 27](indicators/rsi-50-is-ema-27/README.md)** | The 18 lines further up this page |
 | **[ICT Levels Desk](indicators/ict-levels-desk-mit.pine)** (MIT) | A complete [Pine Pro Library](https://proea.app/en/pine-library?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=mit_ict-levels#sample-ict) desk: the rules of ICT Killzones above |
 | **[Value Envelope](indicators/value-envelope-mit.pine)** (MIT) | A complete [Pine Pro Library](https://proea.app/en/pine-library?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=mit_value-envelope#sample) desk: a volume profile of the last 200 bars, drawn as its busiest price (POC) and its 70% value area. 9 alerts |
 
@@ -422,7 +422,7 @@ The best first job: [teach the Kill Sheet your broker's file](https://github.com
 
 ## License and disclaimer
 
-© ProEA (FLAWLESS FRANCIUM CO., LTD.). `indicators/<name>/` is under [MPL-2.0](LICENSE). Everything else with code is under [MIT](LICENSE-MIT): `kill-sheet/`, `cli/`, `mcp/`, `overlap/`, `skills/`, `strategies/`, `mql5/`, `research/`, `scripts/` and the two `-mit` desks. Trading involves substantial risk of loss. These are engineering tools, not financial advice.
+© ProEA (FLAWLESS FRANCIUM CO., LTD.). `indicators/<name>/` is under [MPL-2.0](LICENSE). Everything else with code is under [MIT](LICENSE-MIT): `ghost-days/`, `kill-sheet/`, `cli/`, `mcp/`, `overlap/`, `skills/`, `strategies/`, `mql5/`, `research/`, `scripts/` and the two `-mit` desks. Trading involves substantial risk of loss. These are engineering tools, not financial advice.
 
 [how-to-add]: https://proea.app/en/blog/how-to-add-pine-script-to-tradingview?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=how-to-add
 [opener]: https://proea.app/en/blog/open-pine-file?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=opener

@@ -1,4 +1,4 @@
-// Draws the moving picture on the front page from the example's real trades: assets/kill-sheet-{light,dark}.svg.
+// Draws the Kill Sheet's moving picture on the front page from the example's real trades: assets/kill-sheet-{light,dark}.svg.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 //

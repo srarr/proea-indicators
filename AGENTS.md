@@ -32,7 +32,7 @@ trades), the overlap engine (which indicators say the same thing), small studies
 | `datasets/*.csv` | Research data behind ProEA's published studies | see the README |
 | `scripts/compile.mjs` | Sends every script to TradingView's compiler; used by `.github/workflows/compile.yml` | |
 | `scripts/skills.test.mjs`, `scripts/readme.test.mjs` | Checks for the skills and the plugin, and for the links, counts and numbers in the READMEs | |
-| `assets/` | Screenshots and diagrams for the READMEs. `kill-sheet-demo.gif` comes from `scripts/film.mjs` and `social-preview.png` from `scripts/social.mjs`; both need Playwright with Chromium, and the film needs ffmpeg | |
+| `assets/` | Screenshots and diagrams for the READMEs. `kill-sheet-demo.gif` comes from `scripts/film.mjs` and `social-preview.png` (the Kill Sheet's link picture) from `scripts/social.mjs`; both need Playwright with Chromium, and the film needs ffmpeg. `ghost-days-social.png` is the link picture of Ghost Days, and no script here draws it | |
 | `.github/` | `CONTRIBUTING.md` (three recipes, each with its proof), `SECURITY.md` (what each part reads, writes and sends), `CODE_OF_CONDUCT.md`, the issue forms and the three workflows | |
 | `ROADMAP.md` | What is open, by who can do it. Take a job out in the change that does it | |
 
