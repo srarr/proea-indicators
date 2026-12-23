@@ -11,7 +11,7 @@ export const day = (ms) => new Date(ms).toLocaleDateString("en-GB", { day: "nume
 /** $41,804, −€2.15, 18.2K THB. `short` is for the ends of a chart. */
 export function moneyWords(v, currency = null, plus = false, short = false) {
   const a = Math.abs(v), sign = v < 0 ? "−" : plus && v > 0 ? "+" : "", mark = SIGN[currency] ?? "";
-  const digits = short && a >= 1e6 ? `${(a / 1e6).toFixed(a >= 1e7 ? 0 : 1)}M` : short && a >= 1e4 ? `${(a / 1e3).toFixed(a >= 1e5 ? 0 : 1)}K` : a >= 50 || a === 0 ? whole(a) : a >= 1 ? a.toFixed(2) : String(Number(a.toPrecision(2)));
+  const digits = short && a >= 1e6 ? `${(a / 1e6).toFixed(a >= 1e7 ? 0 : 1)}M` : short && a >= 1e4 ? `${(a / 1e3).toFixed(a >= 1e5 ? 0 : 1)}K` : a >= 50 || a === 0 ? whole(a) : a >= 0.095 ? a.toFixed(2) : String(Number(a.toPrecision(2)));
   return `${sign}${mark}${digits}${currency === "%" ? "%" : currency && !mark && !short ? ` ${currency}` : ""}`;
 }
 

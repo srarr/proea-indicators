@@ -317,8 +317,10 @@ Other strategies follow a rule and still know nothing about tomorrow. Most of th
 | Out on the days of news, one in eight, which swing twice as much | 56.2% | 1.3% |
 | Buys at random in a stock that rises 25% a year, with two splits left in its prices | 45.3% | 2.2% |
 | Long, but short on one weekday, which swings three times as much, rising 14% a year | 18.1% | 1.3% |
+| Eight times the market's size in a calm market, out on one weekday, which swings twice as much | 97.1% | 3.9% |
+| Doubles up after a loss, from half a percent of the account to 16% | 30.3% | 0% |
 
-[`curves.json`](curves.json) has 34 such kinds. The highest of them was 4%. The rule was set on other random numbers than these.
+[`curves.json`](curves.json) has 36 such kinds. The highest of them was 4%. The rule was set on other random numbers than these.
 
 **What it costs: many real edges end IN DOUBT.** These have one, over ten years in a market that rises 9% a year. The strength is what the edge
 alone makes in a year, over its swings (a Sharpe ratio):
@@ -338,7 +340,7 @@ the list of trades, give that: it says more.
 
 **How the market is taken out.** In each stretch of 20 rows the sheet measures how much the strategy moved with its market. The average of those stretches
 is its exposure, and that much of the market's move comes off each month. Wild days weigh most in such a stretch, so a strategy that stays out on days that are
-known to be wild would look as if it held little. The sheet also measures it row by row, each row alike, and takes the larger of the two.
+known to be wild would look as if it held little. The sheet also measures it row by row, each row alike, and takes the larger of the two. One row counts for at most five times what the strategy usually holds.
 A strategy that goes short on such days can look short in the first way and long in the second. Then the one that the market paid counts. Then the sheet looks at the rows
 in which the market stood still. With a row for each day, a strategy that only gets in and out of this market makes nothing in them. What yours made there comes off
 too, because interest, dividends, a second market or insurance that it sold can have paid it. In a file with one row a week it can also have got in and out within
@@ -377,9 +379,17 @@ to hide one that we made up, and there are others.
 
 **Files it can misread.** A date and a profit for every working day is a profit for each day, so the sheet asks for the trades or the equity instead. When days are missing,
 or when there is one row a week or a month, such a file can be a list of trades too. Then it is read as trades, and the sheet warns that its test is worth nothing if they aren't. A
-list of small numbers without dates gets the same warning. Numbers that stand for percent but are very small, such as 0.04 for 0.04%, are read as 4%. The sheet says how it read
-them: write a % sign, or give the equity. A running return is read as percent or as fractions, whichever makes its moves steadier and more usual. If it ran at a very small size for its first
-years, that can go wrong. The sheet says here too how it read it. Log returns in a column that doesn't say `log` are read as plain returns, without a warning, and the total comes out too low.
+list of small numbers without dates gets the same warning.
+
+Returns are percent or fractions by their size, and the sheet says each time how it read them. A % in the name of the column counts too: 0.04 is 0.04% under `Return (%)`, and 4% under a name
+without it. When the name says one thing and the size another, the sheet asks. In a workbook, and under `pct`, only the size counts, because there a fraction can stand under such a name.
+A % sign behind each number settles it everywhere.
+
+A running return begins near 0, and an account at 1, at 100 or at its money, so the first row mostly tells them apart. Between 0.5 and 20 it can be both. There the moves tell, or the sheet asks. A running return is percent or
+fractions, whichever makes its moves steadier and more usual. Without a % in its name that can go wrong when it ran at a very small size for its first years. And a running profit in money under a name
+that doesn't say so, such as `Total` or `Cumulative Net`, is read as percent when the account is small. The sheet says how it read each of these too. Log returns in a column that doesn't say `log` are read as
+plain returns, and the total comes out too low. A strategy that is called like a side column, such as `Low Vol` or `Cash and Carry`, isn't offered when others stand beside it: pick it with `--column`, or give
+it another name.
 
 The prices and the strategies are made up. The reader was checked on files that pandas, backtesting.py and bt wrote here, and on files made here in the shapes that
 exchanges and brokers use, on made-up prices too, and on no stranger's file yet. `node kill-sheet/curves.mjs` makes the tables again in some minutes.
@@ -431,10 +441,14 @@ Every number is seeded: the same file gives the same sheet.
   options, and for markets that were traded fewer than five times.
 - **Profits in several currencies** can't be added up without the rates of each day. It reads those in the currency with the most trades, and names the others.
   A dollar and the coins that stand for one (USDT, USDC, FDUSD, BUSD, DAI) are added up. ¥ can be yen or yuan, so the sheet leaves it as it is.
-- **The same trades twice in one file.** When two lists stand one under the other, it leaves out what both hold only if those rows follow each other in both and
-  are too rare to be chance. So an overlap of a few rows stays in, and the sheet says how many rows look alike when they are more than 1 in 20.
+  A column that is only called Currency is taken for the money of the profit, as in a broker's statement. In a journal it can be what the market is quoted in. If the sheet
+  leaves trades out for it and your profit is in one currency, write that behind the name of the profit, like `P&L (USD)`.
+- **The same trades twice in one file.** When two lists stand one under the other, each with its header row, it leaves out what both hold only if those rows follow each other in both and
+  are too rare to be chance. So an overlap of a few rows stays in. The sheet says how many rows look alike when they are more than 1 in 20, or when they agree in both times. Rows pasted without
+  the second header are read as parts of one position, and their profits are added up. Two accounts that copy each other look like one list twice: give each a file of its own.
 - **A list of fills that starts in the middle of a position.** The file doesn't say what was held. A close that is larger than what the file shows has no known
-  entry then, but until the position is closed for the first time, an entry price can be wrong. Export from a day on which nothing was open.
+  entry then, but until the position is closed for the first time, an entry price can be wrong. Export from a day on which nothing was open. A fill that turns a position has no known entry
+  either when the profit is after fees that the file doesn't show, unless a column says which fill opens and which closes.
 - **A big loss that hasn't happened yet.** Systems that win often and lose big look fine until it comes. With one that wins 9 times in 10 and has no edge, the sheet said ALIVE up to 25.7% of the
   time. The kill line stopped 2 to 9 in 100 healthy ones that win often, and it stops 43% of the healthy ones when a loss as large as 100 wins is still to come. No test can see a loss that isn't in the file. For such a file the sheet names the one loss that would take the whole profit, beside the biggest it has seen.
 - **Doubling up after a loss** breaks both halves. It calls luck an edge up to 12.2% of the time, and its kill line stops 39.8% of the healthy
@@ -490,6 +504,6 @@ and has a Pine block. Use pypbo when you kept the results of every version: it c
 | `study.mjs`, `settings.mjs`, `real-prices.mjs`, `markets.mjs`, `curves.mjs`, `industries.mjs` | The six studies, and their numbers in `.json`. The last one downloads its prices, and `industries.md` has its design |
 | `returns.mjs`, `returns-page.mjs` | The same for daily returns and equity curves: the reader, the months, the market taken out, and their part of the page |
 | `example/` | The picture's trades, and the five years after. `node kill-sheet/demo.mjs` writes them |
-| `test.mjs`, `lists.test.mjs`, `zh.test.mjs` | `node kill-sheet/test.mjs` checks all of it, this page's numbers too. `node kill-sheet/lists.test.mjs` reads made-up lists in the layouts of other platforms. `node kill-sheet/zh.test.mjs` checks that no sentence is left in English and that both languages show the same numbers |
+| `test.mjs`, `lists.test.mjs`, `zh.test.mjs` | `npm test` checks all of it, this page's numbers too. `node kill-sheet/test.mjs` checks the engine and most of this page, and `markets.test.mjs`, `curves.test.mjs` and `industries.test.mjs` hold the tables of their studies. `node kill-sheet/lists.test.mjs` reads made-up lists in the layouts of other platforms. `node kill-sheet/zh.test.mjs` checks that no sentence is left in English and that both languages show the same numbers |
 
 MIT, © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.). Trading involves substantial risk of loss. This is a test of a file, not financial advice.

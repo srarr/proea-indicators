@@ -66,6 +66,8 @@ export const CASES = {
   news: { label: "Out on the days of news, one in eight, which swing twice as much", ...INDEX, skips: 8 },
   split: { label: "Buys at random in a stock that rises 25% a year, two splits left in its prices", ...like(0.25, 0.35), years: 12, splits: 2 },
   against: { label: "Long, but short on one weekday, which swings three times as much, rising 14% a year", ...like(0.14, 0.17), years: 15, skips: 5, swings: 3, turn: -1 },
+  leverage: { label: "Eight times the market's size in a calm market, out on one weekday, which swings twice as much", ...like(0.05, 0.05), years: 15, skips: 5, size: 8 },
+  crumbs: { label: "Doubles up after a loss, from half a percent of the account to 16%", ...INDEX, years: 10, doubles: true, size: 0.02 },
 };
 const STEPS = ["raw", "slope", "byMonth", "byDay", "both"];
 
@@ -89,9 +91,9 @@ export function days({ mu, sd, years = 10, hold = 10, gap = 10, both = false, si
     if (calm) held[i] = Math.min(4, 1 / swing);
     if (trend) { held[i] = i >= trend && run > 0 ? 1 : 0; }
     if (dips) { const fell = high - run; held[i] = fell < 0.02 ? 0.5 : fell < 0.05 ? 1 : fell < 0.1 ? 2 : 3; }
-    if (doubles) { if (open >= 0.004) { open = 0; lot = 0.25; } else if (open < -0.04 * lot) lot = Math.min(8, 2 * lot); held[i] = lot; }
+    if (doubles) { if (open >= 0.004) { open = 0; lot = 0.25; } else if (open < -0.04 * lot) lot = Math.min(8, 2 * lot); held[i] = lot * size; }
     m[i] = Math.exp(mu + (spells ? (spell * tilt) / 252 : 0) - (sd * sd) / 2 + (i < from ? 0 : pays) * sd * held[i] + sd * Math.sqrt(swing) * (loud(i) ? swings : 1) * was) - 1; r[i] = held[i] * m[i];
-    run += Math.log1p(m[i]) - (trend && i >= trend ? Math.log1p(m[i - trend]) : 0); high = Math.max(high, run); open += r[i];
+    run += Math.log1p(m[i]) - (trend && i >= trend ? Math.log1p(m[i - trend]) : 0); high = Math.max(high, run); open += r[i] / size;
   }
   let own = r;
   if (puts) own = sold(m, sd);

@@ -159,7 +159,7 @@ if (ideas > tries) fail("--ideas can't be more than --tries.");
 const most = opts["max-loss"] === undefined ? null : typedNumber(opts["max-loss"].replace(/%$/, "")), ofAccount = most !== null && /%$/.test(opts["max-loss"]);
 if (most !== null && !(most > 0 && !(ofAccount && most >= 100))) fail("--max-loss needs an amount above 0, such as 5000, or a share of the account below 100%, such as 20%.");
 
-const open = async (f, other) => { const bytes = bytesOf(f); try { return await readBytes(bytes, other); } catch (e) { if (e.columns) stop(AGENT ? `The file holds ${e.columns.length} strategies. Give a file with a date and one of them.` : `${e.message} Here: --column ${quoted(e.columns[0], "and its name")}`); if (e instanceof KillSheetError) stop(`${own(e.message, bytes)}${e.needs === "capital" && other !== asPrices ? ` Or give it ${AGENT ? "as capital." : "here: --capital 10000"}` : ""}`); throw e; } };
+const open = async (f, other) => { const bytes = bytesOf(f); try { return await readBytes(bytes, other); } catch (e) { if (e.columns) stop(AGENT ? (e.columns.length > 1 ? `The file holds ${e.columns.length} strategies. Give a file with a date and one of them.` : "The name of the only column with numbers says that it stands beside a result. If it is the strategy, call it Return or Equity.") : `${e.message} Here: --column ${quoted(e.columns[0], "and its name")}`); if (e instanceof KillSheetError) stop(`${own(e.message, bytes)}${e.needs === "capital" && other !== asPrices ? ` Or give it ${AGENT ? "as capital." : "here: --capital 10000"}` : ""}`); throw e; } };
 const counted = opts.tries !== undefined || !!opts.unseen;
 let set = await open(files[0], (q) => asCurve(q, { column: opts.column ?? null, capital }));
 if (set.curve) await months(set);

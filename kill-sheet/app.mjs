@@ -162,7 +162,7 @@ export function mount(root, options = {}) {
       if (f.size > 1e5) await working("Reading your trades...");
       const trades = await readBytes(new Uint8Array(await f.arrayBuffer()), isLive ? null : (q) => asCurve(q, { column }));
       if (late()) return;
-      if (trades.curve) { load(trades, { name: f.name.replace(/\.(csv|txt|tsv|xlsx|html?)$/i, "") }); whole1 = null; if (column) open.focus({ preventScroll: true }); onEvent("file", { months: months.get().months, state: months.get().state }); return; }
+      if (trades.curve) { load(trades, { name: `${f.name.replace(/\.(csv|txt|tsv|xlsx|html?)$/i, "")}${column ? `, ${column}` : ""}` }); whole1 = null; if (column) open.focus({ preventScroll: true }); onEvent("file", { months: months.get().months, state: months.get().state }); return; }
       if (trades.trades.length > 1000) await working(`Reading ${plural(trades.trades.length, "trade")}...`);
       if (late()) return;
       if (isLive) { after = trades; shown = true; liveSize = liveAccount = liveSymbol = null; if (whole1) file = { ...file, ask: null }; fit(); writeNext(); draw(); if (sheet.alive) say(liveWords(sheet, held(), heldTo)); next.querySelector("button")?.focus({ preventScroll: true }); onEvent("live", { trades: trades.trades.length }); return; }
@@ -414,10 +414,11 @@ export function mount(root, options = {}) {
     const q0 = shown && after && !view ? held() : null, judged0 = q0 && (!file.ask || whole1), waits = judged0 ? askWords(q0) : null, lagging = judged0 && !q0.crossed && q0.like !== null && q0.like < LIMITS.pace, stands = judged0 && !waits && q0.trades && q0.room !== null, used = stands && q0.warned, them = file.ask ? ["hidden", "Hidden", "Results"] : ["live", "Live", "Live trades"];
     if (q0?.crossed) { state.dataset.s = stage.dataset.s = "dead"; stateWord.textContent = "✕ CROSSED"; } else if (lagging) { state.dataset.s = stage.dataset.s = v.state === "dead" ? "dead" : "doubt"; stateWord.textContent = "▲ LAGGING"; } else if (waits) { state.dataset.s = stage.dataset.s = v.state === "dead" ? "dead" : "doubt"; stateWord.textContent = "▲ LIVE?"; } else if (used) { state.dataset.s = stage.dataset.s = v.state === "dead" ? "dead" : "doubt"; stateWord.textContent = `▲ ${usedUp(q0)}% USED`; }
     const real = sheet.compounding ? Math.expm1 : (q) => q, hope = left !== null && k.best === 0 ? expectWords(s, { pace: real(left), was: real(s.luck.mean), give: real((v.test.sd * Math.sqrt((1 + v.test.rho) / (1 - v.test.rho))) / Math.sqrt(s.trades)) }) : null;
-    if (q0?.crossed) stateWhy.replaceChildren(el("strong", {}, `At ${them[0]} trade ${q0.crossed.toLocaleString("en-US")} it passed its kill line. Switch it off.`), `The backtest alone: ${words[v.state].toLowerCase()}. ${tied(whyWords(s, v, k))}`);
-    else if (lagging) stateWhy.replaceChildren(el("strong", {}, `${them[2]} this bad come ${chanceWords(q0.like).replace(/^1 time/, "about 1 time")} while it still works. Check the fills, the costs and the rules.`), `The backtest alone: ${words[v.state].toLowerCase()}.`);
-    else if (waits) stateWhy.replaceChildren(el("strong", {}, `The live trades aren't judged yet. ${waits}`), `The backtest alone: ${words[v.state].toLowerCase()}. ${tied(whyWords(s, v, k))}`);
-    else if (stands) stateWhy.replaceChildren(el("strong", {}, tied(stampWords(s, q0).replace("Live", them[1]))), `The backtest alone: ${words[v.state].toLowerCase()}${ask ? ", if this was your only version" : ""}. ${tied(whyWords(s, v, k))}`);
+    const alone = `The backtest alone: ${words[v.state].toLowerCase()}${ask ? ", if this was your only version" : ""}.`; // never without its condition, whatever the live trades say
+    if (q0?.crossed) stateWhy.replaceChildren(el("strong", {}, `At ${them[0]} trade ${q0.crossed.toLocaleString("en-US")} it passed its kill line. Switch it off.`), `${alone} ${tied(whyWords(s, v, k))}`);
+    else if (lagging) stateWhy.replaceChildren(el("strong", {}, `${them[2]} this bad come ${chanceWords(q0.like).replace(/^1 time/, "about 1 time")} while it still works. Check the fills, the costs and the rules.`), alone);
+    else if (waits) stateWhy.replaceChildren(el("strong", {}, `The live trades aren't judged yet. ${waits}`), `${alone} ${tied(whyWords(s, v, k))}`);
+    else if (stands) stateWhy.replaceChildren(el("strong", {}, tied(stampWords(s, q0).replace("Live", them[1]))), `${alone} ${tied(whyWords(s, v, k))}`);
     else if (ask) stateWhy.replaceChildren(el("strong", {}, "How many versions did you try?"), `If this was the only one, luck does this well ${chanceWords(v.chance)}. ${s.tries.settings.dead <= TOP ? `At ${s.tries.settings.dead.toLocaleString("en-US")}, luck usually does as well.` : ""}`);
     else stateWhy.replaceChildren(tied(whyWords(s, v, k)), " ", ...(hope ? [el("strong", {}, tied(hope))] : v.state === "alive" && s.rare && !touched0(k) ? [el("strong", {}, rareWords(s).replace(/^.*?: o/, "O"))] : []));
 
@@ -471,6 +472,7 @@ export function mount(root, options = {}) {
     chart.replaceChildren(...marks);
     const mark = (colour, words) => el("span", {}, el("i", { style: `background:${colour}` }), words);
     key.replaceChildren(mark("var(--you)", touched ? "This backtest now" : "This backtest"), U ? mark("var(--luck)", k.tries === 1 ? "One strategy with no edge" : small ? `The best of ${k.tries.toLocaleString("en-US")} with no edge` : `The usual best of ${versionsWords(k.tries, k.ideas)} with no edge`) : "", touched ? mark("var(--ghost)", "As tested") : "", F && !small ? mark("var(--next)", { live: "Live trades" }[behind(run).how] ?? `Then, ${behind(run).how}`) : "", K && !small ? mark("var(--dead)", "Kill line") : "");
+    key.setAttribute("class", U && touched && !F ? "ks-key ks-grows" : "ks-key"); // three names need more than two lines on a narrow phone
     stage.toggleAttribute("data-after", !!F);
     if (F && share.parentNode !== stage) stage.append(share); else if (!F && share.parentNode === stage) stage.after(share);
     drawLuck(v, k); if (view) writeKills();

@@ -752,6 +752,24 @@ test("the kill line of an account that compounds, followed trade by trade from t
   assert.match(lineWords(EXAMPLE_SHEET), /^Kill line: switch it off after a fall of \$49,620, less \$35\.51 for each trade it lasts\. /);
 });
 
+test("beside live trades the backtest alone is alive only with its condition, as long as the versions aren't counted", async (t) => {
+  const p = browser(t), day = (i) => new Date(Date.UTC(2020, 0, 1 + i)).toISOString().slice(0, 10), rows = (from, n, f, money = "USD") => `Date,Symbol,Side,Quantity,P&L (${money})\n${Array.from({ length: n }, (_, i) => `${day(from + i)},ABC,Buy,10,${f(i)}`).join("\n")}`, good = (i) => (i % 3 ? 60 + (i % 5) : -40 - (i % 7));
+  const live = async (text, state) => { const i = p.root.querySelectorAll("input[type=file]")[1]; i.files = [{ name: "live.csv", size: 10, arrayBuffer: async () => new TextEncoder().encode(text).buffer }]; i.fire("change"); await p.until(() => /▲ LIVE\?/.test(p.words(".ks-state")), "the live file"); if (state !== "LIVE?") p.button(/^I trade the backtest's size$/).click(); await p.until(() => p.words(".ks-state").includes(` ${state}`), state); return p.words(".ks-state"); };
+  for (const [state, text] of [["LIVE?", rows(400, 20, good, "EUR")], ["LAGGING", rows(400, 12, (i) => (i % 3 ? 12 : -38))], ["CROSSED", rows(400, 60, () => -45)]]) {
+    await p.open(rows(0, 150, good), `before ${state}.csv`); await p.settled(); assert.match(p.words(".ks-state"), /ALIVE\?/); assert.match(await live(text, state), /The backtest alone: alive, if this was your only version\./, state);
+    p.button(/It was my only version/)?.click(); if (state !== "CROSSED") { await p.until(() => !/only version/.test(p.words(".ks-state")), "the count"); assert.match(p.words(".ks-state"), /The backtest alone: alive\./, state); }
+  }
+});
+
+test("the key has room for a third name on a narrow phone while the sheet is being killed", async (t) => {
+  const p = browser(t), key = p.root.querySelector(".ks-key"), grows = () => key.className.split(" ").includes("ks-grows"); await p.settled(); assert.ok(!grows());
+  const cost = p.root.querySelector("#ks-cost"); cost.value = "40"; cost.fire("input"); await p.settled(); assert.match(key.textContent, /As tested/); assert.ok(grows()); assert.match(readFileSync(new URL("./app.mjs", import.meta.url), "utf8"), /\.ks-key\.ks-grows\{height:auto/);
+});
+
+test("money under a dollar keeps its two places", () => {
+  assert.deepEqual([0.4, 0.45, 0.1, 0.095, 0.05, 0.0042, 1.5, 60].map((v) => moneyWords(v, "USD")), ["$0.40", "$0.45", "$0.10", "$0.10", "$0.05", "$0.0042", "$1.50", "$60"]);
+});
+
 test("the page leaves a host page as it found it", async (t) => {
   const p = browser(t, { theme: "dark" }), listens = () => ["dragover", "dragleave", "drop"].map((k) => p.root.on[k]?.length ?? 0); await p.settled(); assert.deepEqual(listens(), [1, 1, 1]); assert.equal(p.root.dataset.theme, "dark");
   p.root.fire("dragover"); assert.ok(p.root.className.split(" ").includes("ks-drop")); p.app.destroy(); assert.deepEqual(listens(), [0, 0, 0], "a page that is gone reads no file"); assert.equal(p.root.className.trim(), ""); assert.equal(p.root.dataset.theme, undefined); assert.equal(p.root.childNodes.length, 0); assert.equal(p.root.style["--pin"], undefined);
@@ -869,7 +887,7 @@ test("the example is what demo.mjs makes, and it tells the story the pages tell"
   assert.equal(EX, csv("1990-01-01", "2000-01-01"));
   assert.equal(NEXT, csv("2000-01-01", "2005-01-01"));
   const s = EXAMPLE_SHEET, root = readFileSync(at("../README.md"), "utf8"), many = killSheet(parseTrades(EX), { tries: 256, ideas: 3 });
-  for (const [name, page, more] of [["README.md", README, ["1,186", "unrelated ideas", "18% of", moneyWords(s.line.line, "USD"), `less ${moneyWords(s.line.climb, "USD")} for each trade`]], ["../README.md", root, [`Without ${s.best.count} of its ${s.trades} trades`]]])
+  for (const [name, page, more] of [["README.md", README, ["1,186", "unrelated ideas", "18% of", moneyWords(s.line.line, "USD"), `less ${moneyWords(s.line.climb, "USD")} for each trade`]], ["../README.md", root, [`Without its ${s.best.count} best trades of ${s.trades}`]]])
     for (const w of [heroWords(), moneyWords(s.net, "USD"), "$16,418", moneyWords(s.line.pace, "USD"), moneyWords(s.cost.profit, "USD"), chanceWords(s.asked.chance), ...more]) assert.ok(page.includes(w), `${name} should say ${w}`);
   assert.deepEqual([s.tries.settings.dead, s.tries.ideas.dead, s.tries.settings.doubt, s.tries.ideas.doubt], [1186, 35, 7, 3]);
   assert.ok(README.includes(`Counted as 256 versions of 3 ideas, luck does this well ${chanceWords(many.asked.chance)}`)); assert.equal(Math.floor(100 * sizeFor(s, s.line, 10000)), 18);

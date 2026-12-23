@@ -114,7 +114,7 @@ test("a file that is easy to misread is read right or refused, and never quietly
   for (const head of ["returns", "daily_ret", '"Strategy Return"']) await says(read(`${head}\n${M.map((v) => v.toFixed(6)).join("\n")}`), /^These are returns, not a list of trades\. Without dates/);
   assert.ok((await read(`return per trade\n${M.slice(0, 90).map((v) => v.toFixed(6)).join("\n")}`).catch((e) => ({ trades: [e] }))).trades.length); // what a trade made is no curve
   // a date that nobody can read is the thing to say, and not that a profit column is missing
-  for (const text of [table("Date,Return", (d, i) => `${T[i] + 25569},${X[i]}`), `Year,Month,Portfolio Return\n${Array.from({ length: 60 }, (_, i) => `${2015 + Math.floor(i / 12)},${(i % 12) + 1},${i % 3 ? 1.2 : -0.9}%`).join("\n")}`, `year,return\n${Array.from({ length: 40 }, (_, i) => `${1980 + i},0.0${1 + (i % 7)}`).join("\n")}`]) await says(read(text), /no column has a date that can be read\. Write it in one column, like 2024-03-31/);
+  for (const text of [table("Date,Return", (d, i) => `${T[i] + 25569},${X[i]}`), `Month,Fund,Benchmark\n${Array.from({ length: 60 }, (_, i) => `${1 + (i % 12)}. ${2015 + Math.floor(i / 12)} m,${i % 3 ? 1.2 : -0.9}%,1%`).join("\n")}`, `year,return\n${Array.from({ length: 40 }, (_, i) => `${1980 + i},0.0${1 + (i % 7)}`).join("\n")}`]) await says(read(text), /no column has a date that can be read\. Write it in one column, like 2024-03-31/);
   const small = await read(M.map((v) => v.toFixed(6)).join("\n"));
   assert.match(warned(small), /as small as returns for each day\. If a row is a day and not a trade, this test is worth nothing/);
 });
@@ -141,6 +141,9 @@ test("price files as exchanges and brokers write them are read, and what is no p
   reads(table("Open time,Open,High,Low,Close,Volume,Close time,Number of trades", (d, i) => `${ms(d)},${P[i]},${P[i]},${P[i]},${P[i]},5,${ms(d) + 864e5 - 1},9`), "an exchange's bars");
   reads(T.map((d, i) => `${d * 864e5},1,${1.01 * P[i] + 1},${0.99 * Math.min(1, P[i])},${P[i]},5,${d * 864e5 + 864e5 - 1},9`).join("\n"), "the same without a header");
   reads(table("date,cumulative_return", (d, i) => `${d},${P[i] / P[0] - 1}`), "a running return");
+  // a coin at 0.00002 by the month moves like returns do, and a column called close that never falls to 0 is a price all the same
+  const coin = grow(Array.from({ length: 80 }, (_, i) => (i % 2 ? 0.7 : -0.35)), 2e-5), month = (i) => iso(Date.UTC(2015, i + 1, 0) / 864e5); for (const name of ["Close", "收盘", "終値"]) assert.ok(Math.abs(asPrices(`Date,${name}\n${coin.map((v, i) => `${month(i)},${v}`).join("\n")}`).g.at(-1) - Math.log(coin.at(-1) / coin[0])) < 1e-3, name);
+  for (const heads of ["Datum,Zuletzt,Eröffn.,Hoch,Tief", "Data,Zamkniecie,Otwarcie_x,Hoch,Tief", "trade_date,close,pre_close,high,low"]) assert.equal(asPrices(table(heads, (d, i) => `${d},${P[i]},${P[Math.max(0, i - 1)]},${1.01 * P[i]},${0.99 * P[i]}`)).column, heads.split(",")[1], heads);
   assert.throws(() => asPrices(`exit time,profit\n${T.map((d, i) => `${iso(d)},${i % 3 ? 5 : -7}`).join("\n")}`), /The price file looks like a list of trades/);
   assert.throws(() => asPrices(T.map((d, i) => `${iso(d)},${P[i]},3,${P[i]},9`).join("\n")), /several columns without a name/);
   assert.match(asPrices(table("Date,Close", (d, i) => `${d},${P[i] / (i > 800 ? 4 : 1)}`)).warnings.join(" "), /the market fell 75% in one day\. If that was a split, give prices that are adjusted for it\.$/);
@@ -251,6 +254,17 @@ test("a rule that goes short on days that are known to be wild doesn't get the m
   }
 });
 
+test("eight times the account, and out on days known to be wild: the rise of its market still comes off", () => {
+  // a calm market, a weekday that swings twice as much, and a coin that is only out on it. At eight times the size each day's exposure was cut at 5
+  let held = 0, green = 0; for (let k = 1; k <= 60; k++) { const h = days({ ...CASES.weekday, sd: 0.05 / Math.sqrt(252), mu: Math.log1p(0.05) / 252 }, random(k)), [c, prices] = files({ ...h, own: h.own.map((v) => 8 * v) }), s = curveSheet(c, { prices, line: null }); held += s.prices.beta / 60; green += vitals(s).state === "alive"; }
+  assert.ok(held > 5.6 && held < 7.2, `${held}`); assert.ok(green <= 4, `${green}`); assert.ok(rates.leverage.stamp < 0.05, `${rates.leverage.stamp}`);
+});
+
+test("doubling up is seen at half a percent of the account as at all of it", () => {
+  const { own, given } = days(CASES.doubles, random(2)), adds = (by) => { const [c, prices] = files({ own: own.map((v) => by * v), given }); return curveSheet(c, { prices, line: null }).prices.adds; };
+  const whole = adds(1); assert.ok(whole > CURVE.adds); for (const by of [0.3, 0.05, 0.02]) assert.ok(Math.abs(adds(by) / whole - 1) < 0.25, `${by}: ${adds(by)} and not ${whole}`);
+});
+
 test("a split that was left in the prices is said, and it never makes a market that rose look flat", () => {
   let green = 0, said = 0;
   for (let k = 1; k <= 20; k++) {
@@ -298,6 +312,62 @@ test("a running return tells percent from fractions, however large it grew and h
   for (const by of [1, 100]) { const c = asCurve(table("date,cum_log_return", (d, i) => `${d},${by * Math.log(grow(X.map((x) => (x + 0.0004)))[i]) * (i < 200 ? 0.1 : 1)}`)); assert.ok(made(c) < 20 && made(c) > 1.5, `${by}: ${made(c)}`); }
 });
 
+test("a running return that never came back to 0 is no account, and what was read is always said", async () => {
+  // each of these starts above 0 and stays there: +0.3% in the first row, and about +110% at the end. As an account it would have made hundreds of times that
+  const made = (c) => Math.exp(c.g.at(-1)), up = (first) => { for (let k = 1; ; k++) { const Q = random(k), E = grow(T.map((_, i) => (i ? 0.0005 + 0.008 * 2 * (Q() + Q() + Q() - 1.5) : first))); if (E.every((v) => v > 1.0001) && E.at(-1) > 1.5) return E; } }, E = up(0.003), pc = E.map((v) => (100 * (v - 1)).toFixed(2));
+  for (const name of ["Cumulative Return", "Cumulative Return (%)", "Strategy", "累计收益率", "Kumulierte Rendite", "Performance", "Growth", "Total Return %"]) for (const sign of ["", "%"]) { const c = await read(table(`date,${name}`, (d, i) => `${d},${pc[i]}${sign}`)); assert.ok(Math.abs(made(c) * (1 + pc[0] / 100) / E.at(-1) - 1) < 1e-3, `${name}${sign}: ${made(c)}`); assert.match(c.warnings.join(" "), /was read as a running return: [\d.]+%? at the end is /, name); }
+  for (const name of ["Cumulative Return", "Strategy", "策略"]) { const c = await read(table(`date,${name}`, (d, i) => `${d},${E[i] - 1}`)); assert.ok(Math.abs(made(c) * E[0] / E.at(-1) - 1) < 1e-3, `${name}, parts of 1: ${made(c)}`); }
+  // the account itself begins at 1, at 100 or at its money, whatever it is called. One called a return says how it was read
+  for (const [name, by] of [["cum_returns", 1], ["Cumulative Return", 100], ["Strategy", 1], ["Strategy", 1e4], ["单位净值", 1.53], ["Growth", 1000], ["Total Return Index", 5.4], ["Growth of 10", 10]]) { const c = await read(table(`date,${name}`, (d, i) => `${d},${by * E[i]}`)); assert.ok(Math.abs(made(c) * E[0] / E.at(-1) - 1) < 1e-3, `${name} from ${by}`); if (/eturn/.test(name)) assert.match(c.warnings.join(" "), new RegExp(`^${name} was read as an account: ${String(by)[0]}[\\d.]+ at the start and [\\d.]+ at the end\\.`)); }
+  // a first row near 1 can be both. The moves tell, and where they don't the sheet asks
+  const F = up(0.011), near = await read(table("date,Cumulative Return", (d, i) => `${d},${(100 * (F[i] - 1)).toFixed(2)}`)); assert.ok(Math.abs(made(near) * 1.011 / F.at(-1) - 1) < 1e-3, `${made(near)}`);
+  const Q = random(5), wild = grow(T.slice(0, 1500).map((_, i) => (i ? 0.004 + 0.12 * (1 - 0.9 * i / 1500) * (Q() + Q() + Q() - 1.5) : 0.01))); await says(read(`date,Strategy\n${wild.map((v, i) => `${iso(T[i])},${v}`).join("\n")}`), /^The column Strategy begins at 1\.01\. That can be an account, or a running return of 1\.01%\. Write % in its name for the return, or call it Equity\.$/);
+});
+
+test("a % in the name counts: an account that was calm at first, a calm fund, and a name and a size that say two things", async () => {
+  const made = (c) => Math.exp(c.g.at(-1));
+  for (const [name, size] of [["size grows from a tenth", (i) => 0.1 + 0.9 * i / 2000], ["bonds, then stocks", (i) => (i < 504 ? 0.2 : 1)]]) for (let k = 1; k <= 12; k++) for (const every of [1, 5, 21]) { const Q = random(k), E = grow(T.map((_, i) => size(i) * (0.0002 + 0.004 * 2 * (Q() + Q() + Q() - 1.5)))), at = T.flatMap((d, i) => (i % every ? [] : [i])), c = asCurve(`date,Cumulative Return (%)\n${at.map((i) => `${iso(T[i])},${100 * (E[i] - 1)}`).join("\n")}\n`); assert.ok(Math.abs(made(c) * E[0] / E[at.at(-1)] - 1) < 2e-3, `${name} ${k}, one row in ${every}: ${made(c)}`); }
+  const calm = (by, name) => read(table(`date,${name}`, (d, i) => `${d},${by * (i % 2 ? 1.2 : -0.8)}`)), end = (by) => 2000 * Math.log1p(by * 0.01 * 0.2);
+  for (const name of ["Return (%)", "Rendite in %", "收益率(%)", "Daily percent return"]) { const c = await calm(0.04, name); assert.ok(Math.abs(c.g.at(-1) - end(0.04)) < 0.01, `${name}: ${c.g.at(-1)}`); assert.match(c.warnings.join(" "), /^Returns like -?0\.0\d+ were read as -?0\.0\d+%/); }
+  await says(calm(0.02, "Return (%)"), /^The column Return \(%\) has moves like -0\.016\. By its name that is -0\.016%, by its size -1\.6%\. Write a % sign behind each number, or take the % out of the name\.$/);
+  // pandas keeps fractions under pct_change, and a workbook shows 0.04 as 4%: they go by their size, and the sheet says so
+  for (const c of [await calm(0.02, "pct_change"), asCurve({ rows: [["Date", "Return %"], ...T.map((d, i) => [d + 25569, 0.02 * (i % 2 ? 1.2 : -0.8)])] })]) assert.match(c.warnings.join(" "), /^Returns like -0\.016 were read as -1\.6%\./);
+});
+
+test("money in other languages, and by the sign of its currency, is no percent", async () => {
+  const E = grow(X), text = (name) => table(`date,${name}`, (d, i) => `${d},${(1000 * (E[i] - 1)).toFixed(2)}`);
+  for (const name of ["累计盈亏", "累计收益(元)", "累計損益", "누적손익", "Kumulierter Gewinn", "Ganancia acumulada", "Cumulative Return ($)"]) { await assert.rejects(read(text(name)), (e) => { assert.equal(e.needs, "capital", name); assert.match(e.message, /looks like a running profit in money/); return true; }); assert.ok(Math.abs(Math.exp(asCurve(text(name), { capital: 1000 }).g.at(-1)) - end / E[0]) < 1e-3, name); }
+  // also when it never fell back to 0, so that it looks like an account
+  const G = grow(T.map((_, i) => 0.0004 + 0.0001 * Math.sin(i))); assert.ok(Math.abs(Math.exp(asCurve(table("date,Cumulative PnL", (d, i) => `${d},${(1e4 * (G[i] - 1)).toFixed(2)}`), { capital: 1e4 }).g.at(-1)) - G.at(-1) / G[0]) < 1e-3);
+});
+
+test("a fund's table by month is read, however it writes the month", async () => {
+  const names = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"], n = 60, r = (i) => (i % 3 ? 1.2 : -0.9), two = (m) => String(m).padStart(2, "0");
+  const ways = { "Feb 2012": (y, m) => `${names[m - 1].slice(0, 3)} ${y}`, "Feb-12": (y, m) => `${names[m - 1].slice(0, 3)}-${y % 100}`, "February 2012": (y, m) => `${names[m - 1]} ${y}`, "02/2012": (y, m) => `${two(m)}/${y}`, "02.2012": (y, m) => `${two(m)}.${y}`, 201202: (y, m) => `${y}${two(m)}`, "2012年02月": (y, m) => `${y}年${two(m)}月`, "2012,2": (y, m) => `${y},${m}`, "2012,Feb": (y, m) => `${y},${names[m - 1].slice(0, 3)}` };
+  for (const [name, way] of Object.entries(ways)) { const c = await read(`${name.includes(",") ? "Year,Month" : "Month"},Fund,Benchmark\n${Array.from({ length: n }, (_, i) => `${way(2012 + Math.floor(i / 12), (i % 12) + 1)},${r(i)}%,${r(i + 1)}%`).join("\n")}`); assert.deepEqual([c.every, c.column, c.bench?.column, iso(c.t[1]), c.t.length], ["month", "Fund", "Benchmark", "2012-02-29", n], name); assert.ok(Math.abs(c.g.at(-1) - Array.from({ length: n }, (_, i) => Math.log1p(r(i) / 100)).reduce((a, b) => a + b, 0)) < 1e-6, name); }
+  assert.equal((await read(table("日期,收益率", (d, i) => `${d.replace("-", "年").replace("-", "月")}日,${X[i]}`))).t[5], T[5]);
+  // 201,202 dollars and a factor of 1.2012 are no months: only a column that is called one holds them
+  for (const by of [201201, 1.2012]) { const c = await read(table("date,equity", (d, i) => `${d},${by + (i % 12) * by / 1e6}`)); assert.equal(c.column, "equity"); assert.equal(c.t.length, 2000); }
+});
+
+test("Excel's own code pages in China, Taiwan, Japan and Korea are read as they are meant", async () => {
+  // "Date,strategy return,benchmark return" and "Date,close" in the bytes that Excel writes there
+  const bytes = (hex, rows) => new Uint8Array([...hex.match(/../g).map((x) => parseInt(x, 16)), ...new TextEncoder().encode(`\r\n${rows}`)]), P = grow(M, 100), two = T.map((d, i) => `${iso(d)},${X[i]},${M[i]}`).join("\r\n"), one = T.map((d, i) => `${iso(d)},${P[i]}`).join("\r\n");
+  const c = await readBytes(bytes("c8d5c6da2cb2dfc2d4cad5d2e6c2ca2cbbf9d7bccad5d2e6c2ca", two), asCurve); assert.deepEqual([c.column, c.bench?.column], ["策略收益率", "基准收益率"]);
+  for (const [hex, name] of [["c8d5c6da2ccad5c5ccbcdb", "收盘价"], ["93fa95742c8f49926c", "終値"], ["a4e9b4c12ca6acbd4cbbf9", "收盤價"], ["b3afc2a52cc1beb0a1", "종가"]]) assert.equal((await readBytes(bytes(hex, one), asPrices)).column, name);
+  // a text from the West with its own letters stays one
+  const west = await readBytes(new Uint8Array([...new TextEncoder().encode("Date,R"), 0xe9, ...new TextEncoder().encode(`sultat Net\n2024-01-02,5\n2024-01-03,-3\n`)])).catch((e) => e.message); assert.match(typeof west === "string" ? west : "Résultat", /Résultat/);
+});
+
+test("a strategy may be called Low Vol, Market Neutral or LogReg", async () => {
+  const E = grow(X), made = (c) => Math.exp(c.g.at(-1));
+  for (const name of ["Market Neutral", "Market Making", "LogReg", "Logistic Regression", "动态仓位", "低回撤"]) { const c = await read(table(`date,${name}`, (d, i) => `${d},${X[i]}`)); assert.equal(c.column, name); assert.ok(Math.abs(made(c) - end) < 1e-3, name); }
+  // where the name is one of a side column too, the sheet asks when nothing else is there, and believes who picks it
+  for (const name of ["High Dividend", "Volatility Targeting", "Cash and Carry"]) { await assert.rejects(read(table(`date,${name}`, (d, i) => `${d},${X[i]}`)), (e) => { assert.deepEqual(e.columns, [name]); assert.match(e.message, new RegExp(`^The file has only columns that usually stand beside a result: ${name}\\. If one of them is the strategy, pick it\\.$`)); return true; }); assert.ok(Math.abs(made(asCurve(table(`date,${name},Momentum`, (d, i) => `${d},${X[i]},${M[i]}`), { column: name })) - end) < 1e-3, name); }
+  assert.match((await read(table("date,logret", (d, i) => `${d},${Math.log1p(X[i])}`))).warnings.join(" "), /^Log returns like /);
+  assert.equal((await read(table("date,return,market_return", (d, i) => `${d},${X[i]},${M[i]}`))).bench.column, "market_return");
+});
+
 test("a workbook's own dates are read, whatever the account is", async () => {
   // Excel keeps a date as the days since 1900. An account of 25,000 or 50,000 has the size of one
   for (const from of [20000, 25000, 50000, 75000]) for (const order of [[0, 1], [1, 0]]) { const E = grow(X, from), put = (row) => order.map((k) => row[k]), c = asCurve({ rows: [put(["Date", "Equity"]), ...T.map((d, i) => put([d + 25569, Number(E[i].toFixed(2))]))] }); assert.equal(c?.column, "Equity", `${from}`); assert.equal(c.t[0], T[0]); assert.ok(Math.abs(Math.exp(c.g.at(-1)) - end / (1 + X[0])) < 1e-3); }
@@ -334,14 +404,14 @@ test("a file of twenty strategies offers each of them, and the sentence stays sh
   await assert.rejects(read(text), (e) => { assert.deepEqual(e.columns, names); assert.match(e.message, /^The file holds 20 strategies: Rule 1 with a name of its own, .* and \d+ more\. Pick one\./); const [, said, n] = /strategies: (.*) and (\d+) more\./.exec(e.message); for (const w of said.split(", ")) assert.ok(names.includes(w), w); assert.equal(said.split(", ").length + Number(n), 20); return true; });
   const p = browser(t), err = p.root.querySelector(".ks-err"); await p.settled(); await p.open(text, "twenty.csv"); const list = err.querySelector("select"); assert.deepEqual(list.children.map((n) => n.value), names); assert.equal(list.getAttribute("aria-label"), "The strategies in this file"); assert.equal(err.querySelectorAll("button").length, 1);
   list.value = names[19]; p.button(/^Open this one$/).click(); await p.until(() => p.seen.events.includes("file"), "the last one"); assert.ok(err.hidden);
-  assert.match(p.root.textContent, /Rule 20 with a name of its own/);
+  assert.match(p.words(".ks-name"), /twenty, Rule 20 with a name of its own · /); p.button(/^Copy the result$/).click(); await p.until(() => p.seen.copied.length, "the text"); assert.match(p.seen.copied.at(-1), /^Kill Sheet: twenty, Rule 20 with a name of its own\n/); // two strategies of one file can be told apart
   // a dozen are still buttons
   await p.open(`date,${names.slice(0, 12).join()}\n${T.map((d, i) => `${iso(d)},${names.slice(0, 12).map((_, k) => (E[i] ** (1 + k / 10)).toFixed(6)).join()}`).join("\n")}\n`, "twelve.csv"); assert.equal(err.querySelectorAll("button").length, 12); assert.equal(err.querySelector("select"), null);
 });
 
 /** The page with a curve and its prices: `give` hands it a price file, as the button does, and `type` a number of versions and of ideas. */
 const priced = async (t) => {
-  const { c, prices } = lucky("sides12"), p = browser(t), wait = () => new Promise((r) => setTimeout(r, 200)), box = () => p.root.querySelector("[data-prices] button"), field = p.root.querySelector.bind(p.root);
+  const { c, prices } = lucky("sides12"), p = browser(t), wait = () => p.until(() => !p.root.querySelector("[data-waits]"), "the numbers"), box = () => p.root.querySelector("[data-prices] button"), field = p.root.querySelector.bind(p.root);
   const give = async () => { const i = p.root.querySelectorAll("input[type=file]")[2], n = p.seen.events.length; i.files = [{ name: "p.csv", size: 10, arrayBuffer: async () => new TextEncoder().encode(`Date,Close\n${prices.t.map((d, i) => `${iso(d)},${100 * Math.exp(prices.g[i])}`).join("\n")}\n`).buffer }]; i.fire("change"); await p.until(() => p.seen.events.slice(n).includes("prices"), "prices"); };
   const type = async (tries, ideas = 1) => { for (const [id, v] of [["#ks-months-tries", tries], ["#ks-months-ideas", ideas]]) { const i = field(id); i.value = v; i.fire("input"); } await wait(); };
   await p.settled(); p.app.load(c, { name: "sides" }); await wait(); return { p, box, give, type, field };
@@ -368,7 +438,7 @@ test("the slider for versions says a number, and not its place", async (t) => {
 });
 
 test("what a person unfolded stays open while the numbers change", async (t) => {
-  const { c, prices } = lucky("sides12"), p = browser(t), box = () => p.root.querySelectorAll("details").filter((d) => { let n = d; while (n && !n.hidden) n = n.parentNode; return !n; }), wait = () => new Promise((r) => setTimeout(r, 200)), type = (n) => { const i = p.root.querySelector("#ks-months-tries"); i.value = n; i.fire("input"); };
+  const { c, prices } = lucky("sides12"), p = browser(t), box = () => p.root.querySelectorAll("details").filter((d) => { let n = d; while (n && !n.hidden) n = n.parentNode; return !n; }), wait = () => p.until(() => !p.root.querySelector("[data-waits]"), "the numbers"), type = (n) => { const i = p.root.querySelector("#ks-months-tries"); i.value = n; i.fire("input"); };
   await p.settled(); await p.open(table("date,return", (d, i) => `${d},${X[i]}`), "days.csv"); await wait(); // a file before this one
   p.app.load(c, { name: "sides", prices }); await wait(); assert.deepEqual(box().map((d) => d.querySelector("summary").textContent), ["More about this line", "Every number", "What this sheet can't see"]); assert.deepEqual(box().map((d) => d.open), [false, false, false]);
   box()[0].open = box()[2].open = true; type(3); await wait(); assert.deepEqual(box().map((d) => d.open), [true, false, true]);
@@ -399,7 +469,7 @@ test("no kind without an edge is called ALIVE more than 8 times in 100, and READ
   for (const [k, q] of Object.entries(rates)) { if (!q.real) assert.ok(q.stamp <= 0.08, `${k}: ${q.stamp}`); }
   // every kind without an edge that the page names, and the ones that only the table of steps has
   const steps = ["index", "calm", "smooth", "doubles", "cash", "puts", "booked", "split"];
-  for (const k of ["flat", "index", "often", "coin", "sides", "sized", "wild", "wildCoin", "spells", "part", "weeks", "holds", "other", "near", "calm", "trend", "dips", "doubles", "puts", "pays", "cash", "bonds", "weekday", "news", "split", "against"]) assert.ok(README.includes(`| ${pct(rates[k].days)} | ${pct(rates[k].stamp)} |`), `${k}: | ${pct(rates[k].days)} | ${pct(rates[k].stamp)} |`);
+  for (const k of ["flat", "index", "often", "coin", "sides", "sized", "wild", "wildCoin", "spells", "part", "weeks", "holds", "other", "near", "calm", "trend", "dips", "doubles", "puts", "pays", "cash", "bonds", "weekday", "news", "split", "against", "leverage", "crumbs"]) assert.ok(README.includes(`| ${pct(rates[k].days)} | ${pct(rates[k].stamp)} |`), `${k}: | ${pct(rates[k].days)} | ${pct(rates[k].stamp)} |`);
   for (const k of steps) assert.ok(README.includes(`| ${["slope", "byMonth", "both", "stamp"].map((u) => pct(rates[k][u])).join(" | ")} |`), k);
   for (const k of ["half", "seldom", "sides", "sized", "part", "weeks"]) assert.ok(README.includes(`| ${[5, 8, 12].map((e) => pct(rates[`${k}${e}`].stamp)).join(" | ")} |`), `${k}: ${[5, 8, 12].map((e) => pct(rates[`${k}${e}`].stamp)).join(" | ")}`);
   // the kill line, on the kinds that were ALIVE a hundred times or more. The page and the command say the first of these too

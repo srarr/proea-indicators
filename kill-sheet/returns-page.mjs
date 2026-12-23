@@ -40,7 +40,7 @@ export function curvePage({ el, svg, path, picker, button, share, head, say, cle
     head(` · ${name}${name ? " · " : ""}${plural(s.trades, "month")}, ${span}`, s.alive ? `${plural(s.trades, "month")}. ${whole((100 * s.wins) / s.trades)}% ended up. ${curveNet(s)}.` : `${plural(s.trades, "month")}, ${curveNet(s)}. Dead on arrival.`,
       `This file holds ${s.source === "equity" ? "an equity curve" : "returns"}, not a list of trades. A ${s.every === "month" ? "month" : `${s.every} is not a trade, so the sheet counts in months`}${s.every === "month" ? " is the unit here" : ""}.`);
   }
-  function close() { if (!curve) return; clearTimeout(later); curve = base = null; reads++; box.hidden = true; }
+  function close() { if (!curve) return; clearTimeout(later); delete box.dataset.waits; curve = base = null; reads++; box.hidden = true; }
   /** The sheet for the file and the prices as they are now. */
   function build() {
     base = curveSheet(curve, { ...(prices ? { prices } : {}), ...asked, line: null }); line = undefined; lucky = [];
@@ -100,8 +100,8 @@ export function curvePage({ el, svg, path, picker, button, share, head, say, cle
     key.replaceChildren(mark("var(--you)", "This backtest, at each month's end"), held ? mark("var(--ghost)", "Its market") : "", luck ? mark("var(--luck)", asked.tries === 1 ? "One strategy with no edge" : small ? `The best of ${asked.tries.toLocaleString("en-US")} with no edge` : `The usual best of ${versionsWords(asked.tries, asked.ideas)} with no edge`) : "");
   }
 
-  /** What takes a moment follows when the dragging pauses: the kill line, the numbers and the spoken state. */
-  function settle(speak = false) { clearTimeout(later); later = setTimeout(() => { if (!base) return; line = curveSheet(curve, { ...(prices ? { prices } : {}), ...asked }).line; write(); if (speak) say(heard); }, 120); }
+  /** What takes a moment follows when the dragging pauses: the kill line, the numbers and the spoken state. Until then the box says that it waits, for the tests. */
+  function settle(speak = false) { clearTimeout(later); box.dataset.waits = "1"; later = setTimeout(() => { delete box.dataset.waits; if (!base) return; line = curveSheet(curve, { ...(prices ? { prices } : {}), ...asked }).line; write(); if (speak) say(heard); }, 120); }
   function write() {
     const s = sheetNow(line), v = vitals(s, asked), typing = document.activeElement?.id === "ks-months-most", folds = () => [...box.querySelectorAll("details")].reverse(), opened = folds().map((d) => d.open); // counted from the end: a sheet without a kill line has one less
     kills.replaceChildren(...(s.alive ? curveKills(s) : []).map(([n, words]) => el("div", { class: "ks-kill" }, el("b", {}, n), el("span", {}, words))));

@@ -1040,7 +1040,16 @@ export function sample(set, seen = false, capital = null) {
 
 /** What another reader of tables needs from this one (returns.mjs). */
 export const cells = { split, amount, tidy, rank };
-/** The bytes of a file: UTF-8 or UTF-16 text, or an Excel workbook (.xlsx). `other` looks at each table first, and takes the ones that are no list of trades. */
+/**
+ * Excel in China, Taiwan, Japan and Korea writes its plain CSV in a code page of its own. The right one reads every byte, and its first lines hold a word that such a
+ * file has: a text in the wrong one doesn't, so nothing is guessed from the letters. Null for every other file.
+ */
+const ABROAD = [["gb18030", /日期|时间|收益|净值|盈亏|成交|收盘|资产|权益|交易/], ["shift_jis", /日付|日時|時間|損益|終値|資産|残高|約定|取引|決済/], ["big5", /日期|時間|損益|淨值|成交|收盤|資產|報酬|交易/], ["euc-kr", /날짜|일자|시간|수익|손익|종가|자산|거래|체결/]];
+function abroad(b) {
+  for (const [name, words] of ABROAD) { try { const text = new TextDecoder(name, { fatal: true }).decode(b); if (words.test(text.split("\n", 12).join("\n"))) return text; } catch { /* another one */ } }
+  return null;
+}
+/** The bytes of a file: text in UTF-8, UTF-16 or a code page of Excel's, or an Excel workbook (.xlsx). `other` looks at each table first, and takes the ones that are no list of trades. */
 export async function readBytes(bytes, other = null) {
   const b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   if (b[0] === 0x50 && b[1] === 0x4b) return workbook(b, other);
@@ -1048,7 +1057,7 @@ export async function readBytes(bytes, other = null) {
   let text;
   // Excel's plain CSV on Windows is not UTF-8, and says so by breaking
   if ((b[0] === 0xff && b[1] === 0xfe) || (b[0] && b[2] && !b[1] && !b[3] && b.length > 3)) text = new TextDecoder("utf-16le").decode(b); else if (b[0] === 0xfe && b[1] === 0xff) text = new TextDecoder("utf-16be").decode(b);
-  else try { text = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { text = new TextDecoder("windows-1252").decode(b); }
+  else try { text = new TextDecoder("utf-8", { fatal: true }).decode(b); } catch { text = abroad(b) ?? new TextDecoder("windows-1252").decode(b); }
   text = still(text);
   if (/^[\s\uFEFF]*<\?xml/i.test(text) && !/<html/i.test(text.slice(0, 2000))) fail("This is an XML file, not a list of trades. Save the list as CSV or XLSX.");
   if (/^[\s\uFEFF]*<(?:!|\?xml|(?:html|head|body|meta|title|link|style|script|table|t[rdh]|div|center|p|span|font|h[1-6]|section|main)[\s>])/i.test(text)) return page(text);
