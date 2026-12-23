@@ -407,7 +407,7 @@ test("who does what a question says gets the right number, for the benchmark too
       const plain = await said(() => file(name, level)); if (/begins at/.test(plain)) await right(named(plain, /call it ([\w ]+)\./), level, truth, plain);
     }
     // the same in percent, from 26, and lower than 0 later
-    if (!beside && at.length > 90) { const v = at.map((i, k) => (100 * (1.26 * Math.exp(-0.45 * k / at.length) * (1 + 0.02 * Math.sin(k)) - 1)).toFixed(2)), q = await said(() => file("Total Return", v)); assert.match(q, at.length > 500 ? /looks like money\..* If they run on from row to row, call it Cumulative Return\.$/ : /creep from row to row.* If it is one, call it Cumulative Return\. If each/); await right("Cumulative Return", v, (1 + v.at(-1) / 100) / (1 + v[0] / 100), q); }
+    if (!beside && at.length > 90) { const v = at.map((i, k) => (100 * (1.26 * Math.exp(-0.45 * k / at.length) * (1 + 0.02 * Math.sin(k)) - 1)).toFixed(2)), q = await said(() => file("Total Return", v)); assert.match(q, at.length > 500 ? /looks like money\..* If they are returns that run on from row to row, call it Cumulative Return\.$/ : /creep from row to row.* If it is one, call it Cumulative Return\. If each/); await right("Cumulative Return", v, (1 + v.at(-1) / 100) / (1 + v[0] / 100), q); }
     // a fund that follows a rate, high and low: each number is its row's own return
     for (const by of [0.008, 0.03, 0.07, 0.37]) { const R = random(9), v = at.map((_, i) => (by * (1 + 0.05 * Math.sin(i / 9) + 0.02 * R())).toFixed(5)), truth = v.reduce((a, x) => a * (1 + x / 100), 1); for (const name of ["Return (%)", "收益率(%)", "Monatsrendite (%)", "Monthly Return (%)"]) { const full = beside ? `Benchmark ${name}` : name, q = await said(() => file(full, v)); if (/hardly move/.test(q)) await right(named(q, /own row, call it ([\w ()%]+)\./), v.map((x) => `${x}%`), truth, q); else if (/By its name/.test(q)) await right(full, v.map((x) => `${x}%`), truth, q); else if (!q) await right(full, v, truth, name); } }
   }
@@ -436,7 +436,7 @@ test("a bot without a losing week, an index with % signs, a fund's growth rate a
   const Z = random(4), w = at(52, 7), v = w.map(() => (0.035 * (0.6 + 0.8 * Z())).toFixed(5)), made = (by) => v.reduce((s, x) => s * (1 + by * x), 1);
   await says(file("Weekly Return", w, v), /holds small numbers that hardly move, like 0\.\d+\. If (0\.\d+) means \1%, write a % sign behind each number\. If it means [\d.]+%, multiply the numbers by 100 and write a % sign behind each\.$/);
   near(end(await file("Weekly Return", w, v.map((x) => `${x}%`))), made(0.01)); near(end(await file("Weekly Return", w, v.map((x) => `${(100 * x).toFixed(3)}%`))), made(1));
-  const calm = await file("Weekly Return (%)", w, v); near(end(calm), made(0.01)); assert.ok(calm.warnings.some((x) => /If that is wrong, write them with a % sign\./.test(x)));
+  const calm = await file("Weekly Return (%)", w, v); near(end(calm), made(0.01)); assert.ok(calm.warnings.some((x) => /If they are fractions, multiply them by 100 and write a % sign behind each\./.test(x)));
   // an index from 100 that a workbook shows in percent, from its first move on. From 202% on it can be either, so the sheet asks, and both names that it gives work
   const u = grow(X.map((x) => x + 0.0004)), index = (from) => u.map((x) => `${(from * x / u[0]).toFixed(2)}%`), one = (name, from) => read(table(`date,${name}`, (d, i) => `${d},${index(from)[i]}`));
   for (const name of ["Strategy", "Cumulative Return", "策略"]) near(end(await one(name, 99.58)), u.at(-1) / u[0]);
@@ -447,6 +447,24 @@ test("a bot without a losing week, an index with % signs, a fund's growth rate a
   // a coin by the month beside the strategy. The growth of 1 is an account. From another number on it can look like a running return: a question
   const coin = [1, 1.6373, 4.5588, 6.8, 6.3, 4.8, 5.2, 6.9, 6.6, 10.1, 55, 37, 40, 27, 22, 22, 31, 31, 29, 23, 19, 16.6, 18.5, 15.7, 10.7, 12.4, 12, 11.6, 11.3, 12.9, 13.9, 11.3, 11.6, 15.4, 18.5, 21.0784], own = coin.map((x, i) => (1e4 * (1 + 0.5 * (x - 1)) + i).toFixed(2));
   near(Math.exp((await file("Equity,Buy and Hold", m, own, coin)).bench.g.at(-1)), 21.0784);
+});
+
+test("returns that drift from week to week stay returns, and a running return by the month isn't taken for them", async () => {
+  const at = (n, step) => Array.from({ length: n }, (_, i) => iso(step === "m" ? Date.UTC(2018, 1 + i, 0) / 864e5 : 18264 + step * i)), file = (name, days, v) => read(`Date,${name}\n${days.map((d, i) => `${d},${v[i]}`).join("\n")}\n`), near = (got, want, what) => assert.ok(Math.abs(got / want - 1) < 2e-3, `${what}: ${got} and not ${want}`), end = (c) => Math.exp(c.g.at(-1)), made = (v, by) => v.reduce((s, x) => s * (1 + by * x), 1);
+  // a grid bot makes more in wild weeks, and wild weeks come together. 3.5% a week, in fractions: the sheet asks, and what it says leads to the number
+  const drift = (n, usual, seed) => { const R = random(seed); let h = 0; return Array.from({ length: n }, () => { h = 0.8 * h + 0.45 * (R() + R() + R() - 1.5); return usual * Math.exp(h); }); };
+  let asked = 0; for (const [name, step, n, usual] of [["Weekly Return", 7, 52, 0.035], ["Daily Return", 1, 200, 0.008], ["周收益率", 7, 104, 0.03]]) for (const seed of [2, 3, 5, 7]) {
+    const days = at(n, step), v = drift(n, usual, seed).map((x) => x.toFixed(5)), plain = await file(name, days, v).catch((e) => e.message); if (typeof plain === "string") { asked++; assert.match(plain, /holds small numbers that hardly move, .*multiply the numbers by 100 and write a % sign behind each\.$/); } else near(end(plain), made(v, 1), `${name} ${seed}, fractions`);
+    const c = await file(name, days, v.map((x) => `${(100 * x).toFixed(3)}%`)); near(end(c), made(v, 1), `${name} ${seed}`); for (const w of c.warnings.filter((x) => /was read as/.test(x))) assert.equal(w, `${name} was read as the return of each row. If the numbers run on from row to row, call it Cumulative Return.`);
+  }
+  assert.ok(asked > 5, `${asked} asked`);
+  // a credit fund by the month, in percent: 1% to 2% and never a loss
+  for (const name of ["Monthly Return", "Monthly Return (%)", "月净值增长率(%)", "Monatsrendite"]) for (const seed of [2, 3, 5, 7]) { const v = drift(60, 1.2, seed).map((x) => x.toFixed(2)); near(end(await file(name, at(60, "m"), v.map((x) => `${x}%`))), made(v, 0.01), `${name} ${seed}`); }
+  // a running return under such a name begins near 0 or walks away. And 每月定投 is a strategy that buys each month, not a return of each month
+  const run = grow(X.slice(0, 500).map((x) => x + 0.0006)).map((x) => 1.04 * x - 1), days = at(500, 1), truth = (1 + run.at(-1)) / (1 + run[0]); near(end(await file("Daily Return", days, run.map((x) => `${(100 * x).toFixed(3)}%`))), truth, "running"); near(end(await file("每月定投收益率", days, run.map((x) => x.toFixed(5)))), truth, "每月定投");
+  // 48 months of a total return, up to 112%. Row by row that would be a fortune, so the sheet asks, with % signs too
+  const R = random(6), total = grow(Array.from({ length: 48 }, () => 0.016 + 0.05 * (R() + R() + R() - 1.5))).map((x) => 100 * (x - 1)), months = at(48, "m");
+  for (const sign of ["", "%"]) { const v = total.map((x) => `${x.toFixed(2)}${sign}`); await says(file("Total Return", months, v), sign ? /creep from row to row, as a running return does\. If it is one, call it Cumulative Return\. If each is the return of its own row, call it Monthly Return\.$/ : /creep from row to row.*call it Cumulative Return\. If each is the return of its own row, write a % sign behind each number\.$/); near(end(await file("Cumulative Return", months, v)), (1 + total.at(-1) / 100) / (1 + total[0] / 100), `total ${sign}`); }
 });
 
 test("a fund's table by month is read, however it writes the month", async () => {

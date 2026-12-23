@@ -382,7 +382,7 @@ or when there is one row a week or a month, such a file can be a list of trades 
 list of small numbers without dates gets the same warning.
 
 Returns are percent or fractions by their size, and the sheet says each time how it read them. A % in the name of the column counts too: 0.08 is 0.08% under `Return (%)`, and 8% under a name
-without it. When days move by about 0.015 to 0.06 under such a name (months by 0.08 to 0.2), it can be a calm fund or a wild coin, and the sheet asks. Below that it goes by the size, and says so. In a workbook, and under `pct`, only the size
+without it. When days move by about 0.015 to 0.06 under such a name (months by 0.08 to 0.2), it can be a calm fund or a wild coin, and the sheet asks. Below that it goes by the size, and says so. Small numbers that never lose under `Daily Return`, `Weekly Return` or `Monthly Return` can be a money fund's percent or a bot's fractions: the sheet asks, or reads them as percent and says so. In a workbook, and under `pct`, only the size
 counts, because there a fraction can stand under such a name.
 A % sign behind each number settles it. For a workbook, save the sheet as CSV first.
 
@@ -392,7 +392,7 @@ A running return is percent or fractions, whichever makes its moves steadier and
 times as large at the end as at the start. Above 3% a day the name can win. Without a % that can go wrong when it ran at a very small size for its first years.
 
 The sheet says how it read each of these. It still goes wrong under names that don't say enough. A small account's profit under `Total` or `Cumulative Net` is read as percent. What begins in the middle under `Strategy`, `Benchmark` or
-`Portfolio Value ($)` is read as an account: call it `Cumulative Return (%)` or `Cumulative PnL`, and the market `Benchmark Cumulative Return (%)`. A fund that never loses looks like a running return, unless it is called `Monthly Return (%)`; % signs settle most of the rest. Log returns in a column that doesn't say `log` are read as
+`Portfolio Value ($)` is read as an account: call it `Cumulative Return (%)` or `Cumulative PnL`, and the market `Benchmark Cumulative Return (%)`. A fund that never loses looks like a running return. A name such as `Monthly Return` or `Weekly Return` with % signs behind the numbers says that each row is its own return, and a running return under such a name can be read wrong. Log returns in a column that doesn't say `log` are read as
 plain returns, and the total comes out too low. A strategy that is called like a side column, such as `Low Vol` or `Cash and Carry`, isn't offered when others stand beside it: pick it with `--column`, or give
 it another name.
 
