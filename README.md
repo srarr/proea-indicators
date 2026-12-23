@@ -60,7 +60,7 @@ One exam, with the pass mark written down first. A common way to get such odds i
   </picture>
 </p>
 
-A miss is how far off the odds were. At 14:00 on quiet days the ghosts said 17 in 100 and 16 came: a miss of 1. On busy days they said 31, and 29 came. ETH passed only just. The picture at the top says 2 for ETH, because the tool checks itself on its last 250 days. These are 1,086. The three coins often move together and share their dates, so they are not three separate proofs.
+A miss is how far off the odds were. At 14:00 on quiet days the ghosts said 17 in 100 and 16 came: a miss of 1. On busy days they said 31, and 29 came. ETH passed only just. The picture at the top opens with 2 for ETH, because the tool checks itself on its last 250 days. These are 1,086. The three coins often move together and share their dates, so they are not three separate proofs.
 
 **The formula is the fair rival.** Shuffled candles know nothing about today. So we took the textbook's random walk, gave it a closing time, and told it how lively today is. The ghosts still came closer in all three markets, by more than luck allows, but by little. Knowing how lively today is does most of the work. With ghosts you choose no volatility and no model, and you can look at every day behind the number.
 
