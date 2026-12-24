@@ -258,11 +258,11 @@ Seven strategies you can backtest, all under MIT. Long side shown; the last five
 |---|---|
 | **[Bot Stack](strategies/bot-stack/README.md)** | A trading bot built from five roles, one switch each. A table counts the bars each filter alone blocked. ATR stop, 1% risk sizing, webhook alerts |
 | **[Closed-bar webhook template](strategies/closed-bar-webhook-strategy-mit.pine)** | A template with alert messages for TradersPost, PickMyTrade, PineConnector and your own endpoint |
-| **[Donchian Breakout](strategies/donchian-breakout/README.md)** | Turtle-style: a close above the 20-bar channel and the 200-bar average, with ADX(14) at least 20. |
-| **[RSI(2) Pullback](strategies/rsi2-pullback/README.md)** | RSI(2) under 10 while price is above the 200-bar average. |
-| **[Bollinger Reversion](strategies/bollinger-reversion/README.md)** | A close crossing below the 20-bar, 2-deviation band while ADX(14) is under 20. |
-| **[EMA Trend](strategies/ema-trend/README.md)** | EMA(20) above EMA(50), with ADX(14) at least 25. |
-| **[Supertrend Strategy](strategies/supertrend-strategy/README.md)** | Supertrend(10, 3) up and price above the 200-bar average, with ADX(14) at least 20. |
+| **[Donchian Breakout](strategies/donchian-breakout/README.md)** | Turtle-style: a close above the 20-bar channel and the 200-bar average, with ADX(14) at least 20 |
+| **[RSI(2) Pullback](strategies/rsi2-pullback/README.md)** | RSI(2) under 10 while price is above the 200-bar average |
+| **[Bollinger Reversion](strategies/bollinger-reversion/README.md)** | A close crossing below the 20-bar, 2-deviation band while ADX(14) is under 20 |
+| **[EMA Trend](strategies/ema-trend/README.md)** | EMA(20) above EMA(50), with ADX(14) at least 25 |
+| **[Supertrend Strategy](strategies/supertrend-strategy/README.md)** | Supertrend(10, 3) up and price above the 200-bar average, with ADX(14) at least 20 |
 
 The last five are textbook baselines to beat, not recommendations, and the page of each opens its rules in a free backtester. Each has a 2 × ATR(14) stop, 1% risk sizing, a switch and a veto count per role, and webhook alerts whose exits only close. All seven decide on closed bars and fill at the next bar's open. A backtest is the past on the bars loaded, not a forecast. Alert setup: [strategies index](strategies/README.md).
 
@@ -274,7 +274,7 @@ For MetaTrader 5: [`SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) (MIT), a
 2. On TradingView, open a full chart and the **Pine Editor** (the pine-tree icon on the right), click the script's name at its top left, then **Create new → Indicator**. For a strategy, **Create new → Strategy**.
 3. Select everything in the editor, paste, then **Save** and **Add to chart**.
 
-No ProEA account. Pictures of each step, the usual paste mistake and a reader for a downloaded file: [guides](docs/guides.md#install-a-script-and-check-it). To hear when a script changes: **Watch → Custom → Releases**.
+No ProEA account. The steps with sketches, the usual paste mistake and a reader for a downloaded file: [guides](docs/guides.md#install-a-script-and-check-it). To hear when a script changes: **Watch → Custom → Releases**.
 
 ## Ask your AI
 

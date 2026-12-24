@@ -78,7 +78,8 @@ test("ghost days carries its engine too, and a copy of its folder alone answers 
   assert.equal(own.example, true); assert.equal(said.example, undefined); assert.deepEqual([own.now, own.price, own.stop, own.target, own.odds.target, own.odds.stop], [said.now, said.price, said.stop, said.target, said.odds.target, said.odds.stop]); assert.ok(Math.abs(own.odds.costR - 0.001 * own.price / (own.price - own.stop)) < 1e-9);
   assert.equal(said.odds.costR, 0); assert.equal(JSON.parse(alone("--json", "--no-grade", "--cost", "0")).odds.costR, 0);
   assert.equal(JSON.parse(alone(csv, "--json", "--no-grade")).now, "2026-12-22 00:00"); // a file of the reader's starts at its last bar, not at the example's moment
-  const page = join(folder, "example.html"); assert.match(alone("--no-grade", "--html", page), /^Our example, not your prices[\s\S]*^Drag it yourself: +node "?.*cli\.mjs"? --html my-page\.html/m); assert.match(readFileSync(page, "utf8"), /"name":"ETH\/USD"[^{}]*"own":true/); // it stays on the example, also in a browser that keeps a file of the reader's
+  assert.match(JSON.parse(alone("--json", "--no-grade", "--at", "2026-12-22 18:00")).notes.join(), /^These prices end on 22 Dec 2026, 00:00\. The moment you typed is later/);
+  const page = join(folder, "example.html"); assert.match(alone("--no-grade", "--html", page), /^Our example, not your prices[\s\S]*^Drag it yourself: +node "?.*cli\.mjs"? --html my-page\.html/m); assert.match(readFileSync(page, "utf8"), /"name":"ETH\/USD"[^{}]*"own":false/); // the page then speaks of the example, not of "your file"
 });
 
 test("the finder's table is the engine's 21 rules, word for word and in order", () => {

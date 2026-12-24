@@ -10,9 +10,9 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 - [`docs/guides.md`](docs/guides.md) and [`datasets/README.md`](datasets/README.md): the guides, studies and data tables that stood on the front page.
 
 ### Changed
-- README: the command stands right under the first picture, in all eight languages. The front page has 5 links to proea.app instead of 43. The others moved to the two pages above, or to the script that they belong to.
+- README: the command stands right under the first picture, in all eight languages. The front page has 5 links to proea.app instead of 43. The others moved to the two pages above, to [free or paid](docs/free-or-paid.md), or to the page of the script that they belong to.
 - The unpacked package is 2.6 MB instead of 1.3 MB, because Ghost Days, its page and its example are in it. The download is about 12 MB, as before: npm fetches the whole repository from GitHub.
-- Ghost Days on the command line: a file that is not there gets a sentence on what to give it, two levels at one price share a line, `--stop 0` is refused instead of ignored, and a moment after the last bar gets a note. A page saved with `--bars` ends where the terminal's count ended.
+- Ghost Days on the command line: a file that is not there gets a sentence on what to give it, two levels at one price share a line, `--stop 0` is refused instead of ignored, and a moment later than the file gets a note. A page saved with `--bars` ends where the terminal's count ended when the clock can say it, and says so when it can't. `--stop` or `--target` without the words `ghost-days` gets the line to type.
 
 ## [2.6.0] - 2026-12-23
 

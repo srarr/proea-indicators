@@ -6,7 +6,7 @@ that they belong to.
 
 ## Install a script, and check it
 
-- [How to add a Pine Script to TradingView](https://proea.app/en/blog/how-to-add-pine-script-to-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=guides_how-to-add): a picture of each step, and the paste mistake that stops most scripts
+- [How to add a Pine Script to TradingView](https://proea.app/en/blog/how-to-add-pine-script-to-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=guides_how-to-add): the steps with sketches, and the paste mistake that stops most scripts
 - [Pine file opener](https://proea.app/en/blog/open-pine-file?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=guides_opener): reads a downloaded `.pine` file in your browser
 - [Does an indicator repaint? A 20-minute audit](https://proea.app/en/blog/how-to-tell-if-an-indicator-repaints?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=guides_repaint): for any indicator, not only ours
 - [Webhook JSON checker](https://proea.app/en/tools/tradingview-webhook-json-builder?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=guides_webhook): for an alert message, before money follows it

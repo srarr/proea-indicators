@@ -59,7 +59,7 @@ const show = (file) => {
 };
 
 const [first, ...rest] = process.argv.slice(2), asked = rest.some((a) => a === "-h" || a === "--help"), refuse = (words) => { console.error(words); process.exitCode = 1; };
-const typed = [first, ...rest].map((a) => (/\s/.test(a ?? "") ? `"${a}"` : a)).join(" ");
+const typed = [first, ...rest].map((a) => (/^$|[^\w@%+=:,.~\\/-]/.test(a ?? "x") ? `"${a}"` : a)).join(" ");
 /** `open` at either end of a line for Ghost Days, and not as the value of an option before it. */
 const opens = rest[0] === "open" || (rest.at(-1) === "open" && !["--html", "--card", "--name"].includes(rest.at(-2)));
 if (["demo", "open"].includes(first) && asked) console.log(HELP);
