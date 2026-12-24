@@ -25,7 +25,7 @@
 npx github:srarr/proea-indicators ghost-days
 ```
 
-Muestra las probabilidades de la operación de la imagen. Añade `open` para arrastrar las líneas, o `prices.csv --stop 20 --target 40` para usar tus propios precios. La salida está en inglés.
+Muestra las probabilidades de la operación de la imagen. Añade `open` para arrastrar las líneas, o `prices.csv --stop 20 --target 40` para usar tus propios precios. Los resultados están en inglés.
 
 La imagen muestra ETH el 18 de diciembre a las 14:00, tras una mañana tranquila. Acerca el objetivo de 2R a 1R y se alcanza primero 38 de cada 100 veces, en lugar de 18. El stop salta primero casi con la misma frecuencia que antes. La página lee los archivos que exportan TradingView, MetaTrader, NinjaTrader y Sierra Chart. Después solo escribes una línea cada mañana: el precio, el máximo y el mínimo de hoy.
 

@@ -28,7 +28,8 @@ On the command line, with Node 20 or newer and git. One line plays our example, 
 npx github:srarr/proea-indicators ghost-days
 ```
 
-Put `open` behind it for the page, or `prices.csv --stop 20 --target 40` for your own prices. The same from a clone, with more that it can do:
+Put `open` behind it for the page, or `prices.csv --stop 20 --target 40` for your own prices. Every option below works behind
+that line too. From a clone it looks like this:
 
 ```
 git clone https://github.com/srarr/proea-indicators && cd proea-indicators

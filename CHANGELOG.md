@@ -11,7 +11,8 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 
 ### Changed
 - README: the command stands right under the first picture, in all eight languages. The front page has 5 links to proea.app instead of 43. The others moved to the two pages above, or to the script that they belong to.
-- The package that npx keeps on your computer is 2.6 MB instead of 1.3 MB, because Ghost Days, its page and its example are in it. The download is the same as before: npm fetches the whole repository from GitHub.
+- The unpacked package is 2.6 MB instead of 1.3 MB, because Ghost Days, its page and its example are in it. The download is about 12 MB, as before: npm fetches the whole repository from GitHub.
+- Ghost Days on the command line: a file that is not there gets a sentence on what to give it, two levels at one price share a line, `--stop 0` is refused instead of ignored, and a moment after the last bar gets a note. A page saved with `--bars` ends where the terminal's count ended.
 
 ## [2.6.0] - 2026-12-23
 

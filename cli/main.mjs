@@ -58,7 +58,10 @@ const show = (file) => {
   child.unref();
 };
 
-const [first, ...rest] = process.argv.slice(2), asked = rest.some((a) => a === "-h" || a === "--help");
+const [first, ...rest] = process.argv.slice(2), asked = rest.some((a) => a === "-h" || a === "--help"), refuse = (words) => { console.error(words); process.exitCode = 1; };
+const typed = [first, ...rest].map((a) => (/\s/.test(a ?? "") ? `"${a}"` : a)).join(" ");
+/** `open` at either end of a line for Ghost Days, and not as the value of an option before it. */
+const opens = rest[0] === "open" || (rest.at(-1) === "open" && !["--html", "--card", "--name"].includes(rest.at(-2)));
 if (["demo", "open"].includes(first) && asked) console.log(HELP);
 else if (first === undefined || first === "demo") {
   process.stdout.on("error", (e) => { if (e.code !== "EPIPE") throw e; process.exit(0); }); // piped into head, which has read enough
@@ -69,6 +72,10 @@ else if (first === "--version" || first === "-v") console.log(JSON.parse(readFil
 else if (first === "overlap") run("../overlap/overlap.mjs", rest);
 else if (first === "mcp") { const server = await import("../mcp/server.mjs"); if (asked) console.log(server.howTo(mcp)); else server.serve(process.stdin, process.stdout, mcp); }
 else if (first === "open") show("../kill-sheet/kill-sheet.html");
-else if (first === "ghost-days" && rest[0] === "open" && !asked) show("../ghost-days/ghost-days.html");
+else if (first === "ghost-days" && opens && !asked) {
+  if (rest.length === 1) show("../ghost-days/ghost-days.html");
+  else refuse(`${me} ghost-days open, with nothing else, shows our example on its page, and you move the lines there.\nFor your own prices press "Open your prices" on it. Or make a page of your own and open that file:\n  ${me} ghost-days prices.csv --stop 20 --target 40 --html my-page.html`);
+}
 else if (first === "ghost-days") run("../ghost-days/cli.mjs", rest);
+else if (!asked && [first, ...rest].some((a) => a === "--stop" || a === "--target")) refuse(`--stop and --target belong to Ghost Days. Did you mean this?\n  ${me} ghost-days ${typed}`);
 else run("../kill-sheet/cli.mjs", [first, ...rest]);

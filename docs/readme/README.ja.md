@@ -19,7 +19,7 @@
   </a>
 </p>
 
-**ターミナルでもすぐに見られます。** 1行だけで、ファイルも登録も不要です。Node 20 以降と git が必要です。
+**ターミナルでもすぐに見られます。** コマンドは1行だけ。ファイルも登録も不要です。Node 20 以降と git が必要です。
 
 ```bash
 npx github:srarr/proea-indicators ghost-days

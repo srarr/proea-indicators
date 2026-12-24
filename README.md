@@ -27,7 +27,7 @@ npx github:srarr/proea-indicators ghost-days
 
 It prints the odds of the trade in the picture. Put `open` behind it to drag the lines, or `prices.csv --stop 20 --target 40` for your own prices.
 
-The picture is ETH on 18 December at 14:00, after a quiet morning. Pull the target in from 2R to 1R, and it comes first 38 times in 100 instead of 18. The stop comes first about as often as before. It reads the exports of TradingView, MetaTrader, NinjaTrader and Sierra Chart. After that you type one line each morning: the price, today's high and low.
+The picture is ETH on 18 December at 14:00, after a quiet morning. Pull the target in from 2R to 1R, and it comes first 38 times in 100 instead of 18. The stop comes first about as often as before. Ghost Days reads the exports of TradingView, MetaTrader, NinjaTrader and Sierra Chart. After that you type [one line each morning](ghost-days/README.md#today-by-hand): the price, today's high and low.
 
 [The same trade by the hour](#the-same-trade-hour-by-hour) · [Were the odds right?](#were-the-odds-right) · [Kill Sheet](#kill-sheet-was-your-backtest-skill-or-luck) · [Ghost Desk (paid)](#did-the-trades-you-already-made-beat-luck) · [AI strategies](#did-an-ai-find-your-strategy-keep-the-count) · [Duplicate finder](#are-your-indicators-copies-of-each-other) · [19 indicators](#indicators) · [7 strategies](#strategies) · [Install](#install-in-60-seconds) · [Ask your AI](#ask-your-ai) · [Free or paid](#free-or-paid) · [FAQ](#faq)
 
@@ -274,7 +274,7 @@ For MetaTrader 5: [`SafePreTradeCheck.mqh`](mql5/SafePreTradeCheck.mqh) (MIT), a
 2. On TradingView, open a full chart and the **Pine Editor** (the pine-tree icon on the right), click the script's name at its top left, then **Create new → Indicator**. For a strategy, **Create new → Strategy**.
 3. Select everything in the editor, paste, then **Save** and **Add to chart**.
 
-No ProEA account. Screenshots, paste errors and a reader for a downloaded file: [guides](docs/guides.md#install-a-script-and-check-it). To hear when a script changes: **Watch → Custom → Releases**.
+No ProEA account. Pictures of each step, the usual paste mistake and a reader for a downloaded file: [guides](docs/guides.md#install-a-script-and-check-it). To hear when a script changes: **Watch → Custom → Releases**.
 
 ## Ask your AI
 

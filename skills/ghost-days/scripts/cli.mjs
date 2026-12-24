@@ -47,8 +47,7 @@ const HELP = `Ghost Days: how often does price get there from this minute, when 
   --name             what to call the market on the page and the picture
   --no-grade         skip the report card
   --json             every number`;
-let ours = ""; // on the example, what an error says after its own words
-const die = (words) => { console.error(`${words}${ours}`); process.exit(1); };
+const die = (words) => { console.error(words); process.exit(1); };
 
 export function parse(argv) {
   const o = { file: null, side: "long", grade: true, cost: null }, need = (i, k) => (argv[i + 1] === undefined ? die(`${k} needs a value.`) : argv[i + 1]);
@@ -61,8 +60,8 @@ export function parse(argv) {
 }
 const HOME = "github.com/srarr/proea-indicators";
 const save = (file, words) => { try { writeFileSync(file, words); } catch { die(`Can't write ${file}.`); } console.error(`Wrote ${file}, ${Math.max(1, Math.round(Buffer.byteLength(words) / 1024))} KB.`); };
-/** The page with a reader's own prices inside, opened on their ticket. `packed` is the example's file: the page then says that it isn't theirs. */
-export const page = (set, { name, start, grade: g = null, hours = null, packed = null }) => html({ ...(packed ? { prices: packed.toString("base64"), join: DEMO.join } : { prices: gzipSync(JSON.stringify({ ...set, bars: set.bars.map((b) => [b.t, b.o, b.h, b.l, b.c]) }), { level: 9 }).toString("base64"), json: true, own: true }), name, start, grade: g && slim(g), hours: hours && slim(hours) }, `Ghost Days: ${name}`);
+/** The page with these prices inside, opened on this ticket. `packed` is the example's own file. `own` keeps the page on them, also in a browser that remembers another file. */
+export const page = (set, { name, start, grade: g = null, hours = null, packed = null }) => html({ ...(packed ? { prices: packed.toString("base64"), join: DEMO.join } : { prices: gzipSync(JSON.stringify({ ...set, bars: set.bars.map((b) => [b.t, b.o, b.h, b.l, b.c]) }), { level: 9 }).toString("base64"), json: true }), own: true, name, start, grade: g && slim(g), hours: hours && slim(hours) }, `Ghost Days: ${name}`);
 /** The table of byHour() as text. */
 export function hourRows(S, H, V, T, away) {
   if (!H.times.length) return [H.few.length ? `Only ${plural(H.days, "day")} of this file could be counted at these hours. It needs 60.` : "No hour of this day has an hour left before the end you typed."];
@@ -73,9 +72,9 @@ export function hourRows(S, H, V, T, away) {
 function main() {
   const o = parse(process.argv.slice(2)); if (o.help) return console.log(HELP);
   // no file: the example, on the moment and with the costs that the page opens with
-  const example = !o.file || o.file === "example"; if (example && !existsSync(EXAMPLE)) die("The example is not in this copy. Take the whole folder."); if (example && ["price", "high", "low", "time"].some((k) => o[k] !== undefined)) die(`--price, --high, --low and --time are for today, on your own file: ${ME} prices.csv --price ...`);
-  if (example) ours = ` This is our example, ${DEMO.name}. For your own market, name your file first: ${ME} prices.csv --stop 20 --target 40`;
-  const read = () => { let text; try { text = readFileSync(o.file); } catch { die(`Can't read ${o.file}.${/\.\w+$/.test(o.file) ? "" : ` No file yet? ${ME} alone shows our example.`}`); } return readPrices(text[0] === 0xff && text[1] === 0xfe ? text.toString("utf16le") : text.toString("utf8"), { name }); }; // MetaTrader writes UTF-16
+  const example = o.file === null || (o.file === "example" && !existsSync(o.file)); if (example && !existsSync(EXAMPLE)) die("The example is not in this copy. Take the whole folder.");
+  const theirs = example && ["price", "high", "low", "time", "name"].find((k) => o[k] !== undefined); if (theirs) die(`--${theirs} is for your own market. Name its file first: ${ME} prices.csv --${theirs} ...`);
+  const read = () => { let text; try { text = readFileSync(o.file); } catch { die(existsSync(o.file) ? `Can't read ${o.file}.` : `There is no ${o.file || "file with an empty name"} here. Give the file that your chart exports: time, open, high, low and close, in bars of 1 to 60 minutes or a day. Put it in this folder, or type its whole path.\nNo file yet? ${ME} alone shows our example.`); } return readPrices(text[0] === 0xff && text[1] === 0xfe ? text.toString("utf16le") : text.toString("utf8"), { name }); }; // MetaTrader writes UTF-16
   const name = o.name ?? (example ? DEMO.name : marketName(basename(o.file))), packed = example ? readFileSync(EXAMPLE) : null, set = example ? unpack(gunzipSync(packed), { join: DEMO.join }) : read(), still = flatFile(set), file = still ? die(still) : openFile(set, { now: Date.now(), count: !!o.count }), few = tooShort(file, set.bars.length), $ = (v) => priceWords(v, S.digits);
   if (few) die(few);
   // today typed by hand: one more day behind the file's last whole one
@@ -85,27 +84,33 @@ function main() {
   const at = o.at ? barAt(S, o.at) ?? die(/^\d{4}-\d{2}-\d{2}([T ]\d{1,2}:\d{2}(:\d{2})?)?$/.test(o.at.trim()) ? "That moment is before the file starts." : /Z|UTC/i.test(o.at) ? "Nobody can tell how far this file's clock is from UTC. Give the time on the file's own clock." : "--at wants a time like 2026-12-18 10:15.") : example ? barAt(S, ruleMoments(set)[0].at) : S.last;
   if (o.until && S.whole) die("--until is for bars smaller than a day. Use --bars."); if (o.until && !clockText(o.until)) die("--until wants a time like 15:55."); if (o.until && !barsUntil(S, at, o.until)) die("That time is less than one bar away, or the market is shut until then."); if (o.until) o.until = untilText(S, at, o.until);
   const V = moment(S, { ...at, len: lengthAt(S, at, { until: o.until, bars: o.bars }), most: o.days ?? Infinity }), p = V.price, side = o.side, short = side === "short", flat = tooFlat(V); if (flat) die(flat);
-  const typed = {}; for (const kind of ["stop", "target"]) if (o[kind]) typed[kind] = Math.abs((linePrice(V, side, kind, o[kind]) ?? die(o[kind] < S.tick ? `One step of this market is ${$(S.tick)}.` : `A ${side} ${kind} belongs ${(kind === "target") === short ? "below" : "above"} the entry at ${$(p)}.`)) - p);
+  // somebody who forgot the file types lines that fit another market
+  const forgot = example ? ` This is our example, ${DEMO.name}. For your own market, name your file first: ${ME} prices.csv --stop 20 --target 40` : "";
+  const typed = {}; for (const kind of ["stop", "target"]) if (o[kind] !== undefined) typed[kind] = Math.abs((linePrice(V, side, kind, o[kind]) ?? die(`${o[kind] < S.tick ? `One step of this market is ${$(S.tick)}.` : `A ${side} ${kind} belongs ${(kind === "target") === short ? "below" : "above"} the entry at ${$(p)}.`}${forgot}`)) - p);
   const { stop, target } = ticketAt(V, { side, ...typed }), away = { stop: Math.abs(stop - p), target: Math.abs(target - p) }, cost = o.cost ?? (example ? DEMO.cost * p : 0);
   const T = odds(V, { side, ...away, cost }), near = linesNow(V).map((l) => ({ ...l, chance: reach(V, l.price).at(-1) })).sort((a, b) => b.price - a.price);
   let g = null; if (o.grade) { for (g of grade(S, { replays: 200, at: gradeTimes(S) })); g.tf = S.tf; g.bell = !!S.bell; }
   // the same trade at every hour, counted as the page counts it: a ticket nobody typed is a part of the usual day
   let H = null; if (!S.whole) { const own = typed.stop || typed.target ? away : {}; for (H of byHour(S, hourTicket(V, { ...own, until: o.until ?? "", all: !!o.allHours }))); } else if (o.hours) die("--hours is for bars smaller than a day.");
   const time = timeAfter(V, 0), end = timeAfter(V, V.len), clock = clockName(S), stamp = (t) => new Date(t).toISOString().slice(0, 16).replace("T", " ");
+  const flatBy = o.until ?? (o.bars && !S.whole && barsUntil(S, at, stamp(end).slice(11)) === V.len ? stamp(end).slice(11) : undefined); // the page counts small bars by the clock
+  const late = o.at && Date.parse(`${o.at.trim().slice(0, 10)}T00:00Z`) > timeAfter({ S, ...S.last }, 0) ? `Note: these prices end on ${momentWords({ S, ...S.last })}. That is before the moment you typed, so it starts from there.` : "";
   if (o.card) save(o.card, cardSvg(cardOf(V, T, { side, stop, target, name, home: HOME, grade: g, until: !!o.until }), { theme: o.light ? "light" : "dark", animate: !!o.animate }));
-  if (o.html) save(o.html, page(set, { name, packed, grade: g, hours: H, start: { ...(hand ? { hand: typed0 } : { at: time }), side, away, cost, until: S.whole ? undefined : o.until, bars: S.whole ? V.len : undefined, most: o.days } }));
+  if (o.html) save(o.html, page(set, { name, packed, grade: g, hours: H, start: { ...(hand ? { hand: typed0 } : { at: time }), side, away: { stop: tidy(away.stop, 10), target: tidy(away.target, 10) }, cost, until: flatBy, bars: S.whole ? V.len : undefined, most: o.days } }));
   if (o.json) return console.log(JSON.stringify({ ...(example ? { example: true } : { file: basename(o.file) }), name, bars: barWords(S.tf), days: S.n, clock: S.clock, notes: S.notes, ...(hand && { today: { price: o.price, high: o.high, low: o.low, words: handWords(S) } }), now: stamp(time), until: stamp(end), price: tidy(p, 10), side, stop, target, tick: S.tick, odds: { ...T, outs: undefined, worth: undefined }, average: meanWords(T), lines: near, hours: H && { ...H, words: H.times.length ? `${hoursLine(H.times).map(([w]) => w).join("")} ${hoursMoney(H)}` : `Only ${plural(H.days, "day")} could be counted. It needs 60.` }, grade: g && { ...g, rows: undefined, words: [gradeLine(g), missWords(g), betterWords(g)].filter(Boolean).join(" ") } }, null, 1));
   const { target: t, stop: s, neither: n } = oddsWords(T, "<1"), out = [];
   if (example) out.push(`Our example, not your prices: ${DEMO.name}, read from the public chain.`, "");
-  out.push(`Ghost Days  ${name}`, `${barWords(S.tf)} bars, ${dayWords(S.days[0])} to ${dayWords(timeAfter({ S, ...S.last }, 0) - (S.whole ? 0 : 1))}, ${plural(S.n, S.whole ? "bar" : "day")}.${clock ? ` Times are ${clock}.` : ""}`, ...S.notes.map((x) => `Note: ${x}`), ...(hand ? [`Today is typed by hand: ${$(o.price)}, high ${$(o.high)}, low ${$(o.low)}. ${handWords(S)}`] : []), "");
+  out.push(`Ghost Days  ${name}`, `${barWords(S.tf)} bars, ${dayWords(S.days[0])} to ${dayWords(timeAfter({ S, ...S.last }, 0) - (S.whole ? 0 : 1))}, ${plural(S.n, S.whole ? "bar" : "day")}.${clock ? ` Times are ${clock}.` : ""}`, ...S.notes.map((x) => `Note: ${x}`), ...(late ? [late] : []), ...(hand ? [`Today is typed by hand: ${$(o.price)}, high ${$(o.high)}, low ${$(o.low)}. ${handWords(S)}`] : []), "");
   out.push(`${side.toUpperCase()} at ${$(p)}, ${momentWords(V)}${clock ? ` ${clock}` : ""}. Stop ${$(stop)}, target ${$(target)} (${ratioWords(T.ratio)}R). ${S.whole ? `Out after ${lastsWords(V.len, S)}.` : `Flat by ${whenWords(V, V.len)}.`}`, "");
   out.push(`  Target first  ${t.padStart(3)} in 100`, `  Stop first    ${s.padStart(3)} in 100`, `  Neither       ${n.padStart(3)} in 100${T.neither ? `   ended at ${rWords(T.openWorth)} on average, before costs` : ""}`, `  ${plural(T.days, S.whole ? "past start" : "real past day")}, each also upside down. Give or take ${give(T)} in 100.`, "");
   if (T.half) out.push(`  Half of the ghosts that got there did it within ${lastsWords(T.half, S)}. ${painWords(T)}`);
-  out.push(`  ${meanWords(T)} ${needShort(T)}`, ...[bothWords(T) === needShort(T) ? "" : bothWords(T), jumpWords(T)].filter(Boolean).map((x) => `  ${x}`), "", `Chance of touching by ${whenWords(V, V.len)}, before or after the stop:`, ...near.filter((l) => Math.abs(l.price - p) > S.tick / 2).map((l) => `  ${l.name.padEnd(22)} ${$(l.price).padStart(12)}  ${inHundred(l.chance).padStart(15)}`));
+  // two lines at one price are one line, as on the page
+  const levels = []; for (const l of near) if (Math.abs(l.price - p) > S.tick / 2) { const last = levels.at(-1); if (last && $(last.price) === $(l.price)) last.names.push(l.name.replace(/^[TY]/, (c) => c.toLowerCase())); else levels.push({ ...l, names: [l.name] }); } const wide = Math.max(22, ...levels.map((l) => l.names.join(", ").length));
+  out.push(`  ${meanWords(T)} ${needShort(T)}`, ...[bothWords(T) === needShort(T) ? "" : bothWords(T), jumpWords(T)].filter(Boolean).map((x) => `  ${x}`), "", `Chance of touching by ${whenWords(V, V.len)}, before or after the stop:`, ...levels.map((l) => `  ${l.names.join(", ").padEnd(wide)} ${$(l.price).padStart(12)}  ${inHundred(l.chance).padStart(15)}`));
   if (o.hours) out.push("", "Your trade, by the hour you enter", ...hourRows(S, H, V, T, $(away.stop)).map((x) => (x ? `  ${x}` : "")));
   if (g) { const h = (a) => hundred(a).map((x) => String(x).padStart(4)).join(" "); out.push("", `Report card. ${gradeLine(g)}`); if (g.enough) out.push(`  ${g.forecasts.toLocaleString("en-US")} forecasts. Target, stop, neither:`, ...["quiet", "middle", "busy", "all"].map((k) => `  ${k.padEnd(7)} said ${h(g[k].said)}   came ${h(g[k].happened)}   shuffled candles said ${h(g[k].shuffled)}`), ...[missWords(g), betterWords(g)].filter(Boolean).map((x) => `  ${x}`)); }
   out.push("", "The ghosts have no opinion on direction. They say what luck gives, not whether this trade is good.");
-  if (example) { const plain = process.argv.slice(2).every((a) => a === "example"), nearer = !plain ? [] : [`Pull the target in:  ${ME} --target ${$(away.stop)}`]; out.push("", ...nearer, `Drag it yourself:    ${AS ? `${ME} open` : `${ME} --html my-page.html, then open that file`}`, `Now yours:           ${ME} prices.csv --stop 20 --target 40`, "                     your chart's export: bars of 1 to 60 minutes, 62 days or more"); }
+  if (example) { const plain = process.argv.slice(2).every((a) => a === "example"), nearer = !plain ? [] : [`Pull the target in to 1R:  ${ME} --target ${$(away.stop)}`]; out.push("", ...nearer, `Drag it yourself:          ${AS ? `${ME} open` : `${ME} --html my-page.html, then open that file`}`, `Now yours:                 ${ME} prices.csv --stop 20 --target 40`, "                           prices.csv is your chart's export: bars of 1 to 60 minutes, three months or more"); }
   console.log(out.join("\n"));
 }
 if (process.argv[1]?.endsWith("cli.mjs")) try { main(); } catch (e) { if (["GhostError", "PriceError"].includes(e?.constructor?.name)) die(e.message); throw e; }

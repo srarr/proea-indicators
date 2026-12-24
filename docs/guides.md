@@ -1,11 +1,12 @@
 # Guides and studies on proea.app
 
-The longer pages behind this repository. They stand on our own site and are free to read. Everything that you need to use
-the scripts and the tools is in this repository.
+The longer pages behind this repository. They stand on [our own site](https://proea.app/en?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=guides_home) and are free to read. The
+scripts, Ghost Days, the Kill Sheet and the duplicate finder work without them. More guides are on the page of the script
+that they belong to.
 
 ## Install a script, and check it
 
-- [How to add a Pine Script to TradingView](https://proea.app/en/blog/how-to-add-pine-script-to-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=guides_how-to-add): with screenshots, and what each paste error means
+- [How to add a Pine Script to TradingView](https://proea.app/en/blog/how-to-add-pine-script-to-tradingview?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=guides_how-to-add): a picture of each step, and the paste mistake that stops most scripts
 - [Pine file opener](https://proea.app/en/blog/open-pine-file?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=guides_opener): reads a downloaded `.pine` file in your browser
 - [Does an indicator repaint? A 20-minute audit](https://proea.app/en/blog/how-to-tell-if-an-indicator-repaints?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=guides_repaint): for any indicator, not only ours
 - [Webhook JSON checker](https://proea.app/en/tools/tradingview-webhook-json-builder?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=guides_webhook): for an alert message, before money follows it
