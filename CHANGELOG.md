@@ -2,6 +2,17 @@
 
 All notable changes to these indicators. Dates are UTC. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/): a change to a rule is a minor version, a change that alters past marks is a major one.
 
+## [2.7.0] - 2026-12-24
+
+### Added
+- **Ghost Days in one command:** `npx github:srarr/proea-indicators ghost-days` shows the odds of our example, ETH on 18 December 2026 at 14:00, with no file and no account. Its first line says that it is our example, and `--json` says `"example": true`. Move the lines with `--stop` and `--target`. `ghost-days open` opens the page with the slider from your computer, and `ghost-days prices.csv --stop 20 --target 40` answers for your own prices. Until now it needed a clone, and without a file it only printed its help.
+- The `ghost-days` skill has the example too, so it can show what it does before anybody has a file.
+- [`docs/guides.md`](docs/guides.md) and [`datasets/README.md`](datasets/README.md): the guides, studies and data tables that stood on the front page.
+
+### Changed
+- README: the command stands right under the first picture, in all eight languages. The front page has 5 links to proea.app instead of 43. The others moved to the two pages above, or to the script that they belong to.
+- The package that npx keeps on your computer is 2.6 MB instead of 1.3 MB, because Ghost Days, its page and its example are in it. The download is the same as before: npm fetches the whole repository from GitHub.
+
 ## [2.6.0] - 2026-12-23
 
 ### Added

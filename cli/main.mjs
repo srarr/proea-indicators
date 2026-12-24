@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// One command for the Kill Sheet and the overlap engine. Ghost Days has its own: node ghost-days/cli.mjs
+// One command for the Kill Sheet, Ghost Days and the overlap engine.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 //
@@ -7,6 +7,9 @@
 //   npx github:srarr/proea-indicators example             the whole sheet on that example
 //   npx github:srarr/proea-indicators trades.csv --tries 100
 //   npx github:srarr/proea-indicators open                opens the page, from this computer
+//   npx github:srarr/proea-indicators ghost-days          will price hit the target or the stop first? On our example
+//   npx github:srarr/proea-indicators ghost-days open     the same example on its page, from this computer
+//   npx github:srarr/proea-indicators ghost-days prices.csv --stop 20 --target 40
 //   npx github:srarr/proea-indicators overlap rsi macd0   which indicators say the same thing
 //   npx github:srarr/proea-indicators mcp                 the same tools for an AI agent, over stdio
 //
@@ -28,6 +31,9 @@ const HELP = `Drag your backtest until it dies.
   ${me} trades.csv --max-loss 5000   the size that fits the most you can lose
   ${me} tried "RSI 14, stop 2 ATR"   write a version down, so that you don't have to remember the count
   ${me} open                         the page with the slider, opened from this computer
+  ${me} ghost-days                   will price hit your target or your stop first? Our example, no file needed
+  ${me} ghost-days open              the same example on its page: drag the lines
+  ${me} ghost-days prices.csv --stop 20 --target 40   the same on your own chart's prices
   ${me} overlap rsi macd0 stoch      which indicators say the same thing (overlap --list for the names)
   ${me} mcp                          the same tools for Claude, Codex, Gemini and other agents, over stdio
   ${me} trades.csv --help            every option
@@ -38,9 +44,18 @@ In TradingView, open the Strategy Report, the List of trades tab, and press Down
 
 /** Runs one of the repository's own scripts with the same arguments, screen and exit code. */
 const run = (script, args) => {
-  const child = spawn(process.execPath, [here(script), ...args], { stdio: "inherit", env: { ...process.env, KILL_SHEET_AS: script.includes("overlap") ? `${me} overlap` : me } });
+  const child = spawn(process.execPath, [here(script), ...args], { stdio: "inherit", env: { ...process.env, KILL_SHEET_AS: script.includes("overlap") ? `${me} overlap` : me, GHOST_DAYS_AS: `${me} ghost-days` } });
   child.on("error", (e) => { console.error(e.message); process.exitCode = 1; });
   child.on("exit", (code, signal) => { process.exitCode = signal ? 1 : code; });
+};
+
+/** Opens a page of this package in the browser. It needs no network. */
+const show = (file) => {
+  const page = here(file), [opener, args] = { darwin: ["open", [page]], win32: ["cmd", ["/c", "start", "", page]] }[process.platform] ?? ["xdg-open", [page]];
+  console.log(`The page: ${page}\nIt works offline. If no browser opens, open that file yourself.`);
+  const child = spawn(opener, args, { stdio: "ignore", detached: true });
+  child.on("error", () => {}); // no browser here: the path is on the screen
+  child.unref();
 };
 
 const [first, ...rest] = process.argv.slice(2), asked = rest.some((a) => a === "-h" || a === "--help");
@@ -53,10 +68,7 @@ else if (["help", "--help", "-h"].includes(first)) console.log(HELP);
 else if (first === "--version" || first === "-v") console.log(JSON.parse(readFileSync(here("../package.json"), "utf8")).version);
 else if (first === "overlap") run("../overlap/overlap.mjs", rest);
 else if (first === "mcp") { const server = await import("../mcp/server.mjs"); if (asked) console.log(server.howTo(mcp)); else server.serve(process.stdin, process.stdout, mcp); }
-else if (first === "open") {
-  const page = here("../kill-sheet/kill-sheet.html"), [opener, args] = { darwin: ["open", [page]], win32: ["cmd", ["/c", "start", "", page]] }[process.platform] ?? ["xdg-open", [page]];
-  console.log(`The page: ${page}\nIt works offline. If no browser opens, open that file yourself.`);
-  const child = spawn(opener, args, { stdio: "ignore", detached: true });
-  child.on("error", () => {}); // no browser here: the path is on the screen
-  child.unref();
-} else run("../kill-sheet/cli.mjs", [first, ...rest]);
+else if (first === "open") show("../kill-sheet/kill-sheet.html");
+else if (first === "ghost-days" && rest[0] === "open" && !asked) show("../ghost-days/ghost-days.html");
+else if (first === "ghost-days") run("../ghost-days/cli.mjs", rest);
+else run("../kill-sheet/cli.mjs", [first, ...rest]);

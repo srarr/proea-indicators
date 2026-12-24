@@ -22,7 +22,13 @@ Tomorrow the same file still does: press **Today** and [type where price is](#to
 **Then test yourself.** *Beat the ghosts* deals you ten days from your own file with the date hidden. You choose long, short or pass. After ten it says
 what you made, and how often luck does as well with the same tickets.
 
-On the command line, with Node 20 or newer:
+On the command line, with Node 20 or newer and git. One line plays our example, ETH on 18 December at 14:00, with no file and no account:
+
+```
+npx github:srarr/proea-indicators ghost-days
+```
+
+Put `open` behind it for the page, or `prices.csv --stop 20 --target 40` for your own prices. The same from a clone, with more that it can do:
 
 ```
 git clone https://github.com/srarr/proea-indicators && cd proea-indicators

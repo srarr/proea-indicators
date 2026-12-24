@@ -2,6 +2,7 @@
 
 Tick the indicators you use. On every closed bar of your own chart the finder asks each one yes or no, then tells you
 which two are closest to copies, which one to drop first, and how many separate votes the whole set casts.
+No chart open? [Ask the same question in your browser](https://proea.app/en/tools/duplicate-indicator-finder?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=finder_browser).
 
 ```text
 5 indicators, about 1.3 votes

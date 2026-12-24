@@ -19,6 +19,14 @@
   </a>
 </p>
 
+**也可以直接在终端里看。** 一行命令，不用文件，也不用注册。需要 Node 20 或更新版本，以及 git。
+
+```bash
+npx github:srarr/proea-indicators ghost-days
+```
+
+它会显示图里这笔交易的概率。在后面加上 `open`，就能自己拖动那几条线；加上 `prices.csv --stop 20 --target 40`，就用你自己的价格来算。输出是英文的。
+
 图里是 12 月 18 日 14:00 的 ETH，上午行情平静。把止盈从 2R 拉近到 1R，先碰到止盈的次数就从每 100 次里的 18 次变成 38 次，先碰到止损的次数和原来差不多。页面能读 TradingView、MetaTrader、NinjaTrader 和 Sierra Chart 导出的文件。之后每天早上只要输入一行：现价、今天的最高价和最低价。
 
 ## 同一笔交易，换个时间进场

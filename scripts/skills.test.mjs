@@ -60,7 +60,8 @@ test("the kill sheet carries its engine too, and a copy of its folder alone answ
 });
 
 test("ghost days carries its engine too, and a copy of its folder alone answers for the example's prices", (t) => {
-  assert.deepEqual(readdirSync(join(ROOT, DAYS, "scripts")).sort(), DAYS_FILES);
+  assert.deepEqual(readdirSync(join(ROOT, DAYS, "scripts")).sort(), [...DAYS_FILES, "data"].sort()); assert.deepEqual(readdirSync(join(ROOT, DAYS, "scripts/data")), ["demo.bin.gz"]);
+  assert.ok(readFileSync(join(ROOT, "ghost-days/data/demo.bin.gz")).equals(readFileSync(join(ROOT, DAYS, "scripts/data/demo.bin.gz"))), `Copy ghost-days/data/demo.bin.gz to ${DAYS}/scripts/data/ again.`);
   for (const file of DAYS_FILES)
     assert.ok(read(`ghost-days/${file}`) === read(`${DAYS}/scripts/${file}`), `Copy ghost-days/${file} to ${DAYS}/scripts/${file} again.`);
   const folder = mkdtempSync(join(tmpdir(), "ghost days skill "));
@@ -72,6 +73,10 @@ test("ghost days carries its engine too, and a copy of its folder alone answers 
   const said = JSON.parse(execFileSync(process.execPath, [join(folder, "scripts/cli.mjs"), csv, "--at", "2026-12-18 14:00", "--stop", "23.4", "--target", "46.8", "--json"], { cwd: tmpdir(), encoding: "utf8" }));
   const odds = JSON.stringify(said).match(/"target":0\.\d+/)[0];
   assert.equal(Math.round(100 * Number(odds.split(":")[1])), 18); // the picture on the front page
+  // with no file it answers for its own example: the same trade, the page's costs on it, and it says whose it is
+  const alone = (...args) => execFileSync(process.execPath, [join(folder, "scripts/cli.mjs"), ...args], { cwd: tmpdir(), encoding: "utf8" }), own = JSON.parse(alone("--json", "--no-grade"));
+  assert.equal(own.example, true); assert.equal(said.example, undefined); assert.deepEqual([own.now, own.price, own.stop, own.target, own.odds.target, own.odds.stop], [said.now, said.price, said.stop, said.target, said.odds.target, said.odds.stop]); assert.ok(Math.abs(own.odds.costR - 0.001 * own.price / (own.price - own.stop)) < 1e-9);
+  const page = join(folder, "example.html"); assert.match(alone("--no-grade", "--html", page), /^Our example, not your prices[\s\S]*^Drag it yourself: +node "?.*cli\.mjs"? --html my-page\.html/m); assert.match(readFileSync(page, "utf8"), /"own":false/);
 });
 
 test("the finder's table is the engine's 21 rules, word for word and in order", () => {

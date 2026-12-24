@@ -25,11 +25,12 @@ trades), the overlap engine (which indicators say the same thing), small studies
 | `research/<study>/` | Small studies with their code and one command that makes the results again | MIT |
 | `skills/<name>/SKILL.md` | Five agent skills: `ghost-days`, `kill-sheet` and `duplicate-indicator-finder` (each with its own copy of the engine), `pine-script-repaint-check`, `pine-script-error-fix` | MIT |
 | `.claude-plugin/` | The Claude Code plugin and its marketplace, both named `proea-indicators` | |
-| `cli/`, `package.json` | The one command: `npx github:srarr/proea-indicators`. It plays the example, or hands over to the Kill Sheet, the overlap engine or the server below. Ghost Days isn't in it, to keep that download small: it runs from a clone, `node ghost-days/cli.mjs` | MIT |
+| `cli/`, `package.json` | The one command: `npx github:srarr/proea-indicators`. It plays the Kill Sheet's example, or hands over to the Kill Sheet, Ghost Days (`ghost-days`, on its example when no file is named), the overlap engine or the server below. npm fetches the whole repository from GitHub either way, so `files` decides only what stays on the computer | MIT |
 | `mcp/` | The Kill Sheet and the overlap engine as a local MCP server over stdio, with a tool that counts the versions an agent tried | MIT |
+| `docs/guides.md` | Every guide and study on proea.app that belongs to this repository. The front page links here, and holds five links to proea.app at most (`scripts/readme.test.mjs` counts them) | |
 | `action.yml`, `scripts/action.mjs` | The GitHub Action: a Kill Sheet in the job summary for each list of trades. Its page is `docs/action.md`, and `.github/workflows/action.yml` runs it | MIT |
 | `mql5/SafePreTradeCheck.mqh` and `mql5/README.md` | An MQL5 new-bar guard, spread gate, lot normalization and margin check. No build here compiles it | MIT |
-| `datasets/*.csv` | Research data behind ProEA's published studies | see the README |
+| `datasets/*.csv` | Research data behind ProEA's published studies | see `datasets/README.md` |
 | `scripts/compile.mjs` | Sends every script to TradingView's compiler; used by `.github/workflows/compile.yml` | |
 | `scripts/skills.test.mjs`, `scripts/readme.test.mjs` | Checks for the skills and the plugin, and for the links, counts and numbers in the READMEs | |
 | `assets/` | Screenshots and diagrams for the READMEs. `kill-sheet-demo.gif` comes from `scripts/film.mjs` and `social-preview.png` (the Kill Sheet's link picture) from `scripts/social.mjs`; both need Playwright with Chromium, and the film needs ffmpeg. `ghost-days-social.png` is the link picture of Ghost Days, and no script here draws it | |
@@ -87,7 +88,7 @@ Keep every one of these, in new scripts and in edits:
 - `skills/duplicate-indicator-finder/scripts/` holds byte-for-byte copies of `overlap.mjs`, `signals.mjs` and
   `matrix.json`. Copy them again after a change in `overlap/`.
 - After a change in `ghost-days/`: `node ghost-days/build.mjs`, `node ghost-days/hero.mjs`, then copy the files that
-  `scripts/skills.test.mjs` names to `skills/ghost-days/scripts/`. After a change in `ghost.mjs` also
+  `scripts/skills.test.mjs` names to `skills/ghost-days/scripts/`, the example's prices (`data/demo.bin.gz`) with them. After a change in `ghost.mjs` also
   `node ghost-days/study.mjs --check` and `node ghost-days/by-hour.mjs --check`: the settings are frozen, so their numbers may not move.
 - Ghost Days gives the odds of luck. It never says that a trade is good, and it has no opinion about direction.
 - After a change in `kill-sheet/`: `node kill-sheet/build.mjs`, `node kill-sheet/hero.mjs`, then copy `app.mjs`,
