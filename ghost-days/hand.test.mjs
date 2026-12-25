@@ -15,7 +15,8 @@ import { DEMO } from "./build.mjs";
 import { unpack } from "./chain.mjs";
 import { byHand, odds, openFile, soFar } from "./desk.mjs";
 import { GhostError, moment, timeOf } from "./ghost.mjs";
-import { handAt, handWords, nowOn } from "./words.mjs";
+import { apart, barsOf, lastPrices, POOLS, read as readPool } from "./newest.mjs";
+import { endName, handAt, handWords, leftWords, lengthAt, nowOn, oddsOf, ticketAt } from "./words.mjs";
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8"), json = (f) => JSON.parse(read(f)), flat = (s) => s.replace(/\s+/g, " "), DAY = 864e5, MIN = 6e4;
 const S = openFile({ ...unpack(gunzipSync(readFileSync(new URL("data/demo.bin.gz", import.meta.url))), { join: DEMO.join }), name: DEMO.name }), end = timeOf(S, S.last.d, S.last.k) + S.tf * MIN, last = Math.exp(S.C[S.last.d * S.M + S.last.k]);
@@ -45,6 +46,28 @@ test("a typed day is one more day at the end, and nothing of the past changes", 
   assert.equal(Z.last.k, at.k); assert.ok(Math.abs(Math.exp(Z.C[n * Z.M + at.k]) - last) < 1e-9 && Math.abs(Math.exp(Z.H[n * Z.M + at.k]) - last * 1.01) < 1e-9); assert.equal(S.hand, undefined, "the file itself stays as it was");
   for (const k of ["O", "H", "L", "C", "cum"]) assert.deepEqual([...Z[k].subarray(0, n * Z.M)], [...S[k].subarray(0, n * S.M)], k);
   const V = moment(Z, Z.last), T = odds(V, { side: 1, stop: 0.2 * V.usual * V.price, target: 0.4 * V.usual * V.price, cost: 0 }); assert.equal(V.price.toFixed(6), last.toFixed(6)); assert.ok(T.days > 200 && T.days <= n); assert.ok(Math.abs(T.target + T.stop + T.neither - 1) < 1e-9);
+});
+test("typed in the evening, the trade ends tonight: with 3 hours left few reach the target, not 1 in 3", () => {
+  const late = (clock) => { const Z = byHand(S, handAt(S, typed({ clock }), Math.floor(noon / DAY) * DAY + (+clock.slice(0, 2) * 60 + +clock.slice(3)) * MIN)), V = moment(Z, { ...Z.last, len: lengthAt(Z, Z.last) }), z = ticketAt(V, { part: 0.2 }); return { V, o: oddsOf(odds(V, { stop: V.price - z.stop, target: z.target - V.price, cost: 0 })) }; };
+  const x = late("21:05"); assert.equal(leftWords(x.V), "3 h"); assert.match(endName(x.V), /^midnight UTC/); assert.ok(x.o.target <= 15 && x.o.neither >= 50, JSON.stringify(x.o)); assert.equal(leftWords(late("23:05").V), "1 h"); assert.equal(leftWords(late("23:20").V), "24 h 45 min");
+});
+test("the newest days are read as data/README.md says: the last price of a block, no price that one block had alone, bars that join", async () => {
+  const swaps = [[1, 100], [1, 101], [2, 102], [3, 101], [4, 140], [5, 102], [6, 101], [7, 103], [8, 104], [9, 104]].map(([block, price]) => ({ block, t: block * 100, price })), kept = lastPrices(swaps); assert.deepEqual(kept.map((x) => x.price), [101, 102, 101, 102, 101, 103, 104, 104], "the 140 came straight back");
+  const bars = barsOf(kept, { from: 0, to: 15e5, close: 99 }); assert.deepEqual(bars.map((b) => [b.t / 3e5, b.o, b.h, b.l, b.c]), [[0, 99, 102, 99, 102], [1, 102, 102, 101, 102], [2, 102, 104, 101, 104], [3, 104, 104, 104, 104], [4, 104, 104, 104, 104]]);
+  assert.equal(apart(bars, bars, 0.1), 0); assert.equal(apart(bars, bars.map((b, i) => (i === 2 ? { ...b, h: b.h + 0.3 } : b)), 0.1), 3); assert.equal(apart(bars, bars.slice(1), 0.1), Infinity);
+  // a made-up node, whose blocks are 12 seconds apart, or a quarter of a second, and which gives no time with a swap. The first node of two is down
+  const real = globalThis.fetch, T1 = Date.UTC(2027, 0, 1) / 1000, asked = new Set(); try {
+    for (const P of POOLS) {
+      const N = 9e6, timeOf = (n) => T1 + Math.floor((n - N) * P.pace), step = Math.round(120 / P.pace), root = (n) => (P.file === "demo" ? Math.sqrt(1e12 / (2000 + (n % 7))) : Math.sqrt((50000 + (n % 7)) / 100)), hex = (n) => `0x${n.toString(16)}`;
+      globalThis.fetch = async (url, { body }) => {
+        const { method, params } = JSON.parse(body); asked.add(method); if (P.nodes.length > 1 && url === P.nodes[0]) return Response.json({ error: { message: "down" } }); const give = (result) => Response.json({ result });
+        if (method === "eth_blockNumber") return give(hex(N + Math.round(9e4 / P.pace))); if (method === "eth_getBlockByNumber") return give({ timestamp: hex(timeOf(Number(params[0]))) });
+        const [{ address, fromBlock, toBlock }] = params, out = []; assert.equal(address, P.pool); assert.ok(Number(toBlock) - Number(fromBlock) < P.most, "never more blocks than the node answers for"); for (let n = Math.ceil(Number(fromBlock) / step) * step; n <= Number(toBlock); n += step) out.unshift({ blockNumber: hex(n), logIndex: "0x1", data: `0x${"0".repeat(128)}${BigInt(Math.round(root(n) * 2 ** 96)).toString(16).padStart(64, "0")}${"0".repeat(128)}` }); return give(out);
+      };
+      const got = await readPool({ ...P, nodes: P.nodes.slice(-1) }, T1 * 1000, (T1 + 36e2) * 1000), b = barsOf(lastPrices(got), { from: T1 * 1000, to: (T1 + 36e2) * 1000, close: 1 }); assert.equal(b.length, 12); assert.ok(got.every((x, i) => !i || x.block > got[i - 1].block), "in the order of the chain");
+      for (const x of got) { assert.ok(Math.abs(x.t - timeOf(x.block)) < 1, `${P.file}: the time of block ${x.block}`); assert.ok(Math.abs(x.price - (P.file === "demo" ? 2000 : 50000) - (x.block % 7)) < 1e-6); } assert.ok(got[0].t <= T1 - 1700 && got.at(-1).t >= T1 + 36e2 + 400, "some minutes more at both ends");
+    }
+  } finally { globalThis.fetch = real; } assert.deepEqual([...asked].sort(), ["eth_blockNumber", "eth_getBlockByNumber", "eth_getLogs"]);
 });
 test("the wider today's range, the livelier the rest of today", () => {
   const f = soFar(S, 27); assert.ok(f(0.01) < f(0.02) && f(0.02) < f(0.04)); const far = (w) => { const Z = byHand(S, handAt(S, typed({ high: last * (1 + w), low: last * (1 - w) }), noon)), V = moment(Z, Z.last), u = 0.02 * last; return odds(V, { side: 1, stop: u, target: 2 * u, cost: 0 }).neither; }; assert.ok(far(0.004) > far(0.015) && far(0.015) > far(0.05));

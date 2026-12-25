@@ -2,6 +2,16 @@
 
 All notable changes to these indicators. Dates are UTC. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/): a change to a rule is a minor version, a change that alters past marks is a major one.
 
+## [2.8.0] - 2026-12-25
+
+### Changed
+- **Ghost Days in the evening ends tonight.** On a market that never closes, a trade asked about after 18:00 UTC ran to midnight of the next day when no other end was typed. At 21:00 the page said "27 h left", and that the target came first about 1 time in 4, while its own table of hours, and the picture on the front page, said 7 in 100. Now it runs to tonight's midnight while an hour is left, as the table does, and later than that to the next one. The odds for such a moment change, on the page and on the command line. Type a time in **Flat by** (`--until`) for another end.
+- On bars of 30 minutes and of an hour, a market that shuts keeps today's close as the end while an hour is left. Until now it needed three bars, so with two hours left it counted to tomorrow's close.
+- The two examples end on 24 December instead of 21 December, so that **Today** on ETH and BTC works without a file of your own for some days more. The example is still the trade of 18 December at 14:00, with the same 18, 40 and 42 in 100.
+
+### Added
+- `ghost-days/newest.mjs`, for contributors: reads the examples' newest days from the public chain and makes everything that holds them again. It reads their last day a second time first, and writes nothing when that comes out different.
+
 ## [2.7.0] - 2026-12-24
 
 ### Added

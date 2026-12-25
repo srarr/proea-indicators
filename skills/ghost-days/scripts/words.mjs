@@ -134,13 +134,13 @@ export function handWords(S) {
 /** That time as the page shows it: "15:55" for a "3:55" typed after noon. */
 export const untilText = (S, at, clock) => { const text = clockText(clock), h = +text.slice(0, 2); return text && h < 12 && barsUntil(S, at, clock) !== barsUntil(S, at, text) ? `${h + 12}${text.slice(2)}` : text; };
 /**
- * How many bars a trade runs: the ones asked for, or up to `until`, or to the end of the day. Where the market shuts, today's
- * close stays the end while three bars are left. Null leaves it to the engine: midnight, or the next one when it is near.
+ * How many bars a trade runs: the ones asked for, or up to `until`, or to the end of the day. Today's end stays the end while an hour
+ * is left, as in hoursOf(). Where the market shuts also while three bars are left. Later than that, it is the end of the next day.
  */
 export function lengthAt(S, { d, k }, { until = "", bars = null } = {}) {
   if (bars) return bars; if (S.whole) return 10;
   const n = until ? barsUntil(S, { d, k }, until) : 0; if (n) return n;
-  const left = barsOf(S, d) - 1 - k; return neverCloses(S) && rowStart(S, d + 1) - rowStart(S, d) < 1.5 * DAY ? null : left >= 3 ? left : S.M - 1 - k + S.M;
+  const left = barsOf(S, d) - 1 - k, goesOn = neverCloses(S) && rowStart(S, d + 1) - rowStart(S, d) < 1.5 * DAY; return minutesOf(S, d) - (k + 1) * S.tf >= 60 || (left >= 3 && !goesOn) ? left : S.M - 1 - k + S.M;
 }
 /** How long the trade has left, in words: by the clock when it ends today. */
 export const leftWords = (V) => { const { S } = V, m = Math.round((timeAfter(V, V.len) - timeAfter(V, 0)) / 6e4); return S.whole || V.k + V.len >= S.M ? lastsWords(V.len, S) : lastsWords(m, { tf: 1 }); };
@@ -314,8 +314,8 @@ export const hoursSpan = (H) => { const [a, b] = [H.from, H.to].map((t) => dayWo
 /** Is the rest of this day quieter or livelier, against its usual day, than the past days were at the same minute? -1, 1, or 0. */
 export function moodOf(V) { const { S, past, by, usual } = V, a = Array.from(past, (j, i) => (by[i] * usualRange(S, j)) / usual).sort((x, y) => x - y), m = a[a.length >> 1]; return m < 0.95 ? -1 : m > 1.05 ? 1 : 0; }
 /**
- * Why the odds of this one moment (`T`) are not the number in the column of its hour. Two trades of different length come first: in the
- * evening the odds of a market that never closes run to the next midnight. Nothing when they agree or when you stand between two hours.
+ * Why the odds of this one moment (`T`) are not the number in the column of its hour. Two trades of different length come first: on a
+ * half day the market shuts earlier than in the column. Nothing when they agree or when you stand between two hours.
  */
 export function hoursGap(V, T, H, where = "The picture above says") {
   const x = H.times.find((y) => y.k === V.k); if (!x) return ""; const here = oddsWords(T).target, mine = hourSays(x).target, says = `${where} ${here}`;

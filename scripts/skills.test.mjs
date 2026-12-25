@@ -77,8 +77,8 @@ test("ghost days carries its engine too, and a copy of its folder alone answers 
   const alone = (...args) => execFileSync(process.execPath, [join(folder, "scripts/cli.mjs"), ...args], { cwd: tmpdir(), encoding: "utf8" }), own = JSON.parse(alone("--json", "--no-grade"));
   assert.equal(own.example, true); assert.equal(said.example, undefined); assert.deepEqual([own.now, own.price, own.stop, own.target, own.odds.target, own.odds.stop], [said.now, said.price, said.stop, said.target, said.odds.target, said.odds.stop]); assert.ok(Math.abs(own.odds.costR - 0.001 * own.price / (own.price - own.stop)) < 1e-9);
   assert.equal(said.odds.costR, 0); assert.equal(JSON.parse(alone("--json", "--no-grade", "--cost", "0")).odds.costR, 0);
-  assert.equal(JSON.parse(alone(csv, "--json", "--no-grade")).now, "2026-12-22 00:00"); // a file of the reader's starts at its last bar, not at the example's moment
-  assert.match(JSON.parse(alone("--json", "--no-grade", "--at", "2026-12-22 18:00")).notes.join(), /^These prices end on 22 Dec 2026, 00:00\. The moment you typed is later/);
+  const end = new Date(bars.at(-1).t + 9e5).toISOString().slice(0, 16).replace("T", " "); assert.equal(JSON.parse(alone(csv, "--json", "--no-grade")).now, end); // a file of the reader's starts at its last bar, not at the example's moment
+  assert.match(JSON.parse(alone("--json", "--no-grade", "--at", `${end.slice(0, 10)} 18:00`)).notes.join(), new RegExp(`^These prices end on ${+end.slice(8, 10)} [A-Z][a-z]{2} ${end.slice(0, 4)}, 00:00\\. The moment you typed is later`));
   const page = join(folder, "example.html"); assert.match(alone("--no-grade", "--html", page), /^Our example, not your prices[\s\S]*^Drag it yourself: +node "?.*cli\.mjs"? --html my-page\.html/m); assert.match(readFileSync(page, "utf8"), /"name":"ETH\/USD"[^{}]*"own":false/); // the page then speaks of the example, not of "your file"
 });
 
