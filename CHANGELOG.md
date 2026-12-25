@@ -6,12 +6,17 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 
 ### Changed
 - **Ghost Days in the evening ends tonight.** On a market that never closes, a trade ran to the end of the next day once less than a quarter of the day was left, when no other end was typed: after 18:00 UTC on a coin. At 21:00 the page said "27 h left", and that the target came first about 1 time in 4, while its own table of hours, and the picture on the front page, said 7 in 100. Now it runs to tonight's midnight while an hour is left, as the table does, and later than that to the next one. The odds for such a moment change, on the page and on the command line, and so does the stop that nobody chose: with little of the day left it is smaller than a fifth of a usual day, as it always was on a market that shuts. At 21:00 on the example's day the page now says 10 in 100, with a stop of 0.12 of a day. Type a time in **Flat by** (`--until`) for another end.
-- On bars of 30 minutes and of an hour, a market that shuts keeps today's close as the end while an hour is left. Until now it needed three bars, so with two hours left it counted to tomorrow's close.
-- Indian shares on bars of an hour end at 15:30, not at 16:15.
+- On bars of 30 minutes and of an hour, a market that shuts keeps today's close as the end while an hour is left. Until now it needed three bars, so with two hours left on bars of an hour, or one hour left on bars of 30 minutes, it counted to tomorrow's close.
+- Indian shares end at 15:30 on bars of an hour and of 30 minutes too. It was 16:15 and 15:45.
 - The two examples end on 24 December instead of 21 December, so that **Today** on ETH and BTC works without a file of your own for some days more. The example is still the trade of 18 December at 14:00, with the same 18, 40 and 42 in 100.
 
 ### Added
-- `ghost-days/newest.mjs`, for contributors: reads the examples' newest days from the public chain and makes everything that holds them again. It reads their last day a second time first, and writes nothing when that comes out different.
+- `ghost-days/newest.mjs`, for contributors: reads the examples' newest days from the public chain and makes everything that holds them again. Two nodes have to give the same swaps, and the files' last day has to come out the same once more. Else it writes nothing.
+
+### Fixed
+- The time left under **Flat by** counts the day's last bar as short as it is, also when the trade ends on the next day: a US share on bars of an hour said "8 h left" at 15:30, and it is 7 h.
+- After **Today**, a step back to the file's last day, with days missing in between, ends that trade at that day's own end. In its last hour it ran to the typed day.
+- After **Today** on a future, the page names the day on which your file ends, not the evening on which its last session began.
 
 ## [2.7.0] - 2026-12-24
 

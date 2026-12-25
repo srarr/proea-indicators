@@ -129,7 +129,7 @@ export function handAt(S, { price, high, low, clock = "" }, now) {
 }
 /** What to know about a day that was typed: which bar it is counted from, and how old the file is. */
 export function handWords(S) {
-  const { missed } = S.hand, end = S.last.d - 1; return `Counted from ${clockWords(closeAt(S, S.last.d, S.last.k))}, the last full bar. ${missed ? `The file ends ${plural(missed, "trading day")} earlier, on ${dayWords(rowStart(S, end), false)}. ${missed > 10 ? "That is old: how lively the market is now may have changed. Export it again when you can." : "Up to ten is fine."}` : "The file holds every day before it."}`;
+  const { missed } = S.hand, end = S.last.d - 1; return `Counted from ${clockWords(closeAt(S, S.last.d, S.last.k))}, the last full bar. ${missed ? `The file ends ${plural(missed, "trading day")} earlier, on ${dayWords(closeAt(S, end, S.M - 1) - 1, false)}. ${missed > 10 ? "That is old: how lively the market is now may have changed. Export it again when you can." : "Up to ten is fine."}` : "The file holds every day before it."}`;
 }
 /** That time as the page shows it: "15:55" for a "3:55" typed after noon. */
 export const untilText = (S, at, clock) => { const text = clockText(clock), h = +text.slice(0, 2); return text && h < 12 && barsUntil(S, at, clock) !== barsUntil(S, at, text) ? `${h + 12}${text.slice(2)}` : text; };
@@ -142,8 +142,11 @@ export function lengthAt(S, { d, k }, { until = "", bars = null } = {}) {
   const n = until ? barsUntil(S, { d, k }, until) : 0; if (n) return n;
   const left = barsOf(S, d) - 1 - k, goesOn = neverCloses(S) && rowStart(S, d + 1) - rowStart(S, d) < 1.5 * DAY; return minutesOf(S, d) - (k + 1) * S.tf >= 60 || (left >= 3 && !goesOn) ? left : S.M - 1 - k + S.M;
 }
-/** How long the trade has left, in words: by the clock when it ends today. */
-export const leftWords = (V) => { const { S } = V, m = Math.round((timeAfter(V, V.len) - timeAfter(V, 0)) / 6e4); return S.whole || V.k + V.len >= S.M ? lastsWords(V.len, S) : lastsWords(m, { tf: 1 }); };
+/** How long the trade has left, in words: by the clock when it ends today, else in the market's own hours, with the day's last bar as short as it is. */
+export function leftWords(V) {
+  const { S, k, len } = V; if (S.whole) return lastsWords(len, S); if (k + len < S.M) return lastsWords(Math.round((timeAfter(V, len) - timeAfter(V, 0)) / 6e4), { tf: 1 });
+  const day = S.mins ?? S.M * S.tf, by = (i) => Math.floor(i / S.M) * day + Math.min(((i % S.M) + 1) * S.tf, day); return lastsWords(by(k + len) - by(k), { tf: 1 });
+}
 /** How much of a usual day's movement the trade still has before it: 1 for a whole day and more. */
 function ahead(V) {
   if (V.S.whole) return 1; if (V.ahead === undefined) { const { S, k, len } = V, a = V.past.slice(-60).map((q) => { const i = q * S.M + k; return (S.all2[Math.min(i + len, S.n * S.M - 1) + 1] - S.all2[i + 1]) / S.RV[q]; }).sort((x, y) => x - y); V.ahead = a[a.length >> 1]; } return Math.min(1, V.ahead);

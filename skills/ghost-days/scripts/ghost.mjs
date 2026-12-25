@@ -188,7 +188,7 @@ export function fitter(S, k, len) {
  */
 export function moment(S, { d = S.last.d, k = S.last.k, len = null, most = Infinity, fit = null } = {}) {
   const left = S.M - 1 - k;
-  len ??= S.whole ? 10 : left * S.tf >= 60 ? left : left + S.M;
+  len ??= S.whole ? 10 : (S.mins ?? S.M * S.tf) - (k + 1) * S.tf >= 60 ? left : left + S.M;
   const back = Math.ceil((k + len + 1) / S.M) - 1, stop = d - back; // a past day may only be used when its replay was over
   const from = Math.max(RULES.month, stop - most), past = [];
   for (let j = from; j < stop; j++) if (S.real[j * S.M + k] || S.whole) past.push(j);

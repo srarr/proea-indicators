@@ -291,7 +291,8 @@ export function mount(root, options = {}) {
   let near = [];
   const span = () => { const a = RULES.month + RULES.minDays + 1 + (S.whole ? t.bars : 0); return [Math.min(a, S.n - 1), S.n - 1]; };
   function stand({ d, k }, { run = false } = {}) {
-    let v; try { v = moment(S, { d, k, len: lengthAt(S, { d, k }, { until: t.until, bars: S.whole ? t.bars : null }), most: t.most }); } catch (e) { if (!(e instanceof GhostError)) throw e; if (!V) throw e; return trouble(e.message, false); }
+    // the file's last day ends at its own close: the days between it and a day that was typed are missing, the market was not shut
+    const F = S.hand?.missed && d < S.last.d ? base : S; let v; try { v = moment(F, { d, k, len: lengthAt(F, { d, k }, { until: t.until, bars: S.whole ? t.bars : null }), most: t.most }); } catch (e) { if (!(e instanceof GhostError)) throw e; if (!V) throw e; return trouble(e.message, false); }
     err.hidden = true; delete first.dataset.old; V = v; at = { d, k }; revealed = false; if (example && !mine) chosen = many() ? shop : example.moments.findIndex((m) => { const b = barAt(S, m.at) ?? S.last; return b.d === d && b.k === k; }); if (P.at) P.reveal(false, 0); near = linesNow(V); lay(); ask(true); if (run) P.run(); drawStrip(); drawClock(); head(); return true;
   }
   function again() { return stand(at); }
@@ -403,7 +404,7 @@ export function mount(root, options = {}) {
   }
   /** Where you stand: on a column, or between two. The times that would touch it make room. */
   function hourMark() {
-    const cols = [...hourCols.querySelectorAll(".gd-hc")]; if (!cols.length) return; const w = hourCols.getBoundingClientRect().width / cols.length, end = shown[0].k + shown[0].len, len = t.until ? V.len : end - V.k, on = shown.findIndex((x) => x.len === len), i = on >= 0 ? on : shown.findIndex((x) => x.len < len) - 1, at = on >= 0 ? on : i >= 0 ? i + (shown[i].len - len) / (shown[i].len - shown[i + 1].len) : null, words = whenWords(V, 0, { day: false }), mid = at === null ? -999 : (at + 0.5) * w;
+    const cols = [...hourCols.querySelectorAll(".gd-hc")]; if (!cols.length) return; const w = hourCols.getBoundingClientRect().width / cols.length, end = shown[0].k + shown[0].len, len = t.until ? ((((end - V.k - 1) % S.M) + S.M) % S.M) + 1 : end - V.k, on = shown.findIndex((x) => x.k === V.k), i = on >= 0 ? on : shown.findIndex((x) => x.len < len) - 1, at = on >= 0 ? on : i >= 0 ? i + (shown[i].len - len) / (shown[i].len - shown[i + 1].len) : null, words = whenWords(V, 0, { day: false }), mid = at === null ? -999 : (at + 0.5) * w;
     cols.forEach((b, j) => { b.tabIndex = j === Math.max(0, on) ? 0 : -1; b.setAttribute("aria-pressed", j === on); if (H) b.setAttribute("aria-label", `${shown[j].at}: ${hourWords(shown[j]).join(" ")}`); });
     hourMe.hidden = at === null; put(hourMe, words); const half = hourMe.offsetWidth / 2, x = clamp(mid, half, Math.max(half, w * cols.length - half)); hourMe.style.transform = `translateX(${x - half}px)`; hourMe.style.setProperty("--off", `${mid - x}px`); hourPic.style.setProperty("--num", `${clamp(w * 0.56, 12, 19).toFixed(1)}px`); const wide = 36, hop = Math.max(1, Math.ceil((wide + 8) / w)), from = on >= 0 ? on % hop : 0; cols.forEach((b, j) => { b.children[2].toggleAttribute("data-off", j % hop !== from || Math.abs((j + 0.5) * w - mid) < wide + 6); put(b.children[3], H ? (w >= 36 ? reachWords(shown[j]) : ratioWords(shown[j].third)) : ""); });
     if (H) { const me = H.times.find((x) => x.k === V.k)?.at, parts = [...hoursLine(shown, me), [` ${hoursMoney(H)}`]], key = parts.flat().join("|"); if (hourSay._k !== key) { hourSay._k = key; hourSay.replaceChildren(...parts.map(([w, c]) => (c ? el("b", { "data-c": c }, w) : w))); } }

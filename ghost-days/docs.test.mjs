@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { unpack } from "./chain.mjs";
-import { line, moment, ticket, timeOf } from "./ghost.mjs";
+import { grade, line, moment, ticket, timeOf } from "./ghost.mjs";
 import { examWords, heroWords, hoursWords, MEAN, ODDS, WORST } from "./hero.mjs";
 import { byHour, tables } from "./study.mjs";
 import { RATIO, STOP } from "./by-hour.mjs";
@@ -17,7 +17,9 @@ import { RATIO, STOP } from "./by-hour.mjs";
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8"), flat = (s) => s.replace(/\s+/g, " "), all = JSON.parse(read("study.json")), M = Object.values(all), in100 = (x) => Math.round(100 * x);
 const own = flat(read("README.md")), front = flat(read("../README.md")), hours = byHour(all), at = (h) => in100(hours.find((x) => x.hour === h).happened[0]);
 
-const demoGrade = JSON.parse(read("data/demo-grade.json")), worstOf = (g, way = "said") => Math.max(...["quiet", "middle", "busy"].flatMap((k) => g[k][way].map((v, i) => Math.abs(v - g[k].happened[i]))));
+// the report card of the page in the front page's picture: newer days change the page's own, and not the picture
+const pictured = unpack(gunzipSync(readFileSync(new URL("data/demo.bin.gz", import.meta.url))), { join: DEMO.join }); let demoGrade; for (demoGrade of grade(openFile({ ...pictured, bars: pictured.bars.filter((b) => b.t < PICTURED) }), { replays: 200 }));
+const worstOf = (g, way = "said") => Math.max(...["quiet", "middle", "busy"].flatMap((k) => g[k][way].map((v, i) => Math.abs(v - g[k].happened[i]))));
 test("the tables are the study's, word for word", () => { const t = tables(all); for (const x of [t.hours, t.exam]) assert.ok(read("README.md").includes(x), x); });
 test("the sentences beside them are the study's too", () => {
   const days = M.reduce((a, r) => a + r.days, 0).toLocaleString("en-US"), trades = hours.reduce((a, x) => a + x.trades, 0).toLocaleString("en-US"), n = M.reduce((a, r) => a + r.forecasts, 0).toLocaleString("en-US");

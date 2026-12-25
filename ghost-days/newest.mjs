@@ -2,13 +2,13 @@
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 //
-//   node ghost-days/newest.mjs            reads the days since the files end, and writes all that is made of them (under a minute)
+//   node ghost-days/newest.mjs            reads the days since the files end, and writes all that is made of them (a minute or two)
 //   node ghost-days/newest.mjs --check    reads only the last day the files have, and says whether the chain still gives the same bars
 //
 // "Today, by hand" is good for ten days after a file ends (by-hand.mjs). This reads the two pools again as data/README.md says, from
-// public nodes, with no key. It reads the last day that a file has once more too, and writes nothing when that day comes out different.
-// A node can answer with a part of the swaps, or with none, and say nothing about it. So all is read twice, in other pieces and from
-// another node, and nothing is written when the two don't hold the same swaps.
+// public nodes, with no key. It reads the last day that a file has once more too, and writes nothing when that day comes out more than
+// one price step different. A node can answer with a part of the swaps, or with none, and say nothing about it. So the swaps of every piece
+// have to come out the same from two nodes. A third one stands by for when one of them is down or differs. Without two that agree, nothing is written.
 // The study's own files (eth, btc and arb) stay as they are: its numbers stand. So does the moment on which the page opens (ruleMoments()).
 // This is the one file of Ghost Days that uses the network. It asks for swaps and block times, and sends nothing else.
 import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,10 +18,10 @@ import { gunzipSync, gzipSync } from "node:zlib";
 import { pack, unpack } from "./chain.mjs";
 
 const DAY = 864e5, BAR = 3e5, SWAP = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67";
-/** `most` is how many blocks a node answers for at once, `pace` about how many seconds a block takes, `price` the dollars of a pool's square root. */
+/** `most` is how many blocks each node answers for at once, `pace` about how many seconds a block takes, `price` the dollars of a pool's square root. */
 export const POOLS = [
-  { file: "demo", name: "WETH/USDC on Ethereum", pool: "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640", nodes: ["https://rpc.flashbots.net", "https://rpc.mevblocker.io"], most: 2000, pace: 12, price: (root) => 1e12 / root ** 2 },
-  { file: "demo-btc", name: "WBTC/USDC on Arbitrum", pool: "0x0e4831319a50228b9e450861297ab92dee15b44f", nodes: ["https://arb1.arbitrum.io/rpc", "https://arb-one.api.pocket.network"], most: 40_000, pace: 0.25, every: 5000, price: (root) => root ** 2 * 100 },
+  { file: "demo", name: "WETH/USDC on Ethereum", pool: "0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640", nodes: ["https://rpc.flashbots.net", "https://rpc.mevblocker.io", "https://eth.api.pocket.network"], most: 1000, pace: 12, price: (root) => 1e12 / root ** 2 },
+  { file: "demo-btc", name: "WBTC/USDC on Arbitrum", pool: "0x0e4831319a50228b9e450861297ab92dee15b44f", nodes: ["https://arb1.arbitrum.io/rpc", "https://public-arb-mainnet.fastnode.io", "https://arb-one.api.pocket.network"], most: 10_000, pace: 0.25, every: 5000, price: (root) => root ** 2 * 100 },
 ];
 
 /** Swaps in the order of the chain, [{ block, t (seconds), price }], as the last price of every block, without the prices that one block had alone. */
@@ -44,38 +44,49 @@ export const apart = (a, b, tick) => Math.max(...a.map((x, i) => Math.max(...["h
 /** The longest time without a change of the price, in minutes. In five years of the study's ETH it was 165, in three of its BTC 105. */
 export const longestFlat = (bars) => { let n = 0, most = 0; for (const b of bars) { n = b.h === b.l ? n + 1 : 0; most = Math.max(most, n); } return (most * BAR) / 6e4; };
 
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+/** One question to one node. */
+async function one(node, method, params) {
+  const r = await fetch(node, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(8_000) }), text = await r.text();
+  let said = null; try { said = JSON.parse(text); } catch { /* a page of a server that is down */ } if (said?.result) return said.result; throw new Error(said?.error?.message ?? `status ${r.status}`);
+}
 /** One question to the first of the nodes. A node that fails goes to the end of the list, and after a round of them all it waits. */
-async function ask(nodes, method, params, tries = 8) {
-  let why; for (let i = 0; i < tries; i++) {
-    const node = nodes[0]; try {
-      const r = await fetch(node, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }), signal: AbortSignal.timeout(8_000) }), said = await r.json();
-      if (said.result) return said.result; why = said.error?.message ?? `status ${r.status}`;
-    } catch (e) { why = e.message; }
-    if (nodes[0] === node) nodes.push(nodes.shift()); if ((i + 1) % nodes.length === 0) await new Promise((done) => setTimeout(done, 500 * 2 ** (i / nodes.length)));
+async function ask(nodes, method, params, pause = 500) {
+  let why; for (let i = 0; i < 4 * nodes.length; i++) {
+    const node = nodes[0]; try { return await one(node, method, params); } catch (e) { why = e.message; }
+    if (nodes[0] === node) nodes.push(nodes.shift()); if ((i + 1) % nodes.length === 0) await wait(pause * 2 ** Math.floor(i / nodes.length));
   }
-  throw new Error(`No node answered ${method}: ${why}`);
+  throw new Error(`No node answered ${method}: ${why}. Nothing was written. Run it again later.`);
+}
+/** The swaps that two nodes give for the same blocks: the same places and prices. The next node is asked only when one is down or differs. */
+async function agreed(nodes, params, inWords, pause = 500) {
+  const said = new Map(), blocks = `blocks ${Number(params[0].fromBlock)} to ${Number(params[0].toBlock)}`; let why = ""; for (let i = 0; i < 5; i++) {
+    for (const node of nodes) {
+      if (said.has(node)) continue; let logs; try { logs = inWords(await one(node, "eth_getLogs", params)); } catch (e) { why = `${node} says: ${e.message}. `; continue; }
+      const words = logs.map((x) => `${x.block} ${x.i} ${x.price}`).join(); if ([...said.values()].includes(words)) return logs; said.set(node, words);
+    }
+    if (said.size === nodes.length) break; await wait(pause * 2 ** i);
+  }
+  throw new Error(`No two nodes gave the same swaps for ${blocks}: ${said.size} of ${nodes.length} answered. ${why}Nothing was written. Run it again later.`);
 }
 /** Work on a list, four at a time. */
 async function each(list, f) { const out = [], left = list.map((x, i) => [x, i]); await Promise.all(Array.from({ length: 4 }, async () => { for (let x; (x = left.shift()); ) out[x[1]] = await f(x[0]); })); return out; }
 const hex = (n) => `0x${n.toString(16)}`;
 
-/** The swaps of a pool from `from` to `to` (milliseconds), and the ones of some minutes before and after. Read twice. */
-export async function read({ name, nodes: all, pool, most, pace, every, price }, from, to) {
-  const nodes = [...all], timeOf = async (n) => Number((await ask(nodes, "eth_getBlockByNumber", [hex(n), false])).timestamp), head = Number(await ask(nodes, "eth_blockNumber", [])), now = await timeOf(head);
+/** The swaps of a pool from `from` to `to` (milliseconds), and the ones of some minutes before and after, as two nodes give them. */
+export async function read({ name, nodes: all, pool, most, pace, every, price, pause }, from, to) {
+  const nodes = [...all], timeOf = async (n) => Number((await ask(nodes, "eth_getBlockByNumber", [hex(n), false], pause)).timestamp), head = Number(await ask(nodes, "eth_blockNumber", [], pause)), now = await timeOf(head);
+  // a node that is behind names too early a last block, and no other node would object
+  if (now < to / 1000 + 600) throw new Error(`${name}: the newest block that a node has is of ${new Date(now * 1000).toISOString().slice(0, 16)} UTC, and the days asked for end later. Nothing was written. Run it again later.`);
   /** The first block at that time or later. */
   const blockAt = async (t) => {
-    let a = Math.max(1, Math.floor(head - (1.2 * (now - t)) / pace) - 1000), b = head; while ((await timeOf(a)) >= t) { b = a; a = Math.max(1, a - 100_000); }
+    let a = Math.max(1, Math.floor(head - (1.2 * (now - t)) / pace) - 1000), b = head; while (a > 1 && (await timeOf(a)) >= t) { b = a; a = Math.max(1, a - 100_000); }
     while (b - a > 1) { const c = (a + b) >> 1; if ((await timeOf(c)) >= t) b = c; else a = c; } return b;
   };
-  const [first, last] = await Promise.all([from / 1000 - 1800, to / 1000 + 600].map((t) => blockAt(Math.min(t, now))));
-  /** All swaps from the first block to the last, in pieces of `most` blocks. The first piece is `short` blocks shorter. */
-  const swaps = async (nodes, short) => {
-    const parts = []; for (let a = first, b = first + most - 1 - short; a <= last; a = b + 1, b += most) parts.push([a, Math.min(last, b)]);
-    const logs = (await each(parts, ([a, b]) => ask(nodes, "eth_getLogs", [{ address: pool, topics: [SWAP], fromBlock: hex(a), toBlock: hex(b) }]))).flat();
-    return logs.map((x) => ({ block: Number(x.blockNumber), i: Number(x.logIndex), t: Number(x.blockTimestamp ?? 0), price: price(Number(BigInt(`0x${x.data.slice(130, 194)}`)) / 2 ** 96) })).sort((a, b) => a.block - b.block || a.i - b.i);
-  };
-  const logs = await swaps([...all], 0), twice = await swaps([...all].reverse(), most >> 1), key = (x) => `${x.block} ${x.i} ${x.price}`;
-  if (logs.length !== twice.length || logs.some((x, i) => key(x) !== key(twice[i]))) throw new Error(`${name}: two readings of the same blocks gave ${logs.length} and ${twice.length} swaps that are not the same. Nothing was written. Run it again.`);
+  const [first, last] = await Promise.all([from / 1000 - 1800, to / 1000 + 600].map(blockAt));
+  const parts = []; for (let a = first; a <= last; a += most) parts.push([a, Math.min(last, a + most - 1)]);
+  const inOrder = (logs) => logs.map((x) => ({ block: Number(x.blockNumber), i: Number(x.logIndex), t: Number(x.blockTimestamp ?? 0), price: price(Number(BigInt(`0x${x.data.slice(130, 194)}`)) / 2 ** 96) })).sort((a, b) => a.block - b.block || a.i - b.i);
+  const logs = (await each(parts, ([a, b]) => agreed(all, [{ address: pool, topics: [SWAP], fromBlock: hex(a), toBlock: hex(b) }], inOrder, pause))).flat();
   // the time of a block: at every 5,000th one and a straight line between on Arbitrum, else each block's own
   const grid = every ? Array.from({ length: Math.ceil(last / every) - Math.floor(first / every) + 1 }, (_, i) => (Math.floor(first / every) + i) * every) : [...new Set(logs.filter((x) => !x.t).map((x) => x.block))];
   const clock = new Map((await each(grid, async (n) => [n, n > head ? null : await timeOf(n)])).filter(([, t]) => t)), at = (n) => { const a = Math.floor(n / every) * every, t = clock.get(a), u = clock.get(a + every) ?? t + every * pace; return t + ((u - t) * (n - a)) / every; };

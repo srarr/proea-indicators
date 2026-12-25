@@ -16,7 +16,7 @@ import { byHour, gotTo, hoursOf, odds, openFile, proof, wider } from "./desk.mjs
 import { after, moment, timeOf, usualRange } from "./ghost.mjs";
 import { race } from "./picture.mjs";
 import { readPrices } from "./prices.mjs";
-import { barsUntil, clockWords, evenly, hourMean, hourOdds, hoursDays, hoursGap, hoursGive, hoursHead, hoursKind, hoursLine, hoursMoney, hoursRaw, hourTicket, lengthAt, meanWords, moodOf, ratioWords, rawMean, reachGive, reachWords, ticketAt, timeAfter } from "./words.mjs";
+import { barsUntil, clockWords, evenly, hourMean, hourOdds, hoursDays, hoursGap, hoursGive, hoursHead, hoursKind, hoursLine, hoursMoney, hoursRaw, hourTicket, leftWords, lengthAt, meanWords, moodOf, ratioWords, rawMean, reachGive, reachWords, ticketAt, timeAfter } from "./words.mjs";
 
 const DIR = [process.env.STUDY, fileURLToPath(new URL(".", import.meta.url))].find((d) => d && existsSync(join(d, "study.json"))), HOURS = [2, 6, 10, 14, 18, 21], FROM = { eth: "2024-01-01", btc: "2000-01-01", arb: "2000-01-01" };
 /** The last days of the file on which this hour was counted, and the value that a third of a list reaches or passes. */
@@ -98,6 +98,9 @@ test("the end nobody chose: tonight's midnight while an hour is left, and a clos
   assert.deepEqual([3, 2, 1, 0].map((n) => left(day({ from: 0, to: 1440, on: true }, 60), n)), ["today", "today", "today", "the next day"]); const H = day({ from: 570, to: 960, on: false }, 60); assert.deepEqual([3, 2, 1].map((n) => left(H, n)), ["today", "today", "the next day"]);
   // India: seven bars of one hour from 09:15, and the last one has 15 minutes
   const I = day({ from: 555, to: 930, on: false }, 60); assert.equal(I.mins, 375); assert.deepEqual([3, 2, 1].map((n) => left(I, n)), ["today", "today", "the next day"]); assert.equal(clockWords(timeAfter({ S: I, d: I.n - 9, k: 5, len: 1 }, 1)), "15:30");
+  // the hint counts that short bar as short, and the engine alone takes the same end
+  const hint = (Z, n, at = { d: Z.n - 9, k: Z.M - 1 - n }) => leftWords(moment(Z, { ...at, len: lengthAt(Z, at) })); assert.deepEqual([2, 1, 0].map((n) => hint(I, n)), ["1 h 15 min", "6 h 30 min", "6 h 15 min"]); assert.deepEqual([2, 1, 0].map((n) => hint(H, n)), ["1 h 30 min", "7 h", "6 h 30 min"]); assert.deepEqual([12, 3, 0].map((n) => hint(C, n)), ["3 h", "24 h 45 min", "24 h"]);
+  for (const Z of [H, I]) for (const n of [2, 1, 0]) { const at = { d: Z.n - 9, k: Z.M - 1 - n }; assert.equal(moment(Z, at).len, lengthAt(Z, at)); }
   assert.equal(lengthAt(C, { d: C.n - 9, k: 83 }, { until: "02:00" }), 20); // what somebody types stays
 });
 

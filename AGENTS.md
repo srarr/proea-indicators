@@ -90,7 +90,7 @@ Keep every one of these, in new scripts and in edits:
 - After a change in `ghost-days/`: `node ghost-days/build.mjs`, `node ghost-days/hero.mjs`, then copy the files that
   `scripts/skills.test.mjs` names to `skills/ghost-days/scripts/`, the example's prices (`data/demo.bin.gz`) with them. After a change in `ghost.mjs` also
   `node ghost-days/study.mjs --check` and `node ghost-days/by-hour.mjs --check`: the settings are frozen, so their numbers may not move.
-- `node ghost-days/newest.mjs` adds the newest days to the page's two examples (network, under a minute) and makes the page, the pictures and the skill's copy again.
+- `node ghost-days/newest.mjs` adds the newest days to the page's two examples (network, a minute or two) and makes the page, the pictures and the skill's copy again.
   "Today, by hand" calls a file old after ten days, so run it before a post that sends people to the page. The example stays where the front page's pictures
   have it (`PICTURED` in `app.mjs`): move that only together with the pictures, the film and the numbers in all READMEs.
 - Ghost Days gives the odds of luck. It never says that a trade is good, and it has no opinion about direction.

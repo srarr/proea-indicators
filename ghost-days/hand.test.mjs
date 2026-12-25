@@ -15,6 +15,7 @@ import { DEMO } from "./build.mjs";
 import { unpack } from "./chain.mjs";
 import { byHand, odds, openFile, soFar } from "./desk.mjs";
 import { GhostError, moment, timeOf } from "./ghost.mjs";
+import { readPrices } from "./prices.mjs";
 import { apart, barsOf, lastPrices, longestFlat, POOLS, read as readPool } from "./newest.mjs";
 import { endName, handAt, handWords, leftWords, lengthAt, nowOn, oddsOf, ticketAt } from "./words.mjs";
 
@@ -56,19 +57,25 @@ test("the newest days are read as data/README.md says: the last price of a block
   const bars = barsOf(kept, { from: 0, to: 15e5, close: 99 }); assert.deepEqual(bars.map((b) => [b.t / 3e5, b.o, b.h, b.l, b.c]), [[0, 99, 102, 99, 102], [1, 102, 102, 101, 102], [2, 102, 104, 101, 104], [3, 104, 104, 104, 104], [4, 104, 104, 104, 104]]);
   assert.equal(apart(bars, bars, 0.1), 0); assert.equal(apart(bars, bars.map((b, i) => (i === 2 ? { ...b, h: b.h + 0.3 } : b)), 0.1), 3); assert.equal(apart(bars, bars.slice(1), 0.1), Infinity);
   assert.equal(longestFlat(bars), 10); assert.deepEqual(["eth", "btc"].map((f) => longestFlat(unpack(gunzipSync(readFileSync(new URL(`data/${f}.bin.gz`, import.meta.url)))).bars)), [165, 105], "what newest.mjs says of the study's prices");
-  // two made-up nodes, whose blocks are 12 seconds apart, or a quarter of a second, and which give no time with a swap. One of them is down, or leaves swaps out
-  const real = globalThis.fetch, T1 = Date.UTC(2027, 0, 1) / 1000, asked = new Set(); let down = 0, short = () => false; try {
+  // three made-up nodes, whose blocks are 12 seconds apart, or a quarter of a second, and which give no time with a swap. `down` says which of them answer what, `short` which swaps the second one leaves out
+  const real = globalThis.fetch, T1 = Date.UTC(2027, 0, 1) / 1000, asked = new Set(); let down = () => false, behind = 9e4, short = () => false; try {
     for (const P of POOLS) {
-      const N = 9e6, timeOf = (n) => T1 + Math.floor((n - N) * P.pace), step = Math.round(120 / P.pace), root = (n) => (P.file === "demo" ? Math.sqrt(1e12 / (2000 + (n % 7))) : Math.sqrt((50000 + (n % 7)) / 100)), hex = (n) => `0x${n.toString(16)}`;
+      const N = 9e6, end = (T1 + 36e2) * 1000, timeOf = (n) => T1 + Math.floor((n - N) * P.pace), step = Math.round(120 / P.pace), root = (n) => (P.file === "demo" ? Math.sqrt(1e12 / (2000 + (n % 7))) : Math.sqrt((50000 + (n % 7)) / 100)), hex = (n) => `0x${n.toString(16)}`; assert.equal(new Set(P.nodes).size, 3);
       globalThis.fetch = async (url, { body }) => {
-        const { method, params } = JSON.parse(body); asked.add(method); assert.ok(P.nodes.includes(url)); if (url === P.nodes[0] && down) return Response.json({ error: { message: "down" } }); const give = (result) => Response.json({ result });
-        if (method === "eth_blockNumber") return give(hex(N + Math.round(9e4 / P.pace))); if (method === "eth_getBlockByNumber") return give({ timestamp: hex(timeOf(Number(params[0]))) });
-        const [{ address, fromBlock, toBlock }] = params, out = []; assert.equal(address, P.pool); assert.ok(Number(toBlock) - Number(fromBlock) < P.most, "never more blocks than the node answers for"); for (let n = Math.ceil(Number(fromBlock) / step) * step; n <= Number(toBlock); n += step) if (!(url === P.nodes[1] && short(n - N))) out.unshift({ blockNumber: hex(n), logIndex: "0x1", data: `0x${"0".repeat(128)}${BigInt(Math.round(root(n) * 2 ** 96)).toString(16).padStart(64, "0")}${"0".repeat(128)}` }); return give(out);
+        const { method, params } = JSON.parse(body), i = P.nodes.indexOf(url); asked.add(method); assert.ok(i >= 0); if (down(i, method)) return i ? new Response("<!DOCTYPE html>", { status: 504 }) : Response.json({ error: { message: "too many" } }); const give = (result) => Response.json({ result });
+        if (method === "eth_blockNumber") return give(hex(N + Math.round(behind / P.pace))); if (method === "eth_getBlockByNumber") return give({ timestamp: hex(timeOf(Number(params[0]))) });
+        const [{ address, fromBlock, toBlock }] = params, out = []; assert.equal(address, P.pool); assert.ok(Number(toBlock) - Number(fromBlock) < P.most, "never more blocks than the node answers for"); for (let n = Math.ceil(Number(fromBlock) / step) * step; n <= Number(toBlock); n += step) if (!(i === 1 && short(n - N))) out.unshift({ blockNumber: hex(n), logIndex: "0x1", data: `0x${"0".repeat(128)}${BigInt(Math.round(root(n) * 2 ** 96)).toString(16).padStart(64, "0")}${"0".repeat(128)}` }); return give(out);
       };
-      // a node that leaves out one swap, all of a piece, or all after some block is found out
-      down = 0; for (short of [(n) => n === 5 * step, (n) => n < 0, (n) => n > 20 * step]) await assert.rejects(readPool(P, T1 * 1000, (T1 + 36e2) * 1000), /two readings of the same blocks gave \d+ and \d+ swaps that are not the same\. Nothing was written/); short = () => false;
-      down = 1; const got = await readPool(P, T1 * 1000, (T1 + 36e2) * 1000), b = barsOf(lastPrices(got), { from: T1 * 1000, to: (T1 + 36e2) * 1000, close: 1 }); assert.equal(b.length, 12); assert.ok(got.every((x, i) => !i || x.block > got[i - 1].block), "in the order of the chain");
-      for (const x of got) { assert.ok(Math.abs(x.t - timeOf(x.block)) < 1, `${P.file}: the time of block ${x.block}`); assert.ok(Math.abs(x.price - (P.file === "demo" ? 2000 : 50000) - (x.block % 7)) < 1e-6); } assert.ok(got[0].t <= T1 - 1700 && got.at(-1).t >= T1 + 36e2 + 400, "some minutes more at both ends");
+      const get = () => readPool({ ...P, pause: 1 }, T1 * 1000, end), logs = (...who) => (i, method) => method === "eth_getLogs" && who.includes(i), right = async () => {
+        const got = await get(), b = barsOf(lastPrices(got), { from: T1 * 1000, to: end, close: 1 }); assert.equal(b.length, 12); assert.ok(got.every((x, i) => !i || x.block - got[i - 1].block === step), "every swap, in the order of the chain");
+        for (const x of got) { assert.ok(Math.abs(x.t - timeOf(x.block)) < 1, `${P.file}: the time of block ${x.block}`); assert.ok(Math.abs(x.price - (P.file === "demo" ? 2000 : 50000) - (x.block % 7)) < 1e-6); } assert.ok(got[0].t <= T1 - 1700 && got.at(-1).t >= T1 + 36e2 + 400, "some minutes more at both ends");
+      };
+      // one node that is down, or leaves out one swap, all of a piece, or all after some block, changes nothing
+      await right(); for (down of [logs(0), logs(1), logs(2), (i, method) => i === 0 && method === "eth_getBlockByNumber"]) await right(); down = () => false;
+      for (short of [(n) => n === 5 * step, (n) => n < 0, (n) => n > 20 * step]) { await right(); down = logs(2); await assert.rejects(get(), /No two nodes gave the same swaps for blocks \d+ to \d+: 2 of 3 answered\. .*status 504\. Nothing was written/); down = () => false; } short = () => false;
+      // one node alone is not enough, and a node that is behind has not seen the end
+      down = logs(0, 2); await assert.rejects(get(), /: 1 of 3 answered\..* Nothing was written/); down = () => false;
+      for (behind of [36e2 + 540, 0, -N * P.pace]) await assert.rejects(get(), /the newest block that a node has is of .* UTC, and the days asked for end later\. Nothing was written/); behind = 9e4;
     }
   } finally { globalThis.fetch = real; } assert.deepEqual([...asked].sort(), ["eth_blockNumber", "eth_getBlockByNumber", "eth_getLogs"]);
 });
@@ -79,6 +86,11 @@ test("the clock: today, just after midnight, and a file some days old", () => {
   const next = handAt(S, typed(), noon + 3 * DAY), Z = byHand(S, next); assert.equal(next.row - handAt(S, typed(), noon).row, 3); assert.equal(Z.hand.missed, byHand(S, handAt(S, typed(), noon)).hand.missed + 3); assert.match(handWords(Z), /^Counted from 14:00, the last full bar\. The file ends \d trading days earlier, on /);
   const night = Math.ceil(end / DAY) * DAY + 2 * DAY + 5 * MIN; assert.equal(handAt(S, typed({ clock: "23:40" }), night).start, night - 5 * MIN - DAY, "23:40 typed at 00:05 is yesterday's"); assert.match(handWords(byHand(S, handAt(S, typed(), noon + 40 * DAY))), /That is old/);
   assert.equal(nowOn({ ...S, clock: "the clock of the file", zone: 3 * 36e5 }, 1e12), 1e12 + 3 * 36e5); assert.equal(nowOn({ ...S, clock: "New York time" }, Date.UTC(2026, 0, 15, 12)), Date.UTC(2026, 0, 15, 7));
+});
+test("a future's session is named by the day on which it closes, not by the evening on which it began", () => {
+  const rows = ["time,open,high,low,close"]; let p = 20000; const to = Date.UTC(2026, 11, 23, 17), closed = (t) => { const w = new Date(t).getUTCDay(), m = (t % DAY) / MIN; return w === 6 || (w === 0 && m < 1080) || (w === 5 && m >= 1020) || (m >= 1020 && m < 1080); };
+  for (let t = to - 170 * DAY, i = 0; t < to; t += 15 * MIN) { if (closed(t)) continue; const o = p; p *= 1 + 0.0009 * Math.sin(++i * 1.7) + 0.0006 * Math.sin(i * i); rows.push([new Date(t).toISOString().slice(0, 16).replace("T", " "), ...[o, Math.max(o, p) * 1.0004, Math.min(o, p) * 0.9996, p].map((x) => x.toFixed(2))].join()); }
+  const F = openFile(readPrices(rows.join("\n"), { name: "NQ" })), Z = byHand(F, handAt(F, { price: p, high: p * 1.004, low: p * 0.997, clock: "14:00" }, Date.UTC(2026, 11, 28, 14, 5))); assert.equal(F.M * F.tf, 1380); assert.ok(Z.hand.missed > 0); assert.match(handWords(Z), /earlier, on 23 Dec\./);
 });
 test("what doesn't fit is said in words", () => {
   const says = (o, now, want) => assert.throws(() => handAt(S, typed(o), now), (e) => e instanceof GhostError && want.test(e.message) ? true : (() => { throw new Error(`${e.message} is not ${want}`); })());
