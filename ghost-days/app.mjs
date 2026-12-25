@@ -56,7 +56,7 @@ const INNER = `
 .gd-h{font-size:clamp(24px,2.5cqw,40px);line-height:1.15;letter-spacing:-.024em;font-weight:680;margin:14px 0 0;text-wrap:balance}
 [data-c=stop]{color:var(--stop)}[data-c=target]{color:var(--target)}[data-c=none]{color:var(--none)}.gd-h [data-c=none]{color:var(--faint)}.gd-h [data-c]{white-space:nowrap}
 .gd-facts{display:grid;gap:1px;color:var(--soft);font-size:14.5px;line-height:1.45;margin:7px 0 12px}.gd-facts b{color:var(--ink);font-weight:600}
-.gd-pic{flex:1;min-height:0}
+.gd-pic{flex:1;min-height:0}.gd-first[data-bare]>:is(.gd-pic,.gd-ticket){visibility:hidden}
 .gd-ticket{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:flex-start;margin-top:12px}
 .gd-f{display:grid;gap:3px;font-size:12px;line-height:15px;color:var(--soft)}.gd-f>span:first-child{font-weight:600;color:var(--ink)}.gd-f small{font-size:12px;white-space:nowrap;min-height:15px}.gd-f small .gd-link{font-size:12px;line-height:15px}.gd-f small .gd-link:after{inset:-4px 0 -8px}
 .gd-f .gd-seg{height:36px}
@@ -110,7 +110,7 @@ details{margin-top:16px}summary{cursor:pointer;font-weight:600;width:fit-content
 .gd-foot{color:var(--soft);font-size:13px;padding:0 0 40px}.gd-foot a{color:inherit}
 &.gd-drop{position:relative}&.gd-drop:after{content:"Drop your price file";position:fixed;inset:14px;border:3px dashed var(--ink);border-radius:18px;background:color-mix(in srgb,var(--bg) 82%,transparent);display:grid;place-items:center;font-size:32px;font-weight:680;letter-spacing:-.02em;z-index:20;pointer-events:none}
 .gd-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.gd-short{display:none}:is(.gd-seg,.gd-mk)[data-wait]{opacity:.5;cursor:progress}.gd-mk{display:flex;flex:none;margin:0 -9px}.gd-mk .gd-link{padding:0 9px;font-size:14px}.gd-where .gd-link:after{inset:0 0 -20px}.gd-mk [aria-pressed=true]{text-decoration:none;font-weight:700}.gd-mk [aria-pressed=false]{color:var(--soft)}
+.gd-short{display:none}:is(.gd-seg,.gd-mk)[data-wait]{opacity:.5;cursor:progress}.gd-mk{display:flex;flex:none;margin:-2px -9px}.gd-mk .gd-link{padding:2px 9px;font-size:14px}.gd-where .gd-link:after{inset:0 0 -18px}.gd-mk [aria-pressed=true]{text-decoration:none;font-weight:700}.gd-mk [aria-pressed=false]{color:var(--soft)}
 @container (max-width:1200px){.gd-need{display:none}}
 @container (min-width:1300.1px) and (max-width:1418px){.gd-ticket{column-gap:9px}.gd-day .gd-seg button{padding:0 9px}.gd-ticket .gd-f input,.gd-ticket .gd-f select{max-width:112px}.gd-end{gap:8px}.gd-end .gd-btn{padding:0 10px}}
 @container (max-width:1300px){.gd-first{min-height:660px}.gd-ticket{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.gd-f{min-width:0;order:2}.gd-side,.gd-day,.gd-end{order:1}.gd-f input,.gd-f select{width:100%}.gd-ticket>.gd-day{grid-column:span 2}.gd-end{grid-column:span 2;margin:0}.gd-end .gd-btn{flex:1;min-width:0;padding:0 10px}.gd-f .gd-seg button{flex:1;padding:0 8px}}
@@ -198,7 +198,7 @@ export function mount(root, options = {}) {
   const dayNow = el("small"), prev = el("button", { type: "button", "aria-label": "Previous day", onclick: () => walk(-1) }, "‹"), next = el("button", { type: "button", "aria-label": "Next day", onclick: () => walk(1) }, "›"), dayBox = el("div", { class: "gd-f gd-day" }, el("span", { class: "gd-long" }, "Day"), el("div", { class: "gd-seg", role: "group", "aria-label": "Day" }, prev, next, el("button", { type: "button", "aria-label": "Any past day", onclick: anyDay }, "Random"), todayBtn), dayNow);
   const untilLabel = field("Flat by", null, box.until, hint.until), sooner = el("button", { type: "button", class: "gd-link", onclick: (e) => { e.preventDefault(); t.until = soonerAt; keep(); again(); } }), fromWords = el("span"), toHours = el("span", { class: "gd-long" }, ", ", el("button", { type: "button", class: "gd-link", onclick: () => hoursBox.scrollIntoView({ block: "start", behavior: calm() }) }, "other hours")), from = el("small", { title: "The entry is the close of the last finished bar." }, fromWords, toHours); let soonerAt = "";
   const row = el("div", { class: "gd-ticket" }, el("div", { class: "gd-f gd-side" }, el("span", { class: "gd-long" }, "Side"), side, from), field("Stop", "stop", box.stop, hint.stop), field("Target", "target", box.target, hint.target), field("Costs, in and out", null, box.cost, hint.cost), untilLabel, field("Past days", null, box.most, hint.most), dayBox, el("div", { class: "gd-end" }, rerun, show));
-  const first = el("section", { class: "gd-first", "aria-label": "Ghost Days" }, el("div", { class: "gd-bar" }, el("div", { class: "gd-brand" }, el("b", {}, "Ghost Days"), market), moments, back, reread, need, openBtn, input, themeBtn), el("div", { class: "gd-where" }, where, mk2, back2), err, h, el("div", { class: "gd-facts" }, money, report), pic, row, handBox);
+  /* bare: no market is in yet. The picture's place is known once the words above it stand, so it doesn't jump */ const first = el("section", { class: "gd-first", "data-bare": "", "aria-label": "Ghost Days" }, el("div", { class: "gd-bar" }, el("div", { class: "gd-brand" }, el("b", {}, "Ghost Days"), market), moments, back, reread, need, openBtn, input, themeBtn), el("div", { class: "gd-where" }, where, mk2, back2), err, h, el("div", { class: "gd-facts" }, money, report), pic, row, handBox);
 
   // ---- the same trade at every hour
   const hourSay = el("p", { class: "gd-hsay" }), hourGap = el("p", { class: "gd-hgap", hidden: true }), hourAbout = el("p", { class: "gd-hnote" }), hourCols = el("div", { class: "gd-hcols", role: "group", "aria-label": "Target first, neither and stop first by the hour you enter. Arrow keys go from hour to hour, Enter stands there.", onkeydown: hourKeys, onpointerleave: () => hourTip(null) }), hourLabs = el("div", { class: "gd-hlabs", "aria-hidden": "true" }), hourBook = el("div", { class: "gd-hbook" }), hourMe = el("div", { class: "gd-hme" }), tipBox = el("div", { class: "gd-htip", "aria-hidden": "true" });
@@ -293,7 +293,7 @@ export function mount(root, options = {}) {
   function stand({ d, k }, { run = false } = {}) {
     // the file's last day ends at its own close: the days between it and a day that was typed are missing, the market was not shut
     const F = S.hand?.missed && d < S.last.d ? base : S; let v; try { v = moment(F, { d, k, len: lengthAt(F, { d, k }, { until: t.until, bars: S.whole ? t.bars : null }), most: t.most }); } catch (e) { if (!(e instanceof GhostError)) throw e; if (!V) throw e; return trouble(e.message, false); }
-    err.hidden = true; delete first.dataset.old; V = v; at = { d, k }; revealed = false; if (example && !mine) chosen = many() ? shop : example.moments.findIndex((m) => { const b = barAt(S, m.at) ?? S.last; return b.d === d && b.k === k; }); if (P.at) P.reveal(false, 0); near = linesNow(V); lay(); ask(true); if (run) P.run(); drawStrip(); drawClock(); head(); return true;
+    err.hidden = true; delete first.dataset.old; delete first.dataset.bare; V = v; at = { d, k }; revealed = false; if (example && !mine) chosen = many() ? shop : example.moments.findIndex((m) => { const b = barAt(S, m.at) ?? S.last; return b.d === d && b.k === k; }); if (P.at) P.reveal(false, 0); near = linesNow(V); lay(); ask(true); if (run) P.run(); drawStrip(); drawClock(); head(); return true;
   }
   function again() { return stand(at); }
   /** To a day, at the nearest bar the file has there. */
@@ -485,7 +485,7 @@ export function mount(root, options = {}) {
   }
 
   // ---- files
-  function trouble(w, isFile = true) { err.textContent = isFile && S ? `${w} ${mine ? `Below is still your last file, ${name}.` : "Below is still the example, not your file."}` : w; err.hidden = false; if (isFile) { if (S) first.dataset.old = ""; onEvent("error", {}); } return false; }
+  function trouble(w, isFile = true) { err.textContent = isFile && S ? `${w} ${mine ? `Below is still your last file, ${name}.` : "Below is still the example, not your file."}` : w; err.hidden = false; delete first.dataset.bare; if (isFile) { if (S) first.dataset.old = ""; onEvent("error", {}); } return false; }
   // whoever goes on with what is there wants to see it
   first.addEventListener("pointerdown", (e) => { if (!e.target.closest(".gd-bar")) delete first.dataset.old; });
   /** The browser's own chooser. Where it hands out the file itself and not a copy, the page can read it again in one press. */
@@ -525,7 +525,7 @@ export function mount(root, options = {}) {
   function pickMoment(i) { const m = example.moments[i]; chosen = i; Object.assign(t, { side: m.side ?? "long", part: m.stop ?? null, R: m.target ?? 2, sd: null, td: null, until: "", most: Infinity }); onEvent("moment", { example: true }); stand(barAt(S, m.at) ?? S.last, { run: true }); }
   /** Open the example, or another market of it. Whoever presses again or opens a file meanwhile gets that. */
   async function startDemo(again = false, i = shop) {
-    if (!shops.length) { const f = again || S ? null : await shelf.get(); if (f && !dead && !S) openKept(f); return; } const turn = ++asked, q = shops[i], wait = again && !q.got; if (wait) moments.dataset.wait = mk2.dataset.wait = "";
+    if (!shops.length) { const f = again || S ? null : await shelf.get(); if (!f || dead || S || !openKept(f)) delete first.dataset.bare; return; } const turn = ++asked, q = shops[i], wait = again && !q.got; if (wait) moments.dataset.wait = mk2.dataset.wait = "";
     let x; try { x = q.got ??= await q.load(); } catch { if (turn === asked) trouble(S ? `${q.name || "The example"} could not be opened. Press it again, or open your own prices.` : "The example could not be opened in this browser. Open your own prices.", false); return; } finally { if (turn === asked) for (const e of [moments, mk2]) delete e.dataset.wait; }
     if (dead || !x || turn !== asked || (S && !again)) return; example = x; shop = i; err.hidden = true;
     const Z = (x.S ??= openFile(x.set)); if (!q.name) { q.name = x.name.split("/")[0]; for (let j = shops.length - 1; j > 0; j--) if (shops[j].name === q.name) shops.splice(j, 1); }
