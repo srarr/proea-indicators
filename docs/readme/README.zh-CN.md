@@ -4,7 +4,7 @@
 
 **教科书说，止盈设在 2R，每 100 次有 33 次先碰到止盈。可是上午行情平静、当天还剩 10 小时的时候，实际是 18 次。** 教科书忘了，一天是会结束的。设好进场价、止损和止盈，就能看到你自己这笔交易的概率。你数据里过去的每一天，都是一个“幽灵”（ghost）：它在当天的同一时间从你的价格出发，你会看到它先碰到哪条线。这就是没有优势时的概率。你的进场方法必须跑赢它。
 
-**[把你自己的交易放上去 →](https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=readme_zh-cn_ghost-days)** 免费，MIT 许可，不用注册，不用安装。页面是英文的。打开就有 ETH 和 BTC，马上就能拖动。想看 NQ、黄金或股票，把从图表导出的文件拖进去，至少要有 62 天的数据。你的价格数据不会离开这个页面。
+**[把你自己的交易放上去 →](https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=readme_zh-cn_ghost-days)** 免费，MIT 许可，不用注册，不用安装。页面是英文的。打开就有 ETH 和 BTC，马上就能拖动。想看 NQ、黄金或股票，把从图表导出的文件拖进去，至少要有 64 天的数据。你的价格数据不会离开这个页面。
 
 **你手里是回测，不是一笔交易？** 请看 [Kill Sheet](#kill-sheet你的回测是本事还是运气)。
 

@@ -15,7 +15,7 @@ and open it with the network off. Nothing to install, no account. The file has n
 background requests. The site counts that the page was used, and sends nothing from your prices.
 
 **Give it your prices.** On TradingView, export the chart's data as CSV. MetaTrader 4 and 5, NinjaTrader and Sierra Chart files work too, and so
-does most any table with a time, open, high, low and close. Bars of 1 to 60 minutes, 62 trading days or more. More days, sharper odds.
+does most any table with a time, open, high, low and close. Bars of 1 to 60 minutes, 64 trading days or more. More days, sharper odds.
 NinjaTrader and other files in UTC are put on New York or London time, so 09:30 is the same moment all year. What it did to your file, it says.
 Tomorrow the same file still does: press **Today** and [type where price is](#today-by-hand).
 

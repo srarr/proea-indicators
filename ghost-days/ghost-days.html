@@ -207,7 +207,11 @@ function moment(S, { d = S.last.d, k = S.last.k, len = null, most = Infinity, fi
   const back = Math.ceil((k + len + 1) / S.M) - 1, stop = d - back; // a past day may only be used when its replay was over
   const from = Math.max(RULES.month, stop - most), past = [];
   for (let j = from; j < stop; j++) if (S.real[j * S.M + k] || S.whole) past.push(j);
-  if (past.length < RULES.minDays) fail(stop >= RULES.minDays + RULES.month && most === Infinity ? `Only ${past.length} past days have a bar at this time of day, and it needs ${RULES.minDays}. Choose a busier time, or export more history.` : `This needs at least ${RULES.minDays + RULES.month} full days before that moment, and there are ${Math.max(0, stop)}. Export more history, or use larger bars.`);
+  if (past.length < RULES.minDays) {
+    // a trade that runs on into other days needs as many days more; at a day's last bar that day is a full one too
+    const need = RULES.minDays + RULES.month, shut = k === S.M - 1 ? 1 : 0;
+    fail(stop < need ? `This needs at least ${need + back + shut} ${S.whole ? "closed bars" : "full days"} ${S.whole ? "up to" : "before"} that moment, and there are ${d + shut}. Export more history${S.whole ? "." : ", or use larger bars."}` : most === Infinity ? `Only ${past.length} past days have a bar at this time of day, and it needs ${RULES.minDays}. Choose a busier time, or export more history.` : `The latest ${most} days are too few: ${past.length} of them can be used here, and it needs ${RULES.minDays}. Take more of them.`);
+  }
   const F = fit ?? fitter(S, k, len);
   F.upTo(stop);
   const { by, now } = F.stretch(d, past), at = d * S.M + k;
@@ -817,7 +821,7 @@ Object.assign(M,{fromUtc,halfDay,openFile,minutesOf,barsOf,halfDayClose,soFar,by
 //
 // One unit everywhere: 33 in 100. The three odds are always whole numbers that add up to 100 (`hundred`). What the page and
 // the command line must do alike stands here too: which bar a time means, how long a trade runs, where its lines lie.
-const { GhostError, lines, timeOf, usualRange }=M;
+const { GhostError, lines, RULES, timeOf, usualRange }=M;
 const { barsOf, fromUtc, hoursOf, minutesOf }=M;
 
 const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
@@ -1024,7 +1028,7 @@ const rawMean = (T) => { const raw = T.mean + T.costR; return { words: `${rWords
 const clockEffect = (T, name) => { const o = oddsOf(T), book = textbook(T), gap = book - o.target; return o.neither >= 2 && gap >= 1 ? `${name} takes the rest.` : o.neither < 2 ? `Almost every ghost is out before the end, so the clock changes little here.${gap && Math.abs(gap) <= give(T) ? ` The gap to ${book} is within the margin.` : ""}` : ""; };
 /** The figure from the textbook, which knows no clock. */
 const textbook = (T) => Math.round(100 / (1 + T.ratio));
-const painWords = (T) => (T.pain === null ? "" : `Half of the ghosts that got there first went ${partWords(T.pain)} of the way to the stop.`);
+const painWords = (T) => (T.pain === null ? "" : `Half of the ghosts that got there had first gone ${partWords(T.pain)} of the way to the stop.`);
 /** Bars so large that they hold both lines: said from 3 in 100 on. */
 const bothWords = (T) => (T.counts.both >= 0.03 * T.counts.of ? `${T.counts.both.toLocaleString("en-US")} of the ${T.counts.of.toLocaleString("en-US")} touched both lines in one bar and count as stops. Smaller bars would tell.` : "");
 /** The same beside the number of the stops. */
@@ -1195,11 +1199,21 @@ const give = (T) => Math.max(1, Math.round(100 * T.give));
 
 // ---- opening a file
 const TFS = [1, 2, 3, 5, 10, 15, 30, 60];
-/** A file with too few days: what it holds, what is needed, and which export would do. Nothing when there are enough. */
-function tooShort(S, bars) {
-  const need = 62, n = S.n - 1; if (n >= need || S.whole) return S.whole && n < need + 10 ? `${plural(bars, `${barWords(S.tf)} bar`)} are too few. It needs ${need + 10}. Export a longer history.` : "";
+/**
+ * The days a file needs: 62 to learn from, the day you stand on, and one more, because at a day's close the trade runs through the
+ * next day, and a past day only counts when all of its replay was over. Of daily bars it is 73: ten days ahead instead of one.
+ */
+const LEAST = RULES.minDays + RULES.month + 2;
+/**
+ * A file with too few days: what it holds, what is needed, and which export would do. Nothing when there are enough. A file that ends
+ * in the middle of a day does with one day less. `inside`: the person named a moment or an end of their own, which can do with one
+ * less too.
+ */
+function tooShort(S, bars, { inside = false } = {}) {
+  const over = inside && !S.whole ? 0 : Math.floor((S.last.k + lengthAt(S, S.last)) / S.M); if (S.n >= LEAST - 1 + over) return "";
+  if (S.whole) return `${plural(bars, `${barWords(S.tf)} bar`)} are too few. It needs ${LEAST - 1 + over}. Export a longer history.`;
   const next = TFS.find((x) => x > S.tf && x <= 60 && Math.floor((S.n * x) / S.tf) >= 90), size = (tf) => (tf === 60 ? "1-hour" : `${tf}-minute`);
-  return `${plural(bars, "bar")} of ${S.tf === 60 ? "one hour" : plural(S.tf, "minute")} are ${plural(S.n, "day")}. It needs ${need}. ${next ? `The same export with ${size(next)} bars gives about ${Math.floor((S.n * next) / S.tf)}.` : "Export a longer history, or daily bars."}`;
+  return `${plural(bars, "bar")} of ${S.tf === 60 ? "one hour" : plural(S.tf, "minute")} are ${plural(S.n, "day")}. It needs ${LEAST}. ${next ? `The same export with ${size(next)} bars gives about ${Math.floor((S.n * next) / S.tf)}.` : "Export a longer history, or daily bars."}`;
 }
 /** Do two files hold the same market? The same bars at the same times. */
 function sameTape(A, B) {
@@ -1207,7 +1221,7 @@ function sameTape(A, B) {
   let n = 0, same = 0; for (let d = Math.max(0, B.n - 90); d < B.n; d++) { const r = rows.get(timeOf(B, d, 0)); if (r === undefined) continue; for (let k = 0; k < B.M; k += Math.max(1, B.M >> 4)) if (A.real[r * A.M + k] && B.real[d * B.M + k]) { n++; if (Math.abs(A.C[r * A.M + k] - B.C[d * B.M + k]) < 1e-7) same++; } }
   return n >= 20 && same > 0.9 * n;
 }
-Object.assign(M,{plural,priceWords,tidy,snap,costWords,tickWords,dayWords,clockWords,inHundred,hundred,oddsOf,oddsWords,lastsWords,barWords,partWords,points,rWords,marketName,rootName,rowStart,closeAt,timeAfter,whenWords,clockName,momentWords,neverCloses,linesNow,atClose,endName,barAt,clockText,barsUntil,nowOn,handAt,handWords,untilText,lengthAt,leftWords,partNow,ticketAt,linePrice,dayClose,tooFlat,flatFile,headline,cameHeadline,loses,evenly,meanWords,needShort,needWords,luckWords,rawMean,clockEffect,textbook,painWords,bothWords,bothShort,didWords,jumpWords,spokenOdds,hourTicket,hoursEnd,hourUnit,hourOdds,hourSays,hoursLine,hoursKind,hoursMoney,hoursHead,hoursGive,hoursGiveTarget,hourMean,hoursRaw,ratioWords,reachWords,reachGive,reachNote,hoursTrade,hoursDays,hoursSpan,moodOf,hoursGap,hoursNote,misses,gradeLine,gradeCard,gradeShort,proofLine,proofShort,kindWords,missWords,betterWords,countedWords,rivalWords,shareWords,give,tooShort,sameTape});}
+Object.assign(M,{plural,priceWords,tidy,snap,costWords,tickWords,dayWords,clockWords,inHundred,hundred,oddsOf,oddsWords,lastsWords,barWords,partWords,points,rWords,marketName,rootName,rowStart,closeAt,timeAfter,whenWords,clockName,momentWords,neverCloses,linesNow,atClose,endName,barAt,clockText,barsUntil,nowOn,handAt,handWords,untilText,lengthAt,leftWords,partNow,ticketAt,linePrice,dayClose,tooFlat,flatFile,headline,cameHeadline,loses,evenly,meanWords,needShort,needWords,luckWords,rawMean,clockEffect,textbook,painWords,bothWords,bothShort,didWords,jumpWords,spokenOdds,hourTicket,hoursEnd,hourUnit,hourOdds,hourSays,hoursLine,hoursKind,hoursMoney,hoursHead,hoursGive,hoursGiveTarget,hourMean,hoursRaw,ratioWords,reachWords,reachGive,reachNote,hoursTrade,hoursDays,hoursSpan,moodOf,hoursGap,hoursNote,misses,gradeLine,gradeCard,gradeShort,proofLine,proofShort,kindWords,missWords,betterWords,countedWords,rivalWords,shareWords,give,LEAST,tooShort,sameTape});}
 {const M=globalThis.GD??={};
 // Ghost Days' picture: every past day leaves the entry together and lands outside the line it reached, at the time it got there.
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
@@ -2048,8 +2062,8 @@ Object.assign(M,{cardOf,cardSvg,resultWords,drillSvg,hoursCardOf,hoursSvg});}
 //
 // Options: demo ({ name, set, cost, grade, moments: [{ at, side, stop, target }] }, or an async function that gives it; `at` is a
 // time on the page's clock, `stop` a part of the usual day, `target` in R, `cost` a part of the price; a moment can also carry
-// `away` ({ stop, target } as distances in price), `cost` in price, `until`, `most` days and `bars`; `own: true` for a reader's
-// own file; `grade` is its report card and `hours` what byHour() gives for its first moment, worked out before: without them the page
+// `away` ({ stop, target } as distances in price), `cost` in price, `until`, `most` days and `bars` (how many the trade runs, when
+// no `until` says it); `own: true` for a reader's own file; `asked: true` for a ticket that somebody asked for: it opens, and not the file kept in this browser; `grade` is its report card and `hours` what byHour() gives for its first moment, worked out before: without them the page
 // works them out), demos (more than one market: [{ name: "BTC", load }], `load` gives the same object as `demo` does. The first one opens,
 // or `demo` when it is there too; the others are asked for when they are pressed), theme ("light", "dark" or null for the system's; later set data-theme on the element), heading ("h1" or "h2"),
 // home (the address on the saved card), privacy (a sentence about the reader's file), offer ({ under(element) } gives one quiet
@@ -2060,7 +2074,7 @@ Object.assign(M,{cardOf,cardSvg,resultWords,drillSvg,hoursCardOf,hoursSvg});}
 const { GRADE, GhostError, grade, moment, reach, RULES, summary }=M;
 const { byHand, byHour, gradeTimes, halfDayClose, hoursOf, odds, openFile, proof }=M;
 const { PriceError, readPrices }=M;
-const { barAt, barsUntil, barWords, betterWords, bothWords, cameHeadline, clockEffect, clockName, clockWords, costWords, countedWords, dayClose, dayWords, didWords, endName, flatFile, give, gradeLine, gradeShort, handAt, handWords, headline, hourMean, hourSays, hoursDays, hoursGap, hoursGive, hoursLine, hoursMoney, hoursNote, hoursRaw, hoursSpan, hoursTrade, hourTicket, hundred, inHundred, jumpWords, kindWords, lastsWords, leftWords, lengthAt, linePrice, linesNow, loses, luckWords, marketName, meanWords, missWords, momentWords, needShort, needWords, neverCloses, nowOn, oddsOf, oddsWords, painWords, plural, priceWords, proofLine, proofShort, ratioWords, reachGive, reachNote, reachWords, rawMean, rivalWords, rootName, rowStart, rWords, sameTape, shareWords, snap, spokenOdds, textbook, ticketAt, tickWords, tidy, timeAfter, tooFlat, tooShort, untilText, whenWords }=M;
+const { barAt, barsUntil, barWords, betterWords, bothWords, cameHeadline, clockEffect, clockName, clockWords, costWords, countedWords, dayClose, dayWords, didWords, endName, flatFile, give, gradeLine, gradeShort, handAt, handWords, headline, hourMean, hourSays, hoursDays, hoursGap, hoursGive, hoursLine, hoursMoney, hoursNote, hoursRaw, hoursSpan, hoursTrade, hourTicket, hundred, inHundred, jumpWords, kindWords, lastsWords, LEAST, leftWords, lengthAt, linePrice, linesNow, loses, luckWords, marketName, meanWords, missWords, momentWords, needShort, needWords, neverCloses, nowOn, oddsOf, oddsWords, painWords, plural, priceWords, proofLine, proofShort, ratioWords, reachGive, reachNote, reachWords, rawMean, rivalWords, rootName, rowStart, rWords, sameTape, shareWords, snap, spokenOdds, textbook, ticketAt, tickWords, tidy, timeAfter, tooFlat, tooShort, untilText, whenWords }=M;
 const { FONT, lookCss, picture, PICTURE_CSS, race }=M;
 const { cardOf, cardSvg, drillSvg, hoursCardOf, hoursSvg }=M;
 
@@ -2226,7 +2240,7 @@ function mount(root, options = {}) {
   const input = el("input", { type: "file", accept: FILES, class: "gd-sr", tabindex: -1, "aria-label": "Your price file", onchange: () => { open(input.files?.[0]); input.value = ""; } });
   const toExample = () => { onEvent("moment", { example: true }); startDemo(true); }, moments = el("div", { class: "gd-seg", role: "group", "aria-label": many() ? "Example" : "Moment" }), mk2 = el("div", { class: "gd-mk", role: "group", "aria-label": "Example" }), back = btn("Back to the example", "gd-back", toExample, { hidden: true }), back2 = el("button", { type: "button", class: "gd-link", hidden: true, "aria-label": "Back to the example", onclick: toExample }, "Example");
   const themeBtn = btn("", "gd-icon", () => { root.dataset.theme = dark() ? "light" : "dark"; relook(); }, { "aria-label": "Switch between dark and light" }); themeBtn.append(sv("svg", { width: 16, height: 16, viewBox: "0 0 16 16", "aria-hidden": "true" }, sv("circle", { cx: 8, cy: 8, r: 6.5, fill: "none", stroke: "currentColor", "stroke-width": 1.5 }), sv("path", { d: "M8 1.5a6.5 6.5 0 0 1 0 13z", fill: "currentColor" })));
-  const openBtn = btn("Open your prices", "gd-main", choose, { title: "A CSV from TradingView, MetaTrader, NinjaTrader, Sierra Chart or a spreadsheet. Dropping or pasting works too." }), need = el("span", { class: "gd-need" }, "CSV, 62 days or more"), reread = btn("Read it again", "", again1, { hidden: true, title: "The same file, with the bars it has now. Your ticket stays." });
+  const openBtn = btn("Open your prices", "gd-main", choose, { title: "A CSV from TradingView, MetaTrader, NinjaTrader, Sierra Chart or a spreadsheet. Dropping or pasting works too." }), need = el("span", { class: "gd-need" }, `CSV, ${LEAST} days or more`), reread = btn("Read it again", "", again1, { hidden: true, title: "The same file, with the bars it has now. Your ticket stays." });
   const field = (label, c, control, hint) => el("label", { class: "gd-f" }, el("span", { "data-c": c }, c ? el("i") : null, label), control, hint);
   const num = (kind, more = {}) => el("input", { type: "text", inputmode: "decimal", autocomplete: "off", spellcheck: "false", onchange: () => typed(kind), onkeydown: (e) => { if (e.key === "Enter") typed(kind); }, ...more });
   const side = el("div", { class: "gd-seg", role: "group", "aria-label": "Side" }, ["long", "short"].map((s) => el("button", { type: "button", "data-s": s, onclick: () => { if (t.side !== s) { turn(s); keep(); onEvent("drag", { line: "side" }); } } }, s === "long" ? "Long" : "Short")));
@@ -2237,7 +2251,7 @@ function mount(root, options = {}) {
   const handBox = el("div", { class: "gd-hand", role: "group", "aria-label": "Today, by hand", hidden: true }, field("Price now", null, handIn.price), field("Today's high", null, handIn.high), field("Today's low", null, handIn.low), el("label", { class: "gd-f" }, handClock, handIn.clock), btn("Run from there", "gd-main", () => today()), handSay);
   const todayBtn = el("button", { type: "button", "aria-expanded": "false", title: "Type where price is now. An export from last week is enough.", onclick: () => { showHand(handBox.hidden); if (!handBox.hidden) handIn.price.focus(); } }, "Today");
   const dayNow = el("small"), prev = el("button", { type: "button", "aria-label": "Previous day", onclick: () => walk(-1) }, "‹"), next = el("button", { type: "button", "aria-label": "Next day", onclick: () => walk(1) }, "›"), dayBox = el("div", { class: "gd-f gd-day" }, el("span", { class: "gd-long" }, "Day"), el("div", { class: "gd-seg", role: "group", "aria-label": "Day" }, prev, next, el("button", { type: "button", "aria-label": "Any past day", onclick: anyDay }, "Random"), todayBtn), dayNow);
-  const untilLabel = field("Flat by", null, box.until, hint.until), sooner = el("button", { type: "button", class: "gd-link", onclick: (e) => { e.preventDefault(); t.until = soonerAt; keep(); again(); } }), fromWords = el("span"), toHours = el("span", { class: "gd-long" }, ", ", el("button", { type: "button", class: "gd-link", onclick: () => hoursBox.scrollIntoView({ block: "start", behavior: calm() }) }, "other hours")), from = el("small", { title: "The entry is the close of the last finished bar." }, fromWords, toHours); let soonerAt = "";
+  const untilLabel = field("Flat by", null, box.until, hint.until), sooner = el("button", { type: "button", class: "gd-link", onclick: (e) => { e.preventDefault(); t.until = soonerAt; t.run = null; keep(); again(); } }), fromWords = el("span"), toHours = el("span", { class: "gd-long" }, ", ", el("button", { type: "button", class: "gd-link", onclick: () => hoursBox.scrollIntoView({ block: "start", behavior: calm() }) }, "other hours")), from = el("small", { title: "The entry is the close of the last finished bar." }, fromWords, toHours); let soonerAt = "";
   const row = el("div", { class: "gd-ticket" }, el("div", { class: "gd-f gd-side" }, el("span", { class: "gd-long" }, "Side"), side, from), field("Stop", "stop", box.stop, hint.stop), field("Target", "target", box.target, hint.target), field("Costs, in and out", null, box.cost, hint.cost), untilLabel, field("Past days", null, box.most, hint.most), dayBox, el("div", { class: "gd-end" }, rerun, show));
   const first = el("section", { class: "gd-first", "aria-label": "Ghost Days" }, el("div", { class: "gd-bar" }, el("div", { class: "gd-brand" }, el("b", {}, "Ghost Days"), market), moments, back, reread, need, openBtn, input, themeBtn), el("div", { class: "gd-where" }, where, mk2, back2), err, h, el("div", { class: "gd-facts" }, money, report), pic, row, handBox);
 
@@ -2296,7 +2310,7 @@ function mount(root, options = {}) {
   const costNow = () => (t.costPart !== null ? t.costPart * V.price : t.cost);
   function ask(fresh = false) {
     T = odds(V, { side: t.side, stop: away(t.stop), target: away(t.target), cost: costNow() });
-    P.show({ V, T, side: t.side, stop: t.stop, target: t.target, levels: near, until: !!t.until }); if (!fresh && P.revealed) revealed = true; words(); if (!grabbed) after1();
+    P.show({ V, T, side: t.side, stop: t.stop, target: t.target, levels: near, until: !!t.until || !!t.run }); if (!fresh && P.revealed) revealed = true; words(); if (!grabbed) after1();
   }
   /** What can wait until a line is let go. */
   function after1() { write(); if (tableBox.open) writeTable(); say(`${t.side === "short" ? "Short" : "Long"}. ${spokenOdds(T)}`); startHours(); startProof(); wake(); }
@@ -2330,10 +2344,10 @@ function mount(root, options = {}) {
 
   // ---- the moment
   let near = [];
-  const span = () => { const a = RULES.month + RULES.minDays + 1 + (S.whole ? t.bars : 0); return [Math.min(a, S.n - 1), S.n - 1]; };
+  const span = () => { const a = RULES.month + RULES.minDays + Math.max(1, S.whole ? 1 + t.bars : Math.ceil((t.run ?? 0) / S.M)); return [Math.min(a, S.n - 1), S.n - 1]; };
   function stand({ d, k }, { run = false } = {}) {
     // the file's last day ends at its own close: the days between it and a day that was typed are missing, the market was not shut
-    const F = S.hand?.missed && d < S.last.d ? base : S; let v; try { v = moment(F, { d, k, len: lengthAt(F, { d, k }, { until: t.until, bars: S.whole ? t.bars : null }), most: t.most }); } catch (e) { if (!(e instanceof GhostError)) throw e; if (!V) throw e; return trouble(e.message, false); }
+    const F = S.hand?.missed && d < S.last.d ? base : S; let v; try { v = moment(F, { d, k, len: lengthAt(F, { d, k }, { until: t.until, bars: S.whole ? t.bars : t.run }), most: t.most }); } catch (e) { if (!(e instanceof GhostError)) throw e; if (!V) throw e; return trouble(e.message, false); }
     err.hidden = true; delete first.dataset.old; V = v; at = { d, k }; revealed = false; if (example && !mine) chosen = many() ? shop : example.moments.findIndex((m) => { const b = barAt(S, m.at) ?? S.last; return b.d === d && b.k === k; }); if (P.at) P.reveal(false, 0); near = linesNow(V); lay(); ask(true); if (run) P.run(); drawStrip(); drawClock(); head(); return true;
   }
   function again() { return stand(at); }
@@ -2362,9 +2376,9 @@ function mount(root, options = {}) {
   function head() {
     const when = momentWords(V), c = clockName(S), full = `${when}${c ? ` ${c}` : ""}`, half = halfDayClose(S, V.d), close = half || dayClose(S); need.hidden = mine;
     put2(market, name, `, ${barWords(S.tf)} bars`); put(where, `${name}, ${when}`); todayBtn.hidden = S.whole; for (const box of [moments, mk2]) [...box.children].forEach((b, i) => b.setAttribute("aria-pressed", i === chosen)); put(standing, full); put(dayNow, when); prev.disabled = V.d <= span()[0]; next.disabled = V.d >= S.n - 1;
-    if (root.getRootNode().activeElement !== box.until) box.until.value = S.whole ? String(t.bars) : t.until; box.until.placeholder = S.whole ? "" : neverCloses(S) ? endName(V).split(" ")[0] : "the close"; put(untilLabel.firstChild, S.whole ? "Out after" : "Flat by");
+    if (root.getRootNode().activeElement !== box.until) box.until.value = S.whole ? String(t.bars) : t.until; box.until.placeholder = S.whole ? "" : neverCloses(S) || t.run ? endName(V, { until: !!t.run }).split(" ")[0] : "the close"; put(untilLabel.firstChild, S.whole ? "Out after" : "Flat by");
     // futures: the end of the day session, one press away
-    const early = !S.whole && !t.until && close && barsUntil(S, V, close) < V.len; put(hint.until, S.whole ? (S.tf === 1440 ? "trading days" : "bars") : `${leftWords(V)} left`); if (early) { soonerAt = close; put(sooner, half ? `half day: ${close}` : `or ${close}`); hint.until.append(", ", sooner); }
+    const early = !S.whole && !t.until && close && barsUntil(S, V, close) < V.len; put(hint.until, S.whole ? (S.tf === 1440 ? "trading days" : "bars") : `${leftWords(V)} left`); if (t.run) { soonerAt = ""; put(sooner, neverCloses(S) ? "or midnight" : "or the close"); hint.until.replaceChildren(el("span", { class: "gd-long" }, `${leftWords(V)} left, `), sooner); } else if (early) { soonerAt = close; put(sooner, half ? `half day: ${close}` : `or ${close}`); hint.until.append(", ", sooner); }
     const all = V.past.length, have = S.n - RULES.month, rest = [1000, 500, 250, 120, 60].filter((x) => x < (t.most === Infinity ? all : have)); const key = `${all}/${rest}/${t.most}`; if (box.most._k !== key) { box.most._k = key; box.most.replaceChildren(el("option", { value: "" }, t.most === Infinity ? `all ${all.toLocaleString("en-US")}` : "all"), ...(t.most === Infinity || rest.includes(t.most) ? rest : [...rest, t.most].sort((x, y) => y - x)).map((x) => el("option", { value: x, selected: x === t.most }, `latest ${x.toLocaleString("en-US")}`))); }
     put(hint.most, t.most !== Infinity && all < Math.min(t.most, have) ? `${all.toLocaleString("en-US")} have this ${S.whole ? "bar" : "time"}` : "also upside down");
     dayIn.min = span()[0]; dayIn.max = span()[1]; dayIn.value = V.d; dayIn.setAttribute("aria-valuetext", dayWords(timeAfter(V, 0) - 1)); clockIn.max = S.M - 1; clockIn.value = V.k; clockIn.setAttribute("aria-valuetext", whenWords(V, 0)); clockBox.hidden = S.whole; back.hidden = back2.hidden = !mine || !example || !!example.own; reread.hidden = !mine || !handle;
@@ -2373,7 +2387,7 @@ function mount(root, options = {}) {
     const raw = box[kind].value.trim().replace(/[, ](?=\d{3}(\D|$))/g, "").replace(",", "."), v = Number(raw), bad = (w) => { box[kind].setAttribute("aria-invalid", "true"); put(hint[kind], w); };
     if (kind === "until") {
       if (S.whole) { if (!(Number.isInteger(v) && v >= 1 && v <= 60)) return bad("1 to 60"); t.bars = v; box.until.removeAttribute("aria-invalid"); keep(); return again(); }
-      const word = box.until.value.trim(), hour = word && untilText(S, V, word); if (word && !barsUntil(S, V, word)) return bad(hour ? "shut until then" : "a time like 15:55"); t.until = hour; box.until.removeAttribute("aria-invalid"); keep(); return again();
+      const word = box.until.value.trim(), hour = word && untilText(S, V, word); if (word && !barsUntil(S, V, word)) return bad(hour ? "shut until then" : "a time like 15:55"); t.until = hour; t.run = null; box.until.removeAttribute("aria-invalid"); keep(); return again();
     }
     if (!Number.isFinite(v) || raw === "" || v < 0) return bad("a number"); box[kind].removeAttribute("aria-invalid");
     if (kind === "cost") { if (raw.replace(/,/g, "") === px(costNow()).replace(/,/g, "") && t.costPart !== null) return; t.cost = +v.toFixed(6); t.costPart = null; keep(); return ask(); }
@@ -2399,9 +2413,9 @@ function mount(root, options = {}) {
 
   // ---- three short blocks
   function write() {
-    const o = oddsOf(T), end = endName(V, { until: !!t.until }), [big, small] = luckWords(T);
-    luck.replaceChildren(el("h3", {}, "Luck's result"), el("div", { class: "gd-big" }, big, " ", el("small", {}, small)), el("p", {}, needWords(T)), el("p", {}, `${o.neither ? `The ${o.neither} in 100 that reached neither ended at ${rWords(T.openWorth)} on average, before costs. ` : ""}The textbook, 1 ÷ (1 + R), says ${textbook(T)} in 100 for a target of ${ratioWords(T.ratio)}R. ${clockEffect(T, neverCloses(S) || S.whole || t.until ? "The clock" : "The close")}`));
-    whenBox.replaceChildren(el("h3", {}, "When"), el("div", { class: "gd-big" }, T.half ? lastsWords(T.half, S) : "Never"), el("p", {}, T.half ? `Half of the ghosts that reached the target did it within ${lastsWords(T.half, S)}, 9 in 10 within ${lastsWords(T.late, S)}.` : `No ghost reached this target by ${end}.`), el("p", {}, `${T.halfStop ? `Half of the stops came within ${lastsWords(T.halfStop, S)}. ` : ""}${painWords(T)}`), ...[bothWords(T), jumpWords(T)].filter(Boolean).map((w) => el("p", {}, w)));
+    const o = oddsOf(T), end = endName(V, { until: !!t.until || !!t.run }), [big, small] = luckWords(T);
+    luck.replaceChildren(el("h3", {}, "Luck's result"), el("div", { class: "gd-big" }, big, " ", el("small", {}, small)), el("p", {}, needWords(T)), el("p", {}, `${o.neither ? `The ${o.neither} in 100 that reached neither ended at ${rWords(T.openWorth)} on average, before costs. ` : ""}The textbook, 1 ÷ (1 + R), says ${textbook(T)} in 100 for a target of ${ratioWords(T.ratio)}R. ${clockEffect(T, neverCloses(S) || S.whole || t.until || t.run ? "The clock" : "The close")}`));
+    whenBox.replaceChildren(el("h3", {}, "When"), el("div", { class: "gd-big" }, T.half ? lastsWords(T.half, S) : "Never"), el("p", {}, T.half ? `Half of the ghosts that reached the target did it within ${lastsWords(T.half, S)}, 9 in 10 within ${lastsWords(T.late, S)}.` : `No ghost reached this target by ${end}.`), el("p", {}, [painWords(T), T.halfStop ? `Half of the stops came within ${lastsWords(T.halfStop, S)}.` : ""].filter(Boolean).join(" ")), ...[bothWords(T), jumpWords(T)].filter(Boolean).map((w) => el("p", {}, w)));
     const up = t.side === "short" ? -1 : 1, same = near.reduce((a, l) => { const q = a.find((x) => Math.abs(x.price - l.price) < S.tick / 2); if (q) q.name += `, ${l.name[0].toLowerCase()}${l.name.slice(1)}`; else a.push({ ...l }); return a; }, [{ name: "Your entry", price: V.price }]), rows = same.sort((a, b) => b.price - a.price).map((l) => {
       if (l.name.startsWith("Your entry")) return el("tr", {}, el("td", {}, el("b", {}, l.name)), el("td", {}, el("b", {}, px(l.price))), el("td", {}, ""));
       const c = reach(V, l.price).at(-1), right = (l.price - V.price) * up > S.tick * 0.9; return el("tr", {}, el("td", {}, el("button", { type: "button", disabled: !right, title: right ? "Put the target here" : `Not on the target's side of a ${t.side}`, onclick: () => { set("target", snap(l.price, S)); keep(); onEvent("drag", { line: "level" }); pic.scrollIntoView({ block: "nearest", behavior: calm() }); } }, l.name)), el("td", {}, px(l.price)), el("td", {}, inHundred(c)));
@@ -2413,7 +2427,7 @@ function mount(root, options = {}) {
   function writeTable() {
     const landed = [...T.outs].filter(Boolean).map(Math.abs).sort((a, b) => a - b), of = T.counts.of, busy = landed.length ? landed[Math.floor(0.95 * (landed.length - 1))] : V.len, to = busy > 0.7 * V.len ? V.len : busy, per = Math.max(1, Math.ceil(to / 8)), rows = [];
     for (let a = 0; a < V.len; ) { const b = a >= to ? V.len : Math.min(V.len, a + per), c = [0, 0]; for (const o of T.outs) if (o && Math.abs(o) > a && Math.abs(o) <= b) c[o > 0 ? 0 : 1]++; rows.push(el("tr", {}, el("td", {}, `${whenWords(V, a)} to ${whenWords(V, b)}`), el("td", {}, String(c[1])), el("td", {}, String(c[0])))); a = b; }
-    const o = oddsWords(T), raw = rawMean(T); table.replaceChildren(el("table", {}, el("tr", {}, el("th", {}, "Ghosts that landed"), el("th", {}, "Stop first"), el("th", {}, "Target first")), ...rows, el("tr", {}, el("td", {}, `All ${of.toLocaleString("en-US")} ghosts, from ${plural(T.days, S.whole ? "past start" : "day")}`), el("td", {}, `${T.counts.stop} (${o.stop} in 100)`), el("td", {}, `${T.counts.target} (${o.target} in 100)`)), el("tr", {}, el("td", {}, `Neither by ${endName(V, { until: !!t.until })}`), el("td", {}, ""), el("td", {}, `${T.counts.neither} (${o.neither} in 100)`)), el("tr", {}, el("td", {}, "Give or take"), el("td", {}, ""), el("td", {}, `${give(T)} in 100`)), el("tr", {}, el("td", {}, "Average ghost, raw count"), el("td", {}, ""), el("td", {}, raw.words))), el("p", { class: "gd-notes" }, raw.note));
+    const o = oddsWords(T), raw = rawMean(T); table.replaceChildren(el("table", {}, el("tr", {}, el("th", {}, "Ghosts that landed"), el("th", {}, "Stop first"), el("th", {}, "Target first")), ...rows, el("tr", {}, el("td", {}, `All ${of.toLocaleString("en-US")} ghosts, from ${plural(T.days, S.whole ? "past start" : "day")}`), el("td", {}, `${T.counts.stop} (${o.stop} in 100)`), el("td", {}, `${T.counts.target} (${o.target} in 100)`)), el("tr", {}, el("td", {}, `Neither by ${endName(V, { until: !!t.until || !!t.run })}`), el("td", {}, ""), el("td", {}, `${T.counts.neither} (${o.neither} in 100)`)), el("tr", {}, el("td", {}, "Give or take"), el("td", {}, ""), el("td", {}, `${give(T)} in 100`)), el("tr", {}, el("td", {}, "Average ghost, raw count"), el("td", {}, ""), el("td", {}, raw.words))), el("p", { class: "gd-notes" }, raw.note));
   }
 
   // ---- the same trade at every hour: what came on the last days of the file. It is counted again after each change of the ticket
@@ -2550,10 +2564,10 @@ function mount(root, options = {}) {
   function load(Z, called, own, start = null, first = "") {
     // a field that still holds the cursor would keep the last market's number
     const held = root.getRootNode().activeElement; if (Object.values(box).includes(held)) held.blur();
-    const key = rootName(called), same = own && mine && S && !start && (key === rootName(name) || sameTape(S, Z)), old = own && !start && !same ? kept.all()[key] ?? kept.all()[called] : null, usual = { side: "long", part: null, R: 2, sd: null, td: null, until: "", most: Infinity, bars: 10 };
+    const key = rootName(called), same = own && mine && S && !start && (key === rootName(name) || sameTape(S, Z)), old = own && !start && !same ? kept.all()[key] ?? kept.all()[called] : null, usual = { side: "long", part: null, R: 2, sd: null, td: null, until: "", most: Infinity, bars: 10, run: null };
     if (!same) Object.assign(t, usual, own && { cost: 0, costPart: null }); else { t.part = null; t.R = 2; }
     if (old && [old.cost, old.bars].every(Number.isFinite)) Object.assign(t, { side: old.side === "short" ? "short" : "long", sd: old.sd > 0 && old.td > 0 ? old.sd : null, td: old.sd > 0 && old.td > 0 ? old.td : null, cost: old.cost, until: String(old.until ?? ""), most: old.most || Infinity, bars: old.bars || 10 });
-    if (start) Object.assign(t, { side: start.side ?? "long", part: start.stop ?? null, R: start.target ?? 2, sd: start.away?.stop ?? null, td: start.away?.target ?? null, until: start.until ?? "", most: start.most ?? Infinity, bars: start.bars ?? 10, ...(start.cost !== undefined && { cost: start.cost, costPart: null }) });
+    if (start) Object.assign(t, { side: start.side ?? "long", part: start.stop ?? null, R: start.target ?? 2, sd: start.away?.stop ?? null, td: start.away?.target ?? null, until: start.until ?? "", most: start.most ?? Infinity, ...(Z.whole ? { bars: start.bars ?? 10 } : { run: (!start.until && start.bars) || null }), ...(start.cost !== undefined && { cost: start.cost, costPart: null }) });
     const moved = same && key !== rootName(name); S = base = Z; stored = false; name = called; mine = own; chosen = own ? -1 : many() ? shop : 0; V = null; H = hoursJob = pin = null; hoursKey = ""; hoursAll = false; hourTip(null); moments.hidden = mk2.hidden = own || !moments.children.length; for (const k of Object.keys(box)) box[k].removeAttribute("aria-invalid");
     const notes = S.notes.map((x) => (S.cut !== null && /left out\.$/.test(x) && /^The (newest bar|bar of)/.test(x) ? `${x} Its price so far: ${px(S.cut)}.` : x)), unsure = own && !S.whole && S.cut === null && /^the clock/.test(S.clock) && S.zone === undefined;
     about.replaceChildren([first, old ? `Your last ticket for ${key} is back.` : "", own && notes.length ? `About the file: ${notes.join(" ")}` : "", unsure ? "Times are the file's own clock, and its newest bar counts as closed." : ""].filter(Boolean).join(" ")); if (own && S.doubt && source.set) about.append(" ", el("button", { type: "button", class: "gd-link", onclick: countIt }, "It has closed, count it"), " ");
@@ -2563,7 +2577,7 @@ function mount(root, options = {}) {
     // a file that ended some hours or days ago: the reader most likely wants to know about now
     const age = own && !S.whole && !start ? nowOn(S, clockNow(), new Date(clockNow()).getTimezoneOffset()) - timeAfter({ S, ...S.last, len: 1 }, 0) : 0; showHand(!!S.hand || (age > 36e5 && age < 45 * DAY)); if (S.hand) put(handSay, handWords(S)); writeHow(); drill?.end(); drill = makeDrill();
   }
-  function pickMoment(i) { const m = example.moments[i]; chosen = i; Object.assign(t, { side: m.side ?? "long", part: m.stop ?? null, R: m.target ?? 2, sd: null, td: null, until: "", most: Infinity }); onEvent("moment", { example: true }); stand(barAt(S, m.at) ?? S.last, { run: true }); }
+  function pickMoment(i) { const m = example.moments[i]; chosen = i; Object.assign(t, { side: m.side ?? "long", part: m.stop ?? null, R: m.target ?? 2, sd: null, td: null, until: "", run: null, most: Infinity }); onEvent("moment", { example: true }); stand(barAt(S, m.at) ?? S.last, { run: true }); }
   /** Open the example, or another market of it. Whoever presses again or opens a file meanwhile gets that. */
   async function startDemo(again = false, i = shop) {
     if (!shops.length) { const f = again || S ? null : await shelf.get(); if (f && !dead && !S) openKept(f); return; } const turn = ++asked, q = shops[i], wait = again && !q.got; if (wait) moments.dataset.wait = mk2.dataset.wait = "";
@@ -2573,7 +2587,7 @@ function mount(root, options = {}) {
     const press = (j) => () => { onEvent("moment", { example: true, market: shops[j].name }); startDemo(true, j); };
     if (many()) { moments.replaceChildren(...shops.map((m, j) => el("button", { type: "button", onclick: press(j) }, m.name))); mk2.replaceChildren(...shops.map((m, j) => el("button", { type: "button", class: "gd-link", onclick: press(j) }, m.name))); }
     else moments.replaceChildren(...(x.moments.length > 1 ? x.moments : []).map((m, j) => { const v = { S: Z, ...(barAt(Z, m.at) ?? Z.last) }; return el("button", { type: "button", onclick: () => pickMoment(j) }, momentWords(v)); }));
-    if (!again && !x.own && !loop) { const f = await shelf.get(); if (dead || turn !== asked || S) return; if (f && openKept(f)) return; }
+    if (!again && !x.own && !x.asked && !loop) { const f = await shelf.get(); if (dead || turn !== asked || S) return; if (f && openKept(f)) return; }
     handle = null; if (x.cost != null) { t.costPart = x.cost; } load(Z, x.name, !!x.own, x.moments[0]); if (loop) film();
   }
   const over = (e) => { if (![...(e.dataTransfer?.types ?? [])].includes("Files")) return; e.preventDefault(); root.classList.add("gd-drop"); }, out = (e) => { if (!root.contains(e.relatedTarget)) root.classList.remove("gd-drop"); };
@@ -2584,7 +2598,7 @@ function mount(root, options = {}) {
   const relook = () => { P.look(); drawStrip(); drawClock(); drill?.look(); }, dk = matchMedia("(prefers-color-scheme:dark)"), ro = new ResizeObserver(() => { drawStrip(); drawClock(); if (V && !S.whole) { if (shown.length !== hourPlan().length) writeHours(); else hourMark(); } }), seen = () => { if (!document.hidden) wake(); }; dk.addEventListener("change", relook); ro.observe(strip); document.addEventListener("visibilitychange", seen);
 
   // ---- keep it
-  const cardData = () => cardOf(V, T, { side: t.side, stop: t.stop, target: t.target, name, home, grade: G, until: !!t.until, at: revealed ? P.at : null });
+  const cardData = () => cardOf(V, T, { side: t.side, stop: t.stop, target: t.target, name, home, grade: G, until: !!t.until || !!t.run, at: revealed ? P.at : null });
   function file(blob, called) { const a = el("a", { href: URL.createObjectURL(blob), download: called }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }
   async function toPng(svg, w, hh, k = 2) { const url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, im = new Image(); im.src = url; await im.decode(); const c = el("canvas"); c.width = w * k; c.height = hh * k; c.getContext("2d").drawImage(im, 0, 0, w * k, hh * k); return new Promise((r) => c.toBlob(r, "image/png")); }
   const called = (kind) => `ghost-days-${kind}-${new Date(timeAfter(V, 0)).toISOString().slice(0, 16).replace(/[:T]/g, "-")}`;
@@ -2670,7 +2684,7 @@ function mount(root, options = {}) {
     /** What stands on the page: the engine's V, T and report card, and the trade. */
     get: () => ({ S, V, T, today: S?.hand ?? null, kept: stored, grade: G, hours: hoursJob ? null : H, hoursCard: H?.times.length ? hourCard() : null, name, mine, side: t.side, stop: t.stop, target: t.target, cost: V ? costNow() : 0, until: t.until, most: t.most, revealed, at: V && { d: V.d, k: V.k }, picture: P, drill }),
     /** Change it: { side, stop, target (prices), cost, until ("15:55"), most (days), today ({ price, high, low, clock }: typed by hand), at ("2026-12-18 10:15" on the page's clock, the same with a Z for UTC, or { d, k }) }. */
-    set(c = {}) { if (!V) return false; if (c.most !== undefined) t.most = c.most || Infinity; if (c.until !== undefined) t.until = c.until ?? ""; if (c.today && !today(c.today)) return false; if (c.at !== undefined) stand((typeof c.at === "string" || typeof c.at === "number" ? barAt(S, c.at) : c.at) ?? S.last); else if (c.most !== undefined || c.until !== undefined) again(); if (c.side && c.side !== t.side) turn(c.side); if (c.cost !== undefined) { t.cost = c.cost; t.costPart = null; } for (const k of ["stop", "target"]) if (c[k] !== undefined) { t[k] = snap(c[k], S); hold(); } ask(); return true; },
+    set(c = {}) { if (!V) return false; if (c.most !== undefined) t.most = c.most || Infinity; if (c.until !== undefined) { t.until = c.until ?? ""; t.run = null; } if (c.today && !today(c.today)) return false; if (c.at !== undefined) stand((typeof c.at === "string" || typeof c.at === "number" ? barAt(S, c.at) : c.at) ?? S.last); else if (c.most !== undefined || c.until !== undefined) again(); if (c.side && c.side !== t.side) turn(c.side); if (c.cost !== undefined) { t.cost = c.cost; t.costPart = null; } for (const k of ["stop", "target"]) if (c[k] !== undefined) { t[k] = snap(c[k], S); hold(); } ask(); return true; },
     open: (file, called) => open(file, called), run: (ms) => P.run(ms), reveal,
   };
 }
@@ -2680,7 +2694,7 @@ const all=[{"name":"ETH/USD","short":"ETH","join":3,"json":false,"cost":0.001,"o
 const open=async({prices:packed,...about})=>{
   const bytes=new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(packed),(c)=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   let set;if(about.json){const j=JSON.parse(new TextDecoder().decode(bytes));set={...j,bars:j.bars.map(([t,o,h,l,c])=>({t,o,h,l,c}))};}else set=GD.unpack(bytes,{join:about.join});
-  return {name:about.name,set:{...set,name:about.name},cost:about.cost,own:about.own,grade:about.grade,hours:about.hours,moments:about.start?[about.start]:about.own?[{at:Infinity}]:GD.ruleMoments(set)};
+  return {name:about.name,set:{...set,name:about.name},cost:about.cost,own:about.own,asked:!!about.start,grade:about.grade,hours:about.hours,moments:about.start?[about.start]:about.own?[{at:Infinity}]:GD.ruleMoments(set)};
 };
 globalThis.ghostDays=GD.mount(document.getElementById("ghost-days"),{...(all.length>1?{demos:all.map((x)=>({name:x.short,load:()=>open(x)}))}:{demo:()=>open(all[0])}),loop:/[?&]loop\b/.test(location.search)});}
 </script>

@@ -4,7 +4,7 @@
 
 **교과서대로라면 2R 목표가에 먼저 닿는 경우는 100번 중 33번입니다. 그런데 오전이 조용했던 날, 하루가 10시간 남았을 때는 18번이었습니다.** 교과서는 하루가 끝난다는 점을 빼먹습니다. 진입가, 손절가, 목표가를 정하고 내 거래의 확률을 확인하세요. 데이터에 있는 과거의 하루하루가 고스트가 됩니다. 고스트는 지금과 같은 시각에 내 진입가에서 출발하고, 어느 선에 먼저 닿는지 보여 줍니다. 이것이 우위가 전혀 없을 때의 확률입니다. 내 셋업은 이 확률을 넘어서야 합니다.
 
-**[내 거래를 넣어 보기 →](https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=readme_ko_ghost-days)** 무료이고 MIT 라이선스이며, 계정도 설치도 필요 없습니다. 화면은 영어입니다. ETH와 BTC가 이미 들어 있어 바로 선을 끌어 볼 수 있습니다. NQ, 금, 주식은 차트에서 내보낸 파일을 끌어다 놓으세요. 62일치 이상이 필요합니다. 내 가격 데이터는 페이지 밖으로 나가지 않습니다.
+**[내 거래를 넣어 보기 →](https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=readme_ko_ghost-days)** 무료이고 MIT 라이선스이며, 계정도 설치도 필요 없습니다. 화면은 영어입니다. ETH와 BTC가 이미 들어 있어 바로 선을 끌어 볼 수 있습니다. NQ, 금, 주식은 차트에서 내보낸 파일을 끌어다 놓으세요. 64일치 이상이 필요합니다. 내 가격 데이터는 페이지 밖으로 나가지 않습니다.
 
 **거래가 아니라 백테스트를 확인하고 싶다면** [Kill Sheet](#kill-sheet-내-백테스트는-실력일까-운일까)로 가세요.
 

@@ -12,7 +12,7 @@ what luck gives. The entry has to do better, and this can't tell whether it does
 
 **The human's file and trade:** $ARGUMENTS (or what they shared, when this loaded on its own)
 
-Nothing shared yet? Ask in one line for the path of a price file with small bars (1 to 60 minutes, 62 trading days or more), the side, the stop, the target and what a round
+Nothing shared yet? Ask in one line for the path of a price file with small bars (1 to 60 minutes, 64 trading days or more), the side, the stop, the target and what a round
 trip costs. If they only want to see what this does, run the script with no file: it answers for our example, ETH on a real day, and says so. Say so too, and never hand
 its numbers over as theirs. Don't ask them to paste a long file into the chat. You will see the script's output, so your app's provider does too. The file stays where it is.
 

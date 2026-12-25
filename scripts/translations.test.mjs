@@ -35,7 +35,7 @@ test("each language has the numbers and the commands of README.md, and no others
   // the pictures' descriptions hold numbers too, and ghost-days/docs.test.mjs holds them to the study
   const alts = ["kill-sheet-light.svg", "ghost-days-drag-light.webp", "ghost-days-light.svg"].map((f) => new RegExp(`${f.replace(".", "\\.")}" width="100%" alt="([^"]+)"`).exec(README)[1]);
   const known = numbers(`${README} ${[...README.matchAll(/ alt="([^"]+)"/g)].map((m) => m[1]).join(" ")}`);
-  const front = README.slice(0, README.indexOf("## Did an AI")), needed = ["33", "18", "10", "38", "24", "7", "62", "2.9", "0.9", "1.7", "15.1", "15.2", "10.6", "41,804", "249", "71", "16,418", "100", "168", "21", "61", "115", "3.95", "1.22", "0.24", ...["indicators", "strategies"].map((w) => new RegExp(`\\[(\\d+) ${w}\\]`).exec(README)[1])];
+  const front = README.slice(0, README.indexOf("## Did an AI")), needed = ["33", "18", "10", "38", "24", "7", "64", "2.9", "0.9", "1.7", "15.1", "15.2", "10.6", "41,804", "249", "71", "16,418", "100", "168", "21", "61", "115", "3.95", "1.22", "0.24", ...["indicators", "strategies"].map((w) => new RegExp(`\\[(\\d+) ${w}\\]`).exec(README)[1])];
   for (const f of PAGES) {
     const page = read(`docs/readme/${f}`), own = numbers(page);
     assert.deepEqual([...own].filter((n) => !known.has(n)), [], `${f}: numbers that README.md doesn't have`);

@@ -2,6 +2,17 @@
 
 All notable changes to these indicators. Dates are UTC. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/): a change to a rule is a minor version, a change that alters past marks is a major one.
 
+## [2.8.1] - 2026-12-25
+
+### Changed
+- **Ghost Days asks for 64 days, not 62.** The page, the READMEs and the refusal all promised 62. But a file of 62 whole days was refused with "62 days. It needs 62.", and one of 63 days too. It needs 62 days to learn from, the day you stand on, and one more, because at a day's close the trade runs through the next day. Now every text says 64, and so does the refusal. A file that ends in the middle of a day still opens with 63. Daily bars: 73, where the refusal said 72. No odds change, and no file that opened before is refused now.
+- When a moment lies too early in a file, the sentence counts the days as the engine does. With `--days 20` it no longer says that 62 days are needed and 300 are there, but that 20 are too few.
+
+### Fixed
+- "Half of the ghosts that got there first went 0.2 of the way to the stop" could be read as the ghosts that were first. It is now "Half of the ghosts that got there had first gone 0.2 of the way to the stop."
+- A page saved from the example with `--html` opens on the ticket you asked for, also in a browser that keeps a file of yours. It opened on that file. The file stays kept, and the page without a ticket still opens on it.
+- A page saved with `--bars` runs that many bars, also when they are more than a day: 130 bars of 15 minutes are "32 h 30 min left". It opened on the end of the day, with a note on the command line. **or midnight** (or the close) beside it lets go of the count.
+
 ## [2.8.0] - 2026-12-25
 
 ### Changed

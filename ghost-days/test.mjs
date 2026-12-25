@@ -2,11 +2,19 @@
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { after, field, ghost, GhostError, grade, line, lines, moment, reach, season, shuffled, ticket, timeOf } from "./ghost.mjs";
 import { pack, unpack } from "./chain.mjs";
+import { html } from "./build.mjs";
 import { typedAfter } from "./cli.mjs";
+import { openFile } from "./desk.mjs";
 import { PriceError, readPrices } from "./prices.mjs";
+import { LEAST, lengthAt, painWords, tooShort } from "./words.mjs";
 
 const dice = (s) => { const r = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; r.bell = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()); return r; };
 /** A market with no memory: `days` days of 5-minute bars, 24 hours a day, each bar made of `fine` steps. `mood(d)` sets how lively day d is. */
@@ -85,7 +93,7 @@ test("costs: the points to beat bring the average back to zero", () => {
 
 test("too little history is refused in words, and so are impossible trades", () => {
   const S = line(market({ days: 50, seed: 15 }));
-  assert.throws(() => moment(S), (e) => e instanceof GhostError && /at least 62 full days/.test(e.message));
+  assert.throws(() => moment(S), (e) => e instanceof GhostError && /^This needs at least 64 full days before that moment, and there are 50\./.test(e.message));
   const V = moment(line(market({ days: 120, seed: 15 })), { d: 110, k: 60 });
   assert.throws(() => ticket(V, { stop: 0, target: 1 }), GhostError); assert.throws(() => ticket(V, { side: "short", stop: 1, target: V.price * 2 }), GhostError);
 });
@@ -114,6 +122,58 @@ for (const [name, [text, want]] of Object.entries(FILES)) test(`reads ${name}`, 
   const V = moment(S, { d: S.n - 2, k: 20 }); assert.ok(V.past.length >= 40); assert.ok(after(V).length === V.len); assert.ok(lines(V).length >= 6);
   for (const b of set.bars) assert.ok(b.h >= Math.max(b.o, b.c) && b.l <= Math.min(b.o, b.c));
 });
+
+/** Whole days of a market: round the clock, or only from `from` to `to`, in minutes. The last day can stop at minute `till`. */
+const wholeDays = (days, { from = 0, to = 1440, till = to, tf = 15 } = {}) => { const { bars } = market({ days, tf, fine: 2, seed: 21 }), last = Math.floor(bars.at(-1).t / 864e5); return bars.filter((b) => { const m = (b.t % 864e5) / 6e4; return m >= from && m < (Math.floor(b.t / 864e5) === last ? till : to); }); };
+const asFile = (bars, tf = 15) => ({ bars, tf, clock: "UTC", digits: 2, notes: [] });
+const opens = (S) => { try { moment(S, { ...S.last, len: lengthAt(S, S.last) }); return true; } catch (e) { if (!(e instanceof GhostError)) throw e; return false; } };
+
+test("62 and 63 whole days are refused, 64 open, and the sentence says so", () => {
+  for (const [what, o] of [["round the clock", {}], ["a share", { from: 570, to: 960 }], ["bars of an hour", { tf: 60 }]]) for (const [days, good] of [[62, false], [63, false], [64, true]]) {
+    const bars = wholeDays(days, o), S = openFile(asFile(bars, o.tf)), says = tooShort(S, bars.length); assert.equal(S.n, days, what);
+    assert.equal(opens(S), good, `${what}, ${days} days: the engine`); if (good) assert.equal(says, "", what); else assert.ok(says.includes(`are ${days} days. It needs 64. `), `${what}: ${says}`);
+  }
+  assert.equal(LEAST, 64);
+  // a file that ends in the middle of a day needs only that day more: 62 whole ones and a part of the next
+  for (const [days, good] of [[62, false], [63, true]]) { const bars = wholeDays(days, { till: 600 }), S = openFile(asFile(bars)); assert.equal(opens(S), good); assert.equal(tooShort(S, bars.length) === "", good, `${days} days, the last one half`); }
+  // daily bars: ten days ahead, so 73
+  for (const [days, good] of [[72, false], [73, true]]) { const bars = wholeDays(days, { tf: 1440 }), S = openFile(asFile(bars, 1440)), says = tooShort(S, bars.length); assert.equal(opens(S), good); assert.equal(says, good ? "" : "72 daily bars are too few. It needs 73. Export a longer history."); }
+});
+
+test("the engine's own refusal never says that there is enough", () => {
+  let seen = 0; for (const [S, len] of [[line(asFile(wholeDays(66))), undefined], [line(asFile(wholeDays(66))), 300], [line(asFile(wholeDays(75, { tf: 1440 }), 1440)), undefined]]) for (let d = 50; d < S.n; d++) for (const k of S.M > 1 ? [40, 94, 95] : [0]) {
+    let words = ""; try { moment(S, { d, k, len }); } catch (e) { words = e.message; } if (!words) continue; const m = /at least (\d+) (?:full days before|closed bars up to) that moment, and there are (\d+)\./.exec(words); assert.ok(m && +m[1] > +m[2], words); seen++;
+    // as many days more as it asks for, and it opens
+    const more = d + (+m[1] - +m[2]); if (more < S.n) assert.doesNotThrow(() => moment(S, { d: more, k, len }), words);
+  }
+  assert.ok(seen > 60); const S = line(asFile(wholeDays(90))); assert.throws(() => moment(S, { d: 85, k: 40, most: 20 }), /^Error: The latest 20 days are too few: 20 of them can be used here, and it needs 40\. Take more of them\.$/);
+});
+
+test("every page that says how many days a file needs says the same", () => {
+  const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8"), day = /(\d+) ?(?:trading days or more|days or more|días o más|dias ou mais|дней|วันขึ้นไป|天的数据|日分以上|일치 이상)/g;
+  for (const f of ["README.md", "../README.md", ...["es", "ja", "ko", "pt-BR", "ru", "th", "zh-CN"].map((l) => `../docs/readme/README.${l}.md`), "../skills/ghost-days/SKILL.md"]) { const said = [...read(f).matchAll(day)].map((m) => +m[1]); assert.ok(said.length && said.every((n) => n === LEAST), `${f}: ${said}`); }
+  assert.ok(read("app.mjs").includes("`CSV, ${LEAST} days or more`"));
+});
+
+test("the command line refuses 62 and 63 days and answers from 64, and a page it saves keeps the ticket, its length too", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "ghost-days-")), iso = (x) => new Date(x).toISOString().slice(0, 19).replace("T", " "), cli = fileURLToPath(new URL("cli.mjs", import.meta.url)); t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = (days) => { const f = join(dir, `${days}.csv`); writeFileSync(f, ["time,open,high,low,close", ...wholeDays(days).map((b) => [iso(b.t), b.o, b.h, b.l, b.c].join())].join("\n")); return f; }, run = (...a) => spawnSync(process.execPath, [cli, ...a, "--no-grade"], { encoding: "utf8" });
+  for (const days of [62, 63]) { const r = run(file(days)); assert.equal(r.status, 1); assert.match(r.stderr, new RegExp(`are ${days} days\\. It needs 64\\.`)); }
+  const r = run(file(64)); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /Target first/);
+  // a moment of one's own inside a file of 63 days has its 62 days
+  const inside = run(join(dir, "63.csv"), "--at", `${iso(wholeDays(63).at(-1).t).slice(0, 10)} 10:00`); assert.equal(inside.status, 0, inside.stderr);
+  // so does one that ends today, on a file that stops half an hour before midnight
+  const late = join(dir, "late.csv"); writeFileSync(late, readFileSync(join(dir, "63.csv"), "utf8").split("\n").slice(0, -2).join("\n")); assert.match(run(late).stderr, /are 63 days\. It needs 64\./); assert.equal(run(late, "--bars", "1").status, 0);
+  // the start of a saved page: by the clock where that can say it, else as a count of bars
+  const start = (...a) => { const out = join(dir, "page.html"), r = run(...a, "--html", out); assert.equal(r.status, 0, r.stderr); assert.doesNotMatch(r.stderr, /can't open/); return JSON.parse(/^const all=(\[.*\]);$/m.exec(readFileSync(out, "utf8"))[1])[0]; };
+  const long = start("--bars", "130"); assert.equal(long.start.bars, 130); assert.equal(long.start.until, undefined); assert.equal(long.own, false, "the example is nobody's own file"); const short = start("--bars", "20"); assert.deepEqual([short.start.until, short.start.bars], ["19:00", undefined]);
+});
+
+test("a page made for one ticket is marked, and the page itself is not", () => {
+  const page = html({ name: "x", prices: "" }); assert.ok(page.includes("asked:!!about.start") && page.includes("!x.own && !x.asked && !loop"));
+});
+
+test("how far it went against them: said of all who got there, not of those who were first", () => { assert.equal(painWords({ pain: 0.2 }), "Half of the ghosts that got there had first gone 0.2 of the way to the stop."); assert.equal(painWords({ pain: null }), ""); });
 
 test("daily bars run on for ten days", () => {
   const all = market({ days: 700, tf: 60, seed: 4 }).bars, text = ["time,open,high,low,close"]; for (let i = 0; i < all.length; i += 24) { const b = all.slice(i, i + 24); text.push([new Date(b[0].t).toISOString().slice(0, 10), b[0].o, Math.max(...b.map((x) => x.h)), Math.min(...b.map((x) => x.l)), b[23].c].join()); }

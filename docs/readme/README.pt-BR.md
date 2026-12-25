@@ -4,7 +4,7 @@
 
 **Os livros dizem que um alvo de 2R é atingido antes do stop em 33 de cada 100 vezes. Depois de uma manhã parada, faltando 10 horas para o fim do dia, foram 18.** Os livros esquecem que o dia acaba. Coloque sua entrada, seu stop e seu alvo, e veja as suas próprias chances. Cada dia passado dos seus dados é um fantasma: ele parte do seu preço, neste mesmo horário, e você vê em qual linha ele bate primeiro. Essas são as chances de quem não tem nenhuma vantagem. Seu setup precisa ser melhor do que isso.
 
-**[Teste com a sua própria operação →](https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=readme_pt-br_ghost-days)** Grátis, licença MIT, sem conta e sem instalar nada. A página está em inglês. Ela abre com ETH e BTC, então você já pode sair arrastando as linhas. Para NQ, ouro ou uma ação, solte nela o arquivo exportado do seu gráfico, com 62 dias ou mais. Seus preços não saem da página.
+**[Teste com a sua própria operação →](https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=readme_pt-br_ghost-days)** Grátis, licença MIT, sem conta e sem instalar nada. A página está em inglês. Ela abre com ETH e BTC, então você já pode sair arrastando as linhas. Para NQ, ouro ou uma ação, solte nela o arquivo exportado do seu gráfico, com 64 dias ou mais. Seus preços não saem da página.
 
 **Tem um backtest, e não uma operação?** Vá para o [Kill Sheet](#kill-sheet-seu-backtest-foi-habilidade-ou-sorte).
 

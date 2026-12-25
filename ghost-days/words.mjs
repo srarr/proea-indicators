@@ -4,7 +4,7 @@
 //
 // One unit everywhere: 33 in 100. The three odds are always whole numbers that add up to 100 (`hundred`). What the page and
 // the command line must do alike stands here too: which bar a time means, how long a trade runs, where its lines lie.
-import { GhostError, lines, timeOf, usualRange } from "./ghost.mjs";
+import { GhostError, lines, RULES, timeOf, usualRange } from "./ghost.mjs";
 import { barsOf, fromUtc, hoursOf, minutesOf } from "./desk.mjs";
 
 export const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? one : many}`;
@@ -211,7 +211,7 @@ export const rawMean = (T) => { const raw = T.mean + T.costR; return { words: `$
 export const clockEffect = (T, name) => { const o = oddsOf(T), book = textbook(T), gap = book - o.target; return o.neither >= 2 && gap >= 1 ? `${name} takes the rest.` : o.neither < 2 ? `Almost every ghost is out before the end, so the clock changes little here.${gap && Math.abs(gap) <= give(T) ? ` The gap to ${book} is within the margin.` : ""}` : ""; };
 /** The figure from the textbook, which knows no clock. */
 export const textbook = (T) => Math.round(100 / (1 + T.ratio));
-export const painWords = (T) => (T.pain === null ? "" : `Half of the ghosts that got there first went ${partWords(T.pain)} of the way to the stop.`);
+export const painWords = (T) => (T.pain === null ? "" : `Half of the ghosts that got there had first gone ${partWords(T.pain)} of the way to the stop.`);
 /** Bars so large that they hold both lines: said from 3 in 100 on. */
 export const bothWords = (T) => (T.counts.both >= 0.03 * T.counts.of ? `${T.counts.both.toLocaleString("en-US")} of the ${T.counts.of.toLocaleString("en-US")} touched both lines in one bar and count as stops. Smaller bars would tell.` : "");
 /** The same beside the number of the stops. */
@@ -382,11 +382,21 @@ export const give = (T) => Math.max(1, Math.round(100 * T.give));
 
 // ---- opening a file
 const TFS = [1, 2, 3, 5, 10, 15, 30, 60];
-/** A file with too few days: what it holds, what is needed, and which export would do. Nothing when there are enough. */
-export function tooShort(S, bars) {
-  const need = 62, n = S.n - 1; if (n >= need || S.whole) return S.whole && n < need + 10 ? `${plural(bars, `${barWords(S.tf)} bar`)} are too few. It needs ${need + 10}. Export a longer history.` : "";
+/**
+ * The days a file needs: 62 to learn from, the day you stand on, and one more, because at a day's close the trade runs through the
+ * next day, and a past day only counts when all of its replay was over. Of daily bars it is 73: ten days ahead instead of one.
+ */
+export const LEAST = RULES.minDays + RULES.month + 2;
+/**
+ * A file with too few days: what it holds, what is needed, and which export would do. Nothing when there are enough. A file that ends
+ * in the middle of a day does with one day less. `inside`: the person named a moment or an end of their own, which can do with one
+ * less too.
+ */
+export function tooShort(S, bars, { inside = false } = {}) {
+  const over = inside && !S.whole ? 0 : Math.floor((S.last.k + lengthAt(S, S.last)) / S.M); if (S.n >= LEAST - 1 + over) return "";
+  if (S.whole) return `${plural(bars, `${barWords(S.tf)} bar`)} are too few. It needs ${LEAST - 1 + over}. Export a longer history.`;
   const next = TFS.find((x) => x > S.tf && x <= 60 && Math.floor((S.n * x) / S.tf) >= 90), size = (tf) => (tf === 60 ? "1-hour" : `${tf}-minute`);
-  return `${plural(bars, "bar")} of ${S.tf === 60 ? "one hour" : plural(S.tf, "minute")} are ${plural(S.n, "day")}. It needs ${need}. ${next ? `The same export with ${size(next)} bars gives about ${Math.floor((S.n * next) / S.tf)}.` : "Export a longer history, or daily bars."}`;
+  return `${plural(bars, "bar")} of ${S.tf === 60 ? "one hour" : plural(S.tf, "minute")} are ${plural(S.n, "day")}. It needs ${LEAST}. ${next ? `The same export with ${size(next)} bars gives about ${Math.floor((S.n * next) / S.tf)}.` : "Export a longer history, or daily bars."}`;
 }
 /** Do two files hold the same market? The same bars at the same times. */
 export function sameTape(A, B) {

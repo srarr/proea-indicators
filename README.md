@@ -4,7 +4,7 @@ English · [简体中文](docs/readme/README.zh-CN.md) · [日本語](docs/readm
 
 **The textbook says a 2R target comes first 33 times in 100. After a quiet morning, with 10 hours left, it was 18.** The textbook forgets that the day ends. Set your entry, stop and target, and see your own odds. Each past day in your data is a ghost: it starts at your price, at this hour, and you see which line it hits first. Those are the odds with no edge. Your setup has to beat them.
 
-**[Put your own trade on it →](https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=hero_ghost-days)** Free, MIT, no account, no install. It opens with ETH and BTC, so you can drag at once. For NQ, gold or a share, drop in your chart's export, 62 days or more. Your prices stay on the page.
+**[Put your own trade on it →](https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=readme&utm_campaign=proea_indicators&utm_content=hero_ghost-days)** Free, MIT, no account, no install. It opens with ETH and BTC, so you can drag at once. For NQ, gold or a share, drop in your chart's export, 64 days or more. Your prices stay on the page.
 
 **Have a backtest, not a trade?** [Kill Sheet](#kill-sheet-was-your-backtest-skill-or-luck): was it skill or luck, once you count every version you tried?
 

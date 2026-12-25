@@ -4,7 +4,7 @@
 
 **Los manuales dicen que 33 de cada 100 veces un objetivo de 2R se alcanza antes que el stop. Tras una mañana tranquila, cuando faltaban 10 horas para el final del día, fueron 18.** Los manuales olvidan que el día se acaba. Pon tu entrada, tu stop y tu objetivo, y mira tus propias probabilidades. Cada día pasado de tus datos es un fantasma: arranca en tu precio, a esta misma hora, y ves qué línea toca primero. Esas son las probabilidades de quien no tiene ninguna ventaja. Tu setup tiene que superarlas.
 
-**[Pruébalo con tu propia operación →](https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=readme_es_ghost-days)** Gratis, con licencia MIT, sin cuenta y sin instalar nada. La página está en inglés. Se abre con ETH y BTC, así que puedes arrastrar las líneas desde el primer momento. Para NQ, oro o una acción, suelta en ella el archivo exportado de tu gráfico, con 62 días o más. Tus precios no salen de la página.
+**[Pruébalo con tu propia operación →](https://proea.app/en/tools/ghost-days?utm_source=github&utm_medium=docs&utm_campaign=proea_indicators&utm_content=readme_es_ghost-days)** Gratis, con licencia MIT, sin cuenta y sin instalar nada. La página está en inglés. Se abre con ETH y BTC, así que puedes arrastrar las líneas desde el primer momento. Para NQ, oro o una acción, suelta en ella el archivo exportado de tu gráfico, con 64 días o más. Tus precios no salen de la página.
 
 **¿Tienes un backtest y no una operación?** Ve a [Kill Sheet](#kill-sheet-tu-backtest-fue-habilidad-o-suerte).
 

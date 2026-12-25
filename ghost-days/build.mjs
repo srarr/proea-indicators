@@ -29,6 +29,7 @@ export const DEMOS = [{ ...DEMO, short: "ETH", file: "demo" }, { ...DEMO, name: 
 /**
  * The page as one file. `prices` is base64 of gzip: the packed chain format (`join`), or JSON { tf, clock, digits, notes, bars:
  * [[t, o, h, l, c], ...] } with `json: true`. `own` is true for a reader's own file: it opens on its last bar.
+ * `start` is the ticket it opens on, also in a browser that keeps a file of the reader's: somebody asked for this one.
  * `grade` is the report card and `hours` the same trade at every hour, worked out before: then the page has them at once.
  * `more`: other examples in the same form, each with its `short` name. They are opened when they are pressed.
  */
@@ -53,7 +54,7 @@ const all=${safe([one, ...more].map(({ name, short = null, join = 1, json = fals
 const open=async({prices:packed,...about})=>{
   const bytes=new Uint8Array(await new Response(new Blob([Uint8Array.from(atob(packed),(c)=>c.charCodeAt(0))]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
   let set;if(about.json){const j=JSON.parse(new TextDecoder().decode(bytes));set={...j,bars:j.bars.map(([t,o,h,l,c])=>({t,o,h,l,c}))};}else set=GD.unpack(bytes,{join:about.join});
-  return {name:about.name,set:{...set,name:about.name},cost:about.cost,own:about.own,grade:about.grade,hours:about.hours,moments:about.start?[about.start]:about.own?[{at:Infinity}]:GD.ruleMoments(set)};
+  return {name:about.name,set:{...set,name:about.name},cost:about.cost,own:about.own,asked:!!about.start,grade:about.grade,hours:about.hours,moments:about.start?[about.start]:about.own?[{at:Infinity}]:GD.ruleMoments(set)};
 };
 globalThis.ghostDays=GD.mount(document.getElementById("ghost-days"),{...(all.length>1?{demos:all.map((x)=>({name:x.short,load:()=>open(x)}))}:{demo:()=>open(all[0])}),loop:/[?&]loop\\b/.test(location.search)});}
 </script>

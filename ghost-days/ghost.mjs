@@ -192,7 +192,11 @@ export function moment(S, { d = S.last.d, k = S.last.k, len = null, most = Infin
   const back = Math.ceil((k + len + 1) / S.M) - 1, stop = d - back; // a past day may only be used when its replay was over
   const from = Math.max(RULES.month, stop - most), past = [];
   for (let j = from; j < stop; j++) if (S.real[j * S.M + k] || S.whole) past.push(j);
-  if (past.length < RULES.minDays) fail(stop >= RULES.minDays + RULES.month && most === Infinity ? `Only ${past.length} past days have a bar at this time of day, and it needs ${RULES.minDays}. Choose a busier time, or export more history.` : `This needs at least ${RULES.minDays + RULES.month} full days before that moment, and there are ${Math.max(0, stop)}. Export more history, or use larger bars.`);
+  if (past.length < RULES.minDays) {
+    // a trade that runs on into other days needs as many days more; at a day's last bar that day is a full one too
+    const need = RULES.minDays + RULES.month, shut = k === S.M - 1 ? 1 : 0;
+    fail(stop < need ? `This needs at least ${need + back + shut} ${S.whole ? "closed bars" : "full days"} ${S.whole ? "up to" : "before"} that moment, and there are ${d + shut}. Export more history${S.whole ? "." : ", or use larger bars."}` : most === Infinity ? `Only ${past.length} past days have a bar at this time of day, and it needs ${RULES.minDays}. Choose a busier time, or export more history.` : `The latest ${most} days are too few: ${past.length} of them can be used here, and it needs ${RULES.minDays}. Take more of them.`);
+  }
   const F = fit ?? fitter(S, k, len);
   F.upTo(stop);
   const { by, now } = F.stretch(d, past), at = d * S.M + k;
