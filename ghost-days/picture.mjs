@@ -263,7 +263,7 @@ export function picture(root, { theme = null, rail = true, note = true, percent 
     const lift = S.drag === "target" || (!S.drag && S.over === "target") ? [2.6, 0.5, 0.5] : S.drag === "stop" || (!S.drag && S.over === "stop") ? [0.5, 0.5, 2.6] : [1, 1, 1];
     for (let i = 0; i < 3; i++) if (rm.matches) S.boost[i] = lift[i]; else if (Math.abs(lift[i] - S.boost[i]) > 0.02) { S.boost[i] += (lift[i] - S.boost[i]) * 0.3; busy = true; } else S.boost[i] = lift[i];
     { const o = S.dim.toFixed(2); if (GL.canvas.style.opacity !== o) GL.canvas.style.opacity = o; }
-    if (back) { drawBack(); back = false; } if (st.blind) GL.clear(); else GL.draw(heavy && !pace.full ? pace.share : 1); pace.full = false; drawFront(); if (place()) busy = true;
+    if (back) { drawBack(); back = false; } if (st.blind) GL.clear(); else if (GL.draw(heavy && !pace.full ? pace.share : 1) === false) busy = true; pace.full = false; drawFront(); if (place()) busy = true;
     cost.last = performance.now() - t0; cost.frame = cost.frame ? cost.frame * 0.9 + cost.last * 0.1 : cost.last; cost.worst = Math.max(cost.worst, cost.last); cost.frames++;
     if (busy) kick();
   }
@@ -279,7 +279,7 @@ export function picture(root, { theme = null, rail = true, note = true, percent 
 
   // ---- the trails: WebGL2 with one layer a colour, so no two colours ever mix; plain canvas where there is none
   const GL = (() => {
-    let g = null, ok = false, pT, pC, seg, st4, base, vao, count = 0, land = null, TW = 1, TH = 1, u = {}, uc = {}, rev = 0, drawnBase = "", drawnAll = "", slow = false, hand = null, handed = false, inkT = 0, inkKey = "";
+    let g = null, ok = false, pT, pC, seg, st4, base, vao, count = 0, land = null, TW = 1, TH = 1, u = {}, uc = {}, rev = 0, drawnBase = "", drawnAll = "", slow = false, hand = null, handed = false, inkT = 0, inkKey = "", sent = null, sentAt = 0;
     const VS = `#version 300 es
 in vec2 q;in vec4 s;in vec3 z;uniform highp sampler2D st;uniform int row,tw,th;uniform float T,stp,flip;uniform vec2 res;uniform vec4 m;uniform float hw,glow,live;out float d;out float age;flat out vec4 ch;
 float R(float r){return flip>.5?-r/(1.+r):r;}
@@ -317,7 +317,7 @@ float al=min(.95,cap*mix(1.,bo,.62))*(1.-exp(-k*m)),L=1.-exp(-lk*D.a);o=vec4(mix
         vao = g.createVertexArray(); g.bindVertexArray(vao); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), g.STATIC_DRAW);
         const at = (n, size, stride, off, div) => { const a = g.getAttribLocation(pT, n); g.enableVertexAttribArray(a); g.vertexAttribPointer(a, size, g.FLOAT, false, stride, off); g.vertexAttribDivisor(a, div); };
         at("q", 2, 0, 0, 0); seg = g.createBuffer(); g.bindBuffer(g.ARRAY_BUFFER, seg); at("s", 4, 28, 0, 1); at("z", 3, 28, 16, 1); g.bindVertexArray(null);
-        st4 = g.createTexture(); base = store(g.RGBA16F, g.RGBA); ok = true;
+        st4 = g.createTexture(); base = store(g.RGBA16F, g.RGBA); sent = null; ok = true;
         // no graphics chip: the processor draws WebGL too, and the page stands still while it hands each picture over. A film (steady) can wait
         const name = g.getExtension("WEBGL_debug_renderer_info"); slow = !steady && /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(g.getParameter(name ? name.UNMASKED_RENDERER_WEBGL : g.RENDERER))); if (slow && !hand) { hand = layer(); hand.style.opacity = 0; cg.after(hand); }
       } catch { ok = false; if (g) { g = null; const c = cg.cloneNode(); cg.replaceWith(c); plainCanvas = c; } }
@@ -343,11 +343,13 @@ float al=min(.95,cap*mix(1.,bo,.62))*(1.-exp(-k*m)),L=1.-exp(-lk*D.a);o=vec4(mix
         const z = f * block + 4 * j, end = land[z], q = rows[j]; if (end <= inkT) continue;
         // within the bar that touches a line, straight to that line and never past it
         const at = (t) => { const i = Math.floor(t), a = way(q, i, f), u = t - i; return Y(price * (1 + (!u ? a : i + 1 > end ? a + (land[z + 1] - a) * Math.min(1, 2 * u) : a + (way(q, i + 1, f) - a) * u))); };
-        if (end <= T) { const p = three[land[z + 2]], to = Math.min(end, cut); p.moveTo(X(0), Y(price)); for (let i = hop; i < to; i += hop) p.lineTo(X(i), at(i)); if (end <= cut) p.lineTo(X(end), Y(price * (1 + land[z + 1]))); }
+        if (end <= T) { const p = three[land[z + 2]], to = Math.min(end, cut); p.moveTo(X(0), Y(price)); for (let i = hop; i < to; i += hop) p.lineTo(X(i), at(i)); p.lineTo(X(to), end <= cut ? Y(price * (1 + land[z + 1])) : at(cut)); }
         else if (inkT < cut) { run.moveTo(X(inkT), at(inkT)); for (let i = Math.floor(inkT) + 1; i < cut; i += hop) run.lineTo(X(i), at(i)); run.lineTo(X(cut), at(cut)); }
       }
       c.save(); c.beginPath(); c.rect(P.x0, P.t, (split() ? P.xe : P.xc) - P.x0, P.h); c.clip(); c.lineWidth = 1; c.lineJoin = "round"; c.globalAlpha = 0.13; c.strokeStyle = col.ink; c.stroke(run); c.globalAlpha = 0.3; three.forEach((p, i) => { c.strokeStyle = col.by[i]; c.stroke(p); }); c.restore(); inkT = T;
     }
+    /** Which of the two is seen: the run drawn by hand, or the full picture. */
+    function hands(on) { handed = on; sent = null; hand.style.transition = on ? "none" : "opacity .3s"; hand.style.opacity = on ? 1 : 0; cg.style.visibility = on ? "hidden" : ""; inkKey = ""; }
     const api = {
       init, get on() { return ok; }, get slow() { return ok && slow; }, get canvas() { return plainCanvas; },
       size() { rev++; if (!ok) { if (plainCanvas !== cg) { plainCanvas.width = cb.width; plainCanvas.height = cb.height; } return; } if (hand) { hand.width = cb.width; hand.height = cb.height; inkKey = ""; } base.fit(); },
@@ -363,14 +365,17 @@ float al=min(.95,cap*mix(1.,bo,.62))*(1.-exp(-k*m)),L=1.-exp(-lk*D.a);o=vec4(mix
         rows.forEach((q, j) => { for (const f of [0, 1]) { const o = outs[2 * q + f], z = f * block + 4 * j; land[z] = o ? Math.abs(o) - 0.5 : len + 0.0005; land[z + 1] = o > 0 ? tR : o < 0 ? sR : 0; land[z + 2] = o > 0 ? 0 : o < 0 ? 2 : 1; land[z + 3] = 1; } });
         if (ok) nearest(st4, TW, TH * 2, g.RGBA32F, g.RGBA, g.FLOAT, land);
       },
-      /** `share`: the part of the ghosts a slow computer draws while something moves. While the pointer moves nothing is drawn again here. */
+      /** `share`: the part of the ghosts a slow computer draws while something moves. While the pointer moves nothing is drawn again here. False: the picture is not there yet, ask again. */
       draw(share) {
-        if (!ok) return plain(); if (slow) { if (handed !== S.running) { handed = S.running; hand.style.transition = handed ? "none" : "opacity .3s"; hand.style.opacity = handed ? 1 : 0; cg.style.visibility = handed ? "hidden" : ""; inkKey = ""; } if (handed) return sketch(); } const all = X0.rows.length * (narrow ? 0.5 : 1), T = barNow(), live = S.u < 1 ? 1 : S.glow > 0 ? 0.6 : 0, moving = S.running || S.drag || S.to || S.scrub, n = Math.max(1, Math.round(all * (moving ? share : 1))), key = `${rev}/${dom.lo}/${dom.hi}/${dom.e}/${dom.w}/${T}/${live}/${S.glow}/${n}`, k2 = `${key}|${S.boost}`; if (k2 === drawnAll) return; drawnAll = k2;
+        if (!ok) return plain(); if (slow && S.running) { if (!handed || sent) hands(true); return sketch(); } const all = X0.rows.length * (narrow ? 0.5 : 1), T = barNow(), live = S.u < 1 ? 1 : S.glow > 0 ? 0.6 : 0, moving = S.running || S.drag || S.to || S.scrub, n = Math.max(1, Math.round(all * (moving ? share : 1))), key = `${rev}/${dom.lo}/${dom.hi}/${dom.e}/${dom.w}/${T}/${live}/${S.glow}/${n}`, k2 = `${key}|${S.boost}`; if (k2 === drawnAll) { if (handed) hands(false); return; }
+        // the run is over: the full picture is drawn out of sight, and shown once it is there. Shown at once, the page would stand still for it
+        const wait = handed && !sent; if (handed && sent) { if (g.getSyncParameter(sent, g.SYNC_STATUS) !== g.SIGNALED && performance.now() - sentAt < 2000) return false; hands(false); } drawnAll = wait ? "" : k2;
         if (key !== drawnBase) { trails(base, n, 0, T, live, S.glow); drawnBase = key; }
         const many = Math.sqrt(274 / (2 * n)); g.viewport(0, 0, cg.width, cg.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.useProgram(pC); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, base.t); g.uniform1i(uc.t, 0); g.uniform3fv(uc.a, hex(col.target)); g.uniform3fv(uc.b, hex(col.none)); g.uniform3fv(uc.c, hex(col.stop)); g.uniform3fv(uc.lit, hex(col.ink)); g.uniform3fv(uc.boost, S.boost);
         g.uniform1f(uc.k, 0.8 * many); g.uniform1f(uc.cap, col.dark ? 0.3 + 0.25 * S.glow : 0.3 + 0.2 * S.glow); g.uniform1f(uc.lk, live === 1 ? 0.75 * Math.max(0.45, many) : 0); g.drawArrays(g.TRIANGLES, 0, 3);
+        if (wait) { sent = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); sentAt = performance.now(); g.flush(); return false; }
       },
-      clear() { drawnAll = ""; if (!ok) return plainCanvas.getContext("2d")?.clearRect(0, 0, plainCanvas.width, plainCanvas.height); g.bindFramebuffer(g.FRAMEBUFFER, null); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); },
+      clear() { if (handed) hands(false); drawnAll = ""; if (!ok) return plainCanvas.getContext("2d")?.clearRect(0, 0, plainCanvas.width, plainCanvas.height); g.bindFramebuffer(g.FRAMEBUFFER, null); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); },
       destroy() { if (g) g.getExtension("WEBGL_lose_context")?.loseContext(); g = null; ok = false; },
     };
     /** Without WebGL: each colour as one flat layer, drawn again only when something changed and nothing is being dragged. */
@@ -382,7 +387,7 @@ float al=min(.95,cap*mix(1.,bo,.62))*(1.-exp(-k*m)),L=1.-exp(-lk*D.a);o=vec4(mix
       for (let j = 0; j < rows.length; j += skip) for (const f of [0, 1]) { const z = f * block + 4 * j, end = land[z], p = three[land[z + 2]]; p.moveTo(X(0), Y(price)); for (let i = hop; ; i += hop) { const t = Math.min(i, to); if (t >= end) { p.lineTo(X(end), Y(price * (1 + land[z + 1]))); break; } const r = close(rows[j], Math.round(t)); p.lineTo(X(t), Y(price * (1 + (f ? -r / (1 + r) : r)))); if (t >= to) break; } }
       c.globalAlpha = 0.24; [1, 2, 0].forEach((i) => { c.strokeStyle = col.by[i]; c.stroke(three[i]); }); c.restore();
     }
-    const lost = (e) => { e.preventDefault(); ok = false; if (hand) { hand.style.opacity = 0; handed = false; cg.style.visibility = ""; } }, won = () => { if (dead) return; init(); api.size(); drawnBase = drawnAll = ""; if (X0?.pts) { api.moment(); api.state(); } kick(); };
+    const lost = (e) => { e.preventDefault(); ok = false; if (handed) hands(false); }, won = () => { if (dead) return; init(); api.size(); drawnBase = drawnAll = ""; if (X0?.pts) { api.moment(); api.state(); } kick(); };
     cg.addEventListener("webglcontextlost", lost); cg.addEventListener("webglcontextrestored", won);
     return api;
   })();

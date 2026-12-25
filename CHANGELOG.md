@@ -5,9 +5,9 @@ All notable changes to these indicators. Dates are UTC. The format follows [Keep
 ## [2.8.1] - 2026-12-25
 
 ### Fixed
-- **Ghost Days no longer holds up a computer without a graphics chip while the ghosts run.** Its picture is drawn with WebGL, and there the browser waited 10 to 25 ms in every frame for the picture to be handed over. The run is now drawn on a plain canvas, each frame only what came new, and the full picture takes over when it ends. In our measurement, 5 pieces of work longer than 12.5 ms are left of about 190. With a graphics chip nothing changes.
+- **Ghost Days no longer holds up a computer without a graphics chip while the ghosts run.** Its picture is drawn with WebGL, and there the browser waited 10 to 25 ms in every frame for the picture to be handed over. The run is now drawn on a plain canvas, each frame only what came new. When it ends, the full picture is drawn out of sight and shown once it is there. In our measurement, 5 pieces of work longer than 12.5 ms are left of about 190. With a graphics chip nothing changes.
 - The picture no longer jumps down when the prices arrive. It stays out of sight until the words above it stand. On a phone the layout shift was 0.26 and is 0.01.
-- On a phone, the two example markets are 24 px high to press instead of 20.
+- On a phone, the buttons of the two example markets are 24 px high instead of 20, the least that accessibility checks ask for. The area around them that answers to a finger was larger already.
 
 ## [2.8.0] - 2026-12-25
 
