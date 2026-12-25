@@ -1490,7 +1490,7 @@ function picture(root, { theme = null, rail = true, note = true, percent = false
 
   // ---- the trails: WebGL2 with one layer a colour, so no two colours ever mix; plain canvas where there is none
   const GL = (() => {
-    let g = null, ok = false, pT, pC, seg, st4, base, vao, count = 0, land = null, TW = 1, TH = 1, u = {}, uc = {}, rev = 0, drawnBase = "", drawnAll = "", slow = false, hand = null, handed = false, inkT = 0, inkKey = "", sent = null, sentAt = 0;
+    let g = null, ok = false, pT, pC, seg, st4, base, vao, count = 0, land = null, TW = 1, TH = 1, u = {}, uc = {}, rev = 0, drawnBase = "", drawnAll = "", slow = false, hand = null, handed = false, inkT = 0, inkKey = "", sent = null, sentAt = 0, fading = "";
     const VS = `#version 300 es
 in vec2 q;in vec4 s;in vec3 z;uniform highp sampler2D st;uniform int row,tw,th;uniform float T,stp,flip;uniform vec2 res;uniform vec4 m;uniform float hw,glow,live;out float d;out float age;flat out vec4 ch;
 float R(float r){return flip>.5?-r/(1.+r):r;}
@@ -1547,7 +1547,7 @@ float al=min(.95,cap*mix(1.,bo,.62))*(1.-exp(-k*m)),L=1.-exp(-lk*D.a);o=vec4(mix
      * last one. White and faint while a ghost runs, in its colour once it lands. The full picture takes over when the run ends.
      */
     function sketch() {
-      const c = hand.getContext("2d"), { rows, close, price } = X0, T = barNow(), cut = Math.min(split() ? dom.e : st.V.len, T), key = `${rev}/${dom.lo}/${dom.hi}/${dom.e}/${dom.w}`, skip = Math.max(1, Math.ceil(rows.length / 260)), hop = Math.max(1, Math.ceil(dom.e / 60)), block = TW * TH * 4; c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const c = hand.getContext("2d"), { rows, close, price } = X0, T = barNow(), cut = Math.min(split() ? dom.e : st.V.len, T), key = scale(), o = String(+S.dim.toFixed(2)), skip = Math.max(1, Math.ceil(rows.length / 260)), hop = Math.max(1, Math.ceil(dom.e / 60)), block = TW * TH * 4; c.setTransform(dpr, 0, 0, dpr, 0, 0); if (hand.style.opacity !== o) hand.style.opacity = o;
       if (key !== inkKey || T < inkT) { c.clearRect(0, 0, W, H); inkKey = key; inkT = 0; } if (T <= inkT) return;
       const run = new Path2D(), three = [new Path2D(), new Path2D(), new Path2D()], way = (q, i, f) => { const r = close(q, i); return f ? -r / (1 + r) : r; };
       for (let j = 0; j < rows.length; j += skip) for (const f of [0, 1]) {
@@ -1559,8 +1559,9 @@ float al=min(.95,cap*mix(1.,bo,.62))*(1.-exp(-k*m)),L=1.-exp(-lk*D.a);o=vec4(mix
       }
       c.save(); c.beginPath(); c.rect(P.x0, P.t, (split() ? P.xe : P.xc) - P.x0, P.h); c.clip(); c.lineWidth = 1; c.lineJoin = "round"; c.globalAlpha = 0.13; c.strokeStyle = col.ink; c.stroke(run); c.globalAlpha = 0.3; three.forEach((p, i) => { c.strokeStyle = col.by[i]; c.stroke(p); }); c.restore(); inkT = T;
     }
-    /** Which of the two is seen: the run drawn by hand, or the full picture. */
-    function hands(on) { handed = on; sent = null; hand.style.transition = on ? "none" : "opacity .3s"; hand.style.opacity = on ? 1 : 0; cg.style.visibility = on ? "hidden" : ""; inkKey = ""; }
+    /** Which of the two is seen: the run drawn by hand, or the full picture. By hand it fades out only over the picture it was drawn for. */
+    function hands(on) { handed = on; sent = null; hand.style.transition = on || inkKey !== scale() ? "none" : "opacity .3s"; hand.style.opacity = on ? 1 : 0; cg.style.visibility = on ? "hidden" : ""; fading = on ? "" : inkKey; inkKey = ""; }
+    const scale = () => `${rev}/${dom.lo}/${dom.hi}/${dom.e}/${dom.w}`;
     const api = {
       init, get on() { return ok; }, get slow() { return ok && slow; }, get canvas() { return plainCanvas; },
       size() { rev++; if (!ok) { if (plainCanvas !== cg) { plainCanvas.width = cb.width; plainCanvas.height = cb.height; } return; } if (hand) { hand.width = cb.width; hand.height = cb.height; inkKey = ""; } base.fit(); },
@@ -1578,13 +1579,14 @@ float al=min(.95,cap*mix(1.,bo,.62))*(1.-exp(-k*m)),L=1.-exp(-lk*D.a);o=vec4(mix
       },
       /** `share`: the part of the ghosts a slow computer draws while something moves. While the pointer moves nothing is drawn again here. False: the picture is not there yet, ask again. */
       draw(share) {
-        if (!ok) return plain(); if (slow && S.running) { if (!handed || sent) hands(true); return sketch(); } const all = X0.rows.length * (narrow ? 0.5 : 1), T = barNow(), live = S.u < 1 ? 1 : S.glow > 0 ? 0.6 : 0, moving = S.running || S.drag || S.to || S.scrub, n = Math.max(1, Math.round(all * (moving ? share : 1))), key = `${rev}/${dom.lo}/${dom.hi}/${dom.e}/${dom.w}/${T}/${live}/${S.glow}/${n}`, k2 = `${key}|${S.boost}`; if (k2 === drawnAll) { if (handed) hands(false); return; }
-        // the run is over: the full picture is drawn out of sight, and shown once it is there. Shown at once, the page would stand still for it
-        const wait = handed && !sent; if (handed && sent) { if (g.getSyncParameter(sent, g.SYNC_STATUS) !== g.SIGNALED && performance.now() - sentAt < 2000) return false; hands(false); } drawnAll = wait ? "" : k2;
+        if (!ok) return plain(); if (slow && S.running) { if (!handed || sent) hands(true); return sketch(); } const all = X0.rows.length * (narrow ? 0.5 : 1), T = barNow(), live = S.u < 1 ? 1 : S.glow > 0 ? 0.6 : 0, moving = S.running || S.drag || S.to || S.scrub, n = Math.max(1, Math.round(all * (moving ? share : 1))), key = `${rev}/${dom.lo}/${dom.hi}/${dom.e}/${dom.w}/${T}/${live}/${S.glow}/${n}`, k2 = `${key}|${S.boost}`; if (fading && fading !== scale()) { hand.style.transition = "none"; fading = ""; } if (k2 === drawnAll) { if (handed) hands(false); return; }
+        // the run is over: the full picture is drawn out of sight, and shown once it is there. Shown at once, the page would stand still for it. Until
+        // then the one drawn by hand goes on with whatever moves
+        const wait = handed && !sent; if (handed && sent) { if (g.getSyncParameter(sent, g.SYNC_STATUS) !== g.SIGNALED && performance.now() - sentAt < 2000) { sketch(); return false; } hands(false); } drawnAll = wait ? "" : k2;
         if (key !== drawnBase) { trails(base, n, 0, T, live, S.glow); drawnBase = key; }
         const many = Math.sqrt(274 / (2 * n)); g.viewport(0, 0, cg.width, cg.height); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); g.useProgram(pC); g.activeTexture(g.TEXTURE0); g.bindTexture(g.TEXTURE_2D, base.t); g.uniform1i(uc.t, 0); g.uniform3fv(uc.a, hex(col.target)); g.uniform3fv(uc.b, hex(col.none)); g.uniform3fv(uc.c, hex(col.stop)); g.uniform3fv(uc.lit, hex(col.ink)); g.uniform3fv(uc.boost, S.boost);
         g.uniform1f(uc.k, 0.8 * many); g.uniform1f(uc.cap, col.dark ? 0.3 + 0.25 * S.glow : 0.3 + 0.2 * S.glow); g.uniform1f(uc.lk, live === 1 ? 0.75 * Math.max(0.45, many) : 0); g.drawArrays(g.TRIANGLES, 0, 3);
-        if (wait) { sent = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); sentAt = performance.now(); g.flush(); return false; }
+        if (wait) { sent = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); sentAt = performance.now(); g.flush(); sketch(); return false; }
       },
       clear() { if (handed) hands(false); drawnAll = ""; if (!ok) return plainCanvas.getContext("2d")?.clearRect(0, 0, plainCanvas.width, plainCanvas.height); g.bindFramebuffer(g.FRAMEBUFFER, null); g.clearColor(0, 0, 0, 0); g.clear(g.COLOR_BUFFER_BIT); },
       destroy() { if (g) g.getExtension("WEBGL_lose_context")?.loseContext(); g = null; ok = false; },
