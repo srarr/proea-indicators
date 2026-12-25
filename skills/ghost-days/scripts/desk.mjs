@@ -82,8 +82,8 @@ export function openFile(set, { now = null, count = false } = {}) {
   }
   // Bars that start at 09:30, 10:30, 11:30: line() counts in whole hours, and would call each half an hour too early
   if (!S.own) { const n = new Map(), seen = bars.slice(-4000), late = ended && !rule ? step : 0; for (const b of seen) { const r = (((b.t - late) % step) + step) % step; n.set(r, (n.get(r) ?? 0) + 1); } const [r, times] = [...n].sort((a, b) => b[1] - a[1])[0]; if (r && times > 0.95 * seen.length) S.open += r / step; }
-  // Seven 1-hour bars from 09:30 end at 16:00, not at 16:30: the last one is half as long
-  const share = length() < 960 ? [[570, 390], [480, 510], [540, 510]].find(([a, m]) => start() === a && S.M === Math.ceil(m / tf)) : null; Object.assign(S, { mins: share && share[1] % tf ? share[1] : length(), early: null, cut, doubt, zone: set.zone });
+  // Seven 1-hour bars from 09:30 end at 16:00, not at 16:30: the last one is half as long. In India they start at 09:15, and the last one has 15 minutes
+  const share = length() < 960 ? [[570, 390], [480, 510], [540, 510], [555, 375]].find(([a, m]) => start() === a && S.M === Math.ceil(m / tf)) : null; Object.assign(S, { mins: share && share[1] % tf ? share[1] : length(), early: null, cut, doubt, zone: set.zone });
   // A clock four or five hours behind UTC, as New York's is at that time of the year, has a name
   if (set.zone !== undefined && /^the clock of the file/.test(S.clock)) { const t = newest.t - set.zone, still = S.M * tf < 1440 || S.open > 0 || !["US", "EU"].some((k) => SUMMER[k](t) !== SUMMER[k](set.bars[0].t)), name = still && ["New York time", "Chicago time", "London time"].find((k) => fromUtc({ clock: k }, t) === newest.t); if (name) S.clock = name; }
   // Half days of New York. A share's file that ends at 13:00 stands at the close

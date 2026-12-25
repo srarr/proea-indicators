@@ -19,17 +19,18 @@ trades), the overlap engine (which indicators say the same thing), small studies
 | `strategies/bot-stack/bot-stack.pine` and its `README.md` | Bot Stack: roles with one switch each, a unique-veto table, ATR stop, risk sizing, webhook alerts | MIT |
 | `strategies/<id>/<id>.pine` and its `README.md` for `donchian-breakout`, `rsi2-pullback`, `bollinger-reversion`, `ema-trend`, `supertrend-strategy` | Five classic strategies built like Bot Stack (2 × ATR(14) stop, 1% risk, a switch per role, the veto table, webhook alerts): textbook baselines to beat | MIT |
 | `strategies/README.md` | The index of the seven strategies and their webhook alert message | |
-| `ghost-days/` | Ghost Days: the reader (`prices.mjs`), the engine (`ghost.mjs`), what a trader knows about a market's hours (`desk.mjs`), the command line (`cli.mjs`), the page (`ghost-days.html`, packed by `build.mjs`), the pictures it draws into `assets/` (`hero.mjs`), the study, its plan (`PREREG.md`), its numbers (`study.json`, and `by-hour.json` for what the hour and a quiet or busy day change) and its prices | MIT |
+| `ghost-days/` | Ghost Days: the reader (`prices.mjs`), the engine (`ghost.mjs`), what a trader knows about a market's hours (`desk.mjs`), the command line (`cli.mjs`), the page (`ghost-days.html`, packed by `build.mjs`), the pictures it draws into `assets/` (`hero.mjs`), what adds the examples' newest days (`newest.mjs`), the study, its plan (`PREREG.md`), its numbers (`study.json`, and `by-hour.json` for what the hour and a quiet or busy day change) and its prices | MIT |
 | `kill-sheet/` | The Kill Sheet: the reader (`reader.mjs`), the engine (`kill-sheet.mjs`), the command line (`cli.mjs`), the page (`kill-sheet.html`, packed by `build.mjs`), the pictures it draws into `assets/`, six studies and their numbers | MIT |
 | `overlap/` | The overlap engine: 21 yes/no signals (`signals.mjs`), the score and the command line (`overlap.mjs`), the numbers (`matrix.json`) and the pictures it draws into `assets/`. Its README documents the JSON | MIT |
 | `research/<study>/` | Small studies with their code and one command that makes the results again | MIT |
 | `skills/<name>/SKILL.md` | Five agent skills: `ghost-days`, `kill-sheet` and `duplicate-indicator-finder` (each with its own copy of the engine), `pine-script-repaint-check`, `pine-script-error-fix` | MIT |
 | `.claude-plugin/` | The Claude Code plugin and its marketplace, both named `proea-indicators` | |
-| `cli/`, `package.json` | The one command: `npx github:srarr/proea-indicators`. It plays the example, or hands over to the Kill Sheet, the overlap engine or the server below. Ghost Days isn't in it, to keep that download small: it runs from a clone, `node ghost-days/cli.mjs` | MIT |
+| `cli/`, `package.json` | The one command: `npx github:srarr/proea-indicators`. It plays the Kill Sheet's example, or hands over to the Kill Sheet, Ghost Days (`ghost-days`, on its example when no file is named), the overlap engine or the server below. npm fetches the whole repository from GitHub either way, so `files` decides only what is unpacked | MIT |
 | `mcp/` | The Kill Sheet and the overlap engine as a local MCP server over stdio, with a tool that counts the versions an agent tried | MIT |
+| `docs/guides.md` | The guides and studies on proea.app that stood on the front page. More of them are on the page of the script they belong to. The front page links here, and holds five links to proea.app at most (`scripts/readme.test.mjs` counts them) | |
 | `action.yml`, `scripts/action.mjs` | The GitHub Action: a Kill Sheet in the job summary for each list of trades. Its page is `docs/action.md`, and `.github/workflows/action.yml` runs it | MIT |
 | `mql5/SafePreTradeCheck.mqh` and `mql5/README.md` | An MQL5 new-bar guard, spread gate, lot normalization and margin check. No build here compiles it | MIT |
-| `datasets/*.csv` | Research data behind ProEA's published studies | see the README |
+| `datasets/*.csv` | Research data behind ProEA's published studies | on the page of each study, where one is stated |
 | `scripts/compile.mjs` | Sends every script to TradingView's compiler; used by `.github/workflows/compile.yml` | |
 | `scripts/skills.test.mjs`, `scripts/readme.test.mjs` | Checks for the skills and the plugin, and for the links, counts and numbers in the READMEs | |
 | `assets/` | Screenshots and diagrams for the READMEs. `kill-sheet-demo.gif` comes from `scripts/film.mjs` and `social-preview.png` (the Kill Sheet's link picture) from `scripts/social.mjs`; both need Playwright with Chromium, and the film needs ffmpeg. `ghost-days-social.png` is the link picture of Ghost Days, and no script here draws it | |
@@ -87,8 +88,11 @@ Keep every one of these, in new scripts and in edits:
 - `skills/duplicate-indicator-finder/scripts/` holds byte-for-byte copies of `overlap.mjs`, `signals.mjs` and
   `matrix.json`. Copy them again after a change in `overlap/`.
 - After a change in `ghost-days/`: `node ghost-days/build.mjs`, `node ghost-days/hero.mjs`, then copy the files that
-  `scripts/skills.test.mjs` names to `skills/ghost-days/scripts/`. After a change in `ghost.mjs` also
+  `scripts/skills.test.mjs` names to `skills/ghost-days/scripts/`, the example's prices (`data/demo.bin.gz`) with them. After a change in `ghost.mjs` also
   `node ghost-days/study.mjs --check` and `node ghost-days/by-hour.mjs --check`: the settings are frozen, so their numbers may not move.
+- `node ghost-days/newest.mjs` adds the newest days to the page's two examples (network, a minute or two) and makes the page, the pictures and the skill's copy again.
+  "Today, by hand" calls a file old after ten days, so run it before a post that sends people to the page. The example stays where the front page's pictures
+  have it (`PICTURED` in `app.mjs`): move that only together with the pictures, the film and the numbers in all READMEs.
 - Ghost Days gives the odds of luck. It never says that a trade is good, and it has no opinion about direction.
 - After a change in `kill-sheet/`: `node kill-sheet/build.mjs`, `node kill-sheet/hero.mjs`, then copy `app.mjs`,
   `build.mjs`, `card.mjs`, `cli.mjs`, `kill-sheet.mjs`, `reader.mjs`, `returns.mjs`, `returns-page.mjs`, `tries.mjs`, `words.mjs` and

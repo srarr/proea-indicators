@@ -10,12 +10,13 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
+import { PICTURED } from "./app.mjs";
 import { unpack } from "./chain.mjs";
 import { byHour, gotTo, hoursOf, odds, openFile, proof, wider } from "./desk.mjs";
 import { after, moment, timeOf, usualRange } from "./ghost.mjs";
 import { race } from "./picture.mjs";
 import { readPrices } from "./prices.mjs";
-import { barsUntil, clockWords, evenly, hourMean, hourOdds, hoursDays, hoursGap, hoursGive, hoursHead, hoursKind, hoursLine, hoursMoney, hoursRaw, hourTicket, lengthAt, meanWords, moodOf, ratioWords, rawMean, reachGive, reachWords, ticketAt, timeAfter } from "./words.mjs";
+import { barsUntil, clockWords, evenly, hourMean, hourOdds, hoursDays, hoursGap, hoursGive, hoursHead, hoursKind, hoursLine, hoursMoney, hoursRaw, hourTicket, leftWords, lengthAt, meanWords, moodOf, ratioWords, rawMean, reachGive, reachWords, ticketAt, timeAfter } from "./words.mjs";
 
 const DIR = [process.env.STUDY, fileURLToPath(new URL(".", import.meta.url))].find((d) => d && existsSync(join(d, "study.json"))), HOURS = [2, 6, 10, 14, 18, 21], FROM = { eth: "2024-01-01", btc: "2000-01-01", arb: "2000-01-01" };
 /** The last days of the file on which this hour was counted, and the value that a third of a list reaches or passes. */
@@ -83,8 +84,24 @@ for (const [name, bars, o, untils, step] of [["a share with gaps, holes and a ha
 test("the clock times: every full hour or half hour with an hour left, and the end the page has", () => {
   const S = file(share, "share"), F = file(future, "future"), C = file(coin, "coin"), at = (S, q) => hoursOf(S, q).map((x) => x.at), run = (a, b, step) => Array.from({ length: (b - a) / step + 1 }, (_, i) => { const m = (a + i * step + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; });
   assert.deepEqual(at(C), run(60, 1380, 60)); assert.deepEqual(at(S), run(600, 900, 30)); assert.deepEqual(at(F), run(570, 930, 30)); assert.deepEqual(at(F, { all: true }), run(-300, 960, 60)); assert.deepEqual(at(C, { until: "20:00" }), run(60, 1140, 60)); assert.deepEqual(at(F, { until: "15:45" }), run(570, 870, 30));
-  for (const [Z, clock] of [[S, "15:30"], [F, "16:00"], [C, "20:00"]]) for (const until of ["", clock]) for (const x of hoursOf(Z, { until, all: true })) { const d = Z.n - 9; assert.equal(clockWords(timeAfter({ S: Z, d, k: x.k, len: x.len }, 0)), x.at); if (until) assert.equal(barsUntil(Z, { d, k: x.k }, until), x.len, `${x.at} until ${until}`); else if (Z !== C) assert.equal(lengthAt(Z, { d, k: x.k }), x.len); }
+  for (const [Z, clock] of [[S, "15:30"], [F, "16:00"], [C, "20:00"]]) for (const until of ["", clock]) for (const x of hoursOf(Z, { until, all: true })) { const d = Z.n - 9; assert.equal(clockWords(timeAfter({ S: Z, d, k: x.k, len: x.len }, 0)), x.at); if (until) assert.equal(barsUntil(Z, { d, k: x.k }, until), x.len, `${x.at} until ${until}`); else { assert.equal(lengthAt(Z, { d, k: x.k }), x.len, `${x.at}: nothing typed runs as long as its column`); if (Z === C) assert.equal(moment(Z, { d, k: x.k }).len, x.len); } }
   assert.deepEqual(hoursOf(file(made({ days: 200, from: 0, to: 1440, price: 100, vol: 0.02, tf: 1440, weekends: true }), "daily")), []);
+});
+
+test("the end nobody chose: tonight's midnight while an hour is left, and a close while three bars are left too", () => {
+  const C = file(coin, "coin"), S = file(share, "share"), F = file(future, "future"), day = (Z, tf) => file(made({ days: 200, from: Z.from, to: Z.to, price: 100, vol: 0.02, tf, weekends: Z.on }), "x"), left = (Z, n, d = Z.n - 9) => { const k = Z.M - 1 - n, V = moment(Z, { d, k, len: lengthAt(Z, { d, k }) }); return V.len === n ? "today" : V.len === n + Z.M ? "the next day" : String(V.len); };
+  // a coin on bars of 15 minutes: 21:00 and 23:00 run to midnight, 23:15 and midnight itself to the next one. The engine alone says the same
+  assert.deepEqual([12, 4, 3, 0].map((n) => left(C, n)), ["today", "today", "the next day", "the next day"]); for (const n of [40, 12, 4, 3, 0]) { const at = { d: C.n - 9, k: C.M - 1 - n }; assert.equal(moment(C, at).len, lengthAt(C, at)); }
+  // a share and a future shut for real: three bars of 5 minutes stay today, two don't
+  for (const Z of [S, F]) assert.deepEqual([4, 3, 2].map((n) => left(Z, n)), ["today", "today", "the next day"]);
+  // bars of one hour: the last one of the day is an hour on a coin, and half an hour on a share that opens at 09:30
+  assert.deepEqual([3, 2, 1, 0].map((n) => left(day({ from: 0, to: 1440, on: true }, 60), n)), ["today", "today", "today", "the next day"]); const H = day({ from: 570, to: 960, on: false }, 60); assert.deepEqual([3, 2, 1].map((n) => left(H, n)), ["today", "today", "the next day"]);
+  // India: seven bars of one hour from 09:15, and the last one has 15 minutes
+  const I = day({ from: 555, to: 930, on: false }, 60); assert.equal(I.mins, 375); assert.deepEqual([3, 2, 1].map((n) => left(I, n)), ["today", "today", "the next day"]); assert.equal(clockWords(timeAfter({ S: I, d: I.n - 9, k: 5, len: 1 }, 1)), "15:30");
+  // the hint counts that short bar as short, and the engine alone takes the same end
+  const hint = (Z, n, at = { d: Z.n - 9, k: Z.M - 1 - n }) => leftWords(moment(Z, { ...at, len: lengthAt(Z, at) })); assert.deepEqual([2, 1, 0].map((n) => hint(I, n)), ["1 h 15 min", "6 h 30 min", "6 h 15 min"]); assert.deepEqual([2, 1, 0].map((n) => hint(H, n)), ["1 h 30 min", "7 h", "6 h 30 min"]); assert.deepEqual([12, 3, 0].map((n) => hint(C, n)), ["3 h", "24 h 45 min", "24 h"]);
+  for (const Z of [H, I]) for (const n of [2, 1, 0]) { const at = { d: Z.n - 9, k: Z.M - 1 - n }; assert.equal(moment(Z, at).len, lengthAt(Z, at)); }
+  assert.equal(lengthAt(C, { d: C.n - 9, k: 83 }, { until: "02:00" }), 20); // what somebody types stays
 });
 
 test("a stop and target of one's own: the check under the headline and the column count the same trades", () => {
@@ -124,7 +141,8 @@ test("the margin holds: on markets with no memory, 95 in 100 of the averages lie
 // ---- what the averages can bear
 /** The same bars, each one's direction drawn by a coin: whatever is left has nothing to do with a memory of the market. */
 const flipped = (bars, seed) => { const r = dice(seed); let p = Math.log(bars[0].o); return bars.map((b) => { const [h, l, c] = [b.h, b.l, b.c].map((x) => Math.log(x / b.o)), up = r() < 0.5, a = p; p += up ? c : -c; return { t: b.t, o: Math.exp(a), h: Math.exp(a + (up ? h : -l)), l: Math.exp(a + (up ? l : -h)), c: Math.exp(p) }; }); };
-const example = (f, join = 3) => unpack(gunzipSync(readFileSync(new URL(`data/${f}.bin.gz`, import.meta.url))), { join }), plus = /above even|\+\d|makes? money|earns?/;
+// the examples as they were when these numbers were written down: newest.mjs puts newer days behind them
+const example = (f, join = 3) => { const set = unpack(gunzipSync(readFileSync(new URL(`data/${f}.bin.gz`, import.meta.url))), { join }); return { ...set, bars: set.bars.filter((b) => b.t < PICTURED) }; }, plus = /above even|\+\d|makes? money|earns?/;
 
 test("a tight stop is above even only by its booking: the plus stays when a coin draws every bar's direction, and goes when it is booked at the close of its bar", () => {
   for (const f of ["demo", "demo-btc"]) { const set = example(f), shut = [], kinds = [set, ...[7, 8, 9, 10].map((seed) => ({ ...set, bars: flipped(set.bars, seed) }))].map((s) => { const H = all(openFile(s), { stop: 0.0256, target: 0.1709 }); shut.push(H.sum.close.mean); assert.ok(H.sum.mean > 0.2, `${f}: booked at the line ${H.sum.mean}`); assert.ok(Math.abs(H.sum.close.mean) <= H.sum.close.sure, `${f}: booked at the close ${H.sum.close.mean}, give or take ${H.sum.close.sure}`); assert.ok(H.sum.beyond > 0.4); const w = hoursMoney(H); assert.doesNotMatch(w, plus); assert.match(w, /^No average is given: the stop is booked at its line, but the bars that hit it closed 0\.\d\dR beyond it on average\./); for (const x of H.times) assert.doesNotMatch(hourMean(x, H), plus); assert.match(hoursRaw(H), /all of them together come to [+−]?0\.0\dR, not \+0\.\d\dR: the rest is bookkeeping, not money\./); return hoursKind(H); }); assert.deepEqual(kinds, Array(5).fill("booked"));
@@ -160,7 +178,7 @@ test("days, margins and small targets: each hour's own", () => {
 
 test("the picture and its column: two trades of different length come first, else how lively the day is, only when it is so", () => {
   const S = openFile(example("demo")), H = all(S, { stop: 0.2, target: 0.4 }), at = (d, k, len) => { const V = moment(S, { d, k, len }), { stop, target } = ticketAt(V, { part: 0.2 }), T = odds(V, { side: "long", stop: V.price - stop, target: target - V.price }), x = H.times.find((y) => y.k === k); return { V, T, x, words: hoursGap(V, T, H) }; };
-  const late = at(S.n - 5, 87, 104); assert.match(late.words, /^The picture above says \d+, for a trade that runs 26 h, to midnight UTC on \d+ \w+\. The one at 22:00 here runs 2 h\.$/);
+  const late = at(S.n - 5, 87, 104); assert.match(late.words, /^The picture above says \d+, for a trade that runs 26 h, to midnight UTC on \d+ \w+\. The one at 22:00 here runs 2 h\.$/); assert.doesNotMatch(at(S.n - 5, 87).words, /for a trade that runs/);
   let quiet = 0, lively = 0; for (let d = S.n - 60; d < S.n - 1; d++) { const { V, T, x, words } = at(d, 55, 40), diff = T.target - x.target; if (/quieter/.test(words)) { quiet++; assert.ok(diff < 0 && moodOf(V) < 0); } else if (/livelier/.test(words)) { lively++; assert.ok(diff > 0 && moodOf(V) > 0); } else if (words) assert.match(words, /: it is about this one day\. This counts 250 days of all kinds\.$/); } assert.ok(quiet > 3 && lively > 3, `${quiet} ${lively}`);
 });
 

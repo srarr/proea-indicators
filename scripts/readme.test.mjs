@@ -296,6 +296,18 @@ test("the front page opens with Ghost Days, the Kill Sheet comes second, and eve
   }
 });
 
+test("one command stands right under the first picture, in every language, and it is one that the command has", () => {
+  for (const f of ["README.md", ...PAGES.filter((p) => p.startsWith("docs/readme/"))]) {
+    const under = read(f).split("</p>")[1], command = /^[^#]*?```bash\n(.+)\n```\n/.exec(under)?.[1]; // one line, so that GitHub's copy button gives something that runs
+    assert.equal(command, "npx github:srarr/proea-indicators ghost-days", f); assert.ok(under.indexOf("```bash") < 400, `${f}: something stands between the picture and the command`);
+  }
+  assert.match(read("cli/main.mjs"), /first === "ghost-days"/);
+});
+
+test("the front page is no shop window: five links to our own site at most", () => {
+  assert.deepEqual(targets(README).filter((x) => /^https?:\/\/(www\.)?proea\.app/.test(x)).slice(5), [], "put it on docs/guides.md, or on the page of the script it belongs to");
+});
+
 test("no price of ours stands above the pictures, and one line asks for a star", () => {
   const gallery = README.lastIndexOf('width="49%"');
   assert.ok(gallery > 0);

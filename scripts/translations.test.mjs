@@ -12,8 +12,8 @@ const README = read("README.md"), PAGES = readdirSync(new URL("docs/readme/", RO
 /** What a reader sees: no link targets, no alt text, no code. */
 const seen = (md) => md.replace(/```[\s\S]*?```/g, " ").replace(/<[^>]+>/g, " ").replace(/\]\([^)]*\)/g, "] ").replace(/`[^`]*`/g, " ");
 const numbers = (md) => new Set(seen(md).match(/\d[\d,]*(?:\.\d+)?/g)?.map((n) => n.replace(/,$/, "")) ?? []);
-const code = (md) => [...md.matchAll(/`([^`\n]*(?:npx|claude mcp|trades\.csv --tries)[^`\n]*)`/g)].map((m) => m[1]);
-const block = (md) => /```bash\n([\s\S]*?)```/.exec(md)[1].split("\n").map((l) => l.replace(/\s+#.*$/, "")).join("\n");
+const code = (md) => [...md.matchAll(/`([^`\n]*(?:npx|claude mcp|(?:trades|prices)\.csv --(?:tries|stop))[^`\n]*)`/g)].map((m) => m[1]);
+const blocks = (md) => [...md.matchAll(/```bash\n([\s\S]*?)```/g)].map((m) => m[1].split("\n").map((l) => l.replace(/\s+#.*$/, "")).join("\n"));
 
 test("README.md links to every language, and every language to the others", () => {
   assert.ok(PAGES.length >= 7);
@@ -40,7 +40,7 @@ test("each language has the numbers and the commands of README.md, and no others
     const page = read(`docs/readme/${f}`), own = numbers(page);
     assert.deepEqual([...own].filter((n) => !known.has(n)), [], `${f}: numbers that README.md doesn't have`);
     assert.deepEqual(needed.filter((n) => !own.has(n)), [], `${f}: numbers that are missing`);
-    assert.deepEqual(code(page), code(front), `${f}: commands`); assert.equal(block(page), block(README), `${f}: the count`);
+    assert.deepEqual(code(page), code(front), `${f}: commands`); assert.deepEqual(blocks(page), blocks(README), `${f}: the commands to copy`);
     for (const alt of alts) assert.ok(page.includes(alt), `${f}: a picture's description: ${alt.slice(0, 40)}`);
     for (const to of ["tools/ghost-days?", "ghost-desk?", "tools/kill-sheet?"]) assert.ok(page.includes(`](https://proea.app/en/${to}`), `${f}: no link to ${to}`);
     for (const word of ["ALIVE", "IN DOUBT", "DEAD", "Kill it for me", "Download raw file"]) assert.ok(page.includes(word), `${f}: ${word}`);

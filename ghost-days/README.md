@@ -22,7 +22,14 @@ Tomorrow the same file still does: press **Today** and [type where price is](#to
 **Then test yourself.** *Beat the ghosts* deals you ten days from your own file with the date hidden. You choose long, short or pass. After ten it says
 what you made, and how often luck does as well with the same tickets.
 
-On the command line, with Node 20 or newer:
+On the command line, with Node 20 or newer and git. One line plays our example, ETH on 18 December at 14:00, with no file and no account:
+
+```
+npx github:srarr/proea-indicators ghost-days
+```
+
+Put `open` behind it for the page, or `prices.csv --stop 20 --target 40` for your own prices. Every option below works behind
+that line too. From a clone it looks like this:
 
 ```
 git clone https://github.com/srarr/proea-indicators && cd proea-indicators
@@ -80,7 +87,7 @@ from a stop half the size.
 far price still gets. Most of that small plus is bookkeeping. A stop is booked at its line, and the bar that hits it often closes further on. Book it at that close, and an average of
 0.02R becomes 0.01R. [`by-hour.mjs`](by-hour.mjs) counts all of this again.
 
-These are coins that never close, and midnight UTC is our choice of an end. Your market has other hours. So the page draws the table for your file, your stop and target, and every hour of your day,
+These are coins that never close, and midnight UTC is our choice of an end. With less than an hour left, the page counts to the next midnight. Your market has other hours. So the page draws the table for your file, your stop and target, and every hour of your day,
 with how far 1 in 3 got under each hour. This is its example, ETH on its last 250 days:
 
 <p align="center">
@@ -145,6 +152,9 @@ How much does that lose? On every fourth day of the exam we took all of today's 
 | Error added by typing on the old file | +0.0081 ± 0.0059 | +0.0058 ± 0.0053 | +0.0095 ± 0.0041 |
 
 Typing costs about a tenth of what the ghosts are ahead of shuffled candles, and a file that is ten days old about a quarter. [`by-hand.mjs`](by-hand.mjs) counts it again in three minutes.
+
+The two examples answer for ETH and BTC today in the same way, without a file of your own, until they are ten days old. [`newest.mjs`](newest.mjs) reads the days since then from the
+public chain. The example stays the trade of 18 December 2026, and the study keeps its own prices.
 
 ## How a ghost is made
 

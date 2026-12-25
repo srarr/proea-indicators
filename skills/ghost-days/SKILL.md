@@ -13,7 +13,8 @@ what luck gives. The entry has to do better, and this can't tell whether it does
 **The human's file and trade:** $ARGUMENTS (or what they shared, when this loaded on its own)
 
 Nothing shared yet? Ask in one line for the path of a price file with small bars (1 to 60 minutes, 62 trading days or more), the side, the stop, the target and what a round
-trip costs. Don't ask them to paste a long file into the chat. You will see the script's output, so your app's provider does too. The file stays where it is.
+trip costs. If they only want to see what this does, run the script with no file: it answers for our example, ETH on a real day, and says so. Say so too, and never hand
+its numbers over as theirs. Don't ask them to paste a long file into the chat. You will see the script's output, so your app's provider does too. The file stays where it is.
 
 ## 1. Run it
 
@@ -27,7 +28,7 @@ node "${CLAUDE_SKILL_DIR}/scripts/cli.mjs" prices.csv --stop 20 --target 40 --co
 - `--cost`: the whole round trip, in price. Ask for it: without it the points needed are too low.
 - `--at "2026-12-18 10:15"`: any past minute, on the file's own clock. Only days that were over by then are used.
 - `--price 21480 --high 21530 --low 21410 --time 10:15`: right now, when the file ends some days ago. Ask for the price, today's high and low, and the time on the chart. A file up to ten trading days old will do, so they needn't export again.
-- `--until 15:55`: flat by that time. `--bars 24` does it in bars. `--days 250` uses only the latest days.
+- `--until 15:55`: flat by that time. Without it, by today's close, or by midnight where the market never closes. Very late in the day it is the end of the next day: the answer names it after "Flat by". `--bars 24` does it in bars. `--days 250` uses only the latest days.
 - `--hours`: the same trade entered at every hour of their day, and how far 1 in 3 got before the stop. Use it for "what time" and "is 2R realistic". `--hours all` counts a future's whole day.
 - `--html out.html`: a page they can drag. Offer it: it shows more than you can say. `--card out.svg` saves a picture.
 - `--json`: every number.

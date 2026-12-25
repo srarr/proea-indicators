@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { after, field, ghost, GhostError, grade, line, lines, moment, reach, season, shuffled, ticket, timeOf } from "./ghost.mjs";
 import { pack, unpack } from "./chain.mjs";
+import { typedAfter } from "./cli.mjs";
 import { PriceError, readPrices } from "./prices.mjs";
 
 const dice = (s) => { const r = () => { s = (s + 0x6d2b79f5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; r.bell = () => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(2 * Math.PI * r()); return r; };
@@ -162,6 +163,11 @@ for (const [market, how] of [["a future with a break at 17:00", { open: 18 * 60,
 test("a currency's day starts when its week opens, in any clock", () => {
   const bars = tape({ open: 17 * 60, close: 17 * 60, tick: 0.00001, start: 1.08 }), home = line(readPrices(text(bars, iso))), utc = line(readPrices(text(bars, (t) => `${iso(utcOf(t))}Z`)));
   assert.equal(home.open * 5, 1020); assert.equal(home.M, 288); assert.ok(!home.notes.some((x) => /short/.test(x))); assert.equal(utc.clock, "New York time"); assert.deepEqual(odds(utc, { back: 50, after: 150, len: 60 }), odds(home, { back: 50, after: 150, len: 60 }));
+});
+test("only a moment later than the file is called one, also when it is typed in UTC", () => {
+  const bars = tape({ open: 18 * 60, close: 17 * 60, days: 100 }), S = line(readPrices(text(bars, (t) => utcOf(t) / 1000))), end = bars.at(-1).t + 5 * 6e4, at = (t) => iso(t).slice(0, 16).replace("T", " "), day = (t) => iso(t).slice(0, 10); assert.equal(S.clock, "New York time");
+  const evening = bars.findLast((b) => new Date(b.t).getUTCHours() === 20).t; assert.notEqual(day(utcOf(evening)), day(evening)); // 20:00 in New York is the next day in UTC
+  for (const [typed, later] of [[at(end), false], [at(end + 4 * 6e4), false], [at(end + 5 * 6e4), true], [day(end), false], [day(end + 864e5), true], [`${at(utcOf(evening))}Z`, false], [`${at(utcOf(end))}Z`, false], [`${at(utcOf(end + HR))} UTC`, true], ["2020-01-01", false], [undefined, false]]) assert.equal(typedAfter(S, typed), later, typed);
 });
 test("a market that never shuts keeps its clock and starts at midnight", () => { const S = line(readPrices(text(market({ days: 80, fine: 2 }).bars, (t) => `${iso(t)}Z`))); assert.equal(S.clock, "UTC"); assert.equal(S.open, 0); assert.equal(S.M, 288); });
 test("the report card works on a short file with short Fridays", () => {

@@ -2,6 +2,34 @@
 
 All notable changes to these indicators. Dates are UTC. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/): a change to a rule is a minor version, a change that alters past marks is a major one.
 
+## [2.8.0] - 2026-12-25
+
+### Changed
+- **Ghost Days in the evening ends tonight.** On a market that never closes, a trade ran to the end of the next day once less than a quarter of the day was left, when no other end was typed: after 18:00 UTC on a coin. At 21:00 the page said "27 h left", and that the target came first about 1 time in 4, while its own table of hours, and the picture on the front page, said 7 in 100. Now it runs to tonight's midnight while an hour is left, as the table does, and later than that to the next one. The odds for such a moment change, on the page and on the command line, and so does the stop that nobody chose: with little of the day left it is smaller than a fifth of a usual day, as it always was on a market that shuts. At 21:00 on the example's day the page now says 10 in 100, with a stop of 0.12 of a day. Type a time in **Flat by** (`--until`) for another end.
+- On bars of 30 minutes and of an hour, a market that shuts keeps today's close as the end while an hour is left. Until now it needed three bars, so with two hours left on bars of an hour, or one hour left on bars of 30 minutes, it counted to tomorrow's close.
+- Indian shares end at 15:30 on bars of an hour and of 30 minutes too. It was 16:15 and 15:45.
+- The two examples end on 24 December instead of 21 December, so that **Today** on ETH and BTC works without a file of your own for some days more. The example is still the trade of 18 December at 14:00, with the same 18, 40 and 42 in 100.
+
+### Added
+- `ghost-days/newest.mjs`, for contributors: reads the examples' newest days from the public chain and makes everything that holds them again. Two nodes have to give the same swaps, and the files' last day has to come out the same once more. Else it writes nothing.
+
+### Fixed
+- The time left under **Flat by** counts the day's last bar as short as it is, also when the trade ends on the next day: a US share on bars of an hour said "8 h left" at 15:30, and it is 7 h.
+- After **Today**, a step back to the file's last day, with days missing in between, ends that trade at that day's own end. In its last hour it ran to the typed day.
+- After **Today** on a future, the page names the day on which your file ends, not the evening on which its last session began.
+
+## [2.7.0] - 2026-12-24
+
+### Added
+- **Ghost Days in one command:** `npx github:srarr/proea-indicators ghost-days` shows the odds of our example, ETH on 18 December 2026 at 14:00, with no file and no account. Its first line says that it is our example, and `--json` says `"example": true`. Move the lines with `--stop` and `--target`. `ghost-days open` opens the page with the slider from your computer, and `ghost-days prices.csv --stop 20 --target 40` answers for your own prices. Until now it needed a clone, and without a file it only printed its help.
+- The `ghost-days` skill has the example too, so it can show what it does before anybody has a file.
+- [`docs/guides.md`](docs/guides.md) and [`datasets/README.md`](datasets/README.md): the guides, studies and data tables that stood on the front page.
+
+### Changed
+- README: the command stands right under the first picture, in all eight languages. The front page has 5 links to proea.app instead of 43. The others moved to the two pages above, to [free or paid](docs/free-or-paid.md), or to the page of the script that they belong to.
+- The unpacked package is 2.6 MB instead of 1.3 MB, because Ghost Days, its page and its example are in it. The download is about 12 MB, as before: npm fetches the whole repository from GitHub.
+- Ghost Days on the command line: a file that is not there gets a sentence on what to give it, two levels at one price share a line, `--stop 0` is refused instead of ignored, and a moment later than the file gets a note. A page saved with `--bars` ends where the terminal's count ended when the clock can say it, and says so when it can't. `--stop` or `--target` without the words `ghost-days` gets the line to type.
+
 ## [2.6.0] - 2026-12-23
 
 ### Added

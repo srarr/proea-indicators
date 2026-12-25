@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,7 +29,7 @@ test("the packed files alone run every command from an empty folder", (t) => {
   const at = process.env.npm_execpath, [npm, ...own] = at ? [process.execPath, at] : ["npm"];
   const [{ filename, size, files }] = JSON.parse(execFileSync(npm, [...own, "pack", "--json", "--pack-destination", box], { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }));
   t.diagnostic(`${files.length} files, ${Math.round(size / 1024)} KB packed`);
-  assert.ok(size < 420 * 1024, `${size}`); assert.ok(files.some((f) => f.path === "LICENSE-MIT")); // the licence that the packed code names
+  assert.ok(size < 1200 * 1024, `${size}`); assert.ok(files.some((f) => f.path === "LICENSE-MIT")); // the licence that the packed code names
   execFileSync("tar", ["-xzf", filename], { cwd: box });
   const main = join(box, "package", pack.bin["kill-sheet"]), run = (...args) => spawnSync(process.execPath, [main, ...args], { cwd: empty, encoding: "utf8", env: { ...process.env, npm_command: "" } });
   const demo = run();
@@ -49,6 +49,23 @@ test("the packed files alone run every command from an empty folder", (t) => {
     assert.match(r.stdout, words, args.join(" "));
   }
   assert.match(run("example", "--max-loss", "5000").stdout, /^\nOur example, not your file: [\s\S]*With 100 versions[\s\S]*^SIZE {2}The most you can lose: \$5,000\.[\s\S]*^LIVE {2}68 trades since/m);
+  // Ghost Days: with no file, its first words say whose prices these are. The numbers are those of the front page's first picture
+  const front = read("README.md"), ghosts = run("ghost-days"), [, stop, target, neither] = /(\d+) in 100 at the stop first, (\d+) at the target first, (\d+) at neither/.exec(front);
+  assert.equal(ghosts.status, 0, ghosts.stderr); assert.match(ghosts.stdout, /^Our example, not your prices: ETH\/USD/); assert.match(ghosts.stdout, /^LONG at 1,424\.0, 18 Dec 2026, 14:00 UTC\./m);
+  assert.match(ghosts.stdout, new RegExp(`Target first +${target} in 100\\n +Stop first +${stop} in 100\\n +Neither +${neither} in 100`));
+  const nearer = /^Pull the target in to 1R: +kill-sheet ghost-days (--target [\d.]+)$/m.exec(ghosts.stdout)[1].split(" "), said = Number(/from 2R to 1R, and it comes first (\d+) times in 100/.exec(front)[1]);
+  assert.match(run("ghost-days", ...nearer, "--no-grade").stdout, new RegExp(`\\(1\\.0R\\)[\\s\\S]*Target first +${said} in 100`));
+  assert.match(ghosts.stdout, /^Drag it yourself: +kill-sheet ghost-days open$/m); assert.ok(existsSync(join(box, "package/ghost-days/ghost-days.html")));
+  for (const args of [["-h"], ["open", "-h"], ["example", "--help"]]) assert.match(run("ghost-days", ...args).stdout, /^Ghost Days: [\s\S]*^ {2}kill-sheet ghost-days prices\.csv --stop 20 --target 40$/m);
+  const typo = run("ghost-days", "opne"); assert.equal(typo.status, 1); assert.match(typo.stderr, /^There is no opne here\. [\s\S]*^No file yet\? kill-sheet ghost-days alone shows our example\.$/m);
+  const theirs = run("ghost-days", "--stop", "21500"); assert.equal(theirs.status, 1); assert.match(theirs.stderr, /This is our example, ETH\/USD\. For your own market, name your file first: kill-sheet ghost-days prices\.csv/); // somebody forgot the file
+  for (const a of [["--price", "21480"], ["--name", "NQ"]]) assert.match(run("ghost-days", ...a).stderr, new RegExp(`^${a[0]} is for your own market\\. Name its file first: kill-sheet ghost-days prices\\.csv ${a[0]}`)); // else ETH's odds would carry another market's name
+  // the two pages, with no browser to be found: the path is on the screen, and it is the right one
+  const bare = (...args) => spawnSync(process.execPath, [main, ...args], { cwd: empty, encoding: "utf8", env: { PATH: "" } });
+  if (process.platform !== "win32") for (const [args, page] of [[["open"], "kill-sheet/kill-sheet.html"], [["ghost-days", "open"], "ghost-days/ghost-days.html"]]) { const r = bare(...args); assert.equal(r.status, 0, r.stderr); assert.equal(r.stdout.split("\n")[0], `The page: ${realpathSync(join(box, "package", page))}`); }
+  // `open` beside a file or a line would drop them without a word, so it says what to type instead
+  for (const args of [["open", "prices.csv", "--stop", "20"], ["prices.csv", "--stop", "20", "open"], ["--target", "23.4", "open"]]) { const r = bare("ghost-days", ...args); assert.equal(r.status, 1); assert.equal(r.stdout, ""); assert.match(r.stderr, /^ {2}kill-sheet ghost-days prices\.csv --stop 20 --target 40 --html my-page\.html$/m); }
+  const strayed = run("my prices.csv", "--stop", "20", "--target", "40"); assert.equal(strayed.status, 1); assert.match(strayed.stderr, /^ {2}kill-sheet ghost-days "my prices\.csv" --stop 20 --target 40$/m);
   if (process.platform !== "win32") { const r = spawnSync("sh", ["-c", `"$0" "$1" | true`, process.execPath, main], { cwd: empty, encoding: "utf8" }); assert.equal(r.stderr, ""); } // a reader that has seen enough is no error
   // no packed file asks for one that was left out
   const asks = files.map((f) => f.path).filter((f) => f.endsWith(".mjs")).flatMap((f) => [...readFileSync(join(box, "package", f), "utf8").matchAll(/^import .* from "(\.[^"]+)";/gm)].map(([, to]) => [f, to])); assert.ok(asks.length > 25);

@@ -134,12 +134,15 @@ const DAY = 864e5, clamp = (x, a, b) => (x < a ? a : x > b ? b : x), FILES = ".c
 /** Words in their colours: [words, colour key] as headline() gives them. */
 const inks = (parts) => parts.map(([w, c]) => (c ? el("span", { "data-c": c }, w) : w));
 
+/** Where the examples ended when the front page's picture, film and numbers were made of them. */
+export const PICTURED = Date.UTC(2026, 11, 22);
 /**
  * The moments the page opens on, by rule and never by what came after: the last weekday of the file with a whole day after it,
- * 14:00, long; and the same weekday one week before, 08:00, short. Stop 0.2 of the usual day, target 2R.
+ * 14:00, long; and the same weekday one week before, 08:00, short. Stop 0.2 of the usual day, target 2R. Days from `before` on don't
+ * count: they are there for the reader who types today's price (newest.mjs adds them), and the example stays the one in the pictures.
  */
-export function ruleMoments(set) {
-  const n = new Map(); for (const b of set.bars) { const d = Math.floor(b.t / DAY); n.set(d, (n.get(d) ?? 0) + 1); } const full = Math.max(...n.values()), days = [...n.keys()].sort((a, b) => a - b).filter((d) => n.get(d) === full), whole = new Set(days);
+export function ruleMoments(set, before = PICTURED) {
+  const old = set.bars.filter((b) => b.t < before), n = new Map(); for (const b of old.length ? old : set.bars) { const d = Math.floor(b.t / DAY); n.set(d, (n.get(d) ?? 0) + 1); } const full = Math.max(...n.values()), days = [...n.keys()].sort((a, b) => a - b).filter((d) => n.get(d) === full), whole = new Set(days);
   const weekday = (x) => x % 7 !== 2 && x % 7 !== 3; // 1 January 1970 was a Thursday
   let d = days.at(-1); while (d > days[0] && !(whole.has(d) && whole.has(d + 1) && weekday(d))) d--;
   const at = (x, h) => x * DAY + h * 36e5; return [{ at: at(d, 14), side: "long", target: 2 }, { at: at(d - 7, 8), side: "short", target: 2 }];
@@ -288,7 +291,8 @@ export function mount(root, options = {}) {
   let near = [];
   const span = () => { const a = RULES.month + RULES.minDays + 1 + (S.whole ? t.bars : 0); return [Math.min(a, S.n - 1), S.n - 1]; };
   function stand({ d, k }, { run = false } = {}) {
-    let v; try { v = moment(S, { d, k, len: lengthAt(S, { d, k }, { until: t.until, bars: S.whole ? t.bars : null }), most: t.most }); } catch (e) { if (!(e instanceof GhostError)) throw e; if (!V) throw e; return trouble(e.message, false); }
+    // the file's last day ends at its own close: the days between it and a day that was typed are missing, the market was not shut
+    const F = S.hand?.missed && d < S.last.d ? base : S; let v; try { v = moment(F, { d, k, len: lengthAt(F, { d, k }, { until: t.until, bars: S.whole ? t.bars : null }), most: t.most }); } catch (e) { if (!(e instanceof GhostError)) throw e; if (!V) throw e; return trouble(e.message, false); }
     err.hidden = true; delete first.dataset.old; V = v; at = { d, k }; revealed = false; if (example && !mine) chosen = many() ? shop : example.moments.findIndex((m) => { const b = barAt(S, m.at) ?? S.last; return b.d === d && b.k === k; }); if (P.at) P.reveal(false, 0); near = linesNow(V); lay(); ask(true); if (run) P.run(); drawStrip(); drawClock(); head(); return true;
   }
   function again() { return stand(at); }
@@ -400,7 +404,7 @@ export function mount(root, options = {}) {
   }
   /** Where you stand: on a column, or between two. The times that would touch it make room. */
   function hourMark() {
-    const cols = [...hourCols.querySelectorAll(".gd-hc")]; if (!cols.length) return; const w = hourCols.getBoundingClientRect().width / cols.length, end = shown[0].k + shown[0].len, len = t.until ? V.len : end - V.k, on = shown.findIndex((x) => x.len === len), i = on >= 0 ? on : shown.findIndex((x) => x.len < len) - 1, at = on >= 0 ? on : i >= 0 ? i + (shown[i].len - len) / (shown[i].len - shown[i + 1].len) : null, words = whenWords(V, 0, { day: false }), mid = at === null ? -999 : (at + 0.5) * w;
+    const cols = [...hourCols.querySelectorAll(".gd-hc")]; if (!cols.length) return; const w = hourCols.getBoundingClientRect().width / cols.length, end = shown[0].k + shown[0].len, len = t.until ? ((((end - V.k - 1) % S.M) + S.M) % S.M) + 1 : end - V.k, on = shown.findIndex((x) => x.k === V.k), i = on >= 0 ? on : shown.findIndex((x) => x.len < len) - 1, at = on >= 0 ? on : i >= 0 ? i + (shown[i].len - len) / (shown[i].len - shown[i + 1].len) : null, words = whenWords(V, 0, { day: false }), mid = at === null ? -999 : (at + 0.5) * w;
     cols.forEach((b, j) => { b.tabIndex = j === Math.max(0, on) ? 0 : -1; b.setAttribute("aria-pressed", j === on); if (H) b.setAttribute("aria-label", `${shown[j].at}: ${hourWords(shown[j]).join(" ")}`); });
     hourMe.hidden = at === null; put(hourMe, words); const half = hourMe.offsetWidth / 2, x = clamp(mid, half, Math.max(half, w * cols.length - half)); hourMe.style.transform = `translateX(${x - half}px)`; hourMe.style.setProperty("--off", `${mid - x}px`); hourPic.style.setProperty("--num", `${clamp(w * 0.56, 12, 19).toFixed(1)}px`); const wide = 36, hop = Math.max(1, Math.ceil((wide + 8) / w)), from = on >= 0 ? on % hop : 0; cols.forEach((b, j) => { b.children[2].toggleAttribute("data-off", j % hop !== from || Math.abs((j + 0.5) * w - mid) < wide + 6); put(b.children[3], H ? (w >= 36 ? reachWords(shown[j]) : ratioWords(shown[j].third)) : ""); });
     if (H) { const me = H.times.find((x) => x.k === V.k)?.at, parts = [...hoursLine(shown, me), [` ${hoursMoney(H)}`]], key = parts.flat().join("|"); if (hourSay._k !== key) { hourSay._k = key; hourSay.replaceChildren(...parts.map(([w, c]) => (c ? el("b", { "data-c": c }, w) : w))); } }
@@ -419,10 +423,10 @@ export function mount(root, options = {}) {
   }
   function hourKeys(e) { const cols = [...hourCols.querySelectorAll(".gd-hc")], i = cols.indexOf(e.target), j = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: cols.length - 1 }[e.key]; if (e.key === "Escape") return hourTip(null); if (i < 0 || j === undefined) return; e.preventDefault(); const c = cols[clamp(j, 0, cols.length - 1)]; cols.forEach((b) => { b.tabIndex = b === c ? 0 : -1; }); c.focus(); }
   /** To that hour of the shown day, or of the newest day that has it, with the same trade: the same part of the day, the same end. */
-  function hourStand({ k, len }) {
+  function hourStand({ k }) {
     stay = H?.over ? t.until : ""; // a view that runs over midnight stays one, also from an hour after it
     let d = V.d; const has = (d) => S.real[d * S.M + k] && (d < S.last.d || k <= S.last.k); if (!has(d)) { d = S.last.d; while (d > span()[0] && !has(d)) d--; }
-    const counted = hoursJob ? pin : H; if (t.sd === null) t.part = hourTicket(V, { part: t.part ?? undefined, R: t.R }).stop; pin = d === V.d && counted ? { by: heldBy(d), stop: counted.stop, target: counted.target } : null; if (S.early?.d !== d && (lengthAt(S, { d, k }, { until: t.until }) ?? moment(S, { d, k }).len) !== len) t.until = clockWords(timeAfter({ S, d: S.last.d - 1, k, len }, len)); onEvent("moment", { by: "hour" }); stand({ d, k }); keep();
+    const counted = hoursJob ? pin : H; if (t.sd === null) t.part = hourTicket(V, { part: t.part ?? undefined, R: t.R }).stop; pin = d === V.d && counted ? { by: heldBy(d), stop: counted.stop, target: counted.target } : null; onEvent("moment", { by: "hour" }); stand({ d, k }); keep();
   }
   function writeHourTable() {
     if (!H?.times.length) return; const pm = (x, k) => `${hourSays(x, "<1")[k]} ±${Math.max(1, Math.round(100 * x.give[k]))}`; hourTable.replaceChildren(el("table", {}, el("tr", {}, ...["Entered at", "Target first", "Stop first", "Neither", "1 in 3 got", "Average", "Trades"].map((w) => el("th", {}, w))), ...H.times.map((x) => el("tr", {}, el("td", {}, x.k === V.k ? el("b", {}, x.at) : x.at), ...["target", "stop", "neither"].map((k) => el("td", {}, pm(x, k))), el("td", {}, reachGive(x)), el("td", {}, `${rWords(x.mean)} ±${x.give.mean.toFixed(2)}`), el("td", {}, String(x.trades))))), el("p", { class: "gd-notes" }, `In 100, with 95% margins from whole weeks. ${hoursRaw(H)}`));
@@ -575,7 +579,7 @@ export function mount(root, options = {}) {
     // futures: from a quarter of an hour after the bell to four and a half hours after it, when people trade
     const bar0 = S.bell + Math.max(1, Math.round(15 / S.tf)) - 1, bar1 = Math.max(bar0, S.bell + Math.round(270 / S.tf) - 1);
     function find() {
-      const [a, b] = span(); for (let n = 0; n < 300; n++) { const d = a + Math.floor(random() * (b - a + 1)); if (used.has(d)) continue; const k = S.whole ? 0 : S.bell ? bar0 + Math.floor(random() * (bar1 - bar0 + 1)) : Math.floor((0.2 + 0.45 * random()) * S.M); if (!S.whole && !S.real[d * S.M + k]) continue; const len = lengthAt(S, { d, k }, { until: t.until, bars: S.whole ? t.bars : null }); if (len !== null && len < 3) continue; let v; try { v = moment(S, { d, k, len, most: t.most }); } catch { continue; } const x = race(v, { side: "long", stop: v.price * 0.9, target: v.price * 9 }); if (!x.whole && x.end === "neither") continue; used.add(d); return v; } return null;
+      const [a, b] = span(); for (let n = 0; n < 300; n++) { const d = a + Math.floor(random() * (b - a + 1)); if (used.has(d)) continue; const k = S.whole ? 0 : S.bell ? bar0 + Math.floor(random() * (bar1 - bar0 + 1)) : Math.floor((0.2 + 0.45 * random()) * S.M); if (!S.whole && !S.real[d * S.M + k]) continue; const len = lengthAt(S, { d, k }, { until: t.until, bars: S.whole ? t.bars : null }); if (len < 3) continue; let v; try { v = moment(S, { d, k, len, most: t.most }); } catch { continue; } const x = race(v, { side: "long", stop: v.price * 0.9, target: v.price * 9 }); if (!x.whole && x.end === "neither") continue; used.add(d); return v; } return null;
     }
     let rails2 = [];
     function lay2() { const z = prices("long"); DT = odds(D, { side: "long", ...dist(), cost: costOf() }); Q.show({ V: D, T: DT, side: "long", ...z, blind: true, levels: rails2 }); }

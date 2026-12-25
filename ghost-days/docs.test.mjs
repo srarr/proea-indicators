@@ -2,13 +2,14 @@
 // License: MIT — © 2026 ProEA (FLAWLESS FRANCIUM CO., LTD.)
 // SPDX-License-Identifier: MIT
 import { openFile } from "./desk.mjs";
-import { DEMO } from "./build.mjs";
+import { PICTURED, ruleMoments } from "./app.mjs";
+import { DEMO, DEMOS } from "./build.mjs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { unpack } from "./chain.mjs";
-import { line, moment, ticket, timeOf } from "./ghost.mjs";
+import { grade, line, moment, ticket, timeOf } from "./ghost.mjs";
 import { examWords, heroWords, hoursWords, MEAN, ODDS, WORST } from "./hero.mjs";
 import { byHour, tables } from "./study.mjs";
 import { RATIO, STOP } from "./by-hour.mjs";
@@ -16,7 +17,9 @@ import { RATIO, STOP } from "./by-hour.mjs";
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8"), flat = (s) => s.replace(/\s+/g, " "), all = JSON.parse(read("study.json")), M = Object.values(all), in100 = (x) => Math.round(100 * x);
 const own = flat(read("README.md")), front = flat(read("../README.md")), hours = byHour(all), at = (h) => in100(hours.find((x) => x.hour === h).happened[0]);
 
-const demoGrade = JSON.parse(read("data/demo-grade.json")), worstOf = (g, way = "said") => Math.max(...["quiet", "middle", "busy"].flatMap((k) => g[k][way].map((v, i) => Math.abs(v - g[k].happened[i]))));
+// the report card of the page in the front page's picture: newer days change the page's own, and not the picture
+const pictured = unpack(gunzipSync(readFileSync(new URL("data/demo.bin.gz", import.meta.url))), { join: DEMO.join }); let demoGrade; for (demoGrade of grade(openFile({ ...pictured, bars: pictured.bars.filter((b) => b.t < PICTURED) }), { replays: 200 }));
+const worstOf = (g, way = "said") => Math.max(...["quiet", "middle", "busy"].flatMap((k) => g[k][way].map((v, i) => Math.abs(v - g[k].happened[i]))));
 test("the tables are the study's, word for word", () => { const t = tables(all); for (const x of [t.hours, t.exam]) assert.ok(read("README.md").includes(x), x); });
 test("the sentences beside them are the study's too", () => {
   const days = M.reduce((a, r) => a + r.days, 0).toLocaleString("en-US"), trades = hours.reduce((a, x) => a + x.trades, 0).toLocaleString("en-US"), n = M.reduce((a, r) => a + r.forecasts, 0).toLocaleString("en-US");
@@ -60,6 +63,15 @@ test("the caption under the page's picture is the example's own count", () => {
   const S = openFile({ ...unpack(gunzipSync(readFileSync(new URL("data/demo.bin.gz", import.meta.url))), { join: DEMO.join }), name: DEMO.name }), k = (14 * 60) / S.tf - 1, d = S.days.findIndex((_, i) => new Date(timeOf(S, i, k)).toISOString().startsWith("2026-12-18T13:45")), V = moment(S, { d, k }), stop = V.price - 1400.6, said = (R) => ticket(V, { side: "long", stop, target: R * stop });
   const [two, one, far] = [2, 1, 2.6].map(said), n = (x) => [x.target, x.stop, x.neither].map(in100); assert.equal(two.days, 319); assert.deepEqual(n(two), [18, 40, 42]); assert.equal(n(one)[0], 38); assert.ok(n(two)[1] - n(one)[1] <= 2); assert.equal(n(far)[0], 11); assert.ok(front.includes(`**The textbook says a 2R target comes first 33 times in 100. After a quiet morning, with 10 hours left, it was ${n(two)[0]}.**`) && own.includes(`and ${two.mean.toFixed(2)}R, give or take ${two.meanGive.toFixed(2)}, on the trade the page opens with.`));
   assert.ok(front.includes("Pull the target in from 2R to 1R, and it comes first 38 times in 100 instead of 18. The stop comes first about as often as before.") && front.includes("40 in 100 at the stop first, 18 at the target first, 42 at neither by midnight.") && front.includes("and it comes first 38 times in 100. Then to 2.6R: 11 times."));
+});
+test("newer days don't move the example: it opens where the pictures and the film were made, by the same rule", () => {
+  const iso = (x) => new Date(x.at).toISOString().slice(0, 16), rule = (set, before) => ruleMoments(set, before).map(iso), days = (t) => read("data/README.md").split("\n").find((l) => l.startsWith(`| \`${t}.bin.gz\` |`));
+  for (const { file } of DEMOS) {
+    const set = unpack(gunzipSync(readFileSync(new URL(`data/${file}.bin.gz`, import.meta.url))), { join: DEMO.join }), old = { ...set, bars: set.bars.filter((b) => b.t < PICTURED) }, [a, z] = [set.bars[0], set.bars.at(-1)].map((b) => new Date(b.t).toISOString().slice(0, 10));
+    assert.deepEqual(rule(set), ["2026-12-18T14:00", "2026-12-11T08:00"], file); assert.deepEqual(rule(old, Infinity), rule(set)); assert.equal(set.bars.length % 96, 0); assert.ok(days(file).endsWith(`| ${set.bars.length / 96}, ${a} to ${z} |`), `${file}: ${a} to ${z}, and data/README.md says ${days(file)}`);
+    // the rule alone, on a file that ends on a Monday: the Friday before has a whole Saturday behind it, the Sunday isn't a weekday
+    assert.deepEqual(rule({ bars: old.bars.filter((b) => b.t < Date.UTC(2026, 11, 15)) }), ["2026-12-11T14:00", "2026-12-04T08:00"]); assert.deepEqual(rule({ bars: old.bars.slice(-960).map((b) => ({ ...b, t: b.t + 364 * 864e5 })) }), ["2027-12-17T14:00", "2027-12-10T08:00"]);
+  }
 });
 test("the front picture's three numbers stand still: only the final ones are in it", () => {
   for (const mode of ["light", "dark"]) assert.deepEqual([...read(`../assets/ghost-days-${mode}.svg`).matchAll(/font-size="66"[^>]*>(\d+)</g)].map((x) => +x[1]), ODDS.map((x) => x[0]));
