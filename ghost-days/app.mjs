@@ -422,10 +422,10 @@ export function mount(root, options = {}) {
   }
   function hourKeys(e) { const cols = [...hourCols.querySelectorAll(".gd-hc")], i = cols.indexOf(e.target), j = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: cols.length - 1 }[e.key]; if (e.key === "Escape") return hourTip(null); if (i < 0 || j === undefined) return; e.preventDefault(); const c = cols[clamp(j, 0, cols.length - 1)]; cols.forEach((b) => { b.tabIndex = b === c ? 0 : -1; }); c.focus(); }
   /** To that hour of the shown day, or of the newest day that has it, with the same trade: the same part of the day, the same end. */
-  function hourStand({ k, len }) {
+  function hourStand({ k }) {
     stay = H?.over ? t.until : ""; // a view that runs over midnight stays one, also from an hour after it
     let d = V.d; const has = (d) => S.real[d * S.M + k] && (d < S.last.d || k <= S.last.k); if (!has(d)) { d = S.last.d; while (d > span()[0] && !has(d)) d--; }
-    const counted = hoursJob ? pin : H; if (t.sd === null) t.part = hourTicket(V, { part: t.part ?? undefined, R: t.R }).stop; pin = d === V.d && counted ? { by: heldBy(d), stop: counted.stop, target: counted.target } : null; if (S.early?.d !== d && lengthAt(S, { d, k }, { until: t.until }) !== len) t.until = clockWords(timeAfter({ S, d: S.last.d - 1, k, len }, len)); onEvent("moment", { by: "hour" }); stand({ d, k }); keep();
+    const counted = hoursJob ? pin : H; if (t.sd === null) t.part = hourTicket(V, { part: t.part ?? undefined, R: t.R }).stop; pin = d === V.d && counted ? { by: heldBy(d), stop: counted.stop, target: counted.target } : null; onEvent("moment", { by: "hour" }); stand({ d, k }); keep();
   }
   function writeHourTable() {
     if (!H?.times.length) return; const pm = (x, k) => `${hourSays(x, "<1")[k]} ±${Math.max(1, Math.round(100 * x.give[k]))}`; hourTable.replaceChildren(el("table", {}, el("tr", {}, ...["Entered at", "Target first", "Stop first", "Neither", "1 in 3 got", "Average", "Trades"].map((w) => el("th", {}, w))), ...H.times.map((x) => el("tr", {}, el("td", {}, x.k === V.k ? el("b", {}, x.at) : x.at), ...["target", "stop", "neither"].map((k) => el("td", {}, pm(x, k))), el("td", {}, reachGive(x)), el("td", {}, `${rWords(x.mean)} ±${x.give.mean.toFixed(2)}`), el("td", {}, String(x.trades))))), el("p", { class: "gd-notes" }, `In 100, with 95% margins from whole weeks. ${hoursRaw(H)}`));

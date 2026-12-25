@@ -13,7 +13,7 @@ Swaps on a public chain are public records. No exchange and no data vendor stand
 The `-grade.json` and `-hours.json` files are the examples' report cards and the same trade at every hour, worked out by `build.mjs` so the page has them at once.
 
 The two `demo` files get newer days, so that somebody who types today's price has days that are not old: `node ghost-days/newest.mjs` reads them from public nodes, in the way below.
-It first reads the last day of the file again, and writes nothing when that day comes out different. The study's three files stay as they are.
+It reads all of it twice, from two nodes, and the last day of the file again, and writes nothing when anything comes out different. The study's three files stay as they are.
 
 **How they were read.** The `Swap` events of each pool through a public node. The last price of every block that had a swap, put into 5-minute bars. A bar opens where the
 last one closed. A bar without a swap repeats the last price. On Arbitrum the time of a block is read at every 5,000th block and drawn as a straight line between.

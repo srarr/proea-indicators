@@ -632,8 +632,8 @@ function openFile(set, { now = null, count = false } = {}) {
   }
   // Bars that start at 09:30, 10:30, 11:30: line() counts in whole hours, and would call each half an hour too early
   if (!S.own) { const n = new Map(), seen = bars.slice(-4000), late = ended && !rule ? step : 0; for (const b of seen) { const r = (((b.t - late) % step) + step) % step; n.set(r, (n.get(r) ?? 0) + 1); } const [r, times] = [...n].sort((a, b) => b[1] - a[1])[0]; if (r && times > 0.95 * seen.length) S.open += r / step; }
-  // Seven 1-hour bars from 09:30 end at 16:00, not at 16:30: the last one is half as long
-  const share = length() < 960 ? [[570, 390], [480, 510], [540, 510]].find(([a, m]) => start() === a && S.M === Math.ceil(m / tf)) : null; Object.assign(S, { mins: share && share[1] % tf ? share[1] : length(), early: null, cut, doubt, zone: set.zone });
+  // Seven 1-hour bars from 09:30 end at 16:00, not at 16:30: the last one is half as long. In India they start at 09:15, and the last one has 15 minutes
+  const share = length() < 960 ? [[570, 390], [480, 510], [540, 510], [555, 375]].find(([a, m]) => start() === a && S.M === Math.ceil(m / tf)) : null; Object.assign(S, { mins: share && share[1] % tf ? share[1] : length(), early: null, cut, doubt, zone: set.zone });
   // A clock four or five hours behind UTC, as New York's is at that time of the year, has a name
   if (set.zone !== undefined && /^the clock of the file/.test(S.clock)) { const t = newest.t - set.zone, still = S.M * tf < 1440 || S.open > 0 || !["US", "EU"].some((k) => SUMMER[k](t) !== SUMMER[k](set.bars[0].t)), name = still && ["New York time", "Chicago time", "London time"].find((k) => fromUtc({ clock: k }, t) === newest.t); if (name) S.clock = name; }
   // Half days of New York. A share's file that ends at 13:00 stands at the close
@@ -2460,10 +2460,10 @@ function mount(root, options = {}) {
   }
   function hourKeys(e) { const cols = [...hourCols.querySelectorAll(".gd-hc")], i = cols.indexOf(e.target), j = { ArrowLeft: i - 1, ArrowRight: i + 1, Home: 0, End: cols.length - 1 }[e.key]; if (e.key === "Escape") return hourTip(null); if (i < 0 || j === undefined) return; e.preventDefault(); const c = cols[clamp(j, 0, cols.length - 1)]; cols.forEach((b) => { b.tabIndex = b === c ? 0 : -1; }); c.focus(); }
   /** To that hour of the shown day, or of the newest day that has it, with the same trade: the same part of the day, the same end. */
-  function hourStand({ k, len }) {
+  function hourStand({ k }) {
     stay = H?.over ? t.until : ""; // a view that runs over midnight stays one, also from an hour after it
     let d = V.d; const has = (d) => S.real[d * S.M + k] && (d < S.last.d || k <= S.last.k); if (!has(d)) { d = S.last.d; while (d > span()[0] && !has(d)) d--; }
-    const counted = hoursJob ? pin : H; if (t.sd === null) t.part = hourTicket(V, { part: t.part ?? undefined, R: t.R }).stop; pin = d === V.d && counted ? { by: heldBy(d), stop: counted.stop, target: counted.target } : null; if (S.early?.d !== d && lengthAt(S, { d, k }, { until: t.until }) !== len) t.until = clockWords(timeAfter({ S, d: S.last.d - 1, k, len }, len)); onEvent("moment", { by: "hour" }); stand({ d, k }); keep();
+    const counted = hoursJob ? pin : H; if (t.sd === null) t.part = hourTicket(V, { part: t.part ?? undefined, R: t.R }).stop; pin = d === V.d && counted ? { by: heldBy(d), stop: counted.stop, target: counted.target } : null; onEvent("moment", { by: "hour" }); stand({ d, k }); keep();
   }
   function writeHourTable() {
     if (!H?.times.length) return; const pm = (x, k) => `${hourSays(x, "<1")[k]} ±${Math.max(1, Math.round(100 * x.give[k]))}`; hourTable.replaceChildren(el("table", {}, el("tr", {}, ...["Entered at", "Target first", "Stop first", "Neither", "1 in 3 got", "Average", "Trades"].map((w) => el("th", {}, w))), ...H.times.map((x) => el("tr", {}, el("td", {}, x.k === V.k ? el("b", {}, x.at) : x.at), ...["target", "stop", "neither"].map((k) => el("td", {}, pm(x, k))), el("td", {}, reachGive(x)), el("td", {}, `${rWords(x.mean)} ±${x.give.mean.toFixed(2)}`), el("td", {}, String(x.trades))))), el("p", { class: "gd-notes" }, `In 100, with 95% margins from whole weeks. ${hoursRaw(H)}`));

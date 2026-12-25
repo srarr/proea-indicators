@@ -15,7 +15,7 @@ import { DEMO } from "./build.mjs";
 import { unpack } from "./chain.mjs";
 import { byHand, odds, openFile, soFar } from "./desk.mjs";
 import { GhostError, moment, timeOf } from "./ghost.mjs";
-import { apart, barsOf, lastPrices, POOLS, read as readPool } from "./newest.mjs";
+import { apart, barsOf, lastPrices, longestFlat, POOLS, read as readPool } from "./newest.mjs";
 import { endName, handAt, handWords, leftWords, lengthAt, nowOn, oddsOf, ticketAt } from "./words.mjs";
 
 const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8"), json = (f) => JSON.parse(read(f)), flat = (s) => s.replace(/\s+/g, " "), DAY = 864e5, MIN = 6e4;
@@ -55,16 +55,19 @@ test("the newest days are read as data/README.md says: the last price of a block
   const swaps = [[1, 100], [1, 101], [2, 102], [3, 101], [4, 140], [5, 102], [6, 101], [7, 103], [8, 104], [9, 104]].map(([block, price]) => ({ block, t: block * 100, price })), kept = lastPrices(swaps); assert.deepEqual(kept.map((x) => x.price), [101, 102, 101, 102, 101, 103, 104, 104], "the 140 came straight back");
   const bars = barsOf(kept, { from: 0, to: 15e5, close: 99 }); assert.deepEqual(bars.map((b) => [b.t / 3e5, b.o, b.h, b.l, b.c]), [[0, 99, 102, 99, 102], [1, 102, 102, 101, 102], [2, 102, 104, 101, 104], [3, 104, 104, 104, 104], [4, 104, 104, 104, 104]]);
   assert.equal(apart(bars, bars, 0.1), 0); assert.equal(apart(bars, bars.map((b, i) => (i === 2 ? { ...b, h: b.h + 0.3 } : b)), 0.1), 3); assert.equal(apart(bars, bars.slice(1), 0.1), Infinity);
-  // a made-up node, whose blocks are 12 seconds apart, or a quarter of a second, and which gives no time with a swap. The first node of two is down
-  const real = globalThis.fetch, T1 = Date.UTC(2027, 0, 1) / 1000, asked = new Set(); try {
+  assert.equal(longestFlat(bars), 10); assert.deepEqual(["eth", "btc"].map((f) => longestFlat(unpack(gunzipSync(readFileSync(new URL(`data/${f}.bin.gz`, import.meta.url)))).bars)), [165, 105], "what newest.mjs says of the study's prices");
+  // two made-up nodes, whose blocks are 12 seconds apart, or a quarter of a second, and which give no time with a swap. One of them is down, or leaves swaps out
+  const real = globalThis.fetch, T1 = Date.UTC(2027, 0, 1) / 1000, asked = new Set(); let down = 0, short = () => false; try {
     for (const P of POOLS) {
       const N = 9e6, timeOf = (n) => T1 + Math.floor((n - N) * P.pace), step = Math.round(120 / P.pace), root = (n) => (P.file === "demo" ? Math.sqrt(1e12 / (2000 + (n % 7))) : Math.sqrt((50000 + (n % 7)) / 100)), hex = (n) => `0x${n.toString(16)}`;
       globalThis.fetch = async (url, { body }) => {
-        const { method, params } = JSON.parse(body); asked.add(method); if (P.nodes.length > 1 && url === P.nodes[0]) return Response.json({ error: { message: "down" } }); const give = (result) => Response.json({ result });
+        const { method, params } = JSON.parse(body); asked.add(method); assert.ok(P.nodes.includes(url)); if (url === P.nodes[0] && down) return Response.json({ error: { message: "down" } }); const give = (result) => Response.json({ result });
         if (method === "eth_blockNumber") return give(hex(N + Math.round(9e4 / P.pace))); if (method === "eth_getBlockByNumber") return give({ timestamp: hex(timeOf(Number(params[0]))) });
-        const [{ address, fromBlock, toBlock }] = params, out = []; assert.equal(address, P.pool); assert.ok(Number(toBlock) - Number(fromBlock) < P.most, "never more blocks than the node answers for"); for (let n = Math.ceil(Number(fromBlock) / step) * step; n <= Number(toBlock); n += step) out.unshift({ blockNumber: hex(n), logIndex: "0x1", data: `0x${"0".repeat(128)}${BigInt(Math.round(root(n) * 2 ** 96)).toString(16).padStart(64, "0")}${"0".repeat(128)}` }); return give(out);
+        const [{ address, fromBlock, toBlock }] = params, out = []; assert.equal(address, P.pool); assert.ok(Number(toBlock) - Number(fromBlock) < P.most, "never more blocks than the node answers for"); for (let n = Math.ceil(Number(fromBlock) / step) * step; n <= Number(toBlock); n += step) if (!(url === P.nodes[1] && short(n - N))) out.unshift({ blockNumber: hex(n), logIndex: "0x1", data: `0x${"0".repeat(128)}${BigInt(Math.round(root(n) * 2 ** 96)).toString(16).padStart(64, "0")}${"0".repeat(128)}` }); return give(out);
       };
-      const got = await readPool({ ...P, nodes: P.nodes.slice(-1) }, T1 * 1000, (T1 + 36e2) * 1000), b = barsOf(lastPrices(got), { from: T1 * 1000, to: (T1 + 36e2) * 1000, close: 1 }); assert.equal(b.length, 12); assert.ok(got.every((x, i) => !i || x.block > got[i - 1].block), "in the order of the chain");
+      // a node that leaves out one swap, all of a piece, or all after some block is found out
+      down = 0; for (short of [(n) => n === 5 * step, (n) => n < 0, (n) => n > 20 * step]) await assert.rejects(readPool(P, T1 * 1000, (T1 + 36e2) * 1000), /two readings of the same blocks gave \d+ and \d+ swaps that are not the same\. Nothing was written/); short = () => false;
+      down = 1; const got = await readPool(P, T1 * 1000, (T1 + 36e2) * 1000), b = barsOf(lastPrices(got), { from: T1 * 1000, to: (T1 + 36e2) * 1000, close: 1 }); assert.equal(b.length, 12); assert.ok(got.every((x, i) => !i || x.block > got[i - 1].block), "in the order of the chain");
       for (const x of got) { assert.ok(Math.abs(x.t - timeOf(x.block)) < 1, `${P.file}: the time of block ${x.block}`); assert.ok(Math.abs(x.price - (P.file === "demo" ? 2000 : 50000) - (x.block % 7)) < 1e-6); } assert.ok(got[0].t <= T1 - 1700 && got.at(-1).t >= T1 + 36e2 + 400, "some minutes more at both ends");
     }
   } finally { globalThis.fetch = real; } assert.deepEqual([...asked].sort(), ["eth_blockNumber", "eth_getBlockByNumber", "eth_getLogs"]);

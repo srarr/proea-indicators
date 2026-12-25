@@ -96,6 +96,8 @@ test("the end nobody chose: tonight's midnight while an hour is left, and a clos
   for (const Z of [S, F]) assert.deepEqual([4, 3, 2].map((n) => left(Z, n)), ["today", "today", "the next day"]);
   // bars of one hour: the last one of the day is an hour on a coin, and half an hour on a share that opens at 09:30
   assert.deepEqual([3, 2, 1, 0].map((n) => left(day({ from: 0, to: 1440, on: true }, 60), n)), ["today", "today", "today", "the next day"]); const H = day({ from: 570, to: 960, on: false }, 60); assert.deepEqual([3, 2, 1].map((n) => left(H, n)), ["today", "today", "the next day"]);
+  // India: seven bars of one hour from 09:15, and the last one has 15 minutes
+  const I = day({ from: 555, to: 930, on: false }, 60); assert.equal(I.mins, 375); assert.deepEqual([3, 2, 1].map((n) => left(I, n)), ["today", "today", "the next day"]); assert.equal(clockWords(timeAfter({ S: I, d: I.n - 9, k: 5, len: 1 }, 1)), "15:30");
   assert.equal(lengthAt(C, { d: C.n - 9, k: 83 }, { until: "02:00" }), 20); // what somebody types stays
 });
 
